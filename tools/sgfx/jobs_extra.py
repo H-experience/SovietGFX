@@ -40,7 +40,7 @@ PYLONS = [(4, 0), (-4, 0), (0, 4), (0, -4), (2, 2), (-2, -2), (-2, 2), (2, -2)]
 # offset = type * 16 - 16 + variant * 64 + image * 2 + green + (64 if type >= path); images in
 # SignalOffsets order. extra-signals.pnml: sprites 0-47 = offsets 0-47, 48-239 = offsets 48-239
 # (British, left-hand), 240-431 = offsets 48-239 again (German block, used with right-hand traffic).
-FACES = ("SW", "NE", "SE", "NW", "E", "W", "S", "N")
+FACES = ("SW", "NE", "NW", "SE", "E", "W", "S", "N")   # lamps face the train they protect (Y slots: see jobs_infra.py)
 TYPES = ("block", "entry", "exit", "combo", "path", "path1")
 
 

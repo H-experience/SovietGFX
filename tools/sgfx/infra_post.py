@@ -6,9 +6,18 @@ sprites/soviet/z4 if the terrain set made one, else OpenGFX's 1x sprite scaled u
 result is cut to that ground sprite's outline. Jobs with only `mask=GID` are cut to the outline
 without ground under them (town roads: their pavement covers the tile). Other jobs are copied.
 palettize.py then reads OUTDIR. Run it again after the terrain sprites change.
+
+Junction track (models/infra_rail.py): OpenTTD draws a junction ground (1018-1022) and then the
+overlays 1005-1010 in the order X, Y, Upper, Lower, Left, Right. Each overlay is composed here from
+its sleeper and rail layers (track_layers.py, rendered on demand into RENDERDIR/trk): its sleepers
+lose every whole 1x pixel that an earlier piece's rails touch, so no sleeper ever covers a rail, and
+those cut-out sleeper pixels go into the junction grounds of the pieces' classes instead (the same
+pixels, so a lone piece still shows whole sleepers). The rails go on top. The 4x and 2x sprites of
+those get finer cut-outs (whole 4x / 2x pixels): run `infra_post.py --zooms COMPDIR IDS` after
+palettize.py (infra_build.sh and climate_infra_build.sh do).
 """
-import json, os, shutil, sys
-from PIL import Image
+import hashlib, json, os, shutil, subprocess, sys
+from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,6 +49,132 @@ def ground_layer(gid):
     return canvas
 
 
+# ------------------------------------------------------------------ junction track layers
+
+PIECES = ("x", "y", "upper", "lower", "left", "right")       # overlay drawing order (rail_cmd.cpp)
+BLENDER = os.path.expanduser("~/.local/opt/blender-4.3.2-linux-x64/blender")
+_layers = {}
+
+
+def track_args(job):
+    """(parts, tracks) if the job is a track job (temperate or climate copy), else None."""
+    a = job.get("args", {})
+    if a.get("kind") == "track" and a.get("model", "infra_rail") == "infra_rail" and job["model"] in ("infra_rail", "climate_infra"):
+        return a.get("parts", "all"), tuple(a.get("tracks", ("x",)))
+    return None
+
+
+def layers(rdir):
+    """{piece: (sleepers, rails)} RGBA layers, rendered first if missing or stale."""
+    if _layers:
+        return _layers
+    ldir = os.path.join(rdir, "trk")
+    model = os.path.join(HERE, "models", "infra_rail.py")
+    stamp = hashlib.md5(open(model, "rb").read() + open(os.path.join(HERE, "track_layers.py"), "rb").read()).hexdigest()
+    sf = os.path.join(ldir, "stamp")
+    if not (os.path.exists(sf) and open(sf).read() == stamp and
+            all(os.path.exists(os.path.join(ldir, "%s_%s.png" % (l, p))) for p in PIECES for l in "SR")):
+        os.makedirs(ldir, exist_ok=True)
+        lock = os.path.join(ROOT, "qa", ".blender.lock")
+        env = dict(os.environ, SGFX_GPU=os.environ.get("SGFX_GPU", "OPTIX"))
+        subprocess.run(["flock", lock, BLENDER, "-b", "-P", os.path.join(HERE, "track_layers.py"), "--", ldir],
+                       check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        open(sf, "w").write(stamp)
+    for p in PIECES:
+        _layers[p] = tuple(Image.open(os.path.join(ldir, "%s_%s.png" % (l, p))).convert("RGBA") for l in "SR")
+    return _layers
+
+
+def block_mask(alpha, blk, thresh=8):
+    """Grow a mask to whole blk x blk blocks of the SS x canvas (blk = SS: whole 1x pixels, 2: whole
+    2x pixels, 1: as it is): a block is in if any of its pixels is above thresh."""
+    m = alpha.point(lambda v: 255 if v > thresh else 0)
+    if blk == 1:
+        return m
+    small = m.resize((alpha.width // blk, alpha.height // blk), Image.BOX)
+    return small.point(lambda v: 255 if v else 0).resize(alpha.size, Image.NEAREST)
+
+
+_notch = {}
+
+
+def notch(rdir, piece, blk=SS):
+    """The piece's sleeper pixels that the rails of the earlier pieces touch, grown to whole pixels
+    of the zoom level that blk stands for (SS: 1x, 2: 2x, 1: 4x)."""
+    if (piece, blk) in _notch:
+        return _notch[piece, blk]
+    L = layers(rdir)
+    k = PIECES.index(piece)
+    if k == 0:
+        out = Image.new("L", L[piece][0].size, 0)
+    else:
+        rails = L[PIECES[0]][1].getchannel("A")
+        for q in PIECES[1:k]:
+            rails = ImageChops.lighter(rails, L[q][1].getchannel("A"))
+        out = block_mask(rails, blk)
+    _notch[piece, blk] = out
+    return out
+
+
+def overlay(rdir, piece, blk=SS):
+    """Junction overlay: the piece's sleepers without the notch, its rails on top."""
+    S, R = layers(rdir)[piece]
+    out = S.copy()
+    out.putalpha(ImageChops.multiply(S.getchannel("A"), ImageChops.invert(notch(rdir, piece, blk))))
+    out.alpha_composite(R)
+    return out
+
+
+def cutouts(rdir, tracks, blk=SS):
+    """What the overlays of these pieces lost to the notch: drawn into their junction ground."""
+    out = None
+    for p in PIECES:
+        if p not in tracks:
+            continue
+        S = layers(rdir)[p][0]
+        bit = S.copy()
+        bit.putalpha(ImageChops.multiply(S.getchannel("A"), notch(rdir, p, blk)))
+        if out is None:
+            out = bit
+        else:
+            out.alpha_composite(bit)
+    return out
+
+
+ZOOM_BLK = ((4, 1), (2, 2))      # 4x and 2x sprites get notches in their own pixels (1x: SS, the default)
+
+
+def zoom_sprites(cdir, ids):
+    """After palettize.py: re-make the 4x and 2x sprites of the junction overlays and grounds from
+    the composites with the finer notches (COMPDIR/<id>@<blk>.png), so the cut-out sleeper bits there
+    are as small as those zoom levels allow. The 1x and 8bpp sprites keep whole 1x pixels."""
+    import palettize
+    for job in jobs.JOBS:
+        if ids and str(job["id"]) not in ids:
+            continue
+        meta = os.path.join(ROOT, "sprites/soviet/meta/%s.json" % job["id"])
+        if not os.path.exists(meta) or job.get("cc") or job.get("rect") or job.get("unify"):
+            continue
+        m = json.load(open(meta))
+        done = False
+        for z, blk in ZOOM_BLK:
+            f = os.path.join(cdir, "%s@%d.png" % (job["id"], blk))
+            if not os.path.exists(f):
+                continue
+            im = palettize.scaled(Image.open(f).convert("RGBA"), z)
+            a = im.getchannel("A").point(lambda v: 0 if v < 24 else (255 if v > 200 else v))
+            im.putalpha(a)
+            im = Image.composite(im, Image.new("RGBA", im.size, (0, 0, 0, 0)), a.point(lambda v: 255 if v else 0))
+            bbox = a.getbbox()
+            spr = im.crop(bbox)
+            spr.save(os.path.join(ROOT, "sprites/soviet/z%d/%s.png" % (z, job["id"])))
+            m["z%d" % z] = [spr.width, spr.height, bbox[0] - z * (W // 2 - 1), bbox[1] - z * H // 2, False]
+            done = True
+        if done:
+            json.dump(m, open(meta, "w"))
+            print("zooms", job["id"])
+
+
 def process(job, rdir, odir):
     src = os.path.join(rdir, "%s.png" % job["id"])
     dst = os.path.join(odir, "%s.png" % job["id"])
@@ -47,7 +182,24 @@ def process(job, rdir, odir):
     if g is None and m is None:
         shutil.copy(src, dst)
         return
-    im = Image.open(src).convert("RGBA")
+    ta = track_args(job)
+    if ta and ta[0] in ("overlay", "ground"):
+        # junction track: one composite per notch size (the plain one for 1x and 8bpp)
+        for blk in (SS,) + tuple(b for _, b in ZOOM_BLK):
+            if ta[0] == "overlay":
+                im = overlay(rdir, ta[1][0], blk)
+            else:
+                im = Image.open(src).convert("RGBA")
+                c = cutouts(rdir, ta[1], blk)
+                if c is not None:
+                    im.alpha_composite(c)
+            finish(job, im, dst if blk == SS else dst[:-4] + "@%d.png" % blk)
+        return
+    finish(job, Image.open(src).convert("RGBA"), dst)
+
+
+def finish(job, im, dst):
+    g, m = job.get("ground"), job.get("mask")
     layer = ground_layer(g if g is not None else m)
     if g is not None:
         out = layer.copy()
@@ -67,23 +219,22 @@ def process(job, rdir, odir):
             for y in range(top):
                 if ra[x, y] > 0:
                     ap[x, y] = 255
-    out.putalpha(ImageChops_multiply(out.getchannel("A"), alpha))
+    out.putalpha(ImageChops.multiply(out.getchannel("A"), alpha))
     out.save(dst)
 
 
-def ImageChops_multiply(a, b):
-    from PIL import ImageChops
-    return ImageChops.multiply(a, b)
-
-
 def main():
+    if sys.argv[1] == "--zooms":
+        zoom_sprites(sys.argv[2], set(sys.argv[3:]))
+        return
     rdir, odir = sys.argv[1], sys.argv[2]
     only = set(sys.argv[3:])
     os.makedirs(odir, exist_ok=True)
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only:
             continue
-        if os.path.exists(os.path.join(rdir, "%s.png" % job["id"])):
+        ta = track_args(job)
+        if os.path.exists(os.path.join(rdir, "%s.png" % job["id"])) or (ta and ta[0] == "overlay"):
             process(job, rdir, odir)
             print("post", job["id"])
 

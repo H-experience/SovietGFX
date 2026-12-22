@@ -166,7 +166,7 @@ def track_cover(cover, tracks, parts, seed):
         m = I.gmat(SNOW, "concrete")
         made = []
         before = set(bpy.data.objects)
-        if len(tracks) > 2 or parts == "ballast":
+        if len(tracks) > 2 or parts in ("ballast", "ground"):
             R.junction_fill(tracks, m)
         for i, t in enumerate(tracks):
             R.ballast(R.TRACKS[t], 0.012 + i * 0.004, m)
@@ -176,12 +176,12 @@ def track_cover(cover, tracks, parts, seed):
             if o.name.startswith("fill"):
                 for v in o.data.vertices:
                     v.co.z += 0.03
-        if parts != "ballast":
+        if parts not in ("ballast", "ground"):
             md = I.gmat(SNOW_DIRTY, "concrete")
             for i, t in enumerate(tracks):
                 a, b, ux, uy, L = R.ext(R.TRACKS[t])
                 nx, ny = -uy, ux
-                zz = R.BH + 0.012 + i * 0.004 + 0.004
+                zz = R.BH + 0.012 + i * 0.004 + 0.002   # (0.004: the next piece's snow plane, black)
                 q = R.Mesh(md, "soot")
                 q.quad((a[0] - nx * 0.7, a[1] - ny * 0.7, zz), (b[0] - nx * 0.7, b[1] - ny * 0.7, zz),
                        (b[0] + nx * 0.7, b[1] + ny * 0.7, zz), (a[0] + nx * 0.7, a[1] + ny * 0.7, zz))
@@ -192,7 +192,7 @@ def track_cover(cover, tracks, parts, seed):
             # sand banked against the ballast shoulders
             R.ballast(R.TRACKS[t], -0.2 + i * 0.004, m)
         ms = [I.gmat(SAND, "concrete"), I.gmat(SAND_DARK, "concrete")]
-        for k in range(3 if parts != "ballast" else 5):
+        for k in range(3 if parts not in ("ballast", "ground") else 5):
             t = rnd.choice(tracks)
             a, b, ux, uy, L = R.ext(R.TRACKS[t], 0.0)
             s = rnd.uniform(1.0, L - 1.0)

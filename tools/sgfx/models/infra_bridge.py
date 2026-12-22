@@ -14,7 +14,7 @@ import kit
 from kit import box, cyl, mat, rod, limb
 from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind, A, B, ASPHALT
 from models.infra_bld import Frame
-from models.infra_rail import SLEEPER, BALLAST, GAUGE, RAIL_SIDE, RAIL_TOP, SLEEPER_LEN, SLEEPER_W
+from models.infra_rail import SLEEPER, BALLAST, GAUGE, RAIL_SIDE, RAIL_TOP, SLEEPER_LEN, SLEEPER_W, BH, HALF_TOP, HALF_BOTTOM
 from models.town import _shift
 
 DECK_UP = 3 * LEVEL / 8          # deck top above the middle sprites' origin
@@ -38,11 +38,22 @@ class BFrame(Frame):
 
 
 def shear(objs, F, z0, z1, t_of):
-    """Raise vertices by z0 + (z1 - z0) * t / 16 (t from the world position)."""
+    """Raise vertices by z0 + (z1 - z0) * t / 16 (t from the world position), level before t = 0
+    (the meshes are cut there first, so what runs on past the head's outer edge stays flat)."""
+    import bmesh
+    x0, y0 = F.pt(0.0, 0.0)
+    x1, y1 = F.pt(1.0, 0.0)
+    for o in objs:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x0, y0, 0.0),
+                               plane_no=(x1 - x0, y1 - y0, 0.0))
+        bm.to_mesh(o.data)
+        bm.free()
     for o in objs:
         for vtx in o.data.vertices:
             t = t_of(vtx.co.x, vtx.co.y)
-            vtx.co.z += z0 + (z1 - z0) * min(max(t, -2), 18) / TILE
+            vtx.co.z += z0 + (z1 - z0) * min(max(t, 0), 18) / TILE     # level before the head's outer edge
         o.data.update()
 
 
@@ -55,8 +66,10 @@ def t_func(axis, rev):
 WOOD = "#6c543c"
 
 
-def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False):
-    """Deck at top z = 0: slab, track or road, kerbs. Built flat (shear it for ramps)."""
+def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, track_t0=None):
+    """Deck at top z = 0: slab, track or road, kerbs. Built flat (shear it for ramps). track_t0: the
+    track (ballast, sleepers, rails) starts there instead, past the deck's end (bridge heads)."""
+    tt = t0 if track_t0 is None else min(t0, track_t0)
     mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
     F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mc)
     if wood:
@@ -68,15 +81,20 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False):
                 F.box(max(a, t0), 1.2, -0.02, min(a + 0.72, t1), 14.8, 0.06, mp)
             k += 1
         if not road:
+            # timber sleepers on two stringers, rails at the plain track's height (infra_rail.py)
             n = 16
             for kk in range(-2, n + 2):
                 t = (kk + 0.5) * TILE / n
                 if t0 - 0.3 <= t <= t1 + 0.3:
-                    F.box(t - 0.2, 8 - SLEEPER_LEN / 2, -0.02, t + 0.2, 8 + SLEEPER_LEN / 2, 0.2, mat("#4a3a2c", tex="wood"))
+                    F.box(max(t - 0.2, t0), 8 - SLEEPER_LEN / 2, BH - 0.12, min(t + 0.2, t1), 8 + SLEEPER_LEN / 2, BH + 0.08,
+                          mat("#4a3a2c", tex="wood"))
+            if tt < t0:                    # the plain track leading on (concrete sleepers on ballast)
+                prism_ballast(F, tt, t0)
+                plain_sleepers(F, tt, t0)
             for sgn in (-1, 1):
                 c = 8 + sgn * GAUGE / 2
-                F.box(t0, c - 0.12, 0.2, t1, c + 0.12, 0.38, mat(RAIL_SIDE, rough=0.7, metal=0.4, tex="metal"))
-                F.box(t0, c - 0.10, 0.38, t1, c + 0.10, 0.40, gmat(RAIL_TOP, "flat"))
+                F.box(t0, c - 0.2, -0.02, t1, c + 0.2, BH - 0.12, mat("#5c4430", tex="wood"))
+            track_rails(F, tt, t1)
         return
     if road:
         F.box(t0, A, -0.02, t1, B, 0.0, gmat(ASPHALT))
@@ -88,19 +106,47 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False):
         F.box(t0, 1.2, -0.02, t1, A, 0.18, mat("#9c9a92", tex="panel"))      # footpaths
         F.box(t0, B, -0.02, t1, 14.8, 0.18, mat("#9c9a92", tex="panel"))
     else:
-        F.box(t0, 4.4, -0.02, t1, 11.6, 0.3, gmat(BALLAST, "gravel"))
-        n = 12
-        for k in range(-2, n + 2):
-            t = (k + 0.5) * TILE / n
-            if t0 - 0.3 <= t <= t1 + 0.3:
-                F.box(t - SLEEPER_W / 2, 8 - SLEEPER_LEN / 2, 0.18, t + SLEEPER_W / 2, 8 + SLEEPER_LEN / 2, 0.38,
-                      gmat(SLEEPER, "concrete"))
-        for s in (-1, 1):
-            c = 8 + s * GAUGE / 2
-            F.box(t0, c - 0.12, 0.38, t1, c + 0.12, 0.56, mat(RAIL_SIDE, rough=0.7, metal=0.4, tex="metal"))
-            F.box(t0, c - 0.10, 0.56, t1, c + 0.10, 0.58, gmat(RAIL_TOP, "flat"))
+        # the plain track's own geometry (infra_rail.py: ballast profile, sleeper pitch and size, rail
+        # gauge and heights over the deck top), so rails run on and off the bridge without a step
+        F.box(t0, 4.4, -0.02, t1, 11.6, 0.03, gmat(BALLAST, "gravel"))         # gravel trough bed
+        prism_ballast(F, tt, t1)
+        plain_sleepers(F, tt, t1)
+        track_rails(F, tt, t1)
         F.box(t0, 1.2, -0.02, t1, 4.4, 0.12, mat("#9c9a92", tex="panel"))      # service walkways
         F.box(t0, 11.6, -0.02, t1, 14.8, 0.12, mat("#9c9a92", tex="panel"))
+
+
+def plain_sleepers(F, t0, t1):
+    """The plain track's concrete sleepers (pitch 16/12 m from the tile edge) between t0 and t1."""
+    n = round(TILE / 1.33)
+    for k in range(-2, n + 2):
+        t = (k + 0.5) * TILE / n
+        if t0 - 0.3 <= t <= t1 + 0.3:
+            F.box(max(t - SLEEPER_W / 2, t0), 8 - SLEEPER_LEN / 2, BH - 0.12, min(t + SLEEPER_W / 2, t1),
+                  8 + SLEEPER_LEN / 2, BH + 0.08, gmat(SLEEPER, "concrete"))
+
+
+def track_rails(F, t0, t1):
+    """Rails exactly as models/infra_rail.py rails(): side 0.24 wide BH+0.08..BH+0.26, head 0.20 wide."""
+    for s in (-1, 1):
+        c = 8 + s * GAUGE / 2
+        F.box(t0, c - 0.12, BH + 0.08, t1, c + 0.12, BH + 0.26, mat(RAIL_SIDE, rough=0.7, metal=0.4, tex="metal"))
+        F.box(t0, c - 0.10, BH + 0.26, t1, c + 0.10, BH + 0.28, gmat(RAIL_TOP, "flat"))
+
+
+def prism_ballast(F, t0, t1):
+    """The plain track's ballast bed: flat top HALF_TOP either side at BH, shoulders down to HALF_BOTTOM."""
+    prof = [(8 - HALF_BOTTOM, 0.0), (8 - HALF_TOP, BH), (8 + HALF_TOP, BH), (8 + HALF_BOTTOM, 0.0)]
+    verts = [(*F.pt(t, v), z) for t in (t0, t1) for v, z in prof]
+    faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)[::-1], (0, 3, 2, 1), (4, 5, 6, 7)]
+    o = kit.mesh(verts, faces, gmat(BALLAST, "gravel"), "ballast")
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
 
 
 def parapet(F, v, t0=-OV, t1=TILE + OV, style="rail", wood=False):
@@ -326,10 +372,21 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     before = set(bpy.data.objects)
     F = BFrame(axis, rev=south)
     tf = t_func(axis, south)
-    deck_surface(F, road, -0.3, 16.5, wood=wood)
-    parapet(F, 0.9, -0.3, 16.5, wood=wood)
-    parapet(F, 15.1, -0.3, 16.5, wood=wood)
+    # The head is a sortable sprite drawn after the neighbouring tile's ground sprite: anything past
+    # the outer tile edge or below the ground there would cover the plain track or road it joins.
+    deck_surface(F, road, 0.0, 16.5, wood=wood, track_t0=-1.4)
+    parapet(F, 0.9, 0.0, 16.5, wood=wood)
+    parapet(F, 15.1, 0.0, 16.5, wood=wood)
     deck = new_objs(before)
+    b2 = set(bpy.data.objects)
+    if road:
+        # the road's asphalt runs on half a metre past the outer edge (no seam at the tile outline)
+        F.box(-0.5, A, -0.024, 0.2, B, -0.004, gmat(ASPHALT))     # (ends under the deck: no shared face)
+    if sloped:
+        for o in new_objs(b2):
+            for vtx in o.data.vertices:
+                vtx.co.z += LEVEL
+            o.data.update()
     if sloped:
         for o in deck:
             for vtx in o.data.vertices:
@@ -347,6 +404,13 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
                   (15.0, v1, gz(15.0) - 0.3, dz(15.0) - 0.6), (0.0, v1, gz(0.0) - 0.3, dz(0.0) - 0.6)], mc, "wall")
     F.box(14.6, 0.9, gz(16.0) - 0.3, 16.0, 15.1, LEVEL - 0.6, mc if wood else mat(CONCRETE, tex="panel"))  # abutment
     F.box(15.6, 1.4, LEVEL - 1.2, 16.0, 14.6, LEVEL - 0.6, mat("#3c3c3c", tex="flat"))         # bearing shelf
+    # lift whatever lies under the ground near the outer edge (slab underside, wall feet) up to it
+    for o in new_objs(before):
+        for vtx in o.data.vertices:
+            t = tf(vtx.co.x, vtx.co.y)
+            if t < 4.0:
+                vtx.co.z = max(vtx.co.z, gz(max(t, 0.0)) - 0.03)     # (just under the deck top: no flipped faces)
+        o.data.update()
 
 
 def build(kind, **kw):

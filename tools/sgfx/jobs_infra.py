@@ -21,14 +21,15 @@ def add_jobs(add):
 
     # rail track (temperate): overlays 1005-1010, track + ground 1011-1036
     for sid, t in zip(range(1005, 1011), ("x", "y", "upper", "lower", "right", "left")):
-        add(sid, "infra_rail", args=dict(kind="track", tracks=(t,), parts="rails", seed=sid), mask=GRASS)
+        add(sid, "infra_rail", args=dict(kind="track", tracks=(t,), parts="overlay", seed=sid), mask=GRASS)
     flat = [("y",), ("x",), ("upper",), ("lower",), ("right",), ("left",), ("x", "y")]
     for i, ts in enumerate(flat):
         add(1011 + i, "infra_rail", args=dict(kind="track", tracks=ts, seed=i), ground=GRASS)
-    # junction grounds: ballast where tracks may run (none ending at NE, SW, NW, SE; all)
+    # junction grounds: ballast where tracks may run (none ending at NE, SW, NW, SE; all) and the switch
+    # timbers at the tile edges; infra_post.py adds what it cut out of the overlays (models/infra_rail.py)
     for i, ts in enumerate((("y", "lower", "left"), ("y", "upper", "right"), ("x", "lower", "right"),
                             ("x", "upper", "left"), ("x", "y", "upper", "lower", "left", "right"))):
-        add(1018 + i, "infra_rail", args=dict(kind="track", tracks=ts, parts="ballast", seed=i), ground=GRASS)
+        add(1018 + i, "infra_rail", args=dict(kind="track", tracks=ts, parts="ground", seed=i), ground=GRASS)
     sloped = [(8, "lower"), (4, "left"), (1, "right"), (2, "upper"), (14, "right"), (7, "lower"), (11, "left"),
               (13, "upper"), (12, "x"), (6, "y"), (3, "x"), (9, "y")]
     for i, (slope, t) in enumerate(sloped):
@@ -92,7 +93,10 @@ def add_jobs(add):
         add(sid, "infra_station", args=dict(kind="station", axis=axis, part=part, origin=o, seed=sid), cc=True, **kw)
 
     # light signals 1275-1290: (facing, red/green) in SignalOffsets order
-    for i, face in enumerate(("SW", "NE", "SE", "NW", "E", "W", "S", "N")):
+    # SignalOffsets order. The two Y slots are named after the far end (SIGNAL_TO_SOUTHEAST is the signal
+    # for trains heading SE, drawn on signal bit 3 = Y_SE), so their lamps face NW, and the other way round:
+    # checked against OpenGFX in game (tools/sgfx/signal_ingame.sh)
+    for i, face in enumerate(("SW", "NE", "NW", "SE", "E", "W", "S", "N")):
         for g in (0, 1):
             add(1275 + 2 * i + g, "infra_rail", args=dict(kind="signal", face=face, green=bool(g)))
 

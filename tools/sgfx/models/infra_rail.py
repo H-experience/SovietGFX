@@ -77,24 +77,30 @@ def ballast(path, zoff, m, dirt=None, rnd=None):
     if dirt is not None:
         # oil and rust stain between the rails
         md = Mesh(dirt, "stain")
-        md.quad(pts(a, -0.75, z1 + 0.004), pts(b, -0.75, z1 + 0.004), pts(b, 0.75, z1 + 0.004), pts(a, 0.75, z1 + 0.004))
+        zs = z1 + 0.002          # (not in the next piece's ballast top plane, 0.004 up: black in Cycles)
+        md.quad(pts(a, -0.75, zs), pts(b, -0.75, zs), pts(b, 0.75, zs), pts(a, 0.75, zs))
         md.done()
 
 
-def sleepers_rails(path, zoff=0.0, wood=False):
+def sleepers(path, zoff=0.0, wood=False, ts=None, name="sleepers", outer=False):
+    """Sleepers across the piece at distances ts (default: the plain track's). outer: as well the
+    two beyond each tile edge (the plain track's, cut off at the tile outline later)."""
     a, b, ux, uy, L = ext(path, 0.0)
     nx, ny = -uy, ux
-    n = max(1, round(L / SPACING))
-    sp = L / n
-    ms = Mesh(gmat(SLEEPER_WOOD if wood else SLEEPER, "concrete"), "sleepers")
-    k = -2
-    while k < n + 2:
-        t = (k + 0.5) * sp
+    if ts is None:
+        n = max(1, round(L / SPACING))
+        sp = L / n
+        ts = [(k + 0.5) * sp for k in range(-2, n + 2)]
+    ms = Mesh(gmat(SLEEPER_WOOD if wood else SLEEPER, "concrete"), name)
+    for t in ts:
         cx, cy = a[0] + ux * t, a[1] + uy * t
         ms.obox(cx, cy, nx, ny, SLEEPER_LEN / 2, SLEEPER_W / 2, BH - 0.12 + zoff, BH + 0.08 + zoff)
-        k += 1
-    ms.done()
-    a2, b2, _, _, _ = ext(path, 1.4)
+    return ms.done()
+
+
+def rails(path, zoff=0.0):
+    a2, b2, ux, uy, _ = ext(path, 1.4)
+    nx, ny = -uy, ux
     cx, cy = (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2
     hl = math.hypot(b2[0] - a2[0], b2[1] - a2[1]) / 2
     mr, mt = Mesh(mat(RAIL_SIDE, rough=0.7, metal=0.4, tex="metal"), "rail"), Mesh(gmat(RAIL_TOP, "flat"), "railtop")
@@ -102,8 +108,40 @@ def sleepers_rails(path, zoff=0.0, wood=False):
         ox, oy = cx + nx * s * GAUGE / 2, cy + ny * s * GAUGE / 2
         mr.obox(ox, oy, ux, uy, hl, 0.12, BH + 0.08 + zoff, BH + 0.26 + zoff)
         mt.obox(ox, oy, ux, uy, hl, 0.10, BH + 0.26 + zoff, BH + 0.28 + zoff)
-    mr.done()
-    mt.done()
+    return [o for o in (mr.done(), mt.done()) if o]
+
+
+def sleepers_rails(path, zoff=0.0, wood=False):
+    sleepers(path, zoff, wood)
+    rails(path, zoff)
+
+
+# ------------------------------------------------------------------ junctions
+#
+# OpenTTD draws a flat junction tile as one ground sprite (1018-1022, chosen by the tile edge no
+# track reaches, so shared by several track combinations) and then one overlay per track piece
+# (1005-1010) in the fixed order X, Y, Upper, Lower, Left, Right. An overlay drawn later would
+# cover the rails of the earlier ones with its sleepers, so infra_post.py cuts out of each
+# overlay's sleepers every pixel an earlier piece's rails touch and draws those bits into the
+# junction grounds instead (tools/sgfx/track_layers.py): rails are never covered, and a lone piece
+# still shows whole sleepers. The junction ground itself is ballast only. The Y piece's sleepers
+# keep clear of the X rails in the tile centre (one on the centre line instead of two beside it),
+# which keeps those cut-outs small.
+
+PIECES = ("x", "y", "upper", "lower", "left", "right")          # OpenTTD's overlay drawing order
+CENTRE_CLEAR = 1.0
+
+
+def overlay_ts(piece):
+    """The overlay's own sleepers: the plain track's (beyond the tile edges too, cut off there), the
+    Y piece's clear of the X rails in the centre."""
+    (x0, y0), (x1, y1) = TRACKS[piece]
+    L = math.hypot(x1 - x0, y1 - y0)
+    n = max(1, round(L / SPACING))
+    ts = [(k + 0.5) * L / n for k in range(-2, n + 2)]
+    if piece == "y":
+        ts = sorted([t for t in ts if abs(t - L / 2) > CENTRE_CLEAR] + [L / 2])
+    return ts
 
 
 def hull(points):
@@ -153,20 +191,45 @@ def weeds(path, rnd, m, n=6):
 
 @kind
 def track(tracks=("x",), slope=0, parts="all", seed=0, wood=False):
-    """parts: all (ballast + sleepers + rails), ballast (junction ground), rails (overlay)."""
+    """parts: all          ballast, sleepers and rails (the combined sprites 1011-1017, 1035, 1036, slopes)
+              ground       junction ground 1018-1022: ballast for every piece + the switch timbers
+              overlay      junction overlay 1005-1010: the piece's sleepers clear of the switches + rails
+                           (the sprite itself is composed by infra_post.py from the two layers below)
+              osleepers    layer: the overlay's sleepers (its rails cast shadows but are not seen)
+              orails       layer: the overlay's rails
+              rails        sleepers and rails without ballast (sloped reservation overlays 93200..)
+              ballast      ballast only (old junction ground)"""
     before = set(bpy.data.objects)
     rnd = random.Random(seed * 13 + slope)
     mb = gmat(BALLAST, "gravel")
     md = gmat(BALLAST_DIRT, "gravel")
-    if len(tracks) > 2 or parts == "ballast":
+    if (len(tracks) > 2 and parts == "all") or parts in ("ballast", "ground"):
         junction_fill(tracks, mb)
+    cross = set(tracks) == {"x", "y"}
     for i, t in enumerate(tracks):
         p = TRACKS[t]
-        if parts in ("all", "ballast"):
+        if parts in ("all", "ballast", "ground"):
             ballast(p, i * 0.004, mb, md if parts == "all" else None, rnd)
             weeds(p, rnd, gmat("#5c6a3a", "grass"), n=4)
         if parts in ("all", "rails"):
-            sleepers_rails(p, i * 0.004, wood)
+            ts = None
+            if cross:
+                n = round(TILE / SPACING)
+                ts = [(k + 0.5) * TILE / n for k in range(-2, n + 2)]
+                if t == "y":
+                    ts = sorted([v for v in ts if abs(v - 8.0) > CENTRE_CLEAR] + [8.0])
+            sleepers(p, i * 0.01, wood, ts=ts)
+            rails(p, i * 0.01)
+        if parts in ("overlay", "osleepers"):
+            sleepers(p, 0.0, wood, ts=overlay_ts(t))
+        if parts in ("overlay", "orails", "osleepers"):
+            rs = rails(p, 0.0)
+            if parts == "osleepers":
+                for o in rs:
+                    o.visible_camera = False     # shadows on the sleepers, drawn by the orails layer
+                # the ballast top hides the sleepers' feet (the junction ground's ballast lies there)
+                from models.infra import poly
+                poly([(-2, -2), (18, -2), (18, 18), (-2, 18)], BH, gmat(BALLAST, "gravel"), "holdout").is_holdout = True
     drape(new_objs(before), slope)
 
 
@@ -291,8 +354,10 @@ def fence(axis="x", rise=0, diag=None):
         limb((p0[0], p0[1], z0 + h), (p1[0], p1[1], z1 + h), 0.05, 0.05, mw, n=4, smooth=False)
 
 
+# Lamp directions. E and W lie exactly across the view, so their lamps would only show edge-on:
+# turned 25 degrees towards the viewer, as OpenGFX draws them (tools/sgfx/signal_sheet.py).
 FACING = {"SW": (1, 0), "NE": (-1, 0), "SE": (0, 1), "NW": (0, -1),
-          "E": (-1, 1), "W": (1, -1), "S": (1, 1), "N": (-1, -1)}
+          "E": (-0.342, 0.940), "W": (0.940, -0.342), "S": (1, 1), "N": (-1, -1)}
 
 
 @kind

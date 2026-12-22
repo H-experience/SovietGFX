@@ -17,4 +17,5 @@ flock qa/.blender.lock env SGFX_GPU=OPTIX ~/.local/opt/blender-4.3.2-linux-x64/b
     | grep -E "^rendered|Error|Traceback|line [0-9]" || true
 .venv/bin/python -W ignore tools/sgfx/infra_post.py qa/r qa/rc $IDS | tail -1
 .venv/bin/python -W ignore tools/sgfx/palettize.py qa/rc $IDS | tail -1
+.venv/bin/python -W ignore tools/sgfx/infra_post.py --zooms qa/rc $IDS | tail -1
 .venv/bin/python tools/sgfx/climate_pnml.py
