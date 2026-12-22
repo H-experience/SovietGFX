@@ -24,7 +24,7 @@ def setup():
         bpy.data.objects.remove(o, do_unlink=True)
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
-    sc.cycles.samples = 48
+    sc.cycles.samples = 128           # Debian's Blender has no OIDN; the SS box filter averages the rest
     sc.cycles.use_denoising = False
     sc.cycles.max_bounces = 3
     sc.render.film_transparent = True
@@ -37,7 +37,7 @@ def setup():
     sc.view_settings.look = "None"
     sc.view_settings.exposure = 0.0
     sc.render.threads_mode = "FIXED"
-    sc.render.threads = 12
+    sc.render.threads = 14
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
@@ -51,14 +51,14 @@ def setup():
 
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sc.collection.objects.link(sun)
-    sun.data.energy = 3.2
+    sun.data.energy = 4.2
     sun.data.angle = math.radians(3)
     sun.rotation_euler = (-Vector((1.0, 0.35, 1.25))).to_track_quat("-Z", "Y").to_euler()
 
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.66, 0.74, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
     sc.world = world
 
 

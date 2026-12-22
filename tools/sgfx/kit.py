@@ -10,6 +10,7 @@ from mathutils import Vector
 
 TILE = 16.0
 _mats = {}
+_tex_of = {}
 
 
 def reset():
@@ -25,21 +26,169 @@ def hexrgb(c):
     return tuple((int(c[i:i + 2], 16) / 255.0) ** 2.2 for i in (0, 2, 4))
 
 
-def mat(color, rough=0.9, metal=0.0, emit=0.0):
-    key = (color, rough, metal, emit)
-    if key in _mats:
-        return _mats[key]
-    m = bpy.data.materials.new("m%d" % len(_mats))
-    m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    rgb = hexrgb(color) if isinstance(color, str) else color
-    b.inputs["Base Color"].default_value = rgb + (1.0,)
+# Surface treatments for mat(tex=...). Coordinates are object space = metres (models are
+# built in world coordinates), so a texture keeps its real size on every building.
+TEXTURES = ("plain", "brick", "panel", "plaster", "glass", "roof", "wood", "metal", "flat")
+
+
+def _n(nt, kind, x, y, **inputs):
+    node = nt.nodes.new(kind)
+    node.location = (x, y)
+    for k, v in inputs.items():
+        node.inputs[k].default_value = v
+    return node
+
+
+def _vary(nt, l, col, amount, scale, detail=2.0, x=0):
+    """col * (1 + amount * (noise - 0.5)): a multiply node fed by noise."""
+    tc = nt.nodes.get("tc") or _n(nt, "ShaderNodeTexCoord", -1200, 0)
+    tc.name = "tc"
+    noise = _n(nt, "ShaderNodeTexNoise", x - 400, -300, Scale=scale, Detail=detail)
+    l.new(tc.outputs["Object"], noise.inputs["Vector"])
+    ramp = _n(nt, "ShaderNodeMapRange", x - 200, -300)
+    ramp.inputs["To Min"].default_value = 1.0 - amount / 2
+    ramp.inputs["To Max"].default_value = 1.0 + amount / 2
+    l.new(noise.outputs["Fac"], ramp.inputs["Value"])
+    mix = _n(nt, "ShaderNodeMix", x, 0)
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    l.new(col, mix.inputs[6])
+    l.new(ramp.outputs["Result"], mix.inputs[7])
+    return mix.outputs[2]
+
+
+def _build(m, rgb, rough, metal, emit, tex):
+    nt, l = m.node_tree, m.node_tree.links
+    b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = metal
     if emit:
         b.inputs["Emission Color"].default_value = rgb + (1.0,)
         b.inputs["Emission Strength"].default_value = emit
+    base = _n(nt, "ShaderNodeRGB", -1000, 200)
+    base.outputs[0].default_value = rgb + (1.0,)
+    col = base.outputs[0]
+    if tex == "flat":
+        l.new(col, b.inputs["Base Color"])
+        return
+    tc = _n(nt, "ShaderNodeTexCoord", -1200, 0)
+    tc.name = "tc"
+    if tex == "brick":
+        br = _n(nt, "ShaderNodeTexBrick", -800, 300, Scale=1.0, **{"Mortar Size": 0.03, "Brick Width": 0.5,
+                                                                   "Row Height": 0.2, "Bias": 0.0})
+        br.offset, br.squash = 0.5, 1.0
+        br.inputs["Color1"].default_value = rgb + (1.0,)
+        br.inputs["Color2"].default_value = tuple(c * 0.78 for c in rgb) + (1.0,)
+        br.inputs["Mortar"].default_value = tuple(min(1.0, c * 1.25 + 0.05) for c in rgb) + (1.0,)
+        # bricks on both visible walls: x and y faces use (y, z) and (x, z)
+        sep = _n(nt, "ShaderNodeSeparateXYZ", -1050, 450)
+        l.new(tc.outputs["Object"], sep.inputs[0])
+        add = _n(nt, "ShaderNodeMath", -950, 450, )
+        add.operation = "ADD"
+        l.new(sep.outputs[0], add.inputs[0])
+        l.new(sep.outputs[1], add.inputs[1])
+        comb = _n(nt, "ShaderNodeCombineXYZ", -900, 450)
+        l.new(add.outputs[0], comb.inputs[0])
+        l.new(sep.outputs[2], comb.inputs[1])
+        l.new(comb.outputs[0], br.inputs["Vector"])
+        col = br.outputs["Color"]
+        col = _vary(nt, l, col, 0.12, 0.6, x=-500)
+    elif tex == "panel":
+        # concrete: fine grain, big blotches and vertical rain streaks
+        col = _vary(nt, l, col, 0.10, 0.35, x=-700)
+        col = _vary(nt, l, col, 0.08, 6.0, detail=4.0, x=-500)
+        mp = _n(nt, "ShaderNodeMapping", -900, -600)
+        mp.inputs["Scale"].default_value = (1.6, 1.6, 0.12)
+        l.new(tc.outputs["Object"], mp.inputs["Vector"])
+        st = _n(nt, "ShaderNodeTexNoise", -700, -600, Scale=2.5, Detail=3.0)
+        l.new(mp.outputs[0], st.inputs["Vector"])
+        r = _n(nt, "ShaderNodeMapRange", -500, -600)
+        r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = 0.45, 0.75
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 1.0, 0.82
+        l.new(st.outputs["Fac"], r.inputs["Value"])
+        mix = _n(nt, "ShaderNodeMix", -300, 0)
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        l.new(col, mix.inputs[6])
+        l.new(r.outputs["Result"], mix.inputs[7])
+        col = mix.outputs[2]
+    elif tex == "plaster":
+        col = _vary(nt, l, col, 0.10, 0.5, x=-700)
+        col = _vary(nt, l, col, 0.06, 9.0, detail=3.0, x=-500)
+    elif tex == "roof":
+        col = _vary(nt, l, col, 0.22, 1.2, x=-700)
+        col = _vary(nt, l, col, 0.16, 14.0, detail=2.0, x=-500)
+    elif tex == "wood":
+        mp = _n(nt, "ShaderNodeMapping", -900, -600)
+        mp.inputs["Scale"].default_value = (0.4, 0.4, 7.0)
+        l.new(tc.outputs["Object"], mp.inputs["Vector"])
+        wn = _n(nt, "ShaderNodeTexNoise", -700, -600, Scale=3.0, Detail=2.0)
+        l.new(mp.outputs[0], wn.inputs["Vector"])
+        r = _n(nt, "ShaderNodeMapRange", -500, -600)
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 0.75, 1.2
+        l.new(wn.outputs["Fac"], r.inputs["Value"])
+        mix = _n(nt, "ShaderNodeMix", -300, 0)
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        l.new(col, mix.inputs[6])
+        l.new(r.outputs["Result"], mix.inputs[7])
+        col = mix.outputs[2]
+    elif tex == "glass":
+        # every pane differs: sky reflection, dark room, curtains, the odd lit window
+        oi = _n(nt, "ShaderNodeObjectInfo", -1000, -200)
+        cr = _n(nt, "ShaderNodeValToRGB", -800, -200)
+        e = cr.color_ramp.elements
+        e[0].position, e[0].color = 0.0, tuple(c * 0.75 for c in rgb) + (1.0,)
+        e[1].position, e[1].color = 0.45, rgb + (1.0,)
+        for pos, c in ((0.62, hexrgb("#7c8ca4")), (0.80, hexrgb("#a08868")), (0.93, hexrgb("#c8a060"))):
+            el = e.new(pos)
+            el.color = c + (1.0,)
+        cr.color_ramp.interpolation = "CONSTANT"
+        l.new(oi.outputs["Random"], cr.inputs["Fac"])
+        col = cr.outputs["Color"]
+        b.inputs["Roughness"].default_value = 0.08
+        b.inputs["Specular IOR Level"].default_value = 0.8
+    elif tex == "metal":
+        col = _vary(nt, l, col, 0.10, 3.0, x=-500)
+    else:  # plain
+        col = _vary(nt, l, col, 0.08, 0.4, x=-700)
+        col = _vary(nt, l, col, 0.05, 8.0, detail=3.0, x=-500)
+    if tex != "glass":
+        # grime in corners and under ledges
+        ao = _n(nt, "ShaderNodeAmbientOcclusion", -300, 400, Distance=0.9)
+        ao.samples = 8
+        l.new(col, ao.inputs["Color"])
+        r = _n(nt, "ShaderNodeMapRange", -150, 400)
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 0.72, 1.0
+        l.new(ao.outputs["AO"], r.inputs["Value"])
+        mix = _n(nt, "ShaderNodeMix", 0, 300)
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        l.new(col, mix.inputs[6])
+        l.new(r.outputs["Result"], mix.inputs[7])
+        col = mix.outputs[2]
+    # rounded edges catch the light
+    bev = _n(nt, "ShaderNodeBevel", -200, -400, Radius=0.05)
+    bev.samples = 4
+    l.new(bev.outputs["Normal"], b.inputs["Normal"])
+    l.new(col, b.inputs["Base Color"])
+
+
+def mat(color, rough=0.9, metal=0.0, emit=0.0, tex="plain"):
+    """A material. tex picks the surface: plain (default: slight variation and grime), brick,
+    panel (concrete with rain streaks), plaster, glass (each pane different), roof, wood,
+    metal, flat (exactly this colour, for small details and markings)."""
+    key = (color, rough, metal, emit, tex)
+    if key in _mats:
+        return _mats[key]
+    assert tex in TEXTURES, tex
+    m = bpy.data.materials.new("m%d" % len(_mats))
+    m.use_nodes = True
+    rgb = hexrgb(color) if isinstance(color, str) else tuple(color)
+    _build(m, rgb, rough, metal, emit, tex)
     _mats[key] = m
+    _tex_of[m.name] = tex
     return m
 
 
@@ -105,8 +254,19 @@ def hip(x0, y0, x1, y1, z0, h, m, over=0.4):
     return mesh(v, f, m, "roof")
 
 
-def windows(x0, y0, x1, y1, z0, floors, fh, m, w=1.3, h=1.4, sill=0.8, pitch=3.0, depth=0.08, frame=None, skip=()):
-    """Windows on the visible +X face (x = x1) and +Y face (y = y1) of a block."""
+MULLION = "#d8d4c8"
+
+
+def windows(x0, y0, x1, y1, z0, floors, fh, m, w=1.3, h=1.4, sill=0.8, pitch=3.0, depth=0.08, frame=None, skip=(),
+            mull=None):
+    """Windows on the visible +X face (x = x1) and +Y face (y = y1) of a block. Every pane is its
+    own object, so glass materials (tex="glass") vary from window to window. mull adds the white
+    frame cross of a Soviet double window (default: on for glass, off for empty openings; or
+    pass a material)."""
+    if mull is None:
+        mull = _tex_of.get(m.name) == "glass"
+    bar = mull if not isinstance(mull, bool) else (mat(MULLION, tex="flat") if mull else None)
+    t = 0.07
     for fl in range(floors):
         if fl in skip:
             continue
@@ -117,14 +277,23 @@ def windows(x0, y0, x1, y1, z0, floors, fh, m, w=1.3, h=1.4, sill=0.8, pitch=3.0
             step = (b - a) / n
             for i in range(n):
                 c = a + step * (i + 0.5)
-                if face == "x":
-                    if frame:
-                        box(x1, c - w / 2 - 0.15, z - 0.15, x1 + depth, c + w / 2 + 0.15, z + h + 0.15, frame)
-                    box(x1, c - w / 2, z, x1 + depth * 2, c + w / 2, z + h, m)
-                else:
-                    if frame:
-                        box(c - w / 2 - 0.15, y1, z - 0.15, c + w / 2 + 0.15, y1 + depth, z + h + 0.15, frame)
-                    box(c - w / 2, y1, z, c + w / 2, y1 + depth * 2, z + h, m)
+                # (u0, u1) along the wall, (z0, z1) height, d0..d1 out of the wall
+                def put(u0, u1, za, zb, d0, d1, mm):
+                    if face == "x":
+                        box(x1 + d0, u0, za, x1 + d1, u1, zb, mm)
+                    else:
+                        box(u0, y1 + d0, za, u1, y1 + d1, zb, mm)
+                if frame:
+                    put(c - w / 2 - 0.15, c + w / 2 + 0.15, z - 0.15, z + h + 0.15, 0, depth, frame)
+                put(c - w / 2, c + w / 2, z, z + h, 0, depth * 2, m)
+                if bar:
+                    d0, d1 = depth * 2, depth * 2 + 0.03
+                    put(c - t / 2, c + t / 2, z, z + h, d0, d1, bar)
+                    put(c - w / 2, c + w / 2, z + h * 0.68 - t / 2, z + h * 0.68 + t / 2, d0, d1, bar)
+                    for u in (c - w / 2, c + w / 2 - t):
+                        put(u, u + t, z, z + h, d0, d1, bar)
+                    for zz in (z, z + h - t):
+                        put(c - w / 2, c + w / 2, zz, zz + t, d0, d1, bar)
 
 
 def bands(x0, y0, x1, y1, z0, floors, fh, m, t=0.25, out=0.05):

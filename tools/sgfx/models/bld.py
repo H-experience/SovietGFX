@@ -11,6 +11,11 @@ GLASS, GLASS2 = "#40405c", "#505074"
 CRANE = "#fcd000"
 
 
+def glz(c):
+    """Window glass, or a dark hole while the building is going up."""
+    return mat(c, tex="flat") if c == HOLE else mat(c, rough=0.1, tex="glass")
+
+
 def crane(x, y, top, jib_dir="y", jib=9.0):
     m = mat(CRANE)
     box(x - 0.45, y - 0.45, 0, x + 0.45, y + 0.45, top, m)
@@ -26,11 +31,11 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
                plinth="#686868", roof="#585858", machine=True, pitch=3.0, vjoints=True, win_w=1.4, crane_at=None):
     """A prefabricated panel block (Khrushchyovka, 9- or 12-storey)."""
     built = floors if stage >= 2 else max(1, floors // 4)
-    w = mat(wall if stage == 3 else RAW)
+    w = mat(wall, tex="panel") if stage == 3 else mat(RAW, tex="panel")
     box(x0, y0, 0, x1, y1, 0.9, mat(plinth))
     top = 0.9 + built * fh
     box(x0, y0, 0.9, x1, y1, top, w)
-    windows(x0, y0, x1, y1, 0.9, built, fh, mat(glass if stage == 3 else HOLE), w=win_w, h=1.45, sill=0.75, pitch=pitch)
+    windows(x0, y0, x1, y1, 0.9, built, fh, glz(glass if stage == 3 else HOLE), w=win_w, h=1.45, sill=0.75, pitch=pitch)
     if stage == 3:
         bands(x0, y0, x1, y1, 0.9, built, fh, mat(joint), t=0.18, out=0.04)
         if vjoints:
@@ -53,10 +58,10 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
                     box(x1, c - 1.4, z - 0.1, x1 + 1.1, c + 1.4, z + 0.05, mat(CONCRETE))
                     box(x1 + 1.0, c - 1.4, z, x1 + 1.15, c + 1.4, z + 1.0, mat(balc))
         box(x0, y0, top, x1, y1, top + 0.5, mat(joint))                  # parapet
-        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat(roof))
+        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat(roof, tex="roof"))
         if machine:
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            box(mx - 1.6, my - 2.0, top, mx + 1.6, my + 2.0, top + 2.4, mat(wall))
+            box(mx - 1.6, my - 2.0, top, mx + 1.6, my + 2.0, top + 2.4, mat(wall, tex="panel"))
             box(mx - 1.7, my - 2.1, top + 2.4, mx + 1.7, my + 2.1, top + 2.6, mat(joint))
         # entrance canopies on the +X side
         n = max(1, int((y1 - y0) / 7))
@@ -92,8 +97,8 @@ def brick_tower(stage=3):
     built = floors if stage >= 2 else 3
     box(x0, y0, 0, x1, y1, 1.0, mat("#686868"))
     top = 1.0 + built * fh
-    box(x0, y0, 1.0, x1, y1, top, mat("#b8946c" if stage == 3 else RAW))
-    windows(x0, y0, x1, y1, 1.0, built, fh, mat(GLASS if stage == 3 else HOLE), w=1.3, h=1.5, sill=0.8, pitch=2.9,
+    box(x0, y0, 1.0, x1, y1, top, mat("#b8946c", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
+    windows(x0, y0, x1, y1, 1.0, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.3, h=1.5, sill=0.8, pitch=2.9,
             frame=mat("#e8e0d0") if stage == 3 else None)
     if stage == 3:
         for fl in range(1, built):
@@ -104,8 +109,8 @@ def brick_tower(stage=3):
             box(x1, 7.0, z - 0.1, x1 + 1.0, 9.0, z + 0.05, mat("#e8e0d0"))
             box(x1 + 0.9, 7.0, z, x1 + 1.05, 9.0, z + 0.95, mat("#e8e0d0"))
         box(x0, y0, top, x1, y1, top + 0.6, mat("#e8e0d0"))
-        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.45, mat("#585858"))
-        box(6.5, 6.5, top, 9.5, 9.5, top + 2.6, mat("#b8946c"))
+        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.45, mat("#585858", tex="roof"))
+        box(6.5, 6.5, top, 9.5, 9.5, top + 2.6, mat("#b8946c", tex="brick"))
         box(x1, 7.2, 1.0, x1 + 1.6, 8.8, 3.3, mat("#e8e0d0"))
     else:
         crane(1.2, 1.2, top + 5)
@@ -119,8 +124,8 @@ def stalin_spire(stage=3):
     # podium, 4 floors
     pz = 13.0
     box(X(2.5), 1.0, 0, X(14.5), 15.0, 3.2, mat(base if stage == 3 else RAW))
-    box(X(2.5), 1.0, 3.2, X(14.5), 15.0, pz, mat(cream if stage == 3 else RAW))
-    windows(X(2.5), 1.0, X(14.5), 15.0, 3.2, 3, 3.2, mat(GLASS if stage == 3 else HOLE), w=1.1, h=1.9, sill=0.7, pitch=2.4,
+    box(X(2.5), 1.0, 3.2, X(14.5), 15.0, pz, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
+    windows(X(2.5), 1.0, X(14.5), 15.0, 3.2, 3, 3.2, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.9, sill=0.7, pitch=2.4,
             frame=mat(trim) if stage == 3 else None)
     if stage == 3:
         box(X(2.4), 0.9, pz, X(14.6), 15.1, pz + 0.7, mat(trim))
@@ -129,8 +134,8 @@ def stalin_spire(stage=3):
         return
     # tower body
     tz = pz + 18.0
-    box(X(5.5), 4.0, pz, X(11.5), 12.0, tz, mat(cream if stage == 3 else RAW))
-    windows(X(5.5), 4.0, X(11.5), 12.0, pz, 6, 3.0, mat(GLASS if stage == 3 else HOLE), w=1.0, h=1.7, sill=0.7, pitch=2.0)
+    box(X(5.5), 4.0, pz, X(11.5), 12.0, tz, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
+    windows(X(5.5), 4.0, X(11.5), 12.0, pz, 6, 3.0, glz(GLASS if stage == 3 else HOLE), w=1.0, h=1.7, sill=0.7, pitch=2.0)
     if stage == 2:
         crane(X(1.8), 1.2, tz + 4, jib=7)
         return
@@ -140,11 +145,11 @@ def stalin_spire(stage=3):
     for (cx, cy) in ((X(5.9), 4.4), (X(11.1), 4.4), (X(5.9), 11.6), (X(11.1), 11.6)):
         box(cx - 0.5, cy - 0.5, tz, cx + 0.5, cy + 0.5, tz + 2.2, mat(trim))
         cone(cx, cy, tz + 2.2, tz + 3.6, 0.5, mat(trim), n=4)
-    box(X(6.8), 5.3, tz, X(10.2), 10.7, tz + 4.5, mat(cream))
-    windows(X(6.8), 5.3, X(10.2), 10.7, tz, 1, 4.5, mat(GLASS), w=0.8, h=2.5, sill=1.0, pitch=1.7)
+    box(X(6.8), 5.3, tz, X(10.2), 10.7, tz + 4.5, mat(cream, tex="plaster"))
+    windows(X(6.8), 5.3, X(10.2), 10.7, tz, 1, 4.5, glz(GLASS), w=0.8, h=2.5, sill=1.0, pitch=1.7)
     box(X(6.7), 5.2, tz + 4.5, X(10.3), 10.8, tz + 5.0, mat(trim))
     box(X(7.6), 7.1, tz + 5.0, X(9.4), 8.9, tz + 7.0, mat(cream))
-    cone(X(8.5), 8.0, tz + 7.0, tz + 16.0, 0.9, mat("#d49c20", rough=0.4, metal=0.6), n=8)
+    cone(X(8.5), 8.0, tz + 7.0, tz + 16.0, 0.9, mat("#d49c20", rough=0.35, metal=0.7, tex="metal"), n=8)
     box(X(8.2), 7.7, tz + 16.0, X(8.8), 8.3, tz + 17.4, mat("#bc1c1c", rough=0.5))     # the star
 
 
@@ -152,14 +157,14 @@ def stalin_house(stage=3):
     """Two-storey stucco house with pilasters and a hipped metal roof (1950s)."""
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
     box(x0, y0, 0, x1, y1, 0.8, mat("#7c6848"))
-    box(x0, y0, 0.8, x1, y1, 7.2, mat("#d8b868"))
-    windows(x0, y0, x1, y1, 0.8, 2, 3.2, mat(GLASS), w=1.1, h=1.7, sill=0.8, pitch=2.5, frame=mat("#f4ecd8"))
+    box(x0, y0, 0.8, x1, y1, 7.2, mat("#d8b868", tex="plaster"))
+    windows(x0, y0, x1, y1, 0.8, 2, 3.2, glz(GLASS), w=1.1, h=1.7, sill=0.8, pitch=2.5, frame=mat("#f4ecd8"))
     for c in (x0 + 0.2, x1 - 0.2):
         box(c - 0.25, y1, 0.8, c + 0.25, y1 + 0.15, 7.2, mat("#f4ecd8"))
     for c in (y0 + 0.2, y1 - 0.2):
         box(x1, c - 0.25, 0.8, x1 + 0.15, c + 0.25, 7.2, mat("#f4ecd8"))
     box(x0 - 0.2, y0 - 0.2, 7.2, x1 + 0.2, y1 + 0.2, 7.6, mat("#f4ecd8"))
-    hip(x0, y0, x1, y1, 7.6, 3.2, mat("#687c4c"), over=0.3)
+    hip(x0, y0, x1, y1, 7.6, 3.2, mat("#687c4c", rough=0.6, tex="metal"), over=0.3)
     box(x1, 6.8, 0.8, x1 + 1.8, 9.2, 3.6, mat("#f4ecd8"))          # porch
     box(x1 + 0.1, 7.3, 0.8, x1 + 0.2, 8.7, 2.9, mat("#5c3c20"))
 
@@ -177,7 +182,7 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=
     roof, trim, wall = IZBA[v]
     built = wall_h if stage >= 2 else 1.1
     box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
-    box(x0, y0, 0.5, x1, y1, 0.5 + built, mat(wall))
+    box(x0, y0, 0.5, x1, y1, 0.5 + built, mat(wall, tex="wood"))
     for z in (1.2, 2.0, 2.8):                     # log courses
         if z < built:
             box(x1, y0, 0.5 + z, x1 + 0.06, y1, 0.5 + z + 0.12, mat("#4c2810"))
@@ -189,13 +194,13 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=
         # three windows with carved frames on the street gable (+X), two on the long side
         for c in (y0 + 1.6, (y0 + y1) / 2, y1 - 1.6):
             box(x1, c - 0.75, 1.5, x1 + 0.12, c + 0.75, 3.3, mat(trim))
-            box(x1, c - 0.5, 1.7, x1 + 0.2, c + 0.5, 3.0, mat(GLASS2 if stage == 3 else HOLE))
+            box(x1, c - 0.5, 1.7, x1 + 0.2, c + 0.5, 3.0, glz(GLASS2 if stage == 3 else HOLE))
             box(x1, c - 0.9, 3.3, x1 + 0.18, c + 0.9, 3.6, mat(trim))
         for c in (x0 + 2.0, x1 - 2.0):
             box(c - 0.75, y1, 1.5, c + 0.75, y1 + 0.12, 3.3, mat(trim))
-            box(c - 0.5, y1, 1.7, c + 0.5, y1 + 0.2, 3.0, mat(GLASS2 if stage == 3 else HOLE))
+            box(c - 0.5, y1, 1.7, c + 0.5, y1 + 0.2, 3.0, glz(GLASS2 if stage == 3 else HOLE))
     if stage == 3:
-        gable(x0, y0, x1, y1, top, 3.0, mat(roof), along="x", over=0.5)
+        gable(x0, y0, x1, y1, top, 3.0, mat(roof, tex="roof"), along="x", over=0.5)
         # gable board and attic window
         box(x1 + 0.4, (y0 + y1) / 2 - 0.4, top + 0.6, x1 + 0.55, (y0 + y1) / 2 + 0.4, top + 1.6, mat(trim))
         box(x0 + 1.5, y0 + 1.5, top + 1.5, x0 + 2.2, y0 + 2.2, top + 4.0, mat("#a85c4c"))   # chimney
@@ -221,12 +226,12 @@ def village(k="long", stage=3):
         x0, y0, x1, y1 = 5.0, 2.0, 12.0, 14.0
         h = 3.4 if stage >= 2 else 1.0
         box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
-        box(x0, y0, 0.5, x1, y1, 0.5 + h, mat("#d4d0c4" if stage == 3 else RAW))
+        box(x0, y0, 0.5, x1, y1, 0.5 + h, mat("#d4d0c4", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
         if stage >= 2:
-            windows(x0, y0, x1, y1, 0.5, 1, 3.4, mat(GLASS if stage == 3 else HOLE), w=1.2, h=1.5, sill=0.9, pitch=3.0,
+            windows(x0, y0, x1, y1, 0.5, 1, 3.4, glz(GLASS if stage == 3 else HOLE), w=1.2, h=1.5, sill=0.9, pitch=3.0,
                     frame=mat("#5c9c34") if stage == 3 else None)
         if stage == 3:
-            gable(x0, y0, x1, y1, 3.9, 2.4, mat("#848484"), along="y", over=0.5)
+            gable(x0, y0, x1, y1, 3.9, 2.4, mat("#848484", tex="roof"), along="y", over=0.5)
             box(x1, 7.0, 0.5, x1 + 1.5, 9.0, 3.0, mat("#d4d0c4"))
             box(x1, 6.8, 3.0, x1 + 1.7, 9.2, 3.2, mat("#848484"))
             box(7.0, 4.0, 4.5, 7.6, 4.6, 7.0, mat("#a85c4c"))
@@ -234,7 +239,7 @@ def village(k="long", stage=3):
         izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=3.4, fence=True, stage=stage, porch=False)
         if stage == 3:
             box(6.0, 6.0, 5.5, 10.5, 10.0, 8.2, mat("#7c542c"))
-            box(10.5, 7.2, 6.3, 10.62, 8.8, 7.6, mat(GLASS2))
+            box(10.5, 7.2, 6.3, 10.62, 8.8, 7.6, glz(GLASS2))
             box(10.5, 7.0, 6.1, 10.6, 9.0, 6.3, mat("#f4ecd8"))
             gable(6.0, 6.0, 10.5, 10.0, 8.2, 1.8, mat("#747474"), along="x", over=0.3)
     elif kind == "veranda":       # izba with a glazed green veranda
@@ -250,12 +255,12 @@ def village(k="long", stage=3):
         x0, y0, x1, y1 = 4.0, 4.0, 12.0, 12.5
         h = 3.6 if stage >= 2 else 1.0
         box(x0, y0, 0, x1, y1, 0.6, mat("#686868"))
-        box(x0, y0, 0.6, x1, y1, 0.6 + h, mat("#a85c4c" if stage == 3 else RAW))
+        box(x0, y0, 0.6, x1, y1, 0.6 + h, mat("#a85c4c", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
         if stage >= 2:
-            windows(x0, y0, x1, y1, 0.6, 1, 3.6, mat(GLASS if stage == 3 else HOLE), w=1.1, h=1.6, sill=1.0, pitch=2.8,
+            windows(x0, y0, x1, y1, 0.6, 1, 3.6, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.6, sill=1.0, pitch=2.8,
                     frame=mat("#f4ecd8") if stage == 3 else None)
         if stage == 3:
-            hip(x0, y0, x1, y1, 4.2, 2.6, mat("#8c4c40"), over=0.45)
+            hip(x0, y0, x1, y1, 4.2, 2.6, mat("#8c4c40", tex="roof"), over=0.45)
             box(9.5, 6.0, 5.0, 10.1, 6.6, 7.4, mat("#a85c4c"))
             for i in range(12):
                 c = 1.0 + i * 1.2
@@ -269,8 +274,8 @@ def palace(stage=3):
     box(x0, y0, 0, x1 + 2.6, y1, 1.0, mat("#a8a8a8"))                     # stylobate
     for i in range(3):
         box(x1 + 0.6 + i * 0.6, y0 + 2.0, 0, x1 + 1.2 + i * 0.6, y1 - 2.0, 1.0 - i * 0.3, mat("#c8c8c8"))
-    box(x0, y0, 1.0, x1, y1, 10.0, mat(cream))
-    windows(x0, y0, x1, y1, 1.0, 2, 4.4, mat(GLASS), w=1.2, h=2.8, sill=0.6, pitch=2.4, frame=mat(trim))
+    box(x0, y0, 1.0, x1, y1, 10.0, mat(cream, tex="plaster"))
+    windows(x0, y0, x1, y1, 1.0, 2, 4.4, glz(GLASS), w=1.2, h=2.8, sill=0.6, pitch=2.4, frame=mat(trim))
     for i in range(6):                                                      # portico columns
         c = y0 + 2.5 + i * (y1 - y0 - 5.0) / 5
         cyl(x1 + 2.0, c, 1.0, 9.2, 0.42, mat(trim), n=10)
@@ -280,7 +285,7 @@ def palace(stage=3):
     box(x0 + 0.3, y0 + 0.3, 10.6, x1 - 0.3, y1 - 0.3, 10.8, mat("#7c8c84"))
     box(5.5, 6.0, 10.8, 8.5, 10.0, 13.0, mat(cream))                        # stage tower
     box(7.0, 8.0, 13.0, 7.15, 8.15, 17.0, mat("#d8d8d8"))                    # flag pole
-    box(7.0, 8.15, 15.6, 7.1, 10.4, 17.0, mat("#c40000"))                    # red flag
+    box(7.0, 8.15, 15.6, 7.1, 10.4, 17.0, mat("#c40000", tex="flat"))                    # red flag
 
 
 KINDS = dict(khrushchyovka=khrushchyovka, panel9=panel9, panel12=panel12, brick_tower=brick_tower,
