@@ -1,0 +1,189 @@
+# Making a themed OpenTTD base set from this repo
+
+SovietGFX is an OpenTTD **base graphics set**: a fork of OpenGFX in which ~3500 sprites are replaced by
+our own renders, at 8bpp plus 32bpp with 1x/2x/4x zoom. A base set is client-only, so it works on any
+vanilla server. Everything here is generated from Python: Blender models for buildings and vehicles, and
+painted 2D tiles for ground and water. Another theme (cyberpunk, Wild West, Mars colony…) can therefore
+reuse the whole pipeline. Change the materials and colours, the global grade and the light, and add new
+models where the shapes must change.
+
+This file is the map. Read it before touching anything: it took a long night of trial and error to learn,
+and every pitfall below cost hours.
+
+## 1. How the build works
+
+```
+OpenGFX's nml sources (sgfx*.pnml, sprites/base, sprites/extra, …)
+        │
+        ▼
+scripts/nmlc_override.py   ← wraps NML's compiler (Makefile.config: NML := python3 scripts/nmlc_override.py)
+   • base grf:     splices our sprites (sprites/soviet/soviet.pnml) in place of OpenGFX's, by sprite id
+   • extra grf:    replaces the n-th real sprite of a sprites/extra/*.pnml file (jobs with extra=(file, n))
+   • the GRADE:    every OpenGFX image still used is remapped through a 256-colour LUT (GRADE_* constants)
+   • climate grfs: sgfxc_arctic.pnml / sgfxh_tropical.pnml end with #include sprites/soviet/{arctic,tropic}.pnml
+        │
+        ▼
+grf files + sovietgfx.obg  →  make bundle / make install
+```
+
+Our sprites come from **jobs**. One job is one sprite id plus a recipe for making it:
+
+```
+tools/sgfx/jobs.py          add(sid, model, args=dict(...), cc=True, dir=0..7, scale=, alpha=, flags=, extra=(file, n))
+  ├─ jobs_town.py, jobs_vehicles.py         houses and road vehicles
+  ├─ jobs_terrain.py  jobs_infra.py  jobs_industry.py  jobs_rail.py
+  └─ jobs_water.py    jobs_extra.py  jobs_climates.py   jobs_trams.py
+```
+
+There are three ways to make a sprite, and every job uses exactly one of them:
+
+| How | Used for | Command |
+|---|---|---|
+| **Blender render** (`tools/sgfx/render.py` runs `models/<model>.py: build(**args)`) | houses, industries, vehicles, trees, stations, bridges | `blender -b -P tools/sgfx/render.py -- OUTDIR IDS…` then `palettize.py OUTDIR IDS…` |
+| **Render, then composite over the grass** | roads, track, crossings, tunnels: anything lying on the ground | `tools/sgfx/infra_build.sh MODEL…` (render, `infra_post.py`, palettize) |
+| **Painted in 2D (no Blender)** | ground tiles, fields, water edges, sea, foundations | `terrain_gen.py`, `water_gen.py`, `extra_found.py`, `climate_terrain.py` |
+
+**Never** run `render.py` on painted ids: their models (`terrain_ground`, `water_painted`, `extra_found`) build nothing.
+`tools/sgfx/rebuild_all.sh` knows which job goes which way and re-makes everything.
+
+`tools/sgfx/palettize.py` takes a render, which is an RGBA image at 4x supersampling, and writes:
+- `sprites/soviet/png/<id>.png`: the 8bpp DOS-palette sprite.
+- `sprites/soviet/z1|z2|z4/<id>.png`: 32bpp at 1x, 2x and 4x, plus `<id>_m.png`, an 8bpp company-colour mask.
+- `sprites/soviet/meta/<id>.json`: sizes and offsets. There is one file per sprite, so branches merge without conflicts.
+- `sprites/soviet/soviet.pnml`: regenerated from all the meta files (`palettize.py --pnml`).
+
+Climate-grf sprites use the ids `100000 + base` (sub-arctic) and `200000 + base` (sub-tropical). `climate_pnml.py`
+writes them into `arctic.pnml` and `tropic.pnml`; its `MIRROR` table reuses a base sprite unchanged.
+Extra-grf sprites use ids from 90000 up, and only their file names use that id.
+
+## 2. Where everything is (sprite id map)
+
+| Area | Ids | Jobs | Models / generator |
+|---|---|---|---|
+| Town houses (temperate) | 1421–1575, 4405–4417 | jobs.py, jobs_town.py | models/bld.py, town.py |
+| Monuments, parks, company statue | 1454–1457, 2632 | jobs.py | models/monuments.py |
+| Ground: grass, clear, rough, rocky, concrete | 3924–4041, 1420 | jobs_terrain.py | terrain_gen.py (painted) |
+| Fields, field fences | 4126–4296, 4090–4125 | jobs_terrain.py | terrain_gen.py / models/terrain_fences.py |
+| Trees (all sets), roadside tree | 1576–1946, 4626 | jobs_terrain.py, climates | models/terrain_trees.py, climate_trees.py |
+| Roads, lights, road works | 1313–1350, 1406–1419 | jobs_infra.py | models/infra.py |
+| Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 | jobs_infra.py | models/infra_rail.py, infra_bld.py |
+| Signals (base), stations, bay stops | 1275–1290, 1069–1086, 2692–2723 | jobs_infra.py | models/infra*.py, infra_station.py |
+| Tunnels, bridges | 2365–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
+| Industries (temperate) | 2011–2183, 2293–2340 | jobs_industry.py | models/industry_*.py |
+| HQ, transmitter, lighthouse, airports, docks | 2601–2691, 2727–2732, 4070–4075 | jobs_industry.py | models/industry_objects.py, industry_airport.py |
+| Road vehicles | 3092–3607 (8 directions each) | jobs_vehicles.py | models/veh.py, trucks.py, vparts.py |
+| Trains, wagons | 2733–3016 | jobs_rail.py | models/rail.py, rail_loco.py, rail_future.py |
+| Ships, aircraft (+ rotors) | 3669–3700, 3741–3904 | jobs_rail.py | models/ships.py, planes.py |
+| Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |
+| Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003 | jobs_extra.py | models/extra_*.py, extra_found.py |
+| Trams, sloped track, locks, aqueducts | extra 93000+ | jobs_trams.py | models/trams*.py |
+| Sub-arctic / sub-tropical (houses, industries, terrain, climate copies) | 100000+ / 200000+, 4418–4625, 2161–2364 | jobs_climates.py, climate_jobs_*.py | models/climate_*.py, climate_terrain.py |
+
+To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.pnml`, then OpenTTD's
+`src/table/*.h` (16.0): `town_land.h` for houses, `sprites.h`, `track_land.h`, `road_land.h`,
+`industry_land.h`, `engines.h`. `tools/sgfx/extra_sprites.py FILE` prints the extra-grf numbering.
+
+## 3. Making a new theme: the fast route
+
+1. **Rename the set first** (a new base set must not reuse SovietGFX's ids):
+   - `Makefile.config`: `REPO_NAME`, `PROJECT_FILENAME`, the grf names, the shortname (4 characters) and the GRF ids.
+     The extra grf's id is in `sgfxe_extra.pnml` (`"\FFSG\01"`).
+   - The obg description, `lang/*`, `README.md`, `bananas.ini` and `bananas_description.txt`.
+   - Keep `license.txt` (GPL v2) and the OpenGFX credits.
+2. **Retune the three global knobs.** This alone changes the whole game's mood in an hour:
+   - `scripts/nmlc_override.py`: the GRADE (`GRADE_SATURATION`, `GRADE_DARKEN`, `_lut()`). It is a palette
+     remap of every remaining OpenGFX sprite. For cyberpunk you would map to dark, slightly blue-purple
+     values. Keep the protected index ranges as they are (0–9, 198–205 company colour, 217–255 animated,
+     80–87 on vehicles). `SGFX_NO_GRADE=1` builds without the grade.
+   - `tools/sgfx/kit.py`: `grade()` (`SATURATION`, `DARKEN`, `FLAT_SATURATION`). It grades every material
+     colour of the renders. Emissive materials and company colour are exempt, so neon signs stay bright.
+   - `tools/sgfx/render.py`: the light. Sun energy and angle, sky colour and strength. For night and neon:
+     weak cold sky, almost no sun, and emissive materials (`mat(..., emit=…)`) for signs and windows.
+3. **Change materials before changing geometry.** Models take colours from `mat()` calls. Windows use
+   `glz()` / `tex="glass"`, which varies per pane, and signs use `text()`, which handles any Unicode
+   (Cyrillic, katakana…). A cyberpunk town is mostly the same blocks with dark glass, emissive signs,
+   rooftop clutter, cables and holograms. Copy a model module, change its look, and point the jobs at it.
+4. **Re-render everything:** `tools/sgfx/rebuild_all.sh`. It runs Blender jobs on GPU and CPU in parallel,
+   then the painted generators, then composites, palettize, the pnml lists and the build.
+   - At about 5 s per Blender sprite, a full run takes several hours; the painted parts take minutes.
+   - While iterating, render one area: `rebuild_all.sh --only town`, `--only vehicles`, … (see `--help`).
+5. **Then replace what must look different**, in this order: town houses (most visible), roads and
+   ground, vehicles, industries, the rest.
+6. **Parallel work with several Claude agents works well.** Give each area its own git worktree
+   (`git worktree add ../X-area -b area master`), its own jobs module and its own model files.
+   - After merging, rebuild the generated lists: `palettize.py --pnml` and `climate_pnml.py`.
+     `soviet.pnml` conflicts are expected; regenerate it rather than resolving the conflict.
+   - Never call Claude Code's `EnterWorktree` while agents run: it pins every agent's shell to that worktree.
+
+## 4. Rules that keep sprites lining up
+
+- **Camera:** orthographic at (60°, 0, 135°), tile = 16 × 16 m, 45.25 px per metre at 1x, rendered at 4x supersampling.
+  - The world origin is the tile's north corner (the top vertex of the diamond).
+  - Only the +X face (lower left), the +Y face (lower right) and the tops are visible: put the detail there.
+- **Ground tiles:** OpenGFX's exact 64 × 31 diamond at offset (−31, 0), with the same outline on every one
+  of the 19 slope shapes. Painted generators copy OpenGFX's outlines pixel for pixel. Ground jobs rendered
+  in Blender need `alpha=200`.
+- **House table:** each house sprite has a dx/dy offset and a bounding box in `town_land.h`. Shift the model
+  to match (for example `stalin_spire(ox=…)`). Multi-tile buildings are cut into tile parts with
+  `part=(px, py)` (see models/town.py).
+- **Vehicles:** build them driving towards +X, centred on the origin.
+  - The jobs give `dir` 0–7 (N, NE, E, SE, S, SW, W, NW) and `scale`.
+  - Trains are 8 m long and stretched by √2 on the diagonal views.
+  - Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py, shipshift.py).
+- **Company colour:** paint the part magenta (#a800a8 / #ff00ff) AND set `cc=True` on the job. Without the
+  flag the magenta stays raw in 32bpp; the scan in section 5 catches it. Industries use the same range for
+  their random colour.
+- **Water:** water pixels must keep OpenGFX's animated palette indices (217–223); 32bpp water carries an
+  8bpp mask with those indices. See water_gen.py.
+- **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
+
+## 5. Checking your work
+
+| Tool | Shows |
+|---|---|
+| `sheet.py OUT.png IDS [--ours]` | OpenGFX's sprite next to ours; the red dot is the origin |
+| `vehsheet.py`, `vehz4.py`, `railsheet.py` | vehicles in all 8 directions, at 1x and 4x |
+| `townsheet.py`, `indsheet.py`, `infrasheet.py`, `extrasheet.py`, `climate_sheet.py` | area sheets, including multi-tile layouts |
+| `ingame.sh BUNDLE SovietGFX OUT.png YEAR SEED [TILE]` | a real OpenTTD 16 game, offscreen and silent: giant 8bpp shot, or a 4x 32bpp shot of TILE |
+| `ingame_ind.sh`, `infra_ingame.sh`, `extra_ingame.sh`, `railgame.sh`, `ingame_climate.sh` | the same, with a test AI or game script that builds every industry, a rail/road yard, catenary and signals, trains and ships, or another climate |
+| `towntile.py GIANT.png 128` | the biggest town's tile, for the TILE argument (snow fools it: pick by eye) |
+
+Always check in game. Sheets cannot show seams, wrong offsets or palette problems.
+
+Find raw magenta (a missing `cc=True`):
+
+```
+python3 - <<'E'
+import glob,numpy as np; from PIL import Image
+for f in glob.glob('sprites/soviet/z4/*[0-9].png'):
+    a=np.asarray(Image.open(f).convert('RGBA')).astype(int)
+    if (((a[...,3]>128)&(a[...,1]<60)&(a[...,0]>150)&(a[...,2]>150)).sum()>20): print(f)
+E
+```
+
+## 6. Pitfalls we hit (save yourself the hours)
+
+- **Test in a fresh bundle.** `make bundle` makes a `sovietgfx-<date>-…/` folder, and an old one stays next to it.
+  Delete old bundles (`rm -rf sovietgfx-2026*/`) before testing, or you test stale grfs.
+- **Map seed:** OpenTTD ignores `generation_seed` in the config. Use `-G SEED`; ingame.sh does.
+- **Screenshot timing:**
+  - `scrollto` only moves the view on the next frame, so ingame.sh scrolls at start and takes the shot a game month later.
+  - `quit` in a script ends the game before the screenshot is written, so the harness polls for the file instead.
+  - The null video driver cannot take screenshots: use `SDL_VIDEODRIVER=offscreen -v sdl`.
+- **GIMP:** if `gimp-console` is installed, OpenGFX's Makefile regenerates its `*.gimp.png` sources and breaks
+  them. `Makefile.config` sets `GIMP :=` to prevent this. Leave it.
+- **Build tools:** the `.obg` step needs `grfid` from grfcodec. Without root: `apt-get download grfcodec`, then
+  `dpkg-deb -x`, then copy into `~/.local/bin`. NML must be 0.9 or newer; it is in `.venv`.
+- **NML cache:** after changing the GRADE, `rm -rf .nmlcache`, or old graded pixels stay cached.
+- **8bpp palette:** the teal ramp turns foliage turquoise. `terrain_gen.py --remap IDS` re-picks tree and
+  fence colours without it.
+- **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
+  show there until it gets a climate copy or a MIRROR entry.
+- **Shared slots:** some sprite ids are used by two features. 2634 is both the airport concrete and the road
+  depot yard; 4626 is the roadside tree. Check `jobs.JOBS` for duplicate ids after every merge.
+- **`.gitignore`:** a pattern such as `png/99*.png` (meant for test ids) silently hid the foundations 990–999.
+- **Blender:** Debian's build has no GPU support. Use blender.org's build with `SGFX_GPU=OPTIX`. Per-sprite setup
+  dominates the time, so run a GPU process and a CPU process on halves of the job list rather than relying on the GPU alone.
+- **Disk space:** render into `qa/` inside the repo (git-ignored), not `/tmp`, which may be a small tmpfs.
+- **Statue slot:** `1454` is built many times per town. Unique landmarks belong in the church slot
+  (1434–1436, once per town) or the stadium slot.
