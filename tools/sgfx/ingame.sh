@@ -1,9 +1,10 @@
 #!/bin/bash
-# ingame.sh BASESET_DIR GRAPHICS_SET_NAME OUT.png [YEAR] [SEED]
+# ingame.sh BASESET_DIR GRAPHICS_SET_NAME OUT.png [YEAR] [SEED] [TILE]
+# With TILE (a tile index): 32bpp blitter, scroll there and take a "big" (fully zoomed-in) shot.
 # Runs OpenTTD 16 offscreen (SDL, no window, no sound) in a throwaway data dir: a new 128x128
 # map where every town is a city, takes a giant screenshot and stops. OUT.png is the full shot.
 set -u
-SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=${4:-1985}; SEED=${5:-12345}
+SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=${4:-1985}; SEED=${5:-12345}; TILE=${6:-}
 OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts"
@@ -27,14 +28,22 @@ town_layout = 2
 [misc]
 screenshot_format = png
 CFG
-printf 'screenshot giant shot\n' > "$H/scripts/game_start.scr"
+BLIT=8bpp-optimized
+if [ -n "$TILE" ]; then
+    BLIT=32bpp-optimized
+    # the viewport only moves on the next frame, so the shot waits for the next game month
+    printf 'screenshot big shot\n' > "$H/scripts/shot.scr"
+    printf 'unpause\nscrollto instant %s\nschedule on-next-calendar-month scripts/shot.scr\n' "$TILE" > "$H/scripts/game_start.scr"
+else
+    printf 'screenshot giant shot\n' > "$H/scripts/game_start.scr"
+fi
 cd "$H"
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
     "$OTTD" -c "$H/openttd.cfg" -I "$NAME" -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
-    -b 8bpp-optimized -g > "$H/log.txt" 2>&1 &
+    -b $BLIT -G "$SEED" -g > "$H/log.txt" 2>&1 &
 pid=$!
 f=$H/screenshot/shot.png
-for _ in $(seq 120); do
+for _ in $(seq 240); do
     if [ -s "$f" ]; then s1=$(stat -c %s "$f"); sleep 1; [ "$(stat -c %s "$f")" = "$s1" ] && break; fi
     kill -0 $pid 2>/dev/null || break
     sleep 0.5
