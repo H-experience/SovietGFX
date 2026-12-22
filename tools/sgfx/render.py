@@ -79,8 +79,10 @@ def render(job, outdir):
         vx, vy = DIRS[job["dir"]]
         ang = math.atan2(vy, vx)
         s = job.get("scale", 1.0)
+        wx, wy = job.get("wshift", (0.0, 0.0))     # world shift after turning (lines a vehicle up with its lane)
         for o in parts:
-            o.matrix_world = (__import__("mathutils").Matrix.Rotation(ang, 4, "Z") @
+            o.matrix_world = (__import__("mathutils").Matrix.Translation((wx, wy, 0.0)) @
+                              __import__("mathutils").Matrix.Rotation(ang, 4, "Z") @
                               __import__("mathutils").Matrix.Scale(s, 4)) @ o.matrix_world
     bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
     bpy.ops.render.render(write_still=True)

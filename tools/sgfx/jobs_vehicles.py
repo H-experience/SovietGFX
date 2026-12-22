@@ -74,6 +74,10 @@ VEHICLES = [
 
 
 def add_vehicles(add):
+    import json, os
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "veh_shift.json")
+    shift = json.load(open(f)) if os.path.exists(f) else {}       # per-sprite lane alignment (roadshift.py)
     for first, args, scale in VEHICLES:
         for d in range(8):
-            add(first + d, "veh", args=dict(args), dir=d, scale=scale, cc=True)
+            add(first + d, "veh", args=dict(args), dir=d, scale=scale, cc=True,
+                wshift=tuple(shift.get(str(first + d), (0.0, 0.0))))
