@@ -212,6 +212,8 @@ def write_pnml():
         if sid in tests:
             continue
         m = json.load(open(os.path.join(META, sid + ".json")))
+        if int(sid) >= 90000 or m.get("extra"):     # extra-grf sprites: not part of the base grf
+            continue
         w, h, xo, yo, flags = m["base"]
         f = ", " + flags if flags else ""
         lines.append('base_graphics sov%s(%s, "sprites/soviet/png/%s.png") { [0, 0, %d, %d, %d, %d%s] }' % (sid, sid, sid, w, h, xo, yo, f))

@@ -42,3 +42,6 @@ if (climate == CLIMATE_TROPICAL) {
 if (climate == CLIMATE_TOYLAND) {
 #include "sprites/extra/extra-plus-toyland-infrastructure.pnml"
 }
+
+// SovietGFX water sprites in the extra grf (tools/sgfx/water_gen.py). Must stay LAST.
+#include "sprites/soviet/water/water_extra.pnml"
