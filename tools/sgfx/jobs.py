@@ -10,10 +10,10 @@ def add(sid, model, test=False, **kw):
     JOBS.append(dict(id=sid, model=model, test=test, **kw))
 
 
-def house(ids, kind, flags="", **kw):
+def house(ids, kind, flags="", model="bld", **kw):
     """ids: building sprites for construction stages 1, 2, 3 (or one id: finished only)."""
     for stage, sid in zip((1, 2, 3) if len(ids) == 3 else (3,), ids):
-        add(sid, "bld", args=dict(kind=kind, stage=stage, **kw), flags=flags)
+        add(sid, model, args=dict(kind=kind, stage=stage, **kw), flags=flags)
 
 
 add(99001, "test", test=True)
@@ -32,6 +32,9 @@ house((1502, 1504, 1506), "village", k="long")
 house((1508, 1510, 1512), "village", k="twostorey")
 house((1514, 1516, 1518), "village", k="veranda")
 house((1571, 1573, 1575), "village", k="redbrick")
+
+import jobs_town
+jobs_town.add_town(lambda ids, kind, flags="", **kw: house(ids, kind, flags, model="town", **kw), add)
 
 import jobs_vehicles
 jobs_vehicles.add_vehicles(add)
