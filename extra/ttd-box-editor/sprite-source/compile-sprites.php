@@ -29,7 +29,7 @@ if (isset($_SERVER['SERVER_NAME'])) {
 	exit(0);
 }
 
-$nfofile='opengfx-nightly/sprites/ogfx1_base.nfo';
+$nfofile='opengfx-nightly/sprites/sgfx1_base.nfo';
 
 $sc=new SpriteCompiler($nfofile);
 $sc->run();

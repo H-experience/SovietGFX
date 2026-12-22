@@ -1,0 +1,44 @@
+#!/bin/bash
+# ingame.sh BASESET_DIR GRAPHICS_SET_NAME OUT.png [YEAR] [SEED]
+# Runs OpenTTD 16 offscreen (SDL, no window, no sound) in a throwaway data dir: a new 128x128
+# map where every town is a city, takes a giant screenshot and stops. OUT.png is the full shot.
+set -u
+SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=${4:-1985}; SEED=${5:-12345}
+OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
+H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
+mkdir -p "$H/baseset" "$H/scripts"
+ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"
+cat > "$H/openttd.cfg" <<CFG
+[game_creation]
+starting_year = $YEAR
+map_x = 7
+map_y = 7
+land_generator = 1
+generation_seed = $SEED
+town_name = russian
+[difficulty]
+number_towns = 1
+terrain_type = 0
+quantity_sea_lakes = 0
+[economy]
+larger_towns = 1
+initial_city_size = 6
+town_layout = 2
+[misc]
+screenshot_format = png
+CFG
+printf 'screenshot giant shot\n' > "$H/scripts/game_start.scr"
+cd "$H"
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
+    "$OTTD" -c "$H/openttd.cfg" -I "$NAME" -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
+    -b 8bpp-optimized -g > "$H/log.txt" 2>&1 &
+pid=$!
+f=$H/screenshot/shot.png
+for _ in $(seq 120); do
+    if [ -s "$f" ]; then s1=$(stat -c %s "$f"); sleep 1; [ "$(stat -c %s "$f")" = "$s1" ] && break; fi
+    kill -0 $pid 2>/dev/null || break
+    sleep 0.5
+done
+kill -9 $pid 2>/dev/null; wait $pid 2>/dev/null
+if [ ! -s "$f" ]; then echo "no screenshot; log:"; grep -i -e error -e fatal -e "not found" "$H/log.txt" | tail -20; exit 1; fi
+cp "$f" "$OUT"; echo "saved $OUT"

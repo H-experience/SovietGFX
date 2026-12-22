@@ -381,7 +381,7 @@ function loadOpenGFXSprite() {
 	var number=document.getElementById('opengfx-sprite-number');
 	number=number.value;
 	if (number=='') {
-		alert("Must give the number of the sprite (as given in ogfx1_base.nfo)");
+		alert("Must give the number of the sprite (as given in sgfx1_base.nfo)");
 		return;
 	}
 	number=new Number(number);

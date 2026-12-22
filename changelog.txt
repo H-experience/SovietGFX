@@ -1,3 +1,13 @@
+SovietGFX 0.1 pilot (unreleased)
+--------------------------------
+- Fork of OpenGFX 8.0 as its own base set "SovietGFX" (shortname SOVG), installable next to OpenGFX
+- Rename grfs to sgfx*.grf, new GRF ID for the extra grf
+- Add: first Soviet-styled replacement sprites (sprites/soviet), loaded after OpenGFX's own
+- Change: descriptions and readme; non-English translations other than German and Russian dropped for now
+
+The history below is OpenGFX's own.
+
+
 OpenGFX 8.0 (03 Jan 2026)
 -------------------------
 - Feature: Bridge deck overlays for vanilla infrastructure types (#105)

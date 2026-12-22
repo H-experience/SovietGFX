@@ -1,8 +1,0 @@
-##grflangid 0x66
-##plural 0
-##gender m f n mp fp np
-##case abl acc dat gen
-STR_GENERAL_DESC        :OpenTTD fundamentum graphicum OpenGFX. Gratis parabile est sub licentiam GNU GPL v2. [{TITLE}]
-
-STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenTTD fundamentum graphicum OpenGFX.{BLACK}{}Manus OpenGFX paraverunt.{}Vide LegeMe in quo est index auctorum.{}{BLACK}Licentia: {SILVER}GPL v2+{}{BLACK}Situs: {SILVER}http://dev.openttdcoop.org/projects/opengfx

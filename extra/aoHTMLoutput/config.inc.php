@@ -29,12 +29,12 @@ $columns[6] = 'alignment';
 $columns[7] = 'ticket';
 
 //filename to internal identifier translation table
-$files['ogfx1_base'] = '1';
-$files['ogfxc_arctic'] = 'c';
-$files['ogfxh_tropical'] = 'h';
-$files['ogfxi_logos'] = 'i';
-$files['ogfxt_toyland'] = 't';
-$files['ogfxe_extra'] = 'e';
+$files['sgfx1_base'] = '1';
+$files['sgfxc_arctic'] = 'c';
+$files['sgfxh_tropical'] = 'h';
+$files['sgfxi_logos'] = 'i';
+$files['sgfxt_toyland'] = 't';
+$files['sgfxe_extra'] = 'e';
 
 //internal identifier to opengfx images translation table
 //http://mz.openttdcoop.org/opengfx/ogfxh/data/sprite4.png

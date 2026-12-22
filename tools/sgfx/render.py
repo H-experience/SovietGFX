@@ -1,0 +1,94 @@
+"""Run inside Blender: blender -b -P tools/sgfx/render.py -- OUTDIR [ID ...]
+
+Renders every job in jobs.JOBS (or only the given sprite ids) to OUTDIR/<id>.png as RGBA at
+SS times the game resolution. The world origin (the tile's north corner, or a vehicle's
+position) lands on pixel edge (W/2, H/2) of the 1x canvas; palettize.py relies on that.
+"""
+import importlib, math, os, sys
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kit, jobs
+
+SS = 4
+PX_PER_M = 64 / math.sqrt(2) / kit.TILE      # the 64 px wide tile diamond
+W, H = 160, 320                               # 1x canvas, origin in the middle
+DIRS = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)]  # N NE E SE S SW W NW
+
+
+def setup():
+    sc = bpy.context.scene
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 48
+    sc.cycles.use_denoising = False
+    sc.cycles.max_bounces = 3
+    sc.render.film_transparent = True
+    sc.render.filter_size = 0.75
+    sc.render.resolution_x, sc.render.resolution_y = W * SS, H * SS
+    sc.render.resolution_percentage = 100
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.render.threads_mode = "FIXED"
+    sc.render.threads = 12
+
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = max(W, H) / PX_PER_M
+    cam.data.clip_end = 1000
+    cam.rotation_euler = (math.radians(60), 0, math.radians(135))
+    fwd = cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))
+    cam.location = -fwd * 300
+    sc.camera = cam
+
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sc.collection.objects.link(sun)
+    sun.data.energy = 3.2
+    sun.data.angle = math.radians(3)
+    sun.rotation_euler = (-Vector((1.0, 0.35, 1.25))).to_track_quat("-Z", "Y").to_euler()
+
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.66, 0.74, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    sc.world = world
+
+
+def render(job, outdir):
+    kit.reset()
+    model = importlib.import_module("models." + job["model"])
+    objs_before = set(bpy.data.objects)
+    model.build(**job.get("args", {}))
+    parts = [o for o in bpy.data.objects if o not in objs_before and o.type == "MESH"]
+    if "dir" in job:                      # vehicles are built driving towards +X, centred on the origin
+        vx, vy = DIRS[job["dir"]]
+        ang = math.atan2(vy, vx)
+        s = job.get("scale", 1.0)
+        for o in parts:
+            o.matrix_world = (__import__("mathutils").Matrix.Rotation(ang, 4, "Z") @
+                              __import__("mathutils").Matrix.Scale(s, 4)) @ o.matrix_world
+    bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    outdir, only = argv[0], {a for a in argv[1:]}
+    os.makedirs(outdir, exist_ok=True)
+    setup()
+    for job in jobs.JOBS:
+        if only and str(job["id"]) not in only and job["model"] not in only:
+            continue
+        render(job, outdir)
+        print("rendered", job["id"], flush=True)
+
+
+main()

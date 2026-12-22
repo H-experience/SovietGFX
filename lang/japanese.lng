@@ -1,6 +1,0 @@
-##grflangid 0x39
-##plural 1
-STR_GENERAL_DESC        :OpenTTD 用のの OpenGFX グラフィック置き換えセット。GNU General Public License version 2 に基づいて自由に利用できます。[{TITLE}]
-
-STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenGFX ベースグラフィックセット{BLACK}{}。OpenGFX チームの提供でお送りします。{}貢献者の一覧は README にあります。{}{BLACK}ライセンス: {SILVER}GPL v2+{}{BLACK}ウェブサイト: {SILVER}http://dev.openttdcoop.org/projects/opengfx

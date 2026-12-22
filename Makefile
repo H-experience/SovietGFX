@@ -629,7 +629,8 @@ endif
 
 # If non of the above matched, we'll assume we're on a unix-like system
 ifeq ($(OSTYPE),Linux)
-INSTALL_DIR := $(HOME)/.openttd/baseset/$(PROJECT_FILENAME)
+# Current OpenTTD uses the XDG data dir; set INSTALL_DIR=~/.openttd/baseset/... for old setups
+INSTALL_DIR := $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/openttd/baseset/$(PROJECT_FILENAME)
 endif
 
 endif

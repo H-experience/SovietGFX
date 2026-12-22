@@ -1,3 +1,5 @@
-The OpenGFX Graphics Base Set is the free base graphics for OpenTTD.
+SovietGFX is a Soviet-styled base graphics set for OpenTTD: panel blocks, izbas, buses and more, built on top of OpenGFX.
+Everything not yet redrawn falls back to the OpenGFX graphics it is based on.
+Base graphics are client-side only, so SovietGFX works on any vanilla multiplayer server.
 You can switch base graphics sets via the Game Options dialog in the main menu.
-OpenGFX is licensed under the GNU General Pubilc License version 2.0.
+SovietGFX is licensed under the GNU General Public License version 2.0. Based on OpenGFX by planetmaker and the OpenGFX team.

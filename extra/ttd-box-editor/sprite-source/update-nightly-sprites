@@ -5,7 +5,7 @@
 # GPLv2, see the ttd-box-editor.html file for the full copyright notice.
 #
 # This code downloads the latest nightly build of OpenGFX, extracts the
-# ogfx1_base.grf file, extracts the nfo and pcx files from that, converts
+# sgfx1_base.grf file, extracts the nfo and pcx files from that, converts
 # the PCX files to PNG, and runs the sprite compiler.
 #
 # Requires bash, wget, unzip, tar, grfcodec, convert(from ImageMagick) and PHP.
@@ -13,7 +13,7 @@
 
 BASENAME=opengfx-nightly
 
-GRFNAME=ogfx1_base
+GRFNAME=sgfx1_base
 
 BASEURL=http://mz.openttdcoop.org/bundles/opengfx/nightlies
 

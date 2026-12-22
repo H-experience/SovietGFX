@@ -18,3 +18,7 @@ custom_tags.txt
 
 # Ignore directories from bundle creation / install:
 opengfx-*
+sovietgfx-*
+.venv/
+__pycache__/
+sprites/soviet/png/99*.png

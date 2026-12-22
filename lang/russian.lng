@@ -2,7 +2,7 @@
 ##plural 6
 ##gender p n m f
 ##case acc nom pre f abl m n dat p gen
-STR_GENERAL_DESC        :OpenGFX представляет собой базовый набор графики для OpenTTD. Свободно распространяется в соответствии с лицензией GNU General Public License version 2. [{TITLE}]
+STR_GENERAL_DESC        :SovietGFX: базовый набор графики для OpenTTD в советском стиле, основанный на OpenGFX. Свободно распространяется по лицензии GPL v2. [{TITLE}]
 
 STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenGFX Base Graphics Set{BLACK}{}Разработан командой OpenGFX{}Состав участников группы указан в файле readme{}{BLACK}Лицензия: {SILVER}GPL v2+{}{BLACK}Адрес: {SILVER}https://github.com/OpenTTD/OpenGFX
+STR_GRF_DESCRIPTION     :{ORANGE}SovietGFX Base Graphics Set{BLACK}{}Базовая графика в советском стиле от Hexperience{}Основан на OpenGFX, разработанном командой OpenGFX; состав участников указан в файле readme{}{BLACK}Лицензия: {SILVER}GPL v2+

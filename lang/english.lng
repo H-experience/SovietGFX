@@ -1,5 +1,5 @@
 ##grflangid 0x01
-STR_GENERAL_DESC        :OpenGFX base graphics set for OpenTTD. Freely available under the terms of the GNU General Public License version 2. [{TITLE}]
+STR_GENERAL_DESC        :SovietGFX: a Soviet-styled base graphics set for OpenTTD, based on OpenGFX. Free under GPL v2. [{TITLE}]
 
 STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenGFX Base Graphics Set{BLACK}{}Brought to you by the OpenGFX team{}See readme for a list of contributors{}{BLACK}License: {SILVER}GPL v2+{}{BLACK}Website: {SILVER}https://github.com/OpenTTD/OpenGFX
+STR_GRF_DESCRIPTION     :{ORANGE}SovietGFX Base Graphics Set{BLACK}{}Soviet-styled base graphics by Hexperience{}Based on OpenGFX by the OpenGFX team, see readme for all contributors{}{BLACK}License: {SILVER}GPL v2+

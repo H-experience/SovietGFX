@@ -235,9 +235,9 @@ function list_objectives($orderby = 'file', $direction = 'ASC') {
 
 	//get resultset
 	$result = mysql_query("SELECT * FROM `".$cfg_db['table']."` WHERE (`done`=0 AND (
-	(`file`='ogfx1_base' AND (`range_end`<1947 OR (`range_start`>1946 AND `range_end`<1968) OR `range_start`>4625))
-	OR `file`='ogfxt_toyland'
-	OR (`file`='ogfxe_extra' AND `description` LIKE '%[Type 0C]%')
+	(`file`='sgfx1_base' AND (`range_end`<1947 OR (`range_start`>1946 AND `range_end`<1968) OR `range_start`>4625))
+	OR `file`='sgfxt_toyland'
+	OR (`file`='sgfxe_extra' AND `description` LIKE '%[Type 0C]%')
 	)) ORDER BY `".$orderby."` ".$direction." , `range_start`, `id`;", $cfg_db['server_link']);
 	
 	//call to create spritelist

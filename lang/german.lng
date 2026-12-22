@@ -1,7 +1,7 @@
 ##grflangid 0x02
 ##plural 0
 ##gender p m w n
-STR_GENERAL_DESC        :OpenGFX-Basisgrafikset für OpenTTD. Frei verfügbar unter der GNU General Public License in der Version 2. [{TITLE}]
+STR_GENERAL_DESC        :SovietGFX: ein sowjetisch gestaltetes Basisgrafikset für OpenTTD, basierend auf OpenGFX. Frei unter der GPL v2. [{TITLE}]
 
 STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenGFX-Basisgrafikset{BLACK}{}Vom OpenGFX-Team{}Die Liste der Autoren befindet sich in der Readme-Datei{}{BLACK}Lizenz: {SILVER}GPL v2+{}{BLACK}Webseite: {SILVER}https://github.com/OpenTTD/OpenGFX
+STR_GRF_DESCRIPTION     :{ORANGE}SovietGFX-Basisgrafikset{BLACK}{}Sowjetisch gestaltete Basisgrafik von Hexperience{}Basierend auf OpenGFX vom OpenGFX-Team, die Liste der Autoren befindet sich in der Readme-Datei{}{BLACK}Lizenz: {SILVER}GPL v2+

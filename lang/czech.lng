@@ -1,8 +1,0 @@
-##grflangid 0x15
-##plural 10
-##gender fp map f mnp m n np
-##case acc nom loc big voc ins dat small gen
-STR_GENERAL_DESC        :Základní sada grafik pro OpenTTD. Volně dostupné pod licencí GNU General Public License verze 2. [{TITLE}]
-
-STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}Základní sada grafik OpenGFX{BLACK}{}Vytvořeno týmem OpenGFX{}Seznam všech přispěvatelů je dostupný v readme{}{BLACK}Licence: {SILVER}GPL v2+{}{BLACK}Web: {SILVER}https://github.com/OpenTTD/OpenGFX

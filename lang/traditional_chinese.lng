@@ -1,6 +1,0 @@
-##grflangid 0x0c
-##plural 1
-STR_GENERAL_DESC        :供 OpenTTD 使用的 OpenGFX 基礎圖形集，在 GNU General Public License 第 2 版授權下可免費使用。 [{TITLE}]
-
-STR_GRF_NAME            :{TITLE}
-STR_GRF_DESCRIPTION     :{ORANGE}OpenGFX 基本圖形集{BLACK}{}由 OpenGFX 團隊為您傾力製作{}如欲觀看貢獻者列表，請參閱「讀我檔案」 (Readme){}{BLACK}授權條款： {SILVER}GPL v2+{}{BLACK}網址： {SILVER}https://github.com/OpenTTD/OpenGFX

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""palettize.py RENDERDIR - turn renders into 8bpp DOS-palette sprites and write the pnml.
+
+Each RENDERDIR/<id>.png (RGBA, SS x game size) is box-downsampled, mapped to the nearest
+allowed palette colour, cropped, and saved as sprites/soviet/png/<id>.png. The offsets
+follow from the origin convention in render.py. sprites/soviet/soviet.pnml then replaces
+those base sprites; it is included after OpenGFX's own lists, so ours win.
+"""
+import json, os, sys
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import jobs
+
+SS, W, H = 4, 160, 320
+OUT = os.path.join(ROOT, "sprites", "soviet")
+REF = os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")
+
+PAL = Image.open(REF).getpalette()[:768]
+# transparent, placeholders, animated (NML with -p DOS treats 217-244 as animated, OpenTTD 227-254)
+NOT_FOR_ART = set(range(0, 10)) | set(range(217, 256))
+CC = set(range(0xC6, 0xCE))                                 # company colour (also house recolouring)
+
+
+def lin(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lab(rgb):
+    r, g, b = (lin(v) for v in rgb)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089
+    f = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    fx, fy, fz = f(x), f(y), f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+PLAB = [lab(PAL[3 * i:3 * i + 3]) for i in range(256)]
+
+
+def nearest_factory(allowed):
+    cache = {}
+
+    def nearest(rgb):
+        key = (rgb[0] >> 2, rgb[1] >> 2, rgb[2] >> 2)
+        if key not in cache:
+            L = lab(rgb)
+            cache[key] = min(allowed, key=lambda i: (PLAB[i][0] - L[0]) ** 2 + (PLAB[i][1] - L[1]) ** 2 + (PLAB[i][2] - L[2]) ** 2)
+        return cache[key]
+    return nearest
+
+
+def is_magenta(r, g, b):
+    """Company-colour paint is rendered magenta (#ff00ff), which nothing else uses."""
+    return r > g * 1.6 + 12 and b > g * 1.6 + 12 and abs(r - b) < 0.35 * max(r, b)
+
+
+CC_LUM = sorted(CC, key=lambda i: sum(PAL[3 * i:3 * i + 3]))
+
+
+def cc_by_light(r, g, b):
+    """Pick a step of the 8-step company colour ramp from how lit the magenta is."""
+    v = max(r, b) / 255.0
+    return CC_LUM[min(7, max(0, int(v * 8.5) - 1))]
+
+
+def downsample(im):
+    """Premultiplied box filter from SS x to 1x."""
+    im = im.convert("RGBA")
+    w, h = im.width // SS, im.height // SS
+    px = im.load()
+    out = Image.new("RGBA", (w, h))
+    o = out.load()
+    n = SS * SS
+    for y in range(h):
+        for x in range(w):
+            r = g = b = a = 0
+            for dy in range(SS):
+                for dx in range(SS):
+                    pr, pg, pb, pa = px[x * SS + dx, y * SS + dy]
+                    r += pr * pa; g += pg * pa; b += pb * pa; a += pa
+            o[x, y] = (r // a, g // a, b // a, a // n) if a else (0, 0, 0, 0)
+    return out
+
+
+def convert(job, renderdir):
+    src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
+    small = downsample(src)
+    allowed = [i for i in range(256) if i not in NOT_FOR_ART and (job.get("cc") or i not in CC)]
+    near_all = nearest_factory([i for i in allowed if i not in CC])
+    out = Image.new("P", small.size, 0)
+    out.putpalette(PAL)
+    sp, op = small.load(), out.load()
+    for y in range(small.height):
+        for x in range(small.width):
+            r, g, b, a = sp[x, y]
+            if a < job.get("alpha", 110):
+                continue
+            if job.get("cc") and is_magenta(r, g, b):
+                op[x, y] = cc_by_light(r, g, b)
+            else:
+                op[x, y] = near_all((r, g, b))
+    bbox = out.point(lambda v: 255 if v else 0).getbbox()
+    if not bbox:                           # an empty sprite: keep one transparent pixel
+        out, bbox = Image.new("P", (1, 1), 0), (W // 2 - 1, H // 2, W // 2, H // 2 + 1)
+        out.putpalette(PAL)
+        spr = out
+    else:
+        spr = out.crop(bbox)
+    left, top = bbox[0], bbox[1]
+    xoff, yoff = left - (W // 2 - 1), top - H // 2
+    os.makedirs(os.path.join(OUT, "png"), exist_ok=True)
+    spr.save(os.path.join(OUT, "png", "%s.png" % job["id"]), transparency=0)
+    return spr.width, spr.height, xoff, yoff
+
+
+def main():
+    renderdir = sys.argv[1]
+    metafile = os.path.join(OUT, "sprites.json")
+    meta = json.load(open(metafile)) if os.path.exists(metafile) else {}
+    for job in jobs.JOBS:
+        if os.path.exists(os.path.join(renderdir, "%s.png" % job["id"])):
+            meta[str(job["id"])] = convert(job, renderdir) + (job.get("flags", ""),)
+            print("sprite", job["id"], meta[str(job["id"])])
+    json.dump(meta, open(metafile, "w"), indent=0, sort_keys=True)
+    lines = ["// Generated by tools/sgfx/palettize.py: our sprites, replacing OpenGFX's one by one.", ""]
+    tests = {str(j["id"]) for j in jobs.JOBS if j.get("test")}
+    for sid in sorted(meta, key=int):
+        if sid in tests:
+            continue
+        w, h, xo, yo, flags = meta[sid]
+        f = ", " + flags if flags else ""
+        lines.append('base_graphics sov%s(%s, "sprites/soviet/png/%s.png") { [0, 0, %d, %d, %d, %d%s] }' % (sid, sid, sid, w, h, xo, yo, f))
+    open(os.path.join(OUT, "soviet.pnml"), "w").write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

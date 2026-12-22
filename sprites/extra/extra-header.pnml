@@ -1,5 +1,5 @@
 grf {
-	grfid: "\FFOT\01";
+	grfid: "\FFSG\01";
 	name: string(STR_GRF_NAME);
 	desc: string(STR_GRF_DESCRIPTION);
 	version: NEWGRF_VERSION;
