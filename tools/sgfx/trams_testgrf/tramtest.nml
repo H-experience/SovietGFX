@@ -1,0 +1,32 @@
+// A test-only NewGRF: one tram (default bus graphics), so the TramTest AI can run trams.
+grf {
+	grfid: "SGT\01";
+	name: string(STR_NAME);
+	desc: string(STR_DESC);
+	version: 1;
+	min_compatible_version: 1;
+}
+cargotable { PASS }
+item(FEAT_ROADVEHS, test_tram, 0) {
+	property {
+		name: string(STR_TRAM);
+		climates_available: ALL_CLIMATES;
+		introduction_date: date(1900, 1, 1);
+		model_life: VEHICLE_NEVER_EXPIRES;
+		vehicle_life: 30;
+		reliability_decay: 1;
+		refittable_cargo_classes: bitmask(CC_PASSENGERS);
+		non_refittable_cargo_classes: bitmask();
+		default_cargo_type: PASS;
+		cost_factor: 50;
+		running_cost_factor: 50;
+		speed: 50 km/h;
+		power: 200 hp;
+		weight: 15 ton;
+		tractive_effort_coefficient: 0.3;
+		sprite_id: 0;
+		misc_flags: bitmask(ROADVEH_FLAG_TRAM);
+		cargo_capacity: 60;
+		loading_speed: 5;
+	}
+}
