@@ -148,22 +148,37 @@ FROST = col("#959a8e")
 
 
 def patch_field(seed):
-    """Few large, irregular patches per tile (small blobs in a grid would show the tile repeat)."""
+    """Where snow (sand) lies first: thresholded at rising levels for the denser tiles, so every
+    density covers the thinner one's patches and the snow line steps instead of flickering.
+
+    The same sprite stands on every tile, so anything at the tile's own scale (a big blob or two,
+    1..2 cycles per tile) repeats as a lattice of diagonal rows across the map. The field is
+    therefore many irregular patches of mixed sizes, its energy at 3..12 cycles per tile, spread
+    evenly over the tile (no corner much snowier than another), with ragged edges."""
     rng = np.random.default_rng(seed)
     X, Y = grid()
-    f = np.zeros((N, N))
-    for _ in range(8):
+    f = 0.62 * noise(seed + 3, 3.0, 6.0) + 0.45 * noise(seed + 4, 6.0, 11.0) + 0.22 * noise(seed + 5, 11.0, 20.0)
+    # a few elongated drifts in random directions (not along one axis: that would line up too)
+    for _ in range(14):
         cx, cy = rng.uniform(0, T, 2)
-        r = rng.uniform(1.8, 4.2)
-        ang, el = rng.uniform(0, math.pi), rng.uniform(1.0, 2.0)
+        r = rng.uniform(0.5, 1.3)
+        ang, el = rng.uniform(0, math.pi), rng.uniform(1.2, 2.4)
         dx = np.abs(X - cx)
         dx = np.minimum(dx, T - dx) * np.sign(X - cx)
         dy = np.abs(Y - cy)
         dy = np.minimum(dy, T - dy) * np.sign(Y - cy)
         u = (dx * math.cos(ang) + dy * math.sin(ang)) / el
         v = -dx * math.sin(ang) + dy * math.cos(ang)
-        f = np.maximum(f, np.exp(-(u * u + v * v) / (r * r)))
-    return f + 0.15 * noise(seed + 1, 3.0, 8.0) + 0.05 * noise(seed + 2, 16.0, 32.0)
+        f = f + rng.uniform(0.5, 0.9) * np.exp(-(u * u + v * v) / (r * r))
+    # even out the coverage over the tile: subtract the field's own low-frequency part
+    lo = np.real(np.fft.ifft2(np.fft.fft2(f) * _lowpass(2.2)))
+    return f - lo + 0.06 * noise(seed + 2, 16.0, 32.0)
+
+
+def _lowpass(fc):
+    k = np.fft.fftfreq(N, 1.0 / N)
+    kx, ky = np.meshgrid(k, k, indexing="ij")
+    return np.exp(-(kx * kx + ky * ky) / (fc * fc))
 
 
 def snow_amount():
@@ -341,9 +356,11 @@ def desert(frac):
     a = mix(ga, sa, t)
     h = gh * (1 - t) + sh * t
     if frac >= 0.75:
-        tk = 0.8 * noise(85, 2.0, 5.0) + 0.3 * noise(86, 8.0, 16.0)
-        q = np.quantile(tk, 0.82 if frac >= 1 else 0.9)
-        pan = sstep(q - 0.08, q + 0.08, tk) * t
+        # small pans scattered evenly (big ones, 2..5 per tile, lined up as a lattice across the desert)
+        tk = 0.7 * noise(85, 4.0, 8.0) + 0.4 * noise(86, 8.0, 16.0)
+        tk = tk - np.real(np.fft.ifft2(np.fft.fft2(tk) * _lowpass(3.0)))
+        q = np.quantile(tk, 0.84 if frac >= 1 else 0.9)
+        pan = sstep(q - 0.1, q + 0.1, tk) * t * 0.8
         cr = _voronoi_cracks(87)
         ta = TAKYR * (1 + 0.04 * noise(88, 30.0, 80.0))[..., None]
         ta = mix(ta, CRACK, (cr < 0.07) * 0.75)

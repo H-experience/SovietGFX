@@ -41,8 +41,9 @@ def add_jobs(add):
     for n, (species, seed) in enumerate(TROPIC_TREES):
         for stage in range(7):
             add(1821 + 7 * n + stage, "climate_trees", args=dict(species=species, stage=stage, seed=seed))
-    # town roadside trees (one sprite each, the grown tree): a birch in the north, a poplar in the south
-    add(ARCTIC + 4626, "climate_trees", test=True, args=dict(species="birch", stage=3, seed=71))
+    # town roadside trees (one sprite each, the grown tree): a winter birch in the north (bare, snow
+    # along the boughs: the one sprite stands in every street, snowy or not), a poplar in the south
+    add(ARCTIC + 4626, "climate_trees", test=True, args=dict(species="birch", stage=3, seed=71, snow=True, street=True))
     add(TROPIC + 4626, "climate_trees", test=True, args=dict(species="poplar_pyr", stage=3, seed=72))
 
 

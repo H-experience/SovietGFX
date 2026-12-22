@@ -162,13 +162,18 @@ def larch(rnd, stage, H, R, winter=False):
         _twigs(rnd, tips, twig, 2, 0.6 * s ** 0.5, 0.03)
 
 
-def winter_birch(rnd, stage, seed):
-    """Birch in winter: white trunk, bare purple-brown boughs with snow lying along them, a haze of twigs."""
+def winter_birch(rnd, stage, seed, street=False):
+    """Birch in winter: white trunk, bare purple-brown boughs with snow lying along them, a haze of twigs.
+    street: the town roadside tree, a full grown one with a denser, rounder crown of twigs (it stands in
+    for a tree in leaf, so it must not read as a dead stick)."""
     s = SCALE[stage]
     H, R = TT.SIZE["birch"][0] * s * rnd.uniform(0.9, 1.04), TT.SIZE["birch"][1] * s * rnd.uniform(0.9, 1.08)
+    if street:
+        H, R = H * 0.95, R * 1.35
     bark = mat("#d8d4cc" if stage != 6 else TT.DEAD, rough=0.9, tex="roof")
     twig = mat("#5a4038" if stage != 6 else TT.DEAD, rough=0.9, tex="roof")
     snowm = mat(SNOW, rough=0.6, tex="flat")
+    twig_st = mat("#4e4440", rough=0.9, tex="roof")      # street tree haze: greyer, not autumn leaves
     tr = 0.12 + 0.02 * H
     lean = (rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4))
     top = (lean[0], lean[1], H * (0.92 if stage != 6 else 0.65))
@@ -180,7 +185,7 @@ def winter_birch(rnd, stage, seed):
             break
         f = z / top[2]
         ball(lean[0] * f + tr * 0.6, lean[1] * f + tr * 0.4, z, tr * 0.7, dark, sz=0.25, n=6)
-    nb = 11 if stage >= 2 else 5
+    nb = (11 if stage >= 2 else 5) + (7 if street else 0)
     tips = []
     for i in range(nb):
         f = 0.4 + 0.6 * (i + rnd.random() * 0.8) / nb
@@ -197,6 +202,21 @@ def winter_birch(rnd, stage, seed):
         tips.append(tip)
         tips.append(tuple(b0[k] + (tip[k] - b0[k]) * 0.6 for k in range(3)))
     if stage == 6:
+        return
+    if street:
+        # a fuller crown made of branching, not of blobs: two more orders of ever finer twigs off
+        # every bough (purple-brown haze at 1x), snow lying only along the stronger branches
+        sub = []
+        for t in tips:
+            for _ in range(3):
+                a = rnd.uniform(0, 2 * math.pi)
+                L = rnd.uniform(0.9, 1.5) * s ** 0.5
+                e = (t[0] + L * math.cos(a), t[1] + L * math.sin(a), t[2] + L * rnd.uniform(0.2, 0.9))
+                limb(t, e, 0.06, 0.035, twig_st, n=5)
+                if rnd.random() < 0.35:
+                    limb((t[0], t[1], t[2] + 0.05), (e[0], e[1], e[2] + 0.04), 0.05, 0.02, snowm, n=4)
+                sub.append(e)
+        _twigs(rnd, sub, twig_st, 6, 0.8 * s ** 0.5, 0.04)
         return
     tw = _twigs(rnd, tips, twig, 4, 0.9 * s ** 0.5 + 0.2, 0.04)
     for p in tw:                          # twig haze: small, dark, here and there frosted
@@ -293,7 +313,7 @@ def shrub(rnd, stage, H, R, cols, bark_col, stems=5, twisted=0.0, sparse=1.0, si
 
 # --------------------------------------------------------------------------- species
 
-def _build(species, stage, rnd, seed, snow):
+def _build(species, stage, rnd, seed, snow, street=False):
     if species == "sib_spruce":
         conifer(rnd, stage, 17.0, 2.4, ("#245a1a", "#2a621e", "#1e4e16"), "#463a2e", droop=0.55, tiers_per_m=1.0)
     elif species == "sib_pine":
@@ -303,7 +323,7 @@ def _build(species, stage, rnd, seed, snow):
         larch(rnd, stage, 15.0, 3.0, winter=snow)
     elif species == "birch":
         if snow:
-            winter_birch(rnd, stage, seed)
+            winter_birch(rnd, stage, seed, street=street)
         else:
             TT.build("birch", stage, seed)
     elif species == "juniper":
@@ -351,12 +371,12 @@ def _build(species, stage, rnd, seed, snow):
         raise ValueError(species)
 
 
-def build(species="sib_spruce", stage=3, seed=1, snow=False):
+def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False):
     rnd = random.Random(seed * 37 + stage)
     if snow and stage != 6:
         amount = {"birch": 0.0, "larch": 0.35}.get(species, 0.5)
         if species == "birch":
-            _build(species, stage, rnd, seed, snow)
+            _build(species, stage, rnd, seed, snow, street)
         else:
             _with_snow(lambda: _build(species, stage, rnd, seed, snow), random.Random(seed), amount)
     else:
