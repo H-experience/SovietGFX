@@ -4,7 +4,7 @@ Everything sits on a 16 x 16 m tile with (0, 0) at the north corner. Colours are
 close to DOS palette entries so they survive the conversion to 8 bit.
 """
 import kit
-from kit import box, cyl, cone, gable, hip, mat, windows, bands
+from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
 CONCRETE, RAW, HOLE = "#a8a8a8", "#949494", "#242424"
 GLASS, GLASS2 = "#40405c", "#505074"
@@ -83,6 +83,8 @@ def khrushchyovka(stage=3, wall="#c8c4b8", joint="#8c8c8c"):
 def panel9(stage=3):
     slab_block(3.0, 1.0, 13.0, 15.0, 9, 2.7, "#d4c8a8", "#9c9078", stage=stage,
                balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#a04838", crane_at=(1.2, 1.2))
+    if stage == 3:
+        roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, 0.9 + 9 * 2.7 + 0.5)
 
 
 def panel12(stage=3):
@@ -116,10 +118,10 @@ def brick_tower(stage=3):
         crane(1.2, 1.2, top + 5)
 
 
-def stalin_spire(stage=3):
-    """Stalinist high-rise: podium, stepped tower, spire with a star. Origin shifted 2 m (house table)."""
+def stalin_spire(stage=3, ox=-1.0):
+    """Stalinist high-rise: podium, stepped tower, spire with a ruby star. The town's landmark: it sits in
+    the church slot, which OpenTTD builds once per town. ox shifts it along x to fit the house table."""
     cream, base, trim = "#dcc8a0", "#a08058", "#f4ecd8"
-    ox = -2.0
     X = lambda v: v + ox
     # podium, 4 floors
     pz = 13.0
@@ -143,14 +145,15 @@ def stalin_spire(stage=3):
         box(X(5.4), 3.9, zz, X(11.6), 12.1, zz + 0.5, mat(trim))
     # corner pinnacles and the stepped top
     for (cx, cy) in ((X(5.9), 4.4), (X(11.1), 4.4), (X(5.9), 11.6), (X(11.1), 11.6)):
-        box(cx - 0.5, cy - 0.5, tz, cx + 0.5, cy + 0.5, tz + 2.2, mat(trim))
+        box(cx - 0.56, cy - 0.56, tz, cx + 0.56, cy + 0.56, tz + 2.2, mat(trim))
         cone(cx, cy, tz + 2.2, tz + 3.6, 0.5, mat(trim), n=4)
     box(X(6.8), 5.3, tz, X(10.2), 10.7, tz + 4.5, mat(cream, tex="plaster"))
     windows(X(6.8), 5.3, X(10.2), 10.7, tz, 1, 4.5, glz(GLASS), w=0.8, h=2.5, sill=1.0, pitch=1.7)
     box(X(6.7), 5.2, tz + 4.5, X(10.3), 10.8, tz + 5.0, mat(trim))
     box(X(7.6), 7.1, tz + 5.0, X(9.4), 8.9, tz + 7.0, mat(cream))
     cone(X(8.5), 8.0, tz + 7.0, tz + 16.0, 0.9, mat("#d49c20", rough=0.35, metal=0.7, tex="metal"), n=8)
-    box(X(8.2), 7.7, tz + 16.0, X(8.8), 8.3, tz + 17.4, mat("#bc1c1c", rough=0.5))     # the star
+    from models.monuments import star
+    star(X(8.5), 8.0, tz + 16.9, 1.0, mat("#d01818", rough=0.2, emit=0.4, tex="flat"), depth=0.35)   # ruby star
 
 
 def stalin_house(stage=3):
@@ -288,7 +291,114 @@ def palace(stage=3):
     box(7.0, 8.15, 15.6, 7.1, 10.4, 17.0, mat("#c40000", tex="flat"))                    # red flag
 
 
-KINDS = dict(khrushchyovka=khrushchyovka, panel9=panel9, panel12=panel12, brick_tower=brick_tower,
+SLOGAN_RED = "#c81c1c"
+
+
+def roof_slogan(words, x, y0, y1, z, h=1.7, face="x"):
+    """Red letters on a steel lattice along a roof edge, the way Soviet towers carried slogans.
+    face "x": along the +X edge at x, from y0 to y1."""
+    steel = mat("#505050", rough=0.5, metal=0.6)
+    for yy in [y0 + (y1 - y0) * i / 4 for i in range(5)]:
+        rod(x - 0.3, yy, z, x - 0.3, yy, z + h + 0.5, 0.06, steel)
+        rod(x - 0.3, yy, z, x - 1.3, yy, z + 0.01, 0.05, steel)
+    for zz in (z + 0.4, z + h + 0.3):
+        rod(x - 0.3, y0, zz, x - 0.3, y1, zz, 0.05, steel)
+    text(words, x - 0.2, y0, z + 0.4, h * 1.25, mat(SLOGAN_RED, rough=0.4, tex="flat"), face=face,
+         width=y1 - y0, depth=0.15)
+
+
+def tile_tower(stage=3):
+    """14-storey point tower of white glazed tiles with red loggia strips, a shop below and a slogan."""
+    x0, y0, x1, y1, fh = 3.5, 3.5, 12.5, 12.5, 2.75
+    floors = 14
+    built = floors if stage >= 2 else 3
+    shop_h = 4.0
+    wall = mat("#e4e0d8", tex="panel") if stage == 3 else mat(RAW, tex="panel")
+    box(x0, y0, 0, x1, y1, shop_h, mat("#585c60"))
+    top = shop_h + built * fh
+    box(x0, y0, shop_h, x1, y1, top, wall)
+    windows(x0, y0, x1, y1, shop_h, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.25, h=1.45, sill=0.8,
+            pitch=2.25)
+    if stage < 3:
+        crane(1.2, 1.2, top + 5)
+        return
+    bands(x0, y0, x1, y1, shop_h, built, fh, mat("#c8c4bc"), t=0.15, out=0.03)
+    red = mat("#a8402c", tex="plaster")
+    for fl in range(built):                           # loggia strips in the middle of both faces
+        z = shop_h + fl * fh
+        box(x1, 6.9, z + 0.1, x1 + 1.2, 9.1, z + 0.2, mat(CONCRETE))
+        box(x1 + 1.05, 6.9, z + 0.2, x1 + 1.2, 9.1, z + 1.15, red)
+        box(6.9, y1, z + 0.1, 9.1, y1 + 1.2, z + 0.2, mat(CONCRETE))
+        box(6.9, y1 + 1.05, z + 0.2, 9.1, y1 + 1.2, z + 1.15, red)
+    # shop: big windows and a sign on both street faces
+    for i in range(3):
+        c = y0 + 1.5 + i * 3.0
+        box(x1, c - 1.2, 0.5, x1 + 0.1, c + 1.2, 3.0, glz(GLASS2))
+        c = x0 + 1.5 + i * 3.0
+        box(c - 1.2, y1, 0.5, c + 1.2, y1 + 0.1, 3.0, glz(GLASS2))
+    box(x1, y0, 3.1, x1 + 0.25, y1, 3.9, mat("#2c4c8c", tex="flat"))
+    text("ХЛЕБ  МОЛОКО", x1 + 0.25, y0 + 0.6, 3.25, 0.65, mat("#f4ecd8", tex="flat"), face="x", width=7.8, depth=0.05)
+    box(x0, y1, 3.1, x1, y1 + 0.25, 3.9, mat("#2c4c8c", tex="flat"))
+    text("ОВОЩИ", x1 - 2.0, y1 + 0.25, 3.25, 0.65, mat("#f4ecd8", tex="flat"), face="y", width=5.0, depth=0.05)
+    box(x0, y0, top, x1, y1, top + 0.5, mat("#c8c4bc"))
+    box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat("#585858", tex="roof"))
+    box(5.0, 5.0, top, 8.0, 8.5, top + 2.6, wall)                       # lift machine room
+    ant = mat("#606060", metal=0.6)
+    for (ax, ay) in ((6.0, 6.0), (7.2, 7.6)):                         # fishbone TV aerials
+        rod(ax, ay, top + 2.6, ax, ay, top + 4.6, 0.04, ant)
+        rod(ax, ay - 1.0, top + 4.6, ax, ay + 1.0, top + 4.6, 0.03, ant)
+        for k in range(5):
+            yy = ay - 0.9 + k * 0.45
+            rod(ax - 0.35 + k * 0.04, yy, top + 4.6, ax + 0.35 - k * 0.04, yy, top + 4.6, 0.02, ant)
+    roof_slogan("МИРУ - МИР!", x1 - 0.2, y0 + 0.4, y1 - 0.4, top + 0.5)
+
+
+def modern_office(stage=3, ox=-2.0):
+    """Late-Soviet administration tower (1977): concrete fins, ribbon glazing, a glass podium,
+    the state emblem on the crown. ox: the house table puts this sprite 2 m along x."""
+    X = lambda v: v + ox
+    fin, glass = mat("#d0ccc4", tex="panel"), glz(GLASS if stage == 3 else HOLE)
+    x0, y0, x1, y1 = X(5.0), 3.5, X(13.5), 12.5
+    pod = 7.0
+    box(X(2.5), 1.0, 0, X(14.5), 15.0, 0.6, mat("#8c8c88"))
+    if stage == 3:
+        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod - 0.6, glz(GLASS2))           # glass podium
+        for i in range(8):
+            c = 1.5 + i * 13.0 / 7
+            box(X(14.0), c - 0.15, 0.6, X(14.2), c + 0.15, pod - 0.6, mat("#a0a0a0", metal=0.5))
+        box(X(2.8), 1.3, pod - 0.6, X(14.3), 14.7, pod, fin)
+    else:
+        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod, mat(RAW, tex="panel"))
+    floors = 18
+    fh = 3.2
+    built = floors if stage >= 2 else 3
+    top = pod + built * fh
+    box(x0, y0, pod, x1, y1, top, glass if stage == 3 else mat(RAW, tex="panel"))
+    for fl in range(built + 1):                                                 # ribbon spandrels
+        z = pod + fl * fh
+        box(x0 - 0.05, y0 - 0.05, z - 0.45, x1 + 0.1, y1 + 0.1, z + 0.45, fin)
+    if stage < 3:
+        crane(X(2.0), 1.2, top + 5)
+        return
+    for i in range(7):                                                          # vertical fins
+        c = y0 + i * (y1 - y0) / 6
+        box(x1, c - 0.18, pod, x1 + 0.7, c + 0.18, top + 3.0, fin)
+        c2 = x0 + i * (x1 - x0) / 6
+        box(c2 - 0.18, y1, pod, c2 + 0.18, y1 + 0.7, top + 3.0, fin)
+    box(x0, y0, top, x1, y1, top + 3.0, fin)                                    # crown
+    # the emblem: a red disc with a gold star on the +X face of the crown
+    from models.monuments import star
+    cyl_c = (x1 + 0.75, (y0 + y1) / 2, top + 1.5)
+    kit.limb((cyl_c[0] - 0.05, cyl_c[1], cyl_c[2]), (cyl_c[0] + 0.15, cyl_c[1], cyl_c[2]), 1.3, 1.3,
+             mat("#b81818", tex="flat"), n=24, smooth=False)
+    star(cyl_c[0] + 0.25, cyl_c[1], cyl_c[2], 1.0, mat("#e0b020", rough=0.3, metal=0.8, tex="flat"), depth=0.1, face="x")
+    box(X(7.5), 6.0, top + 3.0, X(10.5), 10.0, top + 5.5, fin)                  # machine room
+    rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 14.0, 0.08, mat("#c0c0c0", metal=0.7))   # mast
+    rod(X(9.0), 8.0, top + 13.5, X(9.0), 9.8, top + 13.5, 0.03, mat("#c0c0c0"))
+    box(X(9.0), 8.05, top + 11.8, X(9.05), 9.8, top + 13.4, mat("#c40000", tex="flat"))   # red flag
+
+
+KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=khrushchyovka, panel9=panel9, panel12=panel12, brick_tower=brick_tower,
              stalin_spire=stalin_spire, stalin_house=stalin_house, izba=izba, village=village, palace=palace)
 
 

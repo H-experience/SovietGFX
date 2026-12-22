@@ -306,3 +306,86 @@ def bands(x0, y0, x1, y1, z0, floors, fh, m, t=0.25, out=0.05):
 
 def ground_slab(x0, y0, x1, y1, m, h=0.15):
     return box(x0, y0, 0, x1, y1, h, m)
+
+
+# ---- lettering and sculpture -------------------------------------------------------------
+
+_fonts = {}
+FONT_FILES = ("/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+
+
+def _font():
+    if "f" not in _fonts:
+        import os
+        path = next((p for p in FONT_FILES if os.path.exists(p)), None)
+        _fonts["f"] = bpy.data.fonts.load(path) if path else None
+    return _fonts["f"]
+
+
+def text(s, x, y, z, size, m, face="x", depth=0.12, width=None):
+    """Upright letters standing on a visible face, readable on screen.
+    face "x": the letters face +X (lower left) and run along +Y from (x, y, z);
+    face "y": they face +Y (lower right) and run along -X from (x, y, z).
+    z is the baseline. width squeezes the line to that many metres."""
+    cu = bpy.data.curves.new("txt", "FONT")
+    cu.body = s
+    f = _font()
+    if f:
+        cu.font = f
+    cu.size = size
+    cu.extrude = depth / 2
+    cu.align_x = "LEFT"
+    ob = bpy.data.objects.new("txt", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    xs = [v.co.x for v in me.vertices]
+    span = (max(xs) - min(xs)) if xs else 1.0
+    k = (width / span) if width else 1.0
+    for v in me.vertices:
+        u, h, d = (v.co.x - min(xs)) * k, v.co.y, v.co.z + depth / 2
+        v.co = (x + d, y + u, z + h) if face == "x" else (x - u, y + d, z + h)
+    me.materials.append(m)
+    o = bpy.data.objects.new("txt", me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def limb(p0, p1, r0, r1, m, n=10, smooth=True):
+    """A tapered round bar from point p0 (radius r0) to p1 (radius r1): arms, legs, poles."""
+    p0, p1 = Vector(p0), Vector(p1)
+    d = p1 - p0
+    ob = cyl(0, 0, 0, d.length, r0, m, n=n, r1=r1)
+    ob.matrix_world = __import__("mathutils").Matrix.Translation(p0) @ \
+        d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    if smooth:
+        for poly in ob.data.polygons:
+            poly.use_smooth = True
+    return ob
+
+
+def ball(x, y, z, r, m, sx=1.0, sy=1.0, sz=1.0, n=12):
+    """A (squashed) sphere: heads, domes, shrubs."""
+    verts, faces = [], []
+    rings = n // 2
+    for i in range(rings + 1):
+        t = math.pi * i / rings
+        for j in range(n):
+            a = 2 * math.pi * j / n
+            verts.append((x + r * sx * math.sin(t) * math.cos(a), y + r * sy * math.sin(t) * math.sin(a), z + r * sz * math.cos(t)))
+    for i in range(rings):
+        for j in range(n):
+            a, b = i * n + j, i * n + (j + 1) % n
+            faces.append((a, b, b + n, a + n))
+    ob = mesh(verts, faces, m, "ball")
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    return ob
+
+
+def rod(x0, y0, z0, x1, y1, z1, t, m):
+    """A thin square bar between two points (lattice frames, railings)."""
+    return limb((x0, y0, z0), (x1, y1, z1), t, t, m, n=4, smooth=False)
