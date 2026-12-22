@@ -56,7 +56,7 @@ ground(1499, "garden", (3.0, 3.0, 13.0, 13.0))
 # monuments and parks
 house((1454,), "honour_board", model="monuments")
 house((1455,), "fountain", model="monuments")
-house((1456,), "park_bust", model="monuments")
+house((1456,), "emblem_stele", model="monuments")
 house((1457,), "war_memorial", model="monuments")
 add(2632, "monuments", args=dict(kind="company_statue"), cc=True)
 

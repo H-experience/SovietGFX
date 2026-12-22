@@ -251,3 +251,115 @@ KINDS = dict(honour_board=honour_board, lenin_statue=lenin_statue, fountain=foun
 
 def build(kind, **kw):
     KINDS[kind](**kw)
+
+
+# ---- the emblem stele (replaces the little birch park, 1456) --------------------------------------
+
+def _arc(cx, cz, r, a0, a1, n):
+    import math
+    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / (n - 1))),
+             cz + r * math.sin(math.radians(a0 + (a1 - a0) * i / (n - 1)))) for i in range(n)]
+
+
+def _polyline(pts, w, r0, r1, m):
+    """Round bar along points (u, v) at depth w in the stele's local frame (u across, w out, v up)."""
+    n = len(pts)
+    for i in range(n - 1):
+        ra = r0 + (r1 - r0) * i / max(1, n - 1)
+        rb = r0 + (r1 - r0) * (i + 1) / max(1, n - 1)
+        limb((pts[i][0], w, pts[i][1]), (pts[i + 1][0], w, pts[i + 1][1]), ra, rb, m, n=6)
+
+
+def state_emblem(cz, w, metal, field):
+    """The state emblem in relief, built in the local frame: u = x (across), w = y (out of the face), v = z (up).
+    cz is the height of the globe's centre, w the face it stands on."""
+    import math
+    # recessed round field behind the emblem
+    limb((0, w - 0.02, cz + 0.1), (0, w + 0.04, cz + 0.1), 1.75, 1.75, field, n=40, smooth=False)
+    limb((0, w + 0.03, cz + 0.1), (0, w + 0.07, cz + 0.1), 1.82, 1.82, metal, n=40, smooth=False)
+    limb((0, w + 0.03, cz + 0.1), (0, w + 0.08, cz + 0.1), 1.70, 1.70, field, n=40, smooth=False)
+    # the globe: a shallow dome with parallels and meridians
+    gw = w + 0.08
+    ball(0, gw, cz, 0.78, metal, sx=1.0, sy=0.28, sz=1.0, n=24)
+    for k in (-0.5, 0.0, 0.5):                                   # parallels
+        rr = 0.78 * math.sqrt(1 - k * k)
+        pts = [(-rr + 2 * rr * i / 12, cz + k * 0.78) for i in range(13)]
+        _polyline(pts, gw + 0.2 * math.sqrt(max(0.0, 1 - k * k)), 0.025, 0.025, metal)
+    for s in (0.35, 0.7):                                        # meridians (ellipses)
+        pts = [(s * 0.78 * math.cos(math.radians(a)), cz + 0.78 * math.sin(math.radians(a))) for a in range(-90, 91, 15)]
+        _polyline(pts, gw + 0.16, 0.025, 0.025, metal)
+        _polyline([(-u, v) for u, v in pts], gw + 0.16, 0.025, 0.025, metal)
+    _polyline([(0, cz - 0.78), (0, cz + 0.78)], gw + 0.2, 0.025, 0.025, metal)
+    # hammer and sickle over the globe
+    hw = gw + 0.3
+    _polyline([(-0.55, cz - 0.6), (0.36, cz + 0.48)], hw, 0.08, 0.075, metal)          # hammer handle
+    limb((0.16, hw, cz + 0.7), (0.6, hw, cz + 0.24), 0.16, 0.16, metal, n=6)           # hammer head
+    sick = _arc(0.02, cz + 0.05, 0.58, 205, -45, 16)                                    # sickle blade
+    _polyline(sick, hw + 0.03, 0.14, 0.04, metal)
+    _polyline([sick[0], (sick[0][0] - 0.2, sick[0][1] - 0.32)], hw + 0.02, 0.06, 0.06, metal)   # sickle grip
+    # the rising sun under the globe
+    for i in range(9):
+        a = math.radians(200 + i * 17.5)
+        _polyline([(0.95 * math.cos(a), cz - 0.95 + 0.6 * math.sin(a) * 0.4),
+                   (1.25 * math.cos(a), cz - 0.95 + 0.8 * math.sin(a) * 0.4)], w + 0.1, 0.03, 0.015, metal)
+    # wheat wreaths: ears along two arcs, ribbon bands across them
+    for side in (-1, 1):
+        arc = _arc(0, cz - 0.15, 1.3, -95, 70, 13)
+        for i, (u, v) in enumerate(arc):
+            u = u * side
+            a = math.radians(-95 + 170 * i / 14 + 90)                # tangent direction
+            du, dv = math.cos(a) * side, math.sin(a)
+            for off in (-0.17, 0.0, 0.17):                            # three ears side by side
+                pu, pv = u + off * math.cos(a - math.pi / 2) * side, v + off * math.sin(a - math.pi / 2)
+                limb((pu, w + 0.1, pv), (pu + du * 0.5, w + 0.16, pv + dv * 0.5), 0.12, 0.035, metal, n=8)
+        for v0 in (cz - 1.15, cz - 0.55, cz + 0.05, cz + 0.6):       # ribbon bands
+            ang = math.asin(max(-1.0, min(1.0, (v0 - (cz - 0.15)) / 1.38)))
+            u0 = 1.38 * math.cos(ang) * side
+            box(min(u0 - 0.38 * side, u0 + 0.38 * side), w + 0.12, v0 - 0.09, max(u0 - 0.38 * side, u0 + 0.38 * side),
+                w + 0.32, v0 + 0.09, metal)
+    # ribbon knot at the bottom and the star on top
+    limb((-0.5, w + 0.2, cz - 1.6), (0.5, w + 0.2, cz - 1.6), 0.13, 0.13, metal, n=6)
+    limb((0, w + 0.22, cz - 1.6), (0, w + 0.22, cz - 1.95), 0.09, 0.05, metal, n=6)
+    star(0, w + 0.12, cz + 1.4, 0.34, metal, depth=0.1, face="y")
+
+
+def emblem_stele(stage=3):
+    """A granite stele with the state emblem in relief on a two-step plinth, a trodden earth circle in the
+    meadow, carnations at its foot, two birches behind. Built in a local frame, turned to face the viewer."""
+    import bpy, math
+    from mathutils import Matrix
+    # (no grass of our own: the house table draws the landscape's grass tile under this sprite)
+    for k, (x, y, r) in enumerate(((9.0, 9.0, 5.0), (9.6, 8.8, 4.0), (8.6, 9.8, 3.8))):   # trodden earth
+        cyl(x, y, 0.0, 0.03 + 0.012 * k, r, mat(("#6e4a26", "#7a5430", "#644222")[k], tex="roof"), n=32)
+    for i in range(14):                                               # pebbles on the trodden earth
+        a = i * 1.7
+        ball(9.0 + (2.0 + i % 4 * 0.6) * math.cos(a), 9.0 + (2.0 + i % 4 * 0.6) * math.sin(a), 0.06, 0.12,
+             mat("#8c8478"), sz=0.5, n=6)
+    for i in range(26):                                               # grass tufts on the earth's edge
+        a = i * 0.9 + 0.3
+        rr = 4.7 + 0.5 * math.sin(i * 2.3)
+        cyl(9.0 + rr * math.cos(a), 9.0 + rr * math.sin(a), 0.0, 0.18, 0.3, mat("#56702c"), n=6)
+    from models import treeplace
+    treeplace.place(1.6, 1.8, "birch", h=10.0, seed=3)
+    treeplace.place(1.2, 4.8, "birch", h=8.5, seed=8)
+    before = set(bpy.data.objects)
+    gran = mat("#4a5260", rough=0.3, tex="plain")
+    step = mat("#5c6470", rough=0.5, tex="plain")
+    field = mat("#404856", rough=0.35, tex="flat")
+    metal = mat("#b4b8b4", rough=0.3, metal=0.85, tex="metal")
+    box(-3.2, -1.5, 0.0, 3.2, 1.5, 0.45, step)                        # plinth
+    box(-2.7, -1.05, 0.45, 2.7, 1.05, 1.1, step)
+    box(-2.2, -0.4, 1.1, 2.2, 0.4, 5.6, gran)                         # the stele
+    box(-2.25, -0.45, 5.6, 2.25, 0.45, 5.75, gran)
+    state_emblem(3.45, 0.4, metal, field)
+    for k, u in enumerate((-1.4, -0.9, 1.1)):                          # carnations laid on the step
+        for j in range(5):
+            limb((u + 0.05 * j, 0.7, 0.47), (u + 0.12 * j - 0.2, 1.2, 0.5), 0.03, 0.03, mat("#3c6424", tex="flat"), n=4)
+            ball(u + 0.12 * j - 0.2, 1.22, 0.52, 0.09, mat("#b81c1c", tex="flat"), n=6)
+    new = [o for o in bpy.data.objects if o not in before]
+    m = Matrix.Translation((8.2, 8.2, 0.04)) @ Matrix.Rotation(math.radians(-45), 4, "Z") @ Matrix.Scale(1.2, 4)
+    for o in new:
+        o.matrix_world = m @ o.matrix_world
+
+
+KINDS["emblem_stele"] = emblem_stele
