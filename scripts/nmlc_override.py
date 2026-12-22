@@ -101,6 +101,71 @@ def _main_actions(self):
     return actions
 
 
+# ---- the grade: OpenGFX sprites we have not replaced yet are pulled to the same grey, worn look ----
+# A 256-entry palette remap (desaturate, darken, nearest DOS colour) applied when NML opens an image under
+# sprites/png/. Our own sprites, the GUI and the manager faces are left alone, and so are transparency,
+# company colour (198-205), animated colours (217-255) and, on vehicles, the 2nd company colour (80-87).
+import os
+from nml import spriteencoder
+from PIL import Image
+
+GRADE_SATURATION, GRADE_DARKEN = 0.7, 0.95
+GRADE_SKIP_DIRS = ("sprites/png/gui/", "sprites/png/AfricanManagerFaces/")
+VEHICLE_DIRS = ("sprites/png/trains/", "sprites/png/roadvehicles/", "sprites/png/aircraft/", "sprites/png/ships/")
+_luts = {}
+
+
+def _lut(palette, vehicle):
+    key = (tuple(palette), vehicle)
+    if key in _luts:
+        return _luts[key]
+    pal = [tuple(palette[i * 3:i * 3 + 3]) for i in range(256)]
+    keep = set(range(0, 10)) | set(range(198, 206)) | set(range(217, 256))
+    if vehicle:
+        keep |= set(range(80, 88))
+    targets = [i for i in range(10, 217) if i not in keep and i not in range(198, 206)]
+    lut = list(range(256))
+    for i in range(256):
+        if i in keep:
+            continue
+        r, g, b = pal[i]
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        want = tuple((lum + (c - lum) * GRADE_SATURATION) * GRADE_DARKEN for c in (r, g, b))
+        wl = 0.299 * want[0] + 0.587 * want[1] + 0.114 * want[2]
+
+        def cost(j):                      # keep brightness first, then the hue
+            c = pal[j]
+            cl = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+            return 4 * (cl - wl) ** 2 + sum(((c[k] - cl) - (want[k] - wl)) ** 2 for k in range(3))
+        lut[i] = min(targets, key=cost)
+    _luts[key] = lut
+    return lut
+
+
+def graded(filename, im):
+    f = filename.replace("\\", "/")
+    if "sprites/png/" not in f or any(d in f for d in GRADE_SKIP_DIRS) or im.mode != "P" \
+            or os.environ.get("SGFX_NO_GRADE"):
+        return im
+    lut = _lut(im.getpalette()[:768], any(d in f for d in VEHICLE_DIRS))
+    out = im.point(lut)
+    out.info = dict(im.info)
+    return out
+
+
+_orig_open = spriteencoder.SpriteEncoder.open_image_file
+
+
+def _open_graded(self, filename):
+    if filename in self.cached_image_files:
+        return self.cached_image_files[filename]
+    im = graded(filename, Image.open(generic.find_file(filename)))
+    self.cached_image_files[filename] = im
+    return im
+
+
+spriteencoder.SpriteEncoder.open_image_file = _open_graded
+
 base_graphics.BaseGraphics.get_action_list = _bg_actions
 general.MainScript.get_action_list = _main_actions
 
