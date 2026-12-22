@@ -1,0 +1,586 @@
+"""Airports in the Aeroflot style: PAG concrete-slab aprons and runways, the terminal with the big sign,
+the control tower (KDP), concourse, hangars, radar, windsock and the concrete airfield fence."""
+import math
+from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
+from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
+                             slogan, _rand, _speckle, TILE, CONC, CONC_D, RAW, SILICATE, STEEL, STEEL_D, ROOF,
+                             RED, WHITE, CC, GLASS)
+from models.monuments import star
+
+SLAB = "#a4a49c"           # airfield concrete
+SLAB_J = "#7c7c74"
+GRASS = "#1e560a"
+AEROFLOT = "#2c4c8c"       # Aeroflot blue
+YLW = "#d8b030"
+A, B, Z = -1.0, TILE + 1.0, 0.002
+
+
+def slabs(region=None, seed=1):
+    """PAG airfield plates (2 x 6 m) with dark joints and patched cracks, optionally only where
+    region(x, y) is true (sampled per 1 m cell)."""
+    if region is None:
+        box(A, A, 0, B, B, Z, mat(SLAB, tex="panel"))
+    else:
+        cells = []
+        for j in range(-1, 17):
+            for i in range(-1, 17):
+                if region(i + 0.5, j + 0.5):
+                    cells.append((i, j))
+        _cells(cells, mat(SLAB, tex="panel"), Z)
+    jm = mat(SLAB_J, tex="flat")
+    for k in range(0, 9):
+        c = k * 2.0
+        _line(lambda t: (c, t), jm, region, Z + 0.0005, w=0.06)
+    for k in range(0, 3):
+        c = k * 6.0
+        _line(lambda t: (t, c), jm, region, Z + 0.0005, w=0.06)
+    _speckle(0.5, 0.5, 15.5, 15.5, 5, ("#6c6c66", "#8c8c84"), seed, z=Z + 0.0007, s=(0.5, 1.4))
+
+
+def _cells(cells, m, z):
+    """Merge 1 m cells row by row into boxes."""
+    rows = {}
+    for (i, j) in cells:
+        rows.setdefault(j, []).append(i)
+    for j, xs in rows.items():
+        xs.sort()
+        s = p = xs[0]
+        for x in xs[1:] + [None]:
+            if x is not None and x == p + 1:
+                p = x
+                continue
+            box(s - 0.001 if s > -1 else A, j - 0.001 if j > -1 else A, 0, p + 1.001 if p < 16 else B, j + 1.001 if j < 16 else B, z, m)
+            if x is not None:
+                s = p = x
+
+
+def _line(f, m, region, z, w=0.08, n=34):
+    """A thin line along t in -1..17 through f(t) = (x, y) points, only where region allows."""
+    pts = [f(-1.0 + 18.0 * k / n) for k in range(n + 1)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if region and not region((x0 + x1) / 2, (y0 + y1) / 2):
+            continue
+        if abs(x1 - x0) > abs(y1 - y0):
+            box(min(x0, x1), y0 - w / 2, 0, max(x0, x1), y0 + w / 2, z, m)
+        else:
+            box(x0 - w / 2, min(y0, y1), 0, x0 + w / 2, max(y0, y1), z, m)
+
+
+def grass(region=None, seed=2):
+    gm = mat(GRASS, tex="flat")
+    if region is None:
+        box(A, A, 0, B, B, Z * 0.8, gm)
+    else:
+        cells = [(i, j) for j in range(-1, 17) for i in range(-1, 17) if region(i + 0.5, j + 0.5)]
+        _cells(cells, gm, Z * 0.8)
+    for k, c in enumerate(("#2c6414", "#1c4c0c")):
+        _speckle(0.5, 0.5, 15.5, 15.5, 6, (c,), seed + k, z=Z * 0.9, s=(0.6, 1.8))
+
+
+def yline(f, region=None, dashed=False):
+    m = mat(YLW, tex="flat")
+    n = 34
+    pts = [f(-1.0 + 18.0 * k / n) for k in range(n + 1)]
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        if dashed and k % 3 == 2:
+            continue
+        if region and not region((x0 + x1) / 2, (y0 + y1) / 2):
+            continue
+        rod(x0, y0, Z + 0.001, x1, y1, Z + 0.001, 0.09, m)
+
+
+TAXI = {      # sprite -> (tarmac region, centre lines)
+    "apron": (None, ()),
+    "ns_west": (lambda x, y: x - y > 8, ()),
+    "ew_south": (lambda x, y: x + y > 20, ()),
+    "xing_south": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
+    "xing_west": (lambda x, y: 5 < x + y < 19, ("ew",)),
+    "ns_ctr": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
+    "xing_east": (lambda x, y: 4 < x + y < 19, ("ew",)),
+    "ns_east": (lambda x, y: y - x > 9, ()),
+    "ew_north": (lambda x, y: x + y < 4, ()),
+    "ew_ctr": (lambda x, y: 4 < x + y < 19, ("ew",)),
+}
+
+
+@gkind
+def apt_ground(v="apron", seed=1):
+    """Airport grounds: apron, aircraft stand, the taxiway edge and centre pieces (concrete against
+    grass), runway (exit A-D, end), small-airfield aprons and grass strip."""
+    if v in TAXI:
+        reg, lines = TAXI[v]
+        if reg is None:
+            slabs(seed=seed)
+        else:
+            grass(lambda x, y: not reg(x, y), seed=seed)
+            slabs(reg, seed=seed)
+        for l in lines:
+            if l == "ns":
+                yline(lambda t: (t, t), reg)
+            else:
+                yline(lambda t: (t, 11.5 - t), reg)
+        return
+    if v == "stand":
+        slabs(seed=seed)
+        m = mat(YLW, tex="flat")
+        for (a, b, c, d) in ((1.0, 1.0, 14.0, 1.15), (1.0, 14.85, 14.0, 15.0), (1.0, 1.0, 1.15, 15.0)):
+            box(a, b, Z, c, d, Z + 0.001, m)
+        yline(lambda t: (t, 8.0) if 2.0 < t < 15.0 else (2.0, 8.0))
+        box(13.4, 7.0, Z, 13.6, 9.0, Z + 0.001, mat(WHITE, tex="flat"))       # stop bar
+        return
+    if v in ("runway", "runway_end"):
+        box(A, A, 0, B, B, Z, mat("#8c8c86", tex="panel"))                    # runway concrete, darker, rubber marks
+        jm = mat("#6c6c66", tex="flat")
+        for k in range(9):
+            box(A, k * 2.0 - 0.03, Z, B, k * 2.0 + 0.03, Z + 0.0005, jm)
+        for k in range(3):
+            box(k * 7.5 - 0.03, A, Z, k * 7.5 + 0.03, B, Z + 0.0005, jm)
+        _speckle(0.5, 5.0, 15.5, 11.0, 6, ("#4c4c48", "#5c5c58"), seed, z=Z + 0.0007, s=(1.0, 3.0))
+        wm = mat(WHITE, tex="flat")
+        if v == "runway":
+            for k in range(2):                                              # centreline dashes along x
+                box(1.0 + k * 8.0, 7.75, Z + 0.001, 6.0 + k * 8.0, 8.25, Z + 0.002, wm)
+        else:
+            for k in range(6):                                              # threshold piano keys
+                yy = 2.2 + k * 2.1 + (1.0 if k >= 3 else 0)
+                box(2.0, yy, Z + 0.001, 12.0, yy + 0.9, Z + 0.002, wm)
+        # edge lights along both long edges
+        for k in range(4):
+            xx = 2.0 + k * 4.0
+            for yy in (0.4, 15.6):
+                box(xx - 0.12, yy - 0.12, 0, xx + 0.12, yy + 0.12, 0.35, mat("#f0e8c0", emit=1.5, tex="flat"))
+        return
+    if v in ("field", "field_mark"):
+        grass(seed=seed)
+        if v == "field_mark":
+            for k in range(4):
+                box(2.0 + k * 3.5, 2.0, Z, 3.0 + k * 3.5, 2.5, Z + 0.06, mat(WHITE, tex="flat"))
+        return
+    if v in ("strip", "strip_end"):
+        grass(seed=seed)
+        box(A, 3.0, 0, B, 13.0, Z, mat("#7c7050", tex="roof"))              # rolled earth strip along x
+        _speckle(0.5, 3.5, 15.5, 12.5, 8, ("#6c6040", "#8c8058"), seed, z=Z + 0.001, s=(0.8, 2.0))
+        if v == "strip_end":
+            for yy in (3.0, 12.4):
+                for k in range(4):
+                    box(2.0 + k * 3.5, yy, Z, 3.0 + k * 3.5, yy + 0.6, Z + 0.1, mat(WHITE, tex="flat"))
+        return
+    raise ValueError(v)
+
+
+# ---------------------------------------------------------------- buildings
+
+def aeroflot_sign(x, y0, y1, z, h=1.6):
+    """Big rooftop letters on a frame, facing +X."""
+    from models.industry import roof_letters
+    roof_letters("АЭРОФЛОТ", x, y0, y1, z, h=h, m=mat(AEROFLOT, emit=0.0, tex="flat"))
+
+
+@kind
+def terminal_a():
+    """Main terminal: a long glazed hall on a podium, white panel attic with the AEROPORT name,
+    AEROFLOT letters on the roof, a canopy over the doors. Origin at (2, 0)."""
+    x0, y0, x1, y1 = 2.5, 0.5, 13.0, 15.5
+    box(x0, y0, 0, x1, y1, 0.8, mat(CONC_D, tex="panel"))
+    # glass hall: tall glazing on both visible faces
+    box(x0, y0, 0.8, x1, y1, 9.0, mat("#d0ccc0", tex="panel"))
+    ribbon_windows("x", x0, y0, x1, y1, 1.2, 6.6, pitch=1.3)
+    ribbon_windows("y", x0, y0, x1, y1, 1.2, 6.6, pitch=1.3)
+    box(x0 - 0.2, y0 - 0.2, 8.4, x1 + 0.2, y1 + 0.2, 11.2, mat(WHITE, tex="panel"))          # attic band
+    box(x1 + 0.2, y0, 8.4, x1 + 0.25, y1, 8.8, mat(CC, tex="flat"))
+    text("АЭРОПОРТ", x1 + 0.25, 2.0, 9.1, 1.5, mat(AEROFLOT, tex="flat"), face="x", depth=0.08, width=12.0)
+    box(x0, y0, 11.2, x1, y1, 11.4, mat(ROOF, tex="roof"))
+    aeroflot_sign(x1 - 1.0, 2.0, 14.0, 11.4, h=2.0)
+    # entrance canopy and columns
+    box(x1, 3.0, 4.0, x1 + 2.4, 13.0, 4.3, mat(WHITE, tex="panel"))
+    for yy in (3.5, 8.0, 12.5):
+        cyl(x1 + 2.0, yy, 0, 4.0, 0.18, mat(STEEL, metal=0.5), n=8)
+    # a rotunda waiting hall at the back
+    cyl(5.5, 8.0, 0.8, 12.5, 2.6, mat("#c8c4b8", tex="panel"), n=24)
+    cyl(5.5, 8.0, 12.5, 12.8, 2.8, mat(WHITE, tex="panel"), n=24)
+    # flagpole with the red flag
+    box(x1 + 2.6, 0.8, 0, x1 + 2.7, 0.9, 10.0, mat(STEEL, metal=0.5))
+    box(x1 + 2.6, 0.9, 8.6, x1 + 2.66, 2.8, 9.9, mat(RED, tex="flat"))
+
+
+@kind
+def control_tower():
+    """KDP control tower: a square concrete shaft with a window strip, the glazed cab with an overhang,
+    a red-and-white antenna mast. Origin at (3, 3)."""
+    cx, cy = 8.0, 8.0
+    box(cx - 2.2, cy - 2.2, 0, cx + 2.2, cy + 2.2, 20.0, mat("#c0bcb4", tex="panel"))
+    box(cx + 2.2, cy - 0.5, 1.5, cx + 2.26, cy + 0.5, 19.0, mat("#4c5060", rough=0.2, tex="glass"))
+    for z in range(3, 20, 3):
+        box(cx + 2.2, cy - 0.6, z, cx + 2.3, cy + 0.6, z + 0.15, mat("#8c8a84", tex="flat"))
+    box(cx - 2.0, cy - 2.0, 0, cx + 5.5, cy + 5.0, 3.5, mat(SILICATE, tex="brick"))          # base block
+    flat_roof(cx - 2.0, cy - 2.0, cx + 5.5, cy + 5.0, 3.5, parapet=0.3)
+    windows_on("x", cx - 2.0, cy - 2.0, cx + 5.5, cy + 5.0, 1.2, 1, 3, w=1.2, h=1.4, pitch=2.0)
+    # cab: wider, glazed all round, sloped glass
+    box(cx - 3.2, cy - 3.2, 20.0, cx + 3.2, cy + 3.2, 20.6, mat(WHITE, tex="panel"))
+    g = mat("#3c5068", rough=0.1, tex="glass")
+    mesh([(cx - 3.0, cy - 3.0, 20.6), (cx + 3.0, cy - 3.0, 20.6), (cx + 3.0, cy + 3.0, 20.6), (cx - 3.0, cy + 3.0, 20.6),
+          (cx - 3.4, cy - 3.4, 23.2), (cx + 3.4, cy - 3.4, 23.2), (cx + 3.4, cy + 3.4, 23.2), (cx - 3.4, cy + 3.4, 23.2)],
+         [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], g, "cab")
+    for (px, py) in ((cx + 3.2, cy - 3.2), (cx + 3.2, cy + 3.2), (cx - 3.2, cy + 3.2), (cx + 3.2, cy)):
+        box(px - 0.08, py - 0.08, 20.6, px + 0.08, py + 0.08, 23.2, mat(WHITE, tex="flat"))
+    box(cx - 3.6, cy - 3.6, 23.2, cx + 3.6, cy + 3.6, 23.7, mat(WHITE, tex="panel"))
+    box(cx - 3.62, cy - 3.62, 23.3, cx + 3.62, cy + 3.62, 23.5, mat(CC, tex="flat"))
+    for k in range(4):
+        z0 = 23.7 + k * 1.2
+        box(cx - 0.12, cy - 0.12, z0, cx + 0.12, cy + 0.12, z0 + 1.2, mat(RED if k % 2 == 0 else WHITE))
+    ball(cx, cy, 28.6, 0.2, mat("#ff2010", emit=3.0, tex="flat"), n=6)
+    box(cx + 1.2, cy - 1.2, 23.7, cx + 1.3, cy - 1.1, 25.5, mat(STEEL_D))
+
+
+@kind
+def concourse():
+    """Low concourse: two storeys of ribbon glazing under a deep white fascia, gates on the airside."""
+    x0, y0, x1, y1 = 0.5, 1.5, 14.0, 14.5
+    box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
+    box(x0, y0, 0.5, x1, y1, 7.4, mat("#c8c4b8", tex="panel"))
+    for z in (1.0, 4.4):
+        ribbon_windows("x", x0, y0, x1, y1, z, 2.2, pitch=1.4)
+        ribbon_windows("y", x0, y0, x1, y1, z, 2.2, pitch=1.4)
+    box(x0 - 0.3, y0 - 0.3, 7.4, x1 + 0.3, y1 + 0.3, 8.4, mat(WHITE, tex="panel"))
+    box(x1 + 0.3, y0, 7.6, x1 + 0.34, y1, 8.0, mat(CC, tex="flat"))
+    box(x0, y0, 8.4, x1, y1, 8.6, mat(ROOF, tex="roof"))
+    for (vx, vy) in ((4.0, 5.0), (9.0, 10.0)):
+        box(vx - 0.9, vy - 0.9, 8.6, vx + 0.9, vy + 0.9, 9.8, mat(STEEL, metal=0.4))
+
+
+@kind
+def terminal_b():
+    """Airport hotel / administration: four storeys of white panels with a blue sign. Origin (3, 3)."""
+    x0, y0, x1, y1 = 3.5, 3.5, 12.8, 13.8
+    box(x0, y0, 0, x1, y1, 13.6, mat("#d0ccc0", tex="panel"))
+    for k in range(4):
+        z = 0.6 + k * 3.2
+        ribbon_windows("x", x0, y0, x1, y1, z + 0.9, 1.5, pitch=1.6)
+        ribbon_windows("y", x0, y0, x1, y1, z + 0.9, 1.5, pitch=1.6)
+    flat_roof(x0, y0, x1, y1, 13.6)
+    box(x0 + 0.5, y1, 12.0, x1 - 0.5, y1 + 0.06, 13.2, mat(AEROFLOT, tex="flat"))
+    text("ГОСТИНИЦА", x1 - 0.8, y1 + 0.06, 12.2, 0.8, mat(WHITE, tex="flat"), face="y", depth=0.04, width=x1 - x0 - 1.6)
+    box(x1, y0 + 0.5, 13.6, x1 + 0.06, y1 - 0.5, 14.0, mat(CC, tex="flat"))
+
+
+@kind
+def terminal_c():
+    """Long terminal block with the AEROFLOT letters along its roof. Origin (0, 3)."""
+    x0, y0, x1, y1 = 0.5, 3.5, 15.5, 13.5
+    box(x0, y0, 0, x1, y1, 0.6, mat(CONC_D, tex="panel"))
+    box(x0, y0, 0.6, x1, y1, 10.0, mat("#c8c4b8", tex="panel"))
+    for z in (1.0, 4.2, 7.2):
+        ribbon_windows("x", x0, y0, x1, y1, z, 2.0, pitch=1.4)
+        ribbon_windows("y", x0, y0, x1, y1, z, 2.0, pitch=1.4)
+    box(x0 - 0.2, y0 - 0.2, 10.0, x1 + 0.2, y1 + 0.2, 10.8, mat(WHITE, tex="panel"))
+    box(x0, y1 + 0.2, 10.2, x1, y1 + 0.24, 10.6, mat(CC, tex="flat"))
+    box(x0, y0, 10.8, x1, y1, 11.0, mat(ROOF, tex="roof"))
+    text("АЭРОФЛОТ", x1 - 1.0, 10.0, 11.0, 2.0, mat(AEROFLOT, tex="flat"), face="y", depth=0.2, width=13.0)
+    box(1.0, 9.6, 11.0, 15.0, 9.8, 11.2, mat(STEEL_D, tex="flat"))
+
+
+@kind
+def heliport():
+    """Heliport on the roof of a five-storey block: the pad with the H and a red-white edge."""
+    x0, y0, x1, y1 = 1.0, 1.0, 15.0, 15.0
+    box(x0, y0, 0, x1, y1, 16.0, mat("#c8c4b8", tex="panel"))
+    for k in range(5):
+        ribbon_windows("x", x0, y0, x1, y1, 0.9 + k * 3.1, 1.5, pitch=1.5)
+        ribbon_windows("y", x0, y0, x1, y1, 0.9 + k * 3.1, 1.5, pitch=1.5)
+    box(x0 - 0.3, y0 - 0.3, 16.0, x1 + 0.3, y1 + 0.3, 16.5, mat(WHITE, tex="panel"))
+    box(x1 + 0.3, y0, 16.0, x1 + 0.34, y1, 16.5, mat(CC, tex="flat"))
+    box(x0, y0, 16.5, x1, y1, 16.6, mat("#5c5c58", tex="roof"))
+    cyl(8.0, 8.0, 16.6, 16.62, 5.6, mat(WHITE, tex="flat"), n=32)
+    cyl(8.0, 8.0, 16.62, 16.64, 5.2, mat("#5c5c58", tex="roof"), n=32)
+    for (a, b, c, d) in ((6.2, 6.0, 9.8, 6.5), (6.2, 9.5, 9.8, 10.0), (7.75, 6.0, 8.25, 10.0)):
+        box(a, b, 16.64, c, d, 16.66, mat(WHITE, tex="flat"))
+    for k in range(8):                                         # edge lights
+        a = 2 * math.pi * k / 8
+        ball(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.75, 0.15, mat("#f0d040", emit=2.0, tex="flat"), n=6)
+
+
+@kind
+def hangar(small=False):
+    """A steel hangar with a curved roof, door to +X half open, rust on the corrugated sheets.
+    Origin at the front bounding box (14, 0); everything sits in this sprite."""
+    x0, y0, x1, y1 = 0.5, 0.8, 15.6, 15.2
+    h = 6.0 if small else 8.0
+    wall = mat("#9c9c94" if not small else "#8c7c64", rough=0.6, metal=0.3, tex="metal")
+    box(x0, y0, 0, x1, y0 + 0.3, h, wall)
+    box(x0, y1 - 0.3, 0, x1, y1, h, wall)
+    box(x0, y0, 0, x0 + 0.3, y1, h, wall)
+    # barrel roof along x
+    n = 10
+    rm = mat("#7c7c74", rough=0.6, metal=0.3, tex="metal")
+    cy, r = (y0 + y1) / 2, (y1 - y0) / 2
+    for k in range(n):
+        a0, a1 = math.pi * k / n, math.pi * (k + 1) / n
+        ya, za = cy - r * math.cos(a0), h + r * 0.45 * math.sin(a0)
+        yb, zb = cy - r * math.cos(a1), h + r * 0.45 * math.sin(a1)
+        mesh([(x0, ya, za), (x1 + 0.3, ya, za), (x1 + 0.3, yb, zb), (x0, yb, zb)], [(0, 1, 2, 3)], rm, "roof")
+        if k % 3 == 1:
+            mesh([(x1 - 2.0, ya, za + 0.02), (x1 - 1.0, ya, za + 0.02), (x1 - 1.0, yb, zb + 0.02), (x1 - 2.0, yb, zb + 0.02)],
+                 [(0, 1, 2, 3)], mat("#6c4c34", tex="flat"), "rust")
+    # front gable wall (x = x1) above the door, door leaves
+    gpts = [(x1, cy - r * math.cos(math.pi * k / n), h + r * 0.45 * math.sin(math.pi * k / n)) for k in range(n + 1)]
+    mesh([(x1, y0, h)] + gpts[1:-1] + [(x1, y1, h)], [tuple(range(n + 1))], wall, "gable")
+    box(x1 - 0.1, y0, h - 1.2, x1, y1, h, wall)
+    dm = mat("#6c7c84", rough=0.5, metal=0.4, tex="metal")
+    box(x1 - 0.2, y0, 0, x1, y0 + 4.0, h - 1.2, dm)                    # door leaves pushed aside
+    box(x1 - 0.2, y1 - 4.0, 0, x1, y1, h - 1.2, dm)
+    box(x1 - 0.2, y0 + 4.0, 0, x1 - 0.1, y1 - 4.0, 0.05, mat("#3c3c3c", tex="flat"))
+    if not small:
+        text("АЭРОФЛОТ", x1 + 0.02, cy + 3.5, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="x", depth=0.04, width=7.0)
+    box(x1, y0, h - 1.4, x1 + 0.04, y1, h - 1.2, mat(CC, tex="flat"))
+
+
+@kind
+def radar(frame=0):
+    """Surveillance radar: a lattice pedestal with a rotating parabolic-mesh antenna. frame 0..11."""
+    cx, cy = 8.0, 8.0
+    st = mat("#8c8c84", rough=0.5, metal=0.5, tex="metal")
+    lattice(cx - 0.8, cy - 0.8, cx + 0.8, cy + 0.8, 0, 4.0, st, t=0.07, step=2.0)
+    cyl(cx, cy, 4.0, 4.6, 0.6, mat(STEEL_D, metal=0.5), n=10)
+    a = 2 * math.pi * frame / 12
+    ux, uy = math.cos(a), math.sin(a)                                  # antenna faces (ux, uy)
+    vx, vy = -uy, ux
+    am = mat("#d8d4cc", rough=0.5, metal=0.4, tex="metal")
+    # curved reflector: a strip of panels bent round
+    pts = []
+    for k in range(7):
+        t = -1 + 2 * k / 6
+        off = -0.6 * (1 - t * t)
+        pts.append((cx + vx * t * 2.6 + ux * off, cy + vy * t * 2.6 + uy * off))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        mesh([(x0, y0, 4.8), (x1, y1, 4.8), (x1, y1, 6.6), (x0, y0, 6.6)], [(0, 1, 2, 3)], am, "dish")
+        mesh([(x0, y0, 6.6), (x1, y1, 6.6), (x1, y1, 4.8), (x0, y0, 4.8)], [(0, 1, 2, 3)], am, "dish")
+    limb((cx, cy, 5.0), (cx + ux * 1.6, cy + uy * 1.6, 5.7), 0.08, 0.08, st, n=4, smooth=False)
+    box(cx + ux * 1.6 - 0.2, cy + uy * 1.6 - 0.2, 5.5, cx + ux * 1.6 + 0.2, cy + uy * 1.6 + 0.2, 5.9, st)
+
+
+@kind
+def windsock(frame=0):
+    """Windsock pole with a red-and-white striped sock, four wind states. Origin at (4, 11)."""
+    cx, cy = 4.5, 11.5
+    box(cx - 0.06, cy - 0.06, 0, cx + 0.06, cy + 0.06, 6.0, mat(STEEL, metal=0.5))
+    a = math.radians((-40, 0, 40, 80)[frame % 4])
+    droop = (0.9, 0.5, 0.35, 0.6)[frame % 4]
+    ux, uy = math.cos(a), math.sin(a)
+    for k in range(4):
+        t0, t1 = k * 0.55, (k + 1) * 0.55
+        r0, r1 = 0.32 - k * 0.05, 0.27 - k * 0.05
+        limb((cx + ux * t0, cy + uy * t0, 5.8 - droop * t0), (cx + ux * t1, cy + uy * t1, 5.8 - droop * t1), r0, r1,
+             mat(RED if k % 2 == 0 else WHITE, tex="flat"), n=8)
+
+
+@kind
+def apt_fence(along="y"):
+    """Concrete airfield fence panels with a barbed-wire top, along y (x = 0..0.3) or x."""
+    m = mat("#a09e96", tex="panel")
+    wm = mat("#3c3c3c", tex="flat")
+    if along == "y":
+        box(0.05, 0, 0, 0.3, 16, 2.0, m)
+        for k in range(5):
+            box(0.0, k * 4.0, 0, 0.35, k * 4.0 + 0.3, 2.2, mat(CONC_D, tex="panel"))
+        box(0.15, 0, 2.4, 0.2, 16, 2.45, wm)
+    else:
+        box(0, 0.05, 0, 16, 0.3, 2.0, m)
+        for k in range(5):
+            box(k * 4.0, 0.0, 0, k * 4.0 + 0.3, 0.35, 2.2, mat(CONC_D, tex="panel"))
+        box(0, 0.15, 2.4, 16, 0.2, 2.45, wm)
+
+
+@gkind
+def airfield_building(v="a"):
+    """The small airfield's buildings, low enough for ground sprites: a wooden terminal hut with
+    the AEROFLOT board (a), a fuel store with tanks (b), the yard under the tower (c)."""
+    grass(seed=3)
+    if v == "a":
+        box(3.0, 3.0, 0, 12.0, 9.0, 3.0, mat("#8c7c5c", tex="wood"))
+        gable(3.0, 3.0, 12.0, 9.0, 3.0, 1.4, mat("#5c6c5c", tex="roof"), along="y", over=0.3)
+        windows_on("x", 3.0, 3.0, 12.0, 9.0, 1.0, 1, 3, w=1.0, h=1.2, pitch=1.8)
+        box(12.0, 4.0, 2.2, 12.06, 8.0, 2.9, mat(AEROFLOT, tex="flat"))
+        slabs(lambda x, y: x > 12.5, seed=4)
+    elif v == "b":
+        for (tx, ty) in ((5.0, 5.0), (5.0, 10.0)):
+            limb((tx - 2.5, ty, 1.3), (tx + 2.5, ty, 1.3), 1.1, 1.1, mat("#a8a8a0", metal=0.4), n=14)
+            box(tx - 2.0, ty - 0.8, 0, tx - 1.8, ty + 0.8, 0.6, mat(CONC_D))
+            box(tx + 1.8, ty - 0.8, 0, tx + 2.0, ty + 0.8, 0.6, mat(CONC_D))
+        box(10.0, 3.0, 0, 13.0, 7.0, 2.6, mat(SILICATE, tex="brick"))
+        box(10.0, 3.0, 2.6, 13.0, 7.0, 2.8, mat(ROOF, tex="roof"))
+        slabs(lambda x, y: x > 13.5, seed=5)
+    else:
+        slabs(lambda x, y: x > 2.0, seed=6)
+
+
+@kind
+def small_tower():
+    """The small airfield's tower: a two-storey silicate brick house with a glazed cab on top."""
+    box(3.0, 3.0, 0, 11.0, 11.0, 6.0, mat(SILICATE, tex="brick"))
+    windows_on("x", 3.0, 3.0, 11.0, 11.0, 1.0, 2, 3.0, w=1.2, h=1.4, pitch=2.0)
+    windows_on("y", 3.0, 3.0, 11.0, 11.0, 1.0, 2, 3.0, w=1.2, h=1.4, pitch=2.0)
+    flat_roof(3.0, 3.0, 11.0, 11.0, 6.0, parapet=0.3)
+    box(5.0, 5.0, 6.0, 9.5, 9.5, 8.6, mat("#3c5068", rough=0.1, tex="glass"))
+    box(4.8, 4.8, 8.6, 9.7, 9.7, 9.0, mat(WHITE, tex="panel"))
+    box(9.7, 4.8, 8.6, 9.74, 9.7, 8.8, mat(CC, tex="flat"))
+    box(7.2, 7.2, 9.0, 7.3, 7.3, 11.0, mat(STEEL_D))
+
+
+# ---------------------------------------------------------------- docks (river port)
+
+LEVEL = 3.27         # one OpenTTD height level in model metres (8 px at 1x)
+
+
+def portal_crane(x, y, along="x", boom=0.6):
+    """A Soviet river-port portal crane (the Ganz/KONE kind): a four-legged portal over the quay rails,
+    the turning cab with machinery house and a long luffing jib."""
+    cm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
+    s = 2.2
+    for (lx, ly) in ((x - s, y - s), (x + s, y - s), (x - s, y + s), (x + s, y + s)):
+        limb((lx, ly, 1.2), (x + (lx - x) * 0.3, y + (ly - y) * 0.3, 8.0), 0.18, 0.14, cm, n=6, smooth=False)
+    cyl(x, y, 8.0, 8.8, 1.2, cm, n=12)
+    box(x - 1.6, y - 1.2, 8.8, x + 1.4, y + 1.2, 11.0, mat("#c8c4b8", tex="panel"))       # machinery house
+    box(x + 1.4, y - 0.8, 9.4, x + 1.46, y + 0.8, 10.6, mat("#3c5068", tex="glass"))
+    box(x - 2.6, y - 0.9, 8.8, x - 1.6, y + 0.9, 10.2, mat("#5c5c58", metal=0.4))         # counterweight
+    if along == "x":
+        tip = (x + 9.0, y, 8.8 + 9.0 * boom * 1.6)
+    else:
+        tip = (x, y + 9.0, 8.8 + 9.0 * boom * 1.6)
+    limb((x + 0.6, y, 10.0), tip, 0.2, 0.12, cm, n=6, smooth=False)
+    limb((x - 0.4, y, 11.0), tip, 0.06, 0.06, mat("#3c3c3c", tex="flat"), n=4, smooth=False)
+    rod(tip[0], tip[1], tip[2], tip[0], tip[1], 3.0, 0.025, mat("#202020", tex="flat"))
+    box(tip[0] - 0.3, tip[1] - 0.3, 2.6, tip[0] + 0.3, tip[1] + 0.3, 3.0, mat(STEEL_D))
+
+
+def _pier(x0, y0, x1, y1, z=1.0):
+    """Concrete deck on piles over the water, with bollards and tyre fenders along the free edges."""
+    pm = mat(CONC_D, tex="panel")
+    box(x0, y0, z - 0.4, x1, y1, z, mat(CONC, tex="panel"))
+    for xx in (x0 + 0.6, (x0 + x1) / 2, x1 - 0.6):
+        for yy in (y0 + 0.6, (y0 + y1) / 2, y1 - 0.6):
+            box(xx - 0.25, yy - 0.25, 0, xx + 0.25, yy + 0.25, z - 0.4, pm)
+    bm = mat("#3c3c3a", metal=0.4)
+    return pm, bm
+
+
+@kind
+def dock_flat(axis="x"):
+    """The water tile of the dock: a pier with rails and a portal crane. Origin (0, 4) for axis x,
+    (4, 0) for axis y."""
+    if axis == "x":
+        x0, y0, x1, y1 = 0.0, 4.0, 16.0, 12.0
+        pm, bm = _pier(x0, y0, x1, y1)
+        for yy in (5.0, 11.0):
+            box(x0, yy - 0.05, 1.0, x1, yy + 0.05, 1.12, mat("#7c7c78", metal=0.6, tex="flat"))
+        for xx in (3.0, 8.0, 13.0):
+            cyl(xx, y1 - 0.3, 1.0, 1.5, 0.2, bm, n=8)
+            limb((xx, y1 + 0.05, 0.4), (xx + 0.01, y1 + 0.05, 0.4), 0.35, 0.35, mat("#202020"), n=8)
+        portal_crane(8.0, 8.0, along="y", boom=0.5)
+    else:
+        x0, y0, x1, y1 = 4.0, 0.0, 12.0, 16.0
+        pm, bm = _pier(x0, y0, x1, y1)
+        for xx in (5.0, 11.0):
+            box(xx - 0.05, y0, 1.0, xx + 0.05, y1, 1.12, mat("#7c7c78", metal=0.6, tex="flat"))
+        for yy in (3.0, 8.0, 13.0):
+            cyl(x1 - 0.3, yy, 1.0, 1.5, 0.2, bm, n=8)
+        portal_crane(8.0, 8.0, along="x", boom=0.5)
+
+
+@kind
+def dock_slope(slope="ne"):
+    """The shore tile of the dock: a concrete ramp up the slope with a small transit shed on the high
+    side. slope: which corners are raised (ne, se, sw, nw). Origins (0, 4) or (4, 0)."""
+    # ground height across the tile, and the ramp axis
+    if slope in ("ne", "sw"):
+        x0, y0, x1, y1 = 0.0, 4.0, 16.0, 12.0
+        hi_at_low = slope == "ne"                     # NE: high at x = 0; SW: high at x = 16
+        def zg(t):                                    # t = x
+            return LEVEL * (1 - t / 16) if hi_at_low else LEVEL * t / 16
+        n = 8
+        cm = mat(CONC, tex="panel")
+        for k in range(n):
+            a, b = 16 * k / n, 16 * (k + 1) / n
+            top = max(zg(a), zg(b), 1.0)
+            box(a, y0, 0, b, y1, top, cm)
+        # transit shed on the high end
+        sx0, sx1 = (0.5, 7.0) if hi_at_low else (9.0, 15.5)
+        box(sx0, y0 + 0.5, LEVEL, sx1, y1 - 0.5, LEVEL + 4.0, mat("#a8a49c", rough=0.6, metal=0.3, tex="metal"))
+        gable(sx0, y0 + 0.5, sx1, y1 - 0.5, LEVEL + 4.0, 1.2, mat(CC), along="x", over=0.2)
+        gate("y", sx1, y1 - 0.5, (sx0 + sx1) / 2, LEVEL, 3.0, 3.0)
+    else:
+        x0, y0, x1, y1 = 4.0, 0.0, 12.0, 16.0
+        hi_at_low = slope == "nw"                     # NW: high at y = 0; SE: high at y = 16
+        def zg(t):
+            return LEVEL * (1 - t / 16) if hi_at_low else LEVEL * t / 16
+        n = 8
+        cm = mat(CONC, tex="panel")
+        for k in range(n):
+            a, b = 16 * k / n, 16 * (k + 1) / n
+            top = max(zg(a), zg(b), 1.0)
+            box(x0, a, 0, x1, b, top, cm)
+        sy0, sy1 = (0.5, 7.0) if hi_at_low else (9.0, 15.5)
+        box(x0 + 0.5, sy0, LEVEL, x1 - 0.5, sy1, LEVEL + 4.0, mat("#a8a49c", rough=0.6, metal=0.3, tex="metal"))
+        gable(x0 + 0.5, sy0, x1 - 0.5, sy1, LEVEL + 4.0, 1.2, mat(CC), along="y", over=0.2)
+        gate("x", x1 - 0.5, sy1, (sy0 + sy1) / 2, LEVEL, 3.0, 3.0)
+
+
+# ---------------------------------------------------------------- ship depot (2 tiles along its axis)
+
+@kind
+def ship_depot(axis="x", piece="north"):
+    """A ship repair shed over the water: corrugated walls, a gable roof with skylights and a band in
+    company colour, closed at the north end, open at the south end. Built in a 32 x 16 m area along
+    x (axis y: 16 x 32 along y). piece: north (all of tile 0), back (tile 1's rear wall), front (the
+    rest of tile 1); use with part=(1, 0) / (0, 1) for tile 1."""
+    L, W, h, ridge = 32.0, 16.0, 6.5, 2.6
+
+    def bx(a0, b0, z0, a1, b1, z1, m):          # a along the axis, b across
+        if axis == "x":
+            box(a0, b0, z0, a1, b1, z1, m)
+        else:
+            box(b0, a0, z0, b1, a1, z1, m)
+    wall = mat("#9c9c94", rough=0.6, metal=0.3, tex="metal")
+    rib = mat("#7c7c74", tex="flat")
+    back = piece in ("north", "back")
+    front = piece in ("north", "front")
+    if back:
+        bx(0.0, 0.3, 0.0, L, 1.0, h, wall)                      # rear long wall
+    if front:
+        bx(0.0, 15.0, 0.0, L, 15.7, h, wall)                    # front long wall (visible)
+        for k in range(16):
+            a = 1.0 + k * 2.0
+            bx(a, 15.7, 0.0, a + 0.12, 15.75, h, rib)
+        bx(1.0, 15.7, 3.8, L - 1.0, 15.76, 4.6, mat("#3c5068", rough=0.15, tex="glass"))   # window band
+        bx(0.0, 15.7, h - 0.6, L, 15.78, h - 0.2, mat(CC, tex="flat"))
+        bx(0.0, 0.3, 0.0, 0.6, 15.7, h, wall)                   # closed north end
+        # gable roof along the axis
+        rm = mat("#6c6c64", rough=0.6, metal=0.3, tex="roof")
+        for (b0, b1) in ((0.0, 8.0), (8.0, 16.3)):
+            zb0 = h + ridge * (b0 / 8.0 if b0 < 8 else (16.0 - b0) / 8.0)
+            zb1 = h + ridge * (b1 / 8.0 if b1 <= 8 else (16.0 - b1) / 8.0)
+            if axis == "x":
+                mesh([(-0.3, b0, zb0), (L + 0.3, b0, zb0), (L + 0.3, b1, zb1), (-0.3, b1, zb1)], [(0, 1, 2, 3)], rm, "roof")
+            else:
+                mesh([(b0, -0.3, zb0), (b1, -0.3, zb1), (b1, L + 0.3, zb1), (b0, L + 0.3, zb0)], [(0, 3, 2, 1)], rm, "roof")
+        for k in range(4):                                        # skylights on the visible slope
+            a = 3.0 + k * 7.5
+            z0 = h + ridge * 0.25
+            if axis == "x":
+                box(a, 9.5, z0 + 0.5, a + 3.0, 13.0, z0 + 0.8, mat("#4c5c6c", rough=0.15, tex="glass"))
+            else:
+                box(9.5, a, z0 + 0.5, 13.0, a + 3.0, z0 + 0.8, mat("#4c5c6c", rough=0.15, tex="glass"))
+        # gable over the open south end
+        n = 8
+        pts = [(b, h + ridge * (b / 8.0 if b <= 8 else (16.0 - b) / 8.0)) for b in [16.0 * k / n for k in range(n + 1)]]
+        if axis == "x":
+            mesh([(L, b, z) for (b, z) in pts], [tuple(range(n + 1))], wall, "gable")
+        else:
+            mesh([(b, L, z) for (b, z) in pts], [tuple(range(n + 1))], wall, "gable")
+        bx(L - 0.3, 0.3, h - 1.2, L, 15.7, h, wall)
+        # a red flag on the ridge at the open end
+        if axis == "x":
+            box(L - 1.0, 8.0, h + ridge, L - 0.9, 8.1, h + ridge + 2.2, mat(STEEL_D))
+            box(L - 1.0, 8.1, h + ridge + 1.3, L - 0.94, 9.4, h + ridge + 2.1, mat(RED, tex="flat"))
+        else:
+            box(8.0, L - 1.0, h + ridge, 8.1, L - 0.9, h + ridge + 2.2, mat(STEEL_D))
+            box(8.1, L - 1.0, h + ridge + 1.3, 9.4, L - 0.94, h + ridge + 2.1, mat(RED, tex="flat"))

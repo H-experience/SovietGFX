@@ -1,5 +1,215 @@
-"""industry jobs (see jobs.py for add()). Fill add_jobs; one add(sprite_id, model_module, args=dict(...), ...) per sprite."""
+"""industry jobs (see jobs.py for add()). One add(sprite_id, "industry", args=dict(...)) per sprite.
+
+Building sprites: kind + stage (0..3) + the bounding-box origin (dx, dy) of OpenTTD 16's
+table/industry_land.h, so the sprite lines up with the game's own; part=(px, py) for structures
+spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 diamond).
+"""
 
 
 def add_jobs(add):
-    pass
+    def b(sid, kind, stage=3, dx=0, dy=0, cc=False, anim=False, **kw):
+        o = dict(cc=True) if cc else {}
+        if anim:
+            o["flags"] = "ANIM"
+        add(sid, "industry", args=dict(kind=kind, stage=stage, dx=dx, dy=dy, **kw), **o)
+
+    def g(sid, kind="ground", cc=False, **kw):
+        add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, **(dict(cc=True) if cc else {}))
+
+    # ---- coal mine (gfx 0-6)
+    b(2011, "coal_headframe", 0, 7, 0)
+    b(2012, "coal_headframe", 1, 7, 0)
+    for sid, f in ((2013, 0), (2014, 1), (2015, 2)):
+        b(sid, "coal_headframe", 3, 7, 0, frame=f)
+    b(2016, "coal_plant", 0, 1, 2)
+    b(2017, "coal_plant", 1, 1, 2)
+    b(2018, "coal_plant", 3, 1, 2)
+    b(2019, "coal_abk", 0, 4, 4)
+    b(2020, "coal_abk", 1, 4, 4)
+    b(2021, "coal_abk", 3, 4, 4)
+    g(2022, style="concrete")
+    g(2023, kind="coal_yard", v=0)
+    g(2024, kind="coal_yard", v=1)
+    g(2025, kind="coal_yard", v=2)
+
+    # ---- power station (gfx 7-10)
+    for sid, st in ((2045, 0), (2046, 1), (2047, 3)):
+        b(sid, "cooling_tower", st, 1, 1)
+    for sid, st in ((2048, 0), (2049, 1), (2050, 3)):
+        b(sid, "main_building", st, 0, 2)
+    for sid, st in ((2051, 0), (2052, 1), (2053, 3)):
+        b(sid, "control_block", st, 1, 0)
+    b(2054, "switchyard", 3, 1, 2)
+
+    # ---- sawmill (gfx 11-15)
+    for sid, st in ((2061, 0), (2062, 1), (2063, 3)):
+        b(sid, "saw_shed", st, 1, 0)
+    for sid, st in ((2064, 0), (2065, 1), (2066, 3)):
+        b(sid, "drying_kilns", st, 0, 1)
+    for sid, st in ((2067, 0), (2068, 1), (2069, 3)):
+        b(sid, "sawmill_hall", st, 1, 1)
+    b(2070, "log_yard", 3, 0, 0)
+    b(2071, "plank_yard", 3, 0, 1)
+
+    # ---- forest (gfx 16-17): trees growing in four stages, the felled cut, the forest floor
+    for sid, age in ((2072, 0), (2073, 1), (2074, 2), (2075, 3)):
+        b(sid, "forest_trees", 3, 0, 0, age=age)
+    b(2076, "forest_felled", 3, 0, 0)
+    g(2077, kind="forest_floor")
+
+    # ---- oil refinery (gfx 18-23), industry colour on the tanks and pipes
+    for sid, st in ((2078, 0), (2079, 1), (2080, 3)):
+        b(sid, "ref_tank", st, 1, 1, cc=True)
+    for sid, st in ((2081, 0), (2082, 1), (2083, 3)):
+        b(sid, "ref_columns", st, 3, 3, cc=True)
+    b(2084, "ref_flare", 0, 4, 4, cc=True)
+    b(2085, "ref_flare", 1, 4, 4, cc=True)
+    b(2086, "ref_flare", 3, 4, 4, cc=True)
+    for sid, st in ((2087, 0), (2088, 1), (2089, 3)):
+        b(sid, "ref_unit", st, 2, 0, cc=True)
+    for sid, st in ((2090, 0), (2091, 1), (2092, 3)):
+        b(sid, "ref_furnace", st, 0, 0, cc=True)
+    for sid, st in ((2093, 0), (2094, 1), (2095, 3)):
+        b(sid, "ref_office", st, 3, 1)
+
+    # ---- oil rig (gfx 26-28 along y; 2099 stays empty)
+    for py, ids in enumerate(((2103, 2100, 2096), (2104, 2101, 2097), (2105, 2102, 2098))):
+        for sid, st in zip(ids, (0, 1, 3)):
+            b(sid, "oil_rig", st, 0, 0, part=(0, py))
+
+    # ---- temperate iron ore mine (gfx 100-115): a 4 x 4 open pit made only of ground sprites,
+    # gfx 100 + 4 x + y, three sets: stage 0, stages 1-2, stage 3
+    for base, st in ((2293, 0), (2309, 1), (2325, 3)):
+        for x in range(4):
+            for y in range(4):
+                g(base + 4 * x + y, kind="iron_pit", stage=st, part=(x, y))
+
+    # ---- sub-tropical copper ore mine (gfx 47-51; 48 is 47 animated): shaft tower mine
+    b(2026, "ore_tower", 0, 3, 2)
+    b(2027, "ore_tower", 1, 3, 2)
+    for sid, f in ((2028, 0), (2029, 1), (2030, 2)):
+        b(sid, "ore_tower", 3, 3, 2, frame=f)
+    for sid, st in ((2031, 0), (2032, 1), (2033, 3)):
+        b(sid, "ore_crusher", st, 3, 2)
+    for sid, st in ((2034, 0), (2035, 1), (2036, 3)):
+        b(sid, "ore_fan", st, 4, 4)
+    for sid, st in ((2037, 0), (2038, 1), (2039, 3)):
+        b(sid, "ore_bins", st, 2, 1)
+
+    # ---- steel mill: steel shop 2 x 2 (gfx 52-55), blast furnace + stoves 2 x 1 (gfx 56-57)
+    # per gfx: stage-0 plate, stage 1-2 ground + building, stage 3 ground + building
+    for part, s0, (g1, b1), (g3, b3), kind_ in (
+            ((0, 0), 2140, (2129, 2130), (2118, 2119), "steel_shop"),
+            ((0, 1), 2141, (2131, 2132), (2120, 2121), "steel_shop"),
+            ((1, 0), 2142, (2133, 2134), (2122, 2123), "steel_shop"),
+            ((1, 1), 2143, (2135, None), (2124, None), "steel_shop"),
+            ((0, 0), 2144, (2136, 2137), (2125, 2126), "blast_furnace"),
+            ((1, 0), 2145, (2138, 2139), (2127, 2128), "blast_furnace")):
+        b(s0, "foundation_plate", 3, 0, 0)
+        g(g1, kind="steel_ground", v="site", seed=g1)
+        g(g3, kind="steel_ground", v="yard" if b3 is None else "slag", seed=g3)
+        if b1:
+            b(b1, kind_, 1, 0, 0, part=part, cc=True)
+            b(b3, kind_, 3, 0, 0, part=part, cc=True)
+
+    # ---- factory 2 x 2 (gfx 39-42): stage-0 plates, stage 1-2 shells (2160: crane over the yard pit)
+    for part, s0, s1, g3, b3 in (((0, 0), 2153, 2157, 2146, 2150), ((0, 1), 2154, 2158, 2147, 2151),
+                                 ((1, 0), 2155, 2159, 2148, 2152)):
+        b(s0, "foundation_plate", 3, 0, 0)
+        b(s1, "factory", 1, 0, 0, part=part, cc=True)
+        g(g3, kind="factory_ground", v="hall", seed=g3)
+        b(b3, "factory", 3, 0, 0, part=part, cc=True)
+    b(2156, "foundation_plate", 3, 0, 0)
+    b(2160, "site_crane", 3, 0, 0)
+    g(2149, kind="factory_ground", v="yard", seed=7, cc=True)
+
+    # ---- kolkhoz (gfx 33-38): office over two tiles, cowshed, machine yard, silage towers, grain dryer
+    g(2106, kind="farm_ground", v="office", seed=1)
+    g(2107, kind="farm_ground", v="office", seed=2)
+    b(2108, "kolkhoz_office", 3, 0, 0, part=(0, 0), cc=True)
+    b(2109, "kolkhoz_office", 3, 0, 0, part=(0, 1), cc=True)
+    g(2110, kind="farm_ground", v="cattle", seed=3)
+    b(2111, "cow_shed", 3, 0, 0, cc=True)
+    g(2112, kind="farm_ground", v="yard", seed=4)
+    b(2113, "machine_yard", 3, 0, 0)
+    g(2114, kind="farm_ground", v="yard", seed=5)
+    b(2115, "silage_towers", 3, 0, 0)
+    g(2116, kind="farm_ground", v="yard", seed=6)
+    b(2117, "grain_dryer", 3, 0, 0)
+
+    # ---- Gosbank (gfx 58-59, two tiles along x)
+    b(2180, "gosbank", 3, 0, 0, part=(0, 0))
+    b(2181, "gosbank", 3, 0, 0, part=(1, 0))
+    g(2182, kind="paved")
+    g(2183, kind="paved")
+
+    # ---- oil wells (gfx 29-32): the pad and six pumpjack phases
+    g(2173, kind="well_pad")
+    for k, sid in enumerate(range(2174, 2180)):
+        b(sid, "pumpjack", 3, 0, 0, phase=k)
+
+    # ---- objects: TV transmitter, lighthouse
+    b(2601, "transmitter", 3, 7, 7)
+    b(2602, "lighthouse", 3, 4, 4)
+
+    # ---- company headquarters, five sizes over 2 x 2 tiles (N, E, W, S = parts (0,0), (0,1), (1,0), (1,1));
+    # tiny and small are ground sprites only, the others have buildings on N, E and W
+    N, E, W, S = (0, 0), (0, 1), (1, 0), (1, 1)
+    for size, base in ((0, 2603), (1, 2607)):
+        for k, part in enumerate((N, E, W, S)):
+            g(base + k, kind="hq_ground", size=size, part=part, cc=True)
+    for size, ids in ((2, (2611, 2612, 2613, 2614, 2615, 2616, 2617)), (3, (2618, 2619, 2620, 2621, 2622, 2623, 2624)),
+                      (4, (2625, 2626, 2627, 2628, 2629, 2630, 2631))):
+        for (gid, bid), part in zip(((ids[0], ids[1]), (ids[2], ids[3]), (ids[4], ids[5])), (N, E, W)):
+            g(gid, kind="hq_ground", size=size, part=part, cc=True)
+            b(bid, "hq_building", 3, 0, 0, part=part, size=size, cc=True)
+        g(ids[6], kind="hq_ground", size=size, part=S, cc=True)
+
+    # ---- airports: grounds (PAG slabs, taxiway edges, runway), buildings, radar, windsock, fences
+    for sid, v in zip(range(2634, 2645), ("apron", "stand", "ns_west", "ew_south", "xing_south", "xing_west", "ns_ctr",
+                                          "xing_east", "ns_east", "ew_north", "ew_ctr")):
+        g(sid, kind="apt_ground", v=v, seed=sid)
+    for sid in range(2645, 2649):
+        g(sid, kind="apt_ground", v="runway", seed=sid)
+    g(2649, kind="apt_ground", v="runway_end")
+    b(2633, "heliport", 3, 0, 0, cc=True)
+    b(2650, "terminal_a", 3, 2, 0, cc=True)
+    b(2651, "control_tower", 3, 3, 3, cc=True)
+    b(2652, "concourse", 3, 0, 1, cc=True)
+    b(2653, "terminal_b", 3, 3, 3, cc=True)
+    b(2654, "terminal_c", 3, 0, 3, cc=True)
+    b(2655, "hangar", 3, 14, 0, cc=True)
+    add(2656, "empty")
+    b(2657, "hangar", 3, 14, 0, cc=True, small=True)
+    add(2658, "empty")
+    b(2663, "apt_fence", 3, 0, 0, cc=True, along="y")
+    b(2664, "apt_fence", 3, 0, 0, cc=True, along="x")
+    g(2665, kind="airfield_building", v="a", cc=True)
+    g(2666, kind="airfield_building", v="b", cc=True)
+    g(2667, kind="airfield_building", v="c", cc=True)
+    b(2668, "small_tower", 3, 0, 0, cc=True)
+    for sid, v in zip(range(2669, 2673), ("field", "field_mark", "field", "field_mark")):
+        g(sid, kind="apt_ground", v=v, seed=sid)
+    g(2673, kind="apt_ground", v="strip_end")
+    g(2674, kind="apt_ground", v="strip")
+    g(2675, kind="apt_ground", v="strip_end")
+    for k in range(4):
+        b(2676 + k, "windsock", 3, 4, 11, cc=True, frame=k)
+    for k in range(12):
+        b(2680 + k, "radar", 3, 7, 7, frame=k)
+
+    # ---- docks: shore part on the four slopes, pier part on water (portal crane)
+    b(2727, "dock_slope", 3, 0, 4, cc=True, slope="ne")
+    b(2728, "dock_slope", 3, 4, 0, cc=True, slope="se")
+    b(2729, "dock_slope", 3, 0, 4, cc=True, slope="sw")
+    b(2730, "dock_slope", 3, 4, 0, cc=True, slope="nw")
+    b(2731, "dock_flat", 3, 0, 4, cc=True, axis="x")
+    b(2732, "dock_flat", 3, 4, 0, cc=True, axis="y")
+
+    # ---- ship depot: axis x (north 4072, south 4074 rear + 4070 front), axis y (4073, 4075 + 4071)
+    b(4072, "ship_depot", 3, 0, 15, cc=True, axis="x", piece="north", part=(0, 0))
+    b(4074, "ship_depot", 3, 0, 0, cc=True, axis="x", piece="back", part=(1, 0))
+    b(4070, "ship_depot", 3, 0, 15, cc=True, axis="x", piece="front", part=(1, 0))
+    b(4073, "ship_depot", 3, 15, 0, cc=True, axis="y", piece="north", part=(0, 0))
+    b(4075, "ship_depot", 3, 0, 0, cc=True, axis="y", piece="back", part=(0, 1))
+    b(4071, "ship_depot", 3, 15, 0, cc=True, axis="y", piece="front", part=(0, 1))
