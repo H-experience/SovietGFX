@@ -1,0 +1,574 @@
+#!/usr/bin/env python3
+"""terrain_gen.py [ID|MATERIAL ...] - procedural ground tiles (grass, bare land, rough, rocks, concrete, fields).
+
+Ground tiles repeat on every tile of the map and must join pixel-exactly with their neighbours,
+on every slope, so they are not rendered in Blender but painted here from a periodic texture:
+
+* every ground material is a 16 x 16 world-unit texture on a torus (period = one tile), sampled at
+  the world (x, y) under each screen pixel, so any two tiles that share an edge show the same
+  texture along it, whatever their slopes;
+* the screen -> world mapping is OpenTTD's: sx = 2 (y - x), sy = x + y - z, with z from the corner
+  heights split into the same two triangles OpenTTD uses (GetPartialPixelZ);
+* the outline of every sprite is OpenGFX's own 1x mask for that slope (so the 1x sprite has
+  exactly OpenGFX's size and offsets), scaled up 4x without smoothing: the stair-step edges
+  interlock with the neighbour tile at every zoom;
+* lighting comes from the same sun direction as render.py, soft (overcast), plus micro shading
+  of each material's height field and short cast shadows.
+
+Jobs are listed in jobs_terrain.py with model "terrain_ground" (args: mat=..., slope=0..18,
+and optional variant); this script writes qa/r/<id>.png (the 4x render canvas palettize.py
+reads), runs palettize.py for them, then replaces the 8bpp sprite by an ordered-dithered one
+(nearest-colour mapping alone turns a calm gradient into blotches).
+"""
+import json, math, os, subprocess, sys
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+
+SS, W, H = 4, 160, 320
+RDIR = os.path.join(ROOT, "qa", "r")
+N = 512                          # texels per tile edge (16 world units)
+T = 16.0
+
+# --------------------------------------------------------------------------- slopes
+
+# corner heights (N, W, E, S) in height steps for the 19 ground sprites of a set
+# (sprite index = slope for 0..14; 15..18 = steep N, S, W, E: OpenTTD's _slope_to_sprite_offset)
+def _corners(k):
+    if k < 15:
+        return ((k >> 3) & 1, k & 1, (k >> 2) & 1, (k >> 1) & 1)
+    return {15: (2, 1, 1, 0), 16: (0, 1, 1, 2), 17: (1, 2, 0, 1), 18: (1, 0, 2, 1)}[k]
+
+
+SLOPES = [_corners(k) for k in range(19)]
+# OpenGFX's tmpl_groundtiles(1, 1): x of each sprite in a ground strip, size and offsets
+TMPL = [(0, 64, 31, -31, 0), (80, 64, 31, -31, 0), (160, 64, 23, -31, 0), (240, 64, 23, -31, 0),
+        (320, 64, 31, -31, 0), (398, 64, 31, -31, 0), (478, 64, 23, -31, 0), (558, 64, 23, -31, 0),
+        (638, 64, 39, -31, -8), (718, 64, 39, -31, -8), (798, 64, 31, -31, -8), (878, 64, 31, -31, -8),
+        (958, 64, 39, -31, -8), (1038, 64, 39, -31, -8), (1118, 64, 31, -31, -8), (1196, 64, 47, -31, -16),
+        (1276, 64, 15, -31, 0), (1356, 64, 31, -31, -8), (1436, 64, 31, -31, -8)]
+MASK_SRC = os.path.join(ROOT, "sprites", "png", "terrain", "grass-temperate.gimp.png")
+_masks = {}
+
+
+def mask1x(k):
+    """OpenGFX's 1x outline of slope sprite k: bool array (h, w), plus (xoff, yoff)."""
+    if k not in _masks:
+        x, w, h, xo, yo = TMPL[k]
+        im = np.array(Image.open(MASK_SRC))[1:1 + h, 1 + x:1 + x + w]
+        _masks[k] = ((im != 0) & (im != 255), xo, yo)
+    return _masks[k]
+
+
+def height_z(k, x, y):
+    """Surface height in screen pixels (8 per step) at world (x, y), OpenTTD's triangles."""
+    hn, hw, he, hs = (8.0 * c for c in SLOPES[k])
+    if hw == he and (hn != hs or hw < hn):        # split along the W-E diagonal (x + y = 16)
+        a = hn + (hw - hn) * x / T + (he - hn) * y / T
+        b = hs + (hw - hs) * (T - y) / T + (he - hs) * (T - x) / T
+        return np.where(x + y < T, a, b)
+    a = hn + (hw - hn) * (x - y) / T + (hs - hn) * y / T       # split along N-S (x = y)
+    b = hn + (he - hn) * (y - x) / T + (hs - hn) * x / T
+    return np.where(x > y, a, b)
+
+
+def screen_to_world(k, sx, sy):
+    d = sx / 2.0
+    s = sy.copy()
+    for _ in range(40):
+        x, y = (s - d) / 2, (s + d) / 2
+        s = sy + height_z(k, x, y)
+    return (s - d) / 2, (s + d) / 2
+
+
+# --------------------------------------------------------------------------- periodic noise
+
+_rng_cache = {}
+
+
+def _freq():
+    f = np.fft.fftfreq(N) * N            # cycles per tile
+    return np.meshgrid(f, f, indexing="ij")   # [x, y]
+
+
+def noise(seed, f0, f1=None, aniso=1.0, along=(1, 1)):
+    """Periodic band noise, unit variance. f0..f1 = cycles per tile; aniso > 1 stretches features
+    along the world direction `along`."""
+    key = (seed, f0, f1, aniso, along)
+    if key in _rng_cache:
+        return _rng_cache[key]
+    rng = np.random.default_rng(seed)
+    wn = rng.standard_normal((N, N))
+    kx, ky = _freq()
+    ax, ay = along
+    l = math.hypot(ax, ay)
+    ka = (kx * ax + ky * ay) / l
+    kb = (kx * -ay + ky * ax) / l
+    k = np.sqrt((ka * aniso) ** 2 + kb ** 2)
+    if f1 is None:
+        filt = np.exp(-(k / f0) ** 2)
+    else:
+        filt = np.exp(-(k / f1) ** 2) - np.exp(-(k / f0) ** 2)
+    filt[0, 0] = 0
+    out = np.real(np.fft.ifft2(np.fft.fft2(wn) * filt))
+    out /= out.std() + 1e-9
+    _rng_cache[key] = out
+    return out
+
+
+def smooth(a, f):
+    kx, ky = _freq()
+    return np.real(np.fft.ifft2(np.fft.fft2(a) * np.exp(-(kx ** 2 + ky ** 2) / f ** 2)))
+
+
+def grid():
+    g = (np.arange(N) + 0.5) * T / N
+    return np.meshgrid(g, g, indexing="ij")
+
+
+def srgb2lin(c):
+    c = np.asarray(c, dtype=float) / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def lin2srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255.0
+
+
+def col(hexs):
+    h = hexs.lstrip("#")
+    return srgb2lin([int(h[i:i + 2], 16) for i in (0, 2, 4)])
+
+
+def mix(a, b, t):
+    t = np.clip(t, 0, 1)[..., None]
+    return a * (1 - t) + b * t
+
+
+def sstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# --------------------------------------------------------------------------- materials
+# Each returns (albedo[N, N, 3] linear, height[N, N] in world units); textures are periodic.
+
+GRASS_A, GRASS_B, GRASS_DRY, GRASS_DARK = col("#556540"), col("#5c6a44"), col("#727056"), col("#424e36")
+SOIL, SOIL_DRY, SOIL_DARK = col("#5f5142"), col("#766a58"), col("#483d32")
+
+
+def grass():
+    # every grass tile shows the same texture, so anything big inside it would repeat as a grid:
+    # keep only small-scale variation (clumps, tussocks, blades) with even statistics
+    g2 = noise(12, 4.0, 9.0)                # clumps
+    g3 = noise(13, 12.0, 26.0)              # tussocks
+    blades = noise(14, 40.0, 120.0, aniso=3.5)
+    fine = noise(15, 90.0, 200.0)
+    a = mix(GRASS_A, GRASS_B, 0.5 + 0.25 * g2)
+    a = mix(a, GRASS_DRY, sstep(0.2, 2.2, 0.5 * g2 + 0.8 * g3) * 0.45)
+    a = mix(a, GRASS_DARK, sstep(0.0, 2.0, -0.4 * g2 - 0.7 * g3) * 0.6)
+    tone = 1.0 + 0.11 * blades + 0.05 * fine
+    a = a * tone[..., None]
+    h = 0.07 * g3 + 0.02 * blades + 0.005 * fine
+    return a, h
+
+
+def soil(wet=0.0):
+    s1 = noise(21, 2.0)
+    s2 = noise(22, 6.0, 16.0)
+    s3 = noise(23, 30.0, 90.0)
+    grit = noise(24, 120.0, 250.0)
+    a = mix(SOIL, SOIL_DRY, 0.45 + 0.3 * s1 + 0.15 * s2)
+    a = mix(a, SOIL_DARK, sstep(0.4, 1.6, -s2 + wet))
+    a = a * (1.0 + 0.10 * s3 + 0.07 * grit)[..., None]
+    rng = np.random.default_rng(25)
+    pebble = rng.random((N, N)) > 0.997
+    a[pebble] = col("#8a8478") * (0.8 + 0.4 * rng.random((pebble.sum(), 1)))
+    h = 0.06 * s2 + 0.04 * s3 + 0.02 * grit
+    return a, h
+
+
+def grass_amount():
+    """Where grass comes back first on cleared land: low = first."""
+    return 0.75 * noise(31, 3.0) + 0.45 * noise(32, 8.0, 20.0) + 0.15 * noise(33, 30.0, 60.0)
+
+
+def regrowth(frac):
+    """Cleared land with frac (0, 1/3, 2/3) of it grown over."""
+    ga, gh = grass()
+    sa, sh = soil()
+    if frac <= 0:
+        # freshly cleared: dark soil, a few surviving tufts and tyre ruts
+        amt = grass_amount()
+        t = sstep(2.0, 2.4, amt)
+        a, h = mix(sa, ga, t), sh * (1 - t) + gh * t
+        return a, h
+    q = np.quantile(grass_amount(), 1 - frac)
+    amt = grass_amount()
+    t = sstep(q - 0.18, q + 0.18, amt)
+    a = mix(sa, ga, t)
+    # sparse young grass over the soil near the edge of the patches
+    young = sstep(q - 0.6, q, amt) * (1 - t) * 0.45
+    a = mix(a, mix(ga, col("#6f7344"), np.full(t.shape, 0.4)), young)
+    return a, sh * (1 - t) + gh * t
+
+
+# features that sit inside the tile (rough/rocky): placed away from the edges so they never get
+# cut by a neighbour that is plain grass
+
+def _blob_field(points, shape_fn):
+    X, Y = grid()
+    out = np.zeros((N, N))
+    for p in points:
+        out = np.maximum(out, shape_fn(X, Y, p))
+    return out
+
+
+def rough(variant=0):
+    """Rough land: tussocks, low willow scrub, dead grass, a puddle."""
+    a, h = grass()
+    rng = np.random.default_rng(100 + variant)
+    X, Y = grid()
+    # dry dead grass patches, soft
+    dead = sstep(0.6, 1.6, noise(41 + variant, 5.0, 12.0)) * _interior(X, Y, 2.0)
+    a = mix(a, col("#80784f"), dead * 0.7)
+    # tussocks
+    for _ in range(26):
+        cx, cy = rng.uniform(1.8, 14.2, 2)
+        r = rng.uniform(0.35, 0.75)
+        d = np.hypot(X - cx, (Y - cy))
+        m = np.clip(1 - d / r, 0, 1)
+        h = np.maximum(h, 0.35 * r * m ** 0.7 + 0.03 * noise(14, 40.0, 120.0, aniso=3.5) * (m > 0))
+        a = mix(a, col("#4f5a34") if rng.random() < 0.6 else col("#77714a"), (m > 0.05) * 0.8)
+    # low scrub (willow / alder bushes)
+    for _ in range(rng.integers(2, 4)):
+        cx, cy = rng.uniform(3, 13, 2)
+        r = rng.uniform(0.9, 1.5)
+        d = np.hypot(X - cx, Y - cy)
+        leaf = noise(45, 25.0, 70.0)
+        m = np.clip(1 - d / r + 0.15 * leaf, 0, 1)
+        h = np.maximum(h, 1.1 * r * np.sqrt(m))
+        a = mix(a, col("#3f4a2e") * (1 + 0.25 * leaf)[..., None], (m > 0.02) * 1.0)
+    if variant in (1, 3):           # a muddy puddle
+        cx, cy = rng.uniform(5, 11, 2)
+        d = np.hypot((X - cx) / 1.6, (Y - cy) / 1.0) + 0.15 * noise(47, 4.0, 10.0)
+        w = d < 1.0
+        rim = (d >= 1.0) & (d < 1.35)
+        a = mix(a, col("#4e463b"), rim * 0.8)
+        a[w] = col("#5a6470") * (0.9 + 0.1 * noise(48, 20.0, 60.0)[w])[..., None]
+        h = np.where(w, -0.05, h)
+    return a, h
+
+
+def _interior(X, Y, m):
+    return sstep(0, m, X) * sstep(0, m, T - X) * sstep(0, m, Y) * sstep(0, m, T - Y)
+
+
+def rocks():
+    """Rocky land: grey granite boulders and scree in thin grass."""
+    a, h = grass()
+    sa, _ = soil()
+    X, Y = grid()
+    bare = sstep(0.3, 1.4, noise(51, 3.0, 8.0)) * _interior(X, Y, 2.5)
+    a = mix(a, mix(sa, col("#7a766c"), np.full(bare.shape, 0.5)), bare * 0.7)
+    rng = np.random.default_rng(52)
+    rough_s = noise(53, 30.0, 80.0)
+    stones = []
+    for cx, cy, r in ((5.0, 5.5, 1.7), (10.5, 9.5, 1.4), (4.5, 11.5, 1.1), (11.5, 3.8, 0.9), (8.2, 7.6, 0.7)):
+        stones.append((cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), r))
+    for _ in range(22):
+        stones.append((rng.uniform(1.8, 14.2), rng.uniform(1.8, 14.2), rng.uniform(0.2, 0.45)))
+    for cx, cy, r in stones:
+        ang = rng.uniform(0, math.pi)
+        dx, dy = X - cx, Y - cy
+        u = (dx * math.cos(ang) + dy * math.sin(ang)) / (r * rng.uniform(1.0, 1.5))
+        v = (-dx * math.sin(ang) + dy * math.cos(ang)) / r
+        d = np.sqrt(u * u + v * v) + 0.03 * rough_s
+        m = np.clip(1 - d * d, 0, 1)
+        stone_h = (r * 0.8 * m ** 0.6 + 0.015 * r * rough_s) * (m > 0)
+        top = (stone_h > h) & (m > 0)
+        shade = rng.uniform(0.85, 1.15)
+        c = mix(col("#7f7c76") * shade, col("#63615d") * shade, np.clip(0.5 + 0.5 * rough_s, 0, 1))
+        lichen = (noise(54, 15.0, 40.0) > 1.2) & top
+        a[top] = c[top]
+        a[lichen] = mix(a[lichen], col("#8c8a5e"), np.full(lichen.sum(), 0.5))
+        h = np.where(top, stone_h, h)
+    return a, h
+
+
+def concrete():
+    """Soviet prefab concrete slabs (PAG airfield-type plates, 2 x 6 m-ish): grey, worn, calm.
+    Joints every 4 units one way and 8 the other, tar-filled cracks, stains, weeds in the joints."""
+    X, Y = grid()
+    rng = np.random.default_rng(61)
+    s1 = noise(62, 2.0)
+    s2 = noise(63, 8.0, 20.0)
+    grit = noise(64, 120.0, 250.0)
+    base = col("#7e7d78")
+    # per-slab tone: slabs 8 x 4 units, staggered rows
+    row = np.floor(Y / 4.0)
+    off = (row % 2) * 4.0
+    slab = np.floor((X + off) / 8.0) % 2 + 2 * (row % 4)
+    tones = rng.uniform(0.92, 1.06, 8)
+    tone = tones[slab.astype(int) % 8]
+    a = base * (tone * (1 + 0.05 * s1 + 0.05 * s2 + 0.05 * grit))[..., None]
+    # stains (oil, damp)
+    stain = sstep(1.0, 2.2, noise(65, 3.0, 9.0))
+    a = mix(a, col("#6c6b67"), stain * 0.5)
+    # joints
+    jx = np.abs(((X + off) % 8.0) - 0.0)
+    jx = np.minimum(jx, 8.0 - jx)
+    jy = np.abs((Y % 4.0))
+    jy = np.minimum(jy, 4.0 - jy)
+    joint = (np.minimum(jx, jy) < 0.09)
+    a[joint] = a[joint] * 0.62
+    weeds = joint & (noise(66, 10.0, 30.0) > 1.0)
+    a[weeds] = mix(a[weeds], col("#5c6440"), np.full(weeds.sum(), 0.7))
+    # hairline cracks: thin ridges of band noise
+    cr = np.abs(noise(67, 4.0, 14.0))
+    crack = (cr < 0.035) & (noise(68, 2.0) > 0.0)
+    a[crack] = a[crack] * 0.7
+    h = 0.01 * s2 - 0.03 * joint
+    return a, h
+
+
+MATERIALS = {
+    "grass": grass,
+    "bare0": lambda: regrowth(0.0),
+    "bare1": lambda: regrowth(1 / 3),
+    "bare2": lambda: regrowth(2 / 3),
+    "rough0": lambda: rough(0), "rough1": lambda: rough(1), "rough2": lambda: rough(2),
+    "rough3": lambda: rough(3), "rough4": lambda: rough(4),
+    "rocks": rocks,
+    "concrete": concrete,
+}
+_mat_cache = {}
+
+
+def material(name):
+    if name not in _mat_cache:
+        if name.startswith("field"):
+            import terrain_fields
+            _mat_cache[name] = terrain_fields.field(name)
+        else:
+            _mat_cache[name] = MATERIALS[name]()
+    return _mat_cache[name]
+
+
+# --------------------------------------------------------------------------- lighting
+
+SUN = np.array([1.0, 0.35, 1.25])
+SUN /= np.linalg.norm(SUN)
+Z_M = 3.27 / 8.0          # metres per screen pixel of height (8 px = one step = 3.27 m in render.py's camera)
+SLOPE_GAIN = 1.6          # slopes need to read: exaggerate their shading over the true geometry
+AMBIENT = 0.5
+
+
+AMB = {"field0": 0.35, "field1": 0.4, "field8": 0.35, "rocks": 0.25, "rough0": 0.35, "rough1": 0.35, "rough2": 0.35, "rough3": 0.35, "rough4": 0.35}
+
+
+def micro_light(h, ambient=AMBIENT):
+    """Shading factor of a material's height field on a flat tile (periodic), with cast shadows."""
+    dx = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * T / N)
+    dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * T / N)
+    n = np.stack([-dx, -dy, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    lam = np.clip(n @ SUN, 0, None) / SUN[2]
+    # short cast shadows: march towards the sun
+    lit = np.ones_like(h)
+    step = T / N
+    hor = SUN[:2] / np.linalg.norm(SUN[:2])
+    rise = SUN[2] / np.linalg.norm(SUN[:2])
+    for i in range(1, 40):
+        dist = i * step * 1.5
+        sx, sy = hor * dist / step
+        hh = _shift(h, sx, sy)
+        lit = np.minimum(lit, np.clip(1 - (hh - h - dist * rise) * 6, 0, 1))
+    return (ambient + (1 - ambient) * lam) * (0.72 + 0.28 * lit)
+
+
+def _shift(a, sx, sy):
+    """a sampled at (i + sx, j + sy), periodic, bilinear."""
+    ix, fx = int(math.floor(sx)), sx - math.floor(sx)
+    iy, fy = int(math.floor(sy)), sy - math.floor(sy)
+    a00 = np.roll(np.roll(a, -ix, 0), -iy, 1)
+    a10 = np.roll(a00, -1, 0)
+    a01 = np.roll(a00, -1, 1)
+    a11 = np.roll(a10, -1, 1)
+    return a00 * (1 - fx) * (1 - fy) + a10 * fx * (1 - fy) + a01 * (1 - fx) * fy + a11 * fx * fy
+
+
+def slope_light(k, x, y):
+    """Shading of the slope's plane at (x, y) relative to flat ground."""
+    e = 0.05
+    z0 = height_z(k, x, y) * Z_M
+    zx = (height_z(k, x + e, y) * Z_M - z0) / e
+    zy = (height_z(k, x, y + e) * Z_M - z0) / e
+    n = np.stack([-zx, -zy, np.ones_like(x)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    rel = (n @ SUN) / SUN[2] - 1.0
+    rel = np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
+    return 1.0 + SLOPE_GAIN * rel
+
+
+def sample(tex, x, y):
+    """Bilinear periodic sampling of tex[N, N, ...] at world coords."""
+    u = x / T * N - 0.5
+    v = y / T * N - 0.5
+    i0 = np.floor(u).astype(int)
+    j0 = np.floor(v).astype(int)
+    fu = (u - i0)
+    fv = (v - j0)
+    i0 %= N
+    j0 %= N
+    i1 = (i0 + 1) % N
+    j1 = (j0 + 1) % N
+    if tex.ndim == 3:
+        fu, fv = fu[..., None], fv[..., None]
+    return (tex[i0, j0] * (1 - fu) * (1 - fv) + tex[i1, j0] * fu * (1 - fv) +
+            tex[i0, j1] * (1 - fu) * fv + tex[i1, j1] * fu * fv)
+
+
+_lit_cache = {}
+
+
+def paint(name, k, aa=3):
+    """RGBA (4x) of material `name` on slope sprite k, exactly OpenGFX's outline."""
+    m, xo, yo = mask1x(k)
+    h1, w1 = m.shape
+    if name not in _lit_cache:
+        a, hf = material(name)
+        _lit_cache[name] = a * micro_light(hf, AMB.get(name, AMBIENT))[..., None]
+    lit = _lit_cache[name]
+    # parallax: boulders, bushes and ricks stand up from the ground (a flat painting of a dome
+    # reads as a crater). Raised points show higher on screen; march down each pixel's ray.
+    pop = np.clip(material(name)[1] - 0.15, 0, None) / Z_M
+    hmax = pop.max()
+    w4, h4 = w1 * SS, h1 * SS
+    acc = np.zeros((h4, w4, 3))
+    jj, ii = np.mgrid[0:h4, 0:w4].astype(float)
+    for a_ in range(aa):
+        for b_ in range(aa):
+            X = (ii + (a_ + 0.5) / aa) / SS
+            Y = (jj + (b_ + 0.5) / aa) / SS
+            sx = X + xo - 1.0
+            sy = Y + yo
+            x, y = screen_to_world(k, sx, sy)
+            if hmax > 0.5:
+                found = np.zeros(sx.shape, bool)
+                steps = int(math.ceil(hmax / 0.2))
+                for i in range(steps, 0, -1):
+                    t = i * hmax / steps
+                    xt, yt = screen_to_world(k, sx, sy + t)
+                    hit = ~found & (sample(pop, xt, yt) >= t)
+                    x = np.where(hit, xt, x)
+                    y = np.where(hit, yt, y)
+                    found |= hit
+            acc += sample(lit, x, y) * slope_light(k, x, y)[..., None]
+    rgb = lin2srgb(acc / (aa * aa))
+    alpha = np.kron(m, np.ones((SS, SS))) * 255
+    return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8), xo, yo
+
+
+def write_canvas(sid, rgba, xo, yo):
+    canvas = np.zeros((H * SS, W * SS, 4), np.uint8)
+    left = (W // 2 - 1 + xo) * SS
+    top = (H // 2 + yo) * SS
+    canvas[top:top + rgba.shape[0], left:left + rgba.shape[1]] = rgba
+    os.makedirs(RDIR, exist_ok=True)
+    Image.fromarray(canvas, "RGBA").save(os.path.join(RDIR, "%d.png" % sid))
+
+
+# --------------------------------------------------------------------------- 8bpp with ordered dither
+
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 - 0.47
+
+
+MAX_CHROMA = 36
+
+
+def dither8(sid, rgba, xo, yo, strength=7.0):
+    """8bpp sprite from the 1x image: Bayer dither in screen space (so it lines up across tiles)."""
+    import palettize as P
+    # calm ground: no saturated colours (they would turn up as orange or red specks)
+    allowed = [i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC
+               and math.hypot(P.PLAB[i][1], P.PLAB[i][2]) < MAX_CHROMA]
+    pal = np.array(P.PAL, dtype=float).reshape(256, 3)[allowed]
+    plab = np.array([P.lab(tuple(c)) for c in pal])
+    small = Image.fromarray(rgba, "RGBA").convert("RGBa").resize((rgba.shape[1] // SS, rgba.shape[0] // SS), Image.BOX).convert("RGBA")
+    s = np.array(small).astype(float)
+    h, w = s.shape[:2]
+    jj, ii = np.mgrid[0:h, 0:w]
+    # screen position of the pixel modulo 4: tiles sit at multiples of (32, 16) and steps of 8
+    d = BAYER[(jj + yo) % 4, (ii + xo) % 4]
+    rgb = np.clip(s[..., :3] + d[..., None] * strength, 0, 255)
+    lab = np.array([P.lab(tuple(c)) for c in rgb.reshape(-1, 3)])
+    dist = ((lab[:, None, :] - plab[None, :, :]) ** 2).sum(-1)
+    idx = np.array(allowed)[dist.argmin(1)].reshape(h, w)
+    idx[s[..., 3] < 128] = 0
+    out = Image.fromarray(idx.astype(np.uint8), "P")
+    out.putpalette(P.PAL)
+    out.save(os.path.join(ROOT, "sprites", "soviet", "png", "%d.png" % sid), transparency=0)
+    return w, h
+
+
+TEAL = set(range(96, 104))           # blue-green ramp: turns grey-green foliage turquoise
+
+
+def remap8(sid, exclude=TEAL, sat=1.45):
+    """Re-pick the colours of palettize.py's 8bpp sprite (keeping its pixels and outline) from
+    the render, without the excluded palette entries."""
+    import palettize as P
+    allowed = [i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC and i not in exclude]
+    near = P.nearest_factory(allowed)
+    path = os.path.join(ROOT, "sprites", "soviet", "png", "%d.png" % sid)
+    spr = Image.open(path)
+    m = json.load(open(os.path.join(ROOT, "sprites", "soviet", "meta", "%d.json" % sid)))
+    w, h, xo, yo = m["base"][:4]
+    small = P.downsample(Image.open(os.path.join(RDIR, "%d.png" % sid)))
+    sp, op = small.load(), spr.load()
+    x0, y0 = W // 2 - 1 + xo, H // 2 + yo
+    for y in range(h):
+        for x in range(w):
+            if op[x, y]:
+                r, g, b, a = sp[x0 + x, y0 + y]
+                l = 0.3 * r + 0.59 * g + 0.11 * b       # the palette is coarse: help foliage stay green
+                op[x, y] = near(tuple(int(max(0, min(255, l + (c - l) * sat))) for c in (r, g, b)))
+    spr.save(path, transparency=0)
+
+
+def main():
+    import jobs
+    if sys.argv[1:2] == ["--remap"]:
+        for a in sys.argv[2:]:
+            remap8(int(a))
+        return
+    want = set(sys.argv[1:])
+    todo = [j for j in jobs.JOBS if j["model"] == "terrain_ground" and
+            (not want or str(j["id"]) in want or j["args"]["mat"] in want)]
+    done = []
+    for j in todo:
+        rgba, xo, yo = paint(j["args"]["mat"], j["args"]["slope"])
+        write_canvas(j["id"], rgba, xo, yo)
+        done.append((j, rgba, xo, yo))
+        print("painted", j["id"], j["args"], flush=True)
+    if not done:
+        return
+    py = os.path.join(ROOT, ".venv", "bin", "python")
+    subprocess.run([py, os.path.join(HERE, "palettize.py"), RDIR] + [str(j["id"]) for j, *_ in done],
+                   check=True, stdout=subprocess.DEVNULL)
+    for j, rgba, xo, yo in done:
+        meta = os.path.join(ROOT, "sprites", "soviet", "meta", "%d.json" % j["id"])
+        m = json.load(open(meta))
+        w, h = dither8(j["id"], rgba, xo, yo)
+        bw, bh, bxo, byo = m["base"][:4]
+        assert (bw, bh, bxo, byo) == (w, h, xo, yo), (j["id"], m["base"], (w, h, xo, yo))
+    print("done", len(done))
+
+
+if __name__ == "__main__":
+    main()
