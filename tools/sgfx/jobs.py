@@ -67,6 +67,6 @@ import jobs_vehicles
 jobs_vehicles.add_vehicles(add)
 
 # the rest of the game, one module per area (each worked on in its own branch)
-import jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water
-for _m in (jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water):
+import jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water, jobs_extra
+for _m in (jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water, jobs_extra):
     _m.add_jobs(add)

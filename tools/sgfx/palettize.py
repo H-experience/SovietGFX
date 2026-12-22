@@ -240,6 +240,9 @@ def main():
             continue
         if os.path.exists(os.path.join(renderdir, "%s.png" % job["id"])):
             m = {"base": list(convert(job, renderdir)) + [job.get("flags", "")]}
+            if job.get("extra"):           # ("extra-signals.pnml", n): n-th real sprite of sprites/extra/<file>
+                e = job["extra"]               # or a list of such pairs: the same sprite in several places
+                m["extra"] = [e[0], int(e[1])] if isinstance(e[0], str) else [[f, int(n)] for f, n in e]
             src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
             for z, info in hires(job, src).items():
                 m["z%d" % z] = list(info)

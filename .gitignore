@@ -21,4 +21,4 @@ opengfx-*
 sovietgfx-*
 .venv/
 __pycache__/
-sprites/soviet/png/99*.png
+sprites/soviet/png/99[0-9][0-9][0-9].png

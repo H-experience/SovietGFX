@@ -101,6 +101,164 @@ def _main_actions(self):
     return actions
 
 
+
+# ---- sprites of the EXTRA grf (sgfxe_extra: replace/replacenew/spriteset blocks, not base sprite ids) ----
+# A job with extra=("extra-signals.pnml", n) (or a list of such pairs) has a free id >= 90000 for its file names only; palettize puts
+# "extra": [file, n] into sprites/soviet/meta/<id>.json and writes no base_graphics line for it. Here the
+# n-th real sprite (0-based, file order, recolour sprites not counted) of sprites/extra/<file> is swapped,
+# with all its alternatives, for our 8bpp sprite plus the 32bpp 4x/2x/1x zoom levels from the meta file.
+import json, os
+from nml import expression, global_constants
+from nml.ast import sprite_container
+
+EXTRA_DIR = "sprites/extra/"
+META_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sprites", "soviet", "meta")
+_containers = []          # every sprite container in source (= parse) order
+_extra_start = None       # container -> (file, index of its first real sprite in that file)
+_extra_jobs = None        # (file, n) -> (sprite id, meta)
+_extra_done = {}          # (file, n) -> sprite id, replaced at least once
+
+
+def _load_extra_jobs():
+    jobs = {}
+    if os.path.isdir(META_DIR):
+        for f in sorted(os.listdir(META_DIR)):
+            if not f.endswith(".json"):
+                continue
+            m = json.load(open(os.path.join(META_DIR, f)))
+            if "extra" in m:
+                e = m["extra"]                 # [file, n] or [[file, n], ...]
+                for key in ([e] if isinstance(e[0], str) else e):
+                    key = (key[0], int(key[1]))
+                    if key in jobs:
+                        generic.print_warning(generic.Warning.GENERIC, "extra sprite {} {:d} is replaced by both {} and {}"
+                                              .format(key[0], key[1], jobs[key][0], f[:-5]))
+                    jobs[key] = (f[:-5], m)
+    return jobs
+
+
+def _extra_file(container):
+    pos = getattr(container, "pos", None)
+    name = ((pos.filename if pos else None) or "").replace("\\", "/")
+    i = name.find(EXTRA_DIR)
+    return name[i + len(EXTRA_DIR):] if i >= 0 else None
+
+
+def _count_real(container):
+    sprite_list, default_file, default_mask_file, pos = container.sprite_data[(0, 8)]
+    sprites = real_sprite.parse_sprite_list(sprite_list, default_file, default_mask_file, [pos])
+    return sum(1 for s in sprites if isinstance(s, real_sprite.RealSprite))
+
+
+def _index_extra():
+    global _extra_start
+    _extra_start, counts = {}, {}
+    for c in _containers:
+        f = _extra_file(c)
+        if f is None or (0, 8) not in c.sprite_data:
+            continue
+        _extra_start[id(c)] = (f, counts.get(f, 0))
+        counts[f] = counts.get(f, 0) + _count_real(c)
+    return counts
+
+
+def _num(v):
+    return expression.ConstantNumeric(v)
+
+
+def _our_sprites(sid, m, pos):
+    """RealSprites for our sprite: 8bpp normal zoom first, then the 32bpp zoom levels."""
+    out = []
+    w, h, xo, yo, flags = m["base"]
+    fl = 0
+    for name in (flags or "").replace(",", "|").split("|"):
+        if name.strip():
+            fl |= real_sprite.real_sprite_flags[name.strip()]
+    layers = [(0, 8, "sprites/soviet/png/%s.png" % sid, None, (w, h, xo, yo))]
+    if global_constants.allow_32bpp:
+        for z, zname in ((4, "ZOOM_LEVEL_IN_4X"), (2, "ZOOM_LEVEL_IN_2X"), (1, "ZOOM_LEVEL_NORMAL")):
+            info = m.get("z%d" % z)
+            zl = global_constants.zoom_levels[zname]
+            if not info or (zl != 0 and not global_constants.allow_extra_zoom):
+                continue
+            mask = "sprites/soviet/z%d/%s_m.png" % (z, sid) if info[4] else None
+            layers.append((zl, 32, "sprites/soviet/z%d/%s.png" % (z, sid), mask, info[:4]))
+            global_constants.any_32bpp_sprites = True
+    for zl, depth, f, mask, (w, h, xo, yo) in layers:
+        s = real_sprite.RealSprite(poslist=[pos])
+        s.xpos, s.ypos, s.xsize, s.ysize = _num(0), _num(0), _num(w), _num(h)
+        s.xrel, s.yrel, s.flags = _num(xo), _num(yo), _num(fl)
+        s.file = expression.StringLiteral(f, pos)
+        s.mask_file = expression.StringLiteral(mask, pos) if mask else None
+        s.mask_pos = None
+        s.zoom_level, s.bit_depth = zl, depth
+        out.append(s)
+    return out
+
+
+_orig_container_init = sprite_container.SpriteContainer.__init__
+
+
+def _container_init(self, *a, **kw):
+    _orig_container_init(self, *a, **kw)
+    _containers.append(self)
+
+
+_orig_parse_sprite_data = real_sprite.parse_sprite_data
+
+
+def _parse_sprite_data(container):
+    global _extra_jobs
+    actions = _orig_parse_sprite_data(container)
+    if _extra_jobs is None:
+        _extra_jobs = _load_extra_jobs()
+    if not _extra_jobs or _extra_file(container) is None:
+        return actions
+    if _extra_start is None:
+        counts = _index_extra()
+        for (f, n), (sid, m) in sorted(_extra_jobs.items()):
+            if n >= counts.get(f, 0):
+                generic.print_warning(generic.Warning.GENERIC, "sprite {}: {} has only {:d} real sprites, not {:d}+1"
+                                      .format(sid, EXTRA_DIR + f, counts.get(f, 0), n))
+    if id(container) not in _extra_start:
+        return actions
+    f, n = _extra_start[id(container)]
+    for action in actions:
+        if not isinstance(action, real_sprite.RealSpriteAction):
+            continue                      # recolour sprites are not counted
+        job = _extra_jobs.get((f, n))
+        if job:
+            action.sprite_list = _our_sprites(job[0], job[1], container.pos)
+            _extra_done[(f, n)] = job[0]
+        n += 1
+    return actions
+
+
+# make: the extra grf must be rebuilt when an extra job is added or changed. NML's dependency file lists
+# the image files it used; add the meta directory too (its mtime changes when a meta file is added).
+from nml import output_dep
+_orig_dep_write = output_dep.OutputDEP.write
+
+
+def _dep_write(self, text):
+    if not getattr(self, "_sgfx_meta", False) and any(_extra_file(c) for c in _containers):
+        self._sgfx_meta = True
+        _orig_dep_write(self, os.path.relpath(META_DIR))
+    _orig_dep_write(self, text)
+
+
+output_dep.OutputDEP.write = _dep_write
+
+_orig_nml = main.nml
+
+
+def _nml_extra(*a, **kw):
+    ret = _orig_nml(*a, **kw)
+    if _extra_start is not None and _extra_jobs:
+        generic.print_info("SovietGFX: {:d} extra sprites replaced from {} (of {:d} extra slots asked for)"
+                           .format(len(_extra_done), OVERRIDE_DIR, len(_extra_jobs)))
+    return ret
+
 # ---- the grade: OpenGFX sprites we have not replaced yet are pulled to the same grey, worn look ----
 # A 256-entry palette remap (desaturate, darken, nearest DOS colour) applied when NML opens an image under
 # sprites/png/. Our own sprites, the GUI and the manager faces are left alone, and so are transparency,
@@ -168,6 +326,9 @@ spriteencoder.SpriteEncoder.open_image_file = _open_graded
 
 base_graphics.BaseGraphics.get_action_list = _bg_actions
 general.MainScript.get_action_list = _main_actions
+main.nml = _nml_extra
+sprite_container.SpriteContainer.__init__ = _container_init
+real_sprite.parse_sprite_data = _parse_sprite_data
 
 if __name__ == "__main__":
     main.run()
