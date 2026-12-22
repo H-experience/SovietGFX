@@ -1,9 +1,1309 @@
-"""More Soviet town buildings (the rest of the temperate houses). build(kind=..., stage=1|2|3, **options)."""
+"""More Soviet town buildings (the rest of the temperate houses). build(kind=..., stage=1|2|3, **options).
+
+Models are built in tile coordinates (metres, (0, 0) = north corner of the house's first tile).
+Options every kind understands (handled by build()):
+  part=(px, py)  multi-tile houses: keep only tile (px, py) of the model and move it to the origin;
+  dx, dy         the house table's sprite offset (town_land.h): the sprite origin sits at (dx, dy).
+Ground sprites are kinds too ("ground"): a flat tile with paving and lawns.
+"""
+import math
+import random
+import bmesh
+import bpy
 import kit
 from kit import box, cyl, cone, gable, hip, mat, windows, bands
+from models.bld import crane, glz, HOLE, RAW, GLASS, GLASS2, CONCRETE
+
+TILE = kit.TILE
+TRIM = "#f0e8d4"          # white plaster trim
+DARK = "#3c3c3c"
+ROOF = "#5c5c5c"
+DOOR = "#5c3c20"
+ASPHALT = "#606060"
 
 KINDS = {}
 
 
-def build(kind, **kw):
+def kind(f):
+    KINDS[f.__name__] = f
+    return f
+
+
+def gkind(f):
+    GROUNDS.add(f.__name__)
+    return kind(f)
+
+
+# ---------------------------------------------------------------- clipping to one tile
+
+def _clip(objs, x0, y0, x1, y1):
+    """Cut every mesh to x0..x1, y0..y1 (closing the cuts); drop what lies outside."""
+    eps = 1e-4
+    for o in objs:
+        vs = [v.co for v in o.data.vertices]
+        lo_x, hi_x = min(v.x for v in vs), max(v.x for v in vs)
+        lo_y, hi_y = min(v.y for v in vs), max(v.y for v in vs)
+        if hi_x <= x0 + eps or lo_x >= x1 - eps or hi_y <= y0 + eps or lo_y >= y1 - eps:
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+        if lo_x >= x0 - eps and hi_x <= x1 + eps and lo_y >= y0 - eps and hi_y <= y1 + eps:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for co, no, lo, hi in (((x0, 0, 0), (-1, 0, 0), lo_x, x0), ((x1, 0, 0), (1, 0, 0), x1, hi_x),
+                               ((0, y0, 0), (0, -1, 0), lo_y, y0), ((0, y1, 0), (0, 1, 0), y1, hi_y)):
+            if lo >= hi - eps:
+                continue
+            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+            res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
+            cut = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+            if cut:
+                bmesh.ops.holes_fill(bm, edges=cut, sides=0)
+        bm.to_mesh(o.data)
+        bm.free()
+        if not o.data.polygons:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
+def _shift(objs, sx, sy):
+    for o in objs:
+        for v in o.data.vertices:
+            v.co.x += sx
+            v.co.y += sy
+        o.data.update()
+
+
+# Ground sprites: the slab is a little off the tile so that the 1x sprite (palettized with
+# alpha=200) covers exactly OpenGFX's 64 x 31 diamond.
+G0, G1 = -0.375, TILE - 0.125
+GROUNDS = set()
+
+
+def build(kind, part=None, dx=0, dy=0, **kw):
+    before = set(bpy.data.objects)
     KINDS[kind](**kw)
+    objs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+    ox = oy = 0.0
+    px, py = part if part is not None else (0, 0)
+    if part is not None or kind in GROUNDS:
+        a, b = (G0, G1) if kind in GROUNDS else (0.0, TILE)
+        _clip(objs, px * TILE + a, py * TILE + a, px * TILE + b, py * TILE + b)
+        objs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+        ox, oy = px * TILE, py * TILE
+    if ox or oy or dx or dy:
+        _shift(objs, -ox - dx, -oy - dy)
+
+
+# ---------------------------------------------------------------- small parts
+
+def m_wall(color, tex, stage):
+    return mat(color, tex=tex) if stage == 3 else mat(RAW, tex="panel")
+
+
+def faces_box(x0, y0, x1, y1, z0, z1, m, out=0.0):
+    """Only a frame/band on the two visible faces (+X and +Y)."""
+    box(x1, y0, z0, x1 + out, y1 + out, z1, m)
+    box(x0, y1, z0, x1 + out, y1 + out, z1, m)
+
+
+def cornice(x0, y0, x1, y1, z, m, out=0.35, h=0.45):
+    box(x0 - out, y0 - out, z, x1 + out, y1 + out, z + h, m)
+
+
+def parapet_roof(x0, y0, x1, y1, z, m_par, roof=ROOF, h=0.6, t=0.3):
+    box(x0, y0, z, x1, y1, z + 0.15, mat(roof, tex="roof"))
+    for (a0, b0, a1, b1) in ((x0, y0, x1, y0 + t), (x0, y1 - t, x1, y1), (x0, y0, x0 + t, y1), (x1 - t, y0, x1, y1)):
+        box(a0, b0, z, a1, b1, z + h, m_par)
+
+
+def antenna(x, y, z, h=2.6):
+    m = mat("#9c9c9c", rough=0.5, metal=0.6, tex="flat")
+    box(x - 0.05, y - 0.05, z, x + 0.05, y + 0.05, z + h, m)
+    for k in (0.55, 0.8, 1.0):
+        zz = z + h * k
+        box(x - 0.7 * (1.1 - k), y - 0.04, zz - 0.04, x + 0.7 * (1.1 - k), y + 0.04, zz, m)
+
+
+def chimney(x, y, z, h=1.6, w=0.6, color="#8c4c40"):
+    box(x - w / 2, y - w / 2, z, x + w / 2, y + w / 2, z + h, mat(color, tex="brick"))
+    box(x - w / 2 - 0.08, y - w / 2 - 0.08, z + h, x + w / 2 + 0.08, y + w / 2 + 0.08, z + h + 0.15, mat(DARK))
+
+
+def put(face, x0, y0, x1, y1, u0, u1, z0, z1, d0, d1, m):
+    """A box on a visible face: face "x" (x = x1, u along y) or "y" (y = y1, u along x)."""
+    if face == "x":
+        return box(x1 + d0, u0, z0, x1 + d1, u1, z1, m)
+    return box(u0, y1 + d0, z0, u1, y1 + d1, z1, m)
+
+
+def door(face, x0, y0, x1, y1, c, z0, w=1.4, h=2.3, canopy=True, cm=None, stage=3):
+    if stage < 3:
+        put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z0, z0 + h, 0, 0.04, mat(HOLE, tex="flat"))
+        return
+    put(face, x0, y0, x1, y1, c - w / 2 - 0.2, c + w / 2 + 0.2, z0, z0 + h + 0.2, 0, 0.04, mat(TRIM))
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z0, z0 + h, 0, 0.08, mat(DOOR, tex="wood"))
+    put(face, x0, y0, x1, y1, c - 0.04, c + 0.04, z0, z0 + h, 0, 0.1, mat("#3c2410", tex="flat"))
+    if canopy:
+        put(face, x0, y0, x1, y1, c - w / 2 - 0.5, c + w / 2 + 0.5, z0 + h + 0.3, z0 + h + 0.5, 0, 1.3,
+            cm or mat(CONCRETE))
+        put(face, x0, y0, x1, y1, c - w / 2 - 0.3, c + w / 2 + 0.3, z0 - 0.3, z0, 0, 1.2, mat("#8c8c8c"))
+
+
+def shopfront(face, x0, y0, x1, y1, u0, u1, z0, h, sign, stage=3, panes=None, sign_h=0.7, frame="#3c3c3c"):
+    """Ground-floor shop: big glass panes with a coloured sign band above (no text needed)."""
+    if stage < 3:
+        put(face, x0, y0, x1, y1, u0, u1, z0 + 0.4, z0 + h - 0.6, 0, 0.04, mat(HOLE, tex="flat"))
+        return
+    n = panes or max(1, int((u1 - u0) / 2.0))
+    step = (u1 - u0) / n
+    put(face, x0, y0, x1, y1, u0, u1, z0, z0 + h, 0, 0.05, mat(frame))
+    for i in range(n):
+        a = u0 + i * step + 0.12
+        put(face, x0, y0, x1, y1, a, a + step - 0.24, z0 + 0.45, z0 + h - sign_h - 0.15, 0, 0.1,
+            mat("#506488", rough=0.1, tex="glass"))
+    put(face, x0, y0, x1, y1, u0, u1, z0 + h - sign_h, z0 + h, 0, 0.14, mat(sign, tex="flat"))
+    # light letter blocks on the sign: reads as lettering at 4x
+    rnd = random.Random(int(u0 * 100 + z0 * 10))
+    u = u0 + 0.5
+    while u < u1 - 0.8:
+        wl = 0.25 + rnd.random() * 0.2
+        put(face, x0, y0, x1, y1, u, u + wl, z0 + h - sign_h + 0.18, z0 + h - 0.18, 0.14, 0.17,
+            mat("#f4f0e0", emit=0.0, tex="flat"))
+        u += wl + 0.18 + (0.5 if rnd.random() < 0.15 else 0)
+
+
+def loggia(face, x0, y0, x1, y1, c, z, w=2.6, depth=1.0, rail="#8c4c40", slab=CONCRETE):
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z - 0.12, z + 0.05, 0, depth + 0.05, mat(slab))
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z, z + 1.0, depth - 0.1, depth + 0.05, mat(rail))
+
+
+def iron_balcony(face, x0, y0, x1, y1, c, z, w=1.8, depth=0.8):
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z - 0.1, z + 0.05, 0, depth, mat("#a8a8a8"))
+    m = mat("#3c3c3c", tex="flat")
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z + 0.9, z + 1.0, depth - 0.06, depth, m)
+    for k in range(int(w / 0.25) + 1):
+        u = c - w / 2 + k * w / int(w / 0.25)
+        put(face, x0, y0, x1, y1, u - 0.025, u + 0.025, z, z + 0.9, depth - 0.05, depth - 0.01, m)
+
+
+def pilasters(x0, y0, x1, y1, z0, z1, m, pitch=2.5, w=0.45, out=0.18, skip_ends=False):
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = max(1, int(round((b - a) / pitch)))
+        for i in range(0 if not skip_ends else 1, n + 1 if not skip_ends else n):
+            c = a + (b - a) * i / n
+            c = min(max(c, a + w / 2), b - w / 2)
+            put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z0, z1, 0, out, m)
+
+
+def scaffold(x0, y0, x1, y1, z0, z1):
+    """Construction scaffolding on the visible faces."""
+    m = mat("#8c7048", tex="wood")
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = max(1, int((b - a) / 3.0))
+        for i in range(n + 1):
+            c = a + (b - a) * i / n
+            put(face, x0, y0, x1, y1, c - 0.06, c + 0.06, z0, z1, 0.9, 1.0, m)
+        z = z0 + 2.0
+        while z < z1:
+            put(face, x0, y0, x1, y1, a, b, z - 0.06, z + 0.06, 0.9, 1.0, m)
+            put(face, x0, y0, x1, y1, a, b, z - 0.12, z - 0.06, 0.1, 1.0, m)
+            z += 2.7
+
+
+def block(x0, y0, x1, y1, floors, fh, wall, stage, tex="plaster", z0=0.0, plinth="#7c7468", plinth_h=0.8,
+          win=GLASS, win_w=1.3, win_h=1.6, pitch=2.6, frame=None, skip=(), grow=True, sill=0.8, mull=None):
+    """A rectangular body with windows; returns the top height. Stage 1 = a storey of walls,
+    stage 2 = the raw shell, stage 3 = finished."""
+    built = floors if (stage >= 2 or not grow) else 1
+    box(x0, y0, z0, x1, y1, z0 + plinth_h, mat(plinth if stage == 3 else RAW))
+    top = z0 + plinth_h + built * fh
+    box(x0, y0, z0 + plinth_h, x1, y1, top, m_wall(wall, tex, stage))
+    windows(x0, y0, x1, y1, z0 + plinth_h, built, fh, glz(win if stage == 3 else HOLE), w=win_w, h=win_h,
+            sill=sill, pitch=pitch, frame=mat(frame) if (frame and stage == 3) else None, skip=skip, mull=mull)
+    return top
+
+
+def raw_top(x0, y0, x1, y1, z):
+    box(x0, y0, z, x1, y1, z + 0.25, mat(RAW))
+
+
+def prism(pts, z0, z1, m):
+    """A vertical prism over a convex polygon (counter-clockwise, seen from above)."""
+    n = len(pts)
+    v = [(x, y, z0) for x, y in pts] + [(x, y, z1) for x, y in pts]
+    f = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    f += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return kit.mesh(v, f, m, "prism")
+
+
+def wins(face, x0, y0, x1, y1, z0, floors, fh, m, w=1.3, h=1.6, sill=0.8, pitch=2.6, u0=None, u1=None,
+         frame=None, mull=None, skip=(), arch=False):
+    """Windows on one visible face, optionally only between u0 and u1 along it."""
+    a = (y0 if face == "x" else x0) if u0 is None else u0
+    b = (y1 if face == "x" else x1) if u1 is None else u1
+    if mull is None:
+        mull = kit._tex_of.get(m.name) == "glass"
+    bar = mat(kit.MULLION, tex="flat") if mull is True else (mull or None)
+    n = max(1, int((b - a) / pitch))
+    step = (b - a) / n
+    t = 0.07
+    for fl in range(floors):
+        if fl in skip:
+            continue
+        z = z0 + fl * fh + sill
+        for i in range(n):
+            c = a + step * (i + 0.5)
+            if frame:
+                put(face, x0, y0, x1, y1, c - w / 2 - 0.15, c + w / 2 + 0.15, z - 0.15, z + h + 0.15, 0, 0.08, frame)
+                if arch:
+                    put(face, x0, y0, x1, y1, c - 0.25, c + 0.25, z + h + 0.15, z + h + 0.5, 0, 0.12, frame)
+            put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z, z + h, 0, 0.16, m)
+            if bar:
+                put(face, x0, y0, x1, y1, c - t / 2, c + t / 2, z, z + h, 0.16, 0.19, bar)
+                put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z + h * 0.68 - t / 2, z + h * 0.68 + t / 2, 0.16, 0.19, bar)
+                for uu in (c - w / 2, c + w / 2 - t):
+                    put(face, x0, y0, x1, y1, uu, uu + t, z, z + h, 0.16, 0.19, bar)
+                for zz in (z, z + h - t):
+                    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, zz, zz + t, 0.16, 0.19, bar)
+
+
+def ribbon(face, x0, y0, x1, y1, z, h, m, u0=None, u1=None, mull_pitch=1.5, mull="#d8d4c8"):
+    """A continuous window band (modernist / constructivist)."""
+    a = (y0 if face == "x" else x0) if u0 is None else u0
+    b = (y1 if face == "x" else x1) if u1 is None else u1
+    n = max(1, int((b - a) / mull_pitch))
+    step = (b - a) / n
+    for i in range(n):
+        put(face, x0, y0, x1, y1, a + i * step + 0.05, a + (i + 1) * step - 0.05, z, z + h, 0, 0.12, m)
+    mm = mat(mull, tex="flat")
+    for i in range(n + 1):
+        u = a + i * step
+        put(face, x0, y0, x1, y1, max(a, u - 0.05), min(b, u + 0.05), z, z + h, 0, 0.15, mm)
+    put(face, x0, y0, x1, y1, a, b, z - 0.06, z, 0, 0.18, mm)
+
+
+def roof_bits(x0, y0, x1, y1, z, seed=0, vents=3, ants=2):
+    rnd = random.Random(seed)
+    for i in range(vents):
+        x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
+        y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
+        box(x - 0.35, y - 0.35, z, x + 0.35, y + 0.35, z + 0.9, mat("#7c7c7c"))
+        box(x - 0.45, y - 0.45, z + 0.9, x + 0.45, y + 0.45, z + 1.0, mat(DARK))
+    for i in range(ants):
+        x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
+        y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
+        antenna(x, y, z, 2.2 + rnd.random())
+
+
+def stage_crane(stage, x, y, top, jib=8):
+    if stage < 3:
+        crane(x, y, top + 5, jib=jib)
+
+
+# ---------------------------------------------------------------- grounds
+
+GRASS, GRASS2, PAVE, DIRT = "#4c7034", "#5c7c3c", "#8c8c84", "#6c5434"
+
+
+@gkind
+def ground(style="paved", foot=None, path=None, walls=None, bushes=(), stage=3):
+    """A flat tile: paved (concrete slabs), garden (lawn, pavements, paved strip round the house),
+    dirt (building site, optional low foundation walls). foot = (x0, y0, x1, y1) of the house."""
+    z = 0.002          # thin: the slab's sides must not darken the diamond's edge pixels
+    A, B = -1.0, TILE + 1.0
+    if style == "dirt":
+        box(A, A, 0, B, B, z, mat(DIRT, tex="roof"))
+        if foot:
+            x0, y0, x1, y1 = foot
+            box(x0 - 0.5, y0 - 0.5, 0, x1 + 0.5, y1 + 0.5, z + 0.001, mat("#7c7468", tex="panel"))
+        if walls:
+            x0, y0, x1, y1, h = walls
+            m = mat(RAW, tex="panel")
+            for (a0, b0, a1, b1) in ((x0, y0, x0 + 0.4, y1), (x1 - 0.4, y0, x1, y1), (x0, y0, x1, y0 + 0.4), (x0, y1 - 0.4, x1, y1)):
+                box(a0, b0, 0, a1, b1, h, m)
+            box(x0 + 2, y0 + 2, 0, x0 + 3.5, y0 + 4, 0.6, mat("#a85c4c", tex="brick"))     # stack of bricks
+        return
+    if style == "paved":
+        box(A, A, 0, B, B, z, mat(PAVE, tex="panel"))
+        for i in range(1, 8):
+            c = i * 2.0
+            box(c - 0.03, A, z, c + 0.03, B, z + 0.0005, mat("#74746c", tex="flat"))
+            box(A, c - 0.03, z, B, c + 0.03, z + 0.0005, mat("#74746c", tex="flat"))
+        return
+    if style == "yard":
+        # village yard: rough grass, a beaten earth path to the door, vegetable beds behind the house
+        box(A, A, 0, B, B, z, mat("#5c6c38", tex="roof"))
+        if foot:
+            x0, y0, x1, y1 = foot
+            box(x0 - 0.5, y0 - 0.5, 0, x1 + 0.5, y1 + 0.5, z + 0.001, mat(DIRT, tex="roof"))
+            box(x1, (y0 + y1) / 2 - 0.6, 0, B, (y0 + y1) / 2 + 0.6, z + 0.0015, mat("#7c6440", tex="roof"))
+        for k in range(4):
+            y = 1.0 + k * 0.9
+            box(0.8, y, 0, 3.4, y + 0.55, z + 0.06, mat("#5c4424", tex="roof"))
+            for j in range(5):
+                x = 1.0 + j * 0.5
+                box(x, y + 0.1, z + 0.06, x + 0.3, y + 0.45, z + 0.3, mat("#4c7c2c", tex="flat"))
+        return
+    box(A, A, 0, B, B, z, mat(GRASS, tex="roof"))
+    box(TILE - 1.4, A, 0, B, B, z + 0.001, mat(PAVE, tex="panel"))
+    box(A, TILE - 1.4, 0, B, B, z + 0.001, mat(PAVE, tex="panel"))
+    if foot:
+        x0, y0, x1, y1 = foot
+        box(x0 - 0.7, y0 - 0.7, 0, x1 + 0.7, y1 + 0.7, z + 0.0015, mat("#7c7c74", tex="panel"))
+    if path:
+        a, b = path
+        box(a, b - 0.8, 0, TILE, b + 0.8, z + 0.0015, mat(ASPHALT, tex="panel"))
+    for (tx, ty) in bushes:
+        box(tx - 0.7, ty - 0.7, 0, tx + 0.7, ty + 0.7, z + 0.02, mat(GRASS2, tex="roof"))
+
+
+# ---------------------------------------------------------------- residential
+
+@kind
+def stalinka(stage=3, v="brick"):
+    """1935 flats: v=brick: four storeys of red brick with white trim, iron balconies and a green
+    hipped roof; v=shop: salmon plaster, Gastronom on the ground floor, flat roof with an attic."""
+    x0, y0, x1, y1 = 2.0, 2.0, 13.2, 13.2
+    fh, floors = 3.1, 4
+    trim = mat(TRIM)
+    if v == "brick":
+        wall, tex, roofc = "#a85c4c", "brick", "#50683c"
+    else:
+        wall, tex, roofc = "#dc9c80", "plaster", "#8c4c40"
+    z0 = 1.0
+    if stage == 1:
+        top = block(x0, y0, x1, y1, floors, fh, wall, 1, tex=tex, plinth_h=z0)
+        raw_top(x0, y0, x1, y1, top)
+        crane(1.0, 14.5, top + 9, jib_dir="x", jib=-7)
+        return
+    shop = v == "shop"
+    built = floors
+    box(x0, y0, 0, x1, y1, z0, mat("#8c7c6c" if stage == 3 else RAW, tex="panel"))
+    top = z0 + floors * fh
+    box(x0, y0, z0, x1, y1, top, m_wall(wall, tex, stage))
+    g = glz(GLASS if stage == 3 else HOLE)
+    fr = trim if stage == 3 else None
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, z0, floors, fh, g, w=1.2, h=1.8, sill=0.7, pitch=2.2, frame=fr,
+             skip=(0,) if shop else (), arch=(v == "brick"))
+    if shop:
+        shopfront("y", x0, y0, x1, y1, x0 + 0.6, x1 - 0.6, z0 - 0.6, fh + 0.4, "#2c58a0", stage=stage)
+        shopfront("x", x0, y0, x1, y1, y0 + 0.6, 7.0, z0 - 0.6, fh + 0.4, "#2c58a0", stage=stage)
+        wins("x", x0, y0, x1, y1, z0, 1, fh, g, w=1.2, h=1.6, sill=0.9, pitch=2.2, u0=9.6, u1=y1, frame=fr)
+    if stage == 2:
+        scaffold(x0, y0, x1, y1, 0, top)
+        raw_top(x0, y0, x1, y1, top)
+        crane(1.0, 14.5, top + 6, jib_dir="x", jib=-7)
+        return
+    # finished: rustication, string course, corners, cornice
+    if v == "brick":
+        for k in range(3):
+            faces_box(x0, y0, x1, y1, z0 + 0.6 + k * 0.85, z0 + 0.72 + k * 0.85, mat("#8c4c40"), out=0.05)
+        faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.15, trim, out=0.12)
+        for c in (x1 - 0.35,):
+            box(c, y1 - 0.35, z0, x1 + 0.12, y1 + 0.12, top, trim)
+        box(x1 - 0.35, y0, z0, x1 + 0.12, y0 + 0.4, top, trim)
+        box(x0, y1 - 0.35, z0, x0 + 0.4, y1 + 0.12, top, trim)
+        for fl in (1, 2, 3):
+            z = z0 + fl * fh
+            iron_balcony("y", x0, y0, x1, y1, (x0 + x1) / 2, z, w=2.4)
+            iron_balcony("x", x0, y0, x1, y1, (y0 + y1) / 2, z, w=2.4)
+        door("x", x0, y0, x1, y1, 4.2, z0 - 0.3, stage=stage)
+        door("x", x0, y0, x1, y1, 11.0, z0 - 0.3, stage=stage)
+        cornice(x0, y0, x1, y1, top, trim, out=0.4, h=0.5)
+        hip(x0, y0, x1, y1, top + 0.5, 3.2, mat(roofc, rough=0.6, tex="metal"), over=0.45)
+        for (cx, cy) in ((5.0, 5.0), (10.5, 5.5), (5.5, 10.5)):
+            chimney(cx, cy, top + 1.5, h=2.6)
+        # dormers
+        for (cx, cy, face) in ((x1 - 0.8, 7.6, "x"), (7.6, y1 - 0.8, "y")):
+            if face == "x":
+                box(cx - 0.9, cy - 0.6, top + 0.9, cx + 0.1, cy + 0.6, top + 2.1, mat(roofc, tex="metal"))
+                box(cx + 0.1, cy - 0.35, top + 1.1, cx + 0.15, cy + 0.35, top + 1.8, glz(GLASS))
+            else:
+                box(cx - 0.6, cy - 0.9, top + 0.9, cx + 0.6, cy + 0.1, top + 2.1, mat(roofc, tex="metal"))
+                box(cx - 0.35, cy + 0.1, top + 1.1, cx + 0.35, cy + 0.15, top + 1.8, glz(GLASS))
+        antenna(7.0, 8.0, top + 3.6, 2.4)
+    else:
+        for c in (y1 - 0.25,):
+            pass
+        pilasters(x0, y0, x1, y1, z0 + fh, top, mat("#e8c0a8"), pitch=4.0, w=0.6, out=0.15)
+        faces_box(x0, y0, x1, y1, z0 + fh - 0.05, z0 + fh + 0.3, trim, out=0.18)
+        for fl in (1, 2, 3):
+            loggia("y", x0, y0, x1, y1, 4.6, z0 + fl * fh, w=2.2, depth=0.9, rail="#e8e0cc")
+            loggia("y", x0, y0, x1, y1, 10.6, z0 + fl * fh, w=2.2, depth=0.9, rail="#e8e0cc")
+        door("x", x0, y0, x1, y1, 8.3, z0 - 0.3, stage=stage)
+        cornice(x0, y0, x1, y1, top, trim, out=0.45, h=0.55)
+        box(x0, y0, top + 0.55, x1, y1, top + 1.4, m_wall(wall, tex, stage))         # attic storey
+        box(x0 - 0.1, y0 - 0.1, top + 1.4, x1 + 0.1, y1 + 0.1, top + 1.6, trim)
+        box(x0 + 0.3, y0 + 0.3, top + 1.4, x1 - 0.3, y1 - 0.3, top + 1.5, mat(ROOF, tex="roof"))
+        hip(x0 + 1.0, y0 + 1.0, x1 - 1.0, y1 - 1.0, top + 1.5, 1.6, mat(roofc, rough=0.6, tex="metal"), over=0.2)
+        chimney(5.0, 5.5, top + 1.6, h=2.0)
+        roof_bits(x0 + 1, y0 + 1, x1 - 1, y1 - 1, top + 2.4, seed=3, vents=0, ants=2)
+
+
+@kind
+def townhouse(stage=3):
+    """Two storeys of white silicate brick, a Produkty shop downstairs, grey slate gable roof."""
+    x0, y0, x1, y1 = 3.0, 2.5, 12.8, 13.0
+    fh, z0 = 3.0, 0.6
+    wall = "#d4d0c4"
+    if stage == 1:
+        top = block(x0, y0, x1, y1, 2, fh, wall, 1, tex="brick", plinth_h=z0)
+        raw_top(x0, y0, x1, y1, top)
+        return
+    box(x0, y0, 0, x1, y1, z0, mat("#7c7468" if stage == 3 else RAW))
+    top = z0 + 2 * fh
+    box(x0, y0, z0, x1, y1, top, m_wall(wall, "brick", stage))
+    g = glz(GLASS if stage == 3 else HOLE)
+    fr = mat("#5878a8") if stage == 3 else None
+    wins("x", x0, y0, x1, y1, z0, 2, fh, g, w=1.2, h=1.5, sill=0.9, pitch=2.5, frame=fr, skip=(0,))
+    wins("y", x0, y0, x1, y1, z0, 2, fh, g, w=1.2, h=1.5, sill=0.9, pitch=2.5, frame=fr)
+    shopfront("x", x0, y0, x1, y1, y0 + 0.5, y1 - 3.0, z0 - 0.4, fh + 0.2, "#b83c30", stage=stage, panes=3)
+    if stage == 2:
+        for i in range(6):
+            c = y0 + (y1 - y0) * i / 5
+            gable(x0, c - 0.1, x1, c + 0.1, top, 2.6, mat("#b8a078"), along="y", over=0.3)
+        return
+    door("x", x0, y0, x1, y1, y1 - 1.5, z0 - 0.3, w=1.2, stage=stage)
+    faces_box(x0, y0, x1, y1, z0 + fh - 0.05, z0 + fh + 0.12, mat("#c0b8a8"), out=0.06)
+    box(x0 - 0.15, y0 - 0.15, top, x1 + 0.15, y1 + 0.15, top + 0.25, mat("#c0b8a8"))
+    gable(x0, y0, x1, y1, top + 0.25, 2.8, mat("#808488", tex="roof"), along="y", over=0.45)
+    for c in (5.0, 9.0):
+        chimney(7.9, c, top + 1.2, h=2.4, color="#d4d0c4")
+    antenna(7.9, 11.0, top + 2.8, 2.0)
+    # a crate and a milk can by the shop door
+    box(x1 + 0.3, y1 - 3.0, 0, x1 + 1.0, y1 - 2.3, 0.5, mat("#8c7048", tex="wood"))
+
+
+@kind
+def smallflats(stage=3):
+    """1968 small block: three storeys of yellow brick, white loggias, flat roof (12 x 12 box)."""
+    x0, y0, x1, y1 = 1.2, 1.0, 10.6, 11.0
+    fh, z0 = 2.8, 0.7
+    wall = "#c8a46c"
+    top = block(x0, y0, x1, y1, 3, fh, wall, stage, tex="brick", plinth="#6c6c6c", plinth_h=z0, win_w=1.3,
+                win_h=1.45, pitch=2.4, frame="#e8e0d0", mull=None)
+    if stage < 3:
+        raw_top(x0, y0, x1, y1, top)
+        return
+    for fl in (1, 2):
+        loggia("y", x0, y0, x1, y1, 3.6, z0 + fl * fh, w=2.4, depth=0.9, rail="#e8e0d0", slab="#e8e0d0")
+        loggia("y", x0, y0, x1, y1, 8.2, z0 + fl * fh, w=2.4, depth=0.9, rail="#e8e0d0", slab="#e8e0d0")
+    box(x1, 5.0, z0 - 0.3, x1 + 1.3, 7.0, 2.8, mat("#e8e0d0"))       # entrance porch
+    box(x1, 5.4, z0, x1 + 1.32, 6.6, 2.5, mat(DOOR, tex="wood"))
+    parapet_roof(x0, y0, x1, y1, top, mat("#e8e0d0"))
+    box(4.0, 4.0, top, 6.0, 6.5, top + 1.8, mat(wall, tex="brick"))
+    roof_bits(x0, y0, x1, y1, top + 0.5, seed=5, vents=2, ants=2)
+
+
+# ---------------------------------------------------------------- public and office buildings
+
+@kind
+def polyclinic(stage=3):
+    """1957 polyclinic: three storeys of ochre plaster, white pilasters, columned porch, hipped roof
+    (house box 14 x 16)."""
+    x0, y0, x1, y1 = 1.5, 1.5, 11.5, 14.5
+    fh, z0, wall = 3.4, 0.9, "#d8b868"
+    top = block(x0, y0, x1, y1, 3, fh, wall, stage, plinth="#9c8c78", plinth_h=z0, win_w=1.2, win_h=1.9,
+                pitch=2.2, frame=TRIM, sill=0.7)
+    if stage == 1:
+        raw_top(x0, y0, x1, y1, top)
+        return
+    if stage == 2:
+        scaffold(x0, y0, x1, y1, 0, top)
+        raw_top(x0, y0, x1, y1, top)
+        return
+    trim = mat(TRIM)
+    pilasters(x0, y0, x1, y1, z0, top, trim, pitch=4.4, w=0.5, out=0.15)
+    faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.2, trim, out=0.15)
+    cornice(x0, y0, x1, y1, top, trim, out=0.45, h=0.6)
+    hip(x0, y0, x1, y1, top + 0.6, 2.8, mat("#8c4c40", rough=0.6, tex="metal"), over=0.5)
+    # porch with four columns and a pediment on the +X side
+    c, w = 8.0, 5.0
+    box(x1, c - w / 2 - 0.4, 0, x1 + 2.6, c + w / 2 + 0.4, z0, mat("#b0aca0"))
+    for k in range(3):
+        box(x1 + 2.6 + k * 0.4, c - w / 2, 0, x1 + 3.0 + k * 0.4, c + w / 2, z0 - 0.3 * (k + 1), mat("#b0aca0"))
+    for k in range(4):
+        cyl(x1 + 2.1, c - w / 2 + 0.4 + k * (w - 0.8) / 3, z0, z0 + 2 * fh - 0.4, 0.3, trim, n=10)
+    box(x1, c - w / 2 - 0.2, z0 + 2 * fh - 0.4, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, trim)
+    gable(x1, c - w / 2 - 0.2, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, 1.4, trim, along="x", over=0.0)
+    box(x1, c - 0.9, z0, x1 + 0.1, c + 0.9, z0 + 2.8, mat(DOOR, tex="wood"))
+    box(x1 + 0.6, c - 0.6, z0 + 2 * fh - 0.2, x1 + 2.62, c + 0.6, z0 + 2 * fh + 0.1, mat("#c43c30", tex="flat"))
+    for cx, cy in ((4.0, 4.5), (4.0, 11.5)):
+        chimney(cx, cy, top + 1.0, h=2.6, color="#d8b868")
+
+
+@kind
+def ministry(stage=3, v="admin"):
+    """Tall office 1963 (box 14 x 14 x 60): v=admin a modernist administration block (white ribbon
+    windows, glass lobby, flagpole); v=nii a brick research institute with window strips."""
+    x0, y0, x1, y1 = 1.5, 1.5, 12.0, 12.5
+    fh, z0, floors = 3.0, 1.2, 8
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, z0, mat(RAW))
+        top = block(x0, y0, x1, y1, floors, fh, "#c8c8c8", 1, tex="panel", plinth_h=z0)
+        raw_top(x0, y0, x1, y1, top)
+        crane(14.5, 1.0, top + 12, jib_dir="y", jib=7)
+        return
+    if stage == 2:
+        top = block(x0, y0, x1, y1, floors, fh, "#c8c8c8", 2, tex="panel", plinth_h=z0, pitch=2.0)
+        raw_top(x0, y0, x1, y1, top)
+        crane(14.5, 1.0, top + 6, jib_dir="y", jib=7)
+        return
+    top = z0 + floors * fh
+    if v == "admin":
+        box(x0, y0, 0, x1, y1, z0, mat("#686868"))
+        box(x0, y0, z0, x1, y1, z0 + fh + 0.6, mat("#3c3c44"))                        # dark lobby floor
+        for face in ("x", "y"):
+            ribbon(face, x0, y0, x1, y1, z0 + 0.3, fh - 0.2, mat("#7088a8", rough=0.1, tex="glass"),
+                   mull_pitch=1.6, mull="#9c9c9c")
+        box(x0, y0, z0 + fh + 0.6, x1, y1, top, mat("#e0e0d8", tex="panel"))
+        for fl in range(1, floors):
+            z = z0 + fl * fh + 0.9
+            for face in ("x", "y"):
+                ribbon(face, x0, y0, x1, y1, z, 1.5, glz(GLASS), mull_pitch=1.3, mull="#c8c8c0")
+        # vertical blue-grey end strips and a canopy over the door
+        box(x1 - 1.2, y1, z0 + fh + 0.6, x1 + 0.08, y1 + 0.08, top, mat("#7c8ca4", tex="panel"))
+        box(x1, y0, z0 + fh + 0.6, x1 + 0.08, y0 + 1.2, top, mat("#7c8ca4", tex="panel"))
+        box(x1, 4.0, z0 + fh, x1 + 2.5, 10.0, z0 + fh + 0.3, mat("#d8d8d8"))
+        for c in (4.3, 9.7):
+            box(x1 + 2.2, c - 0.1, 0, x1 + 2.4, c + 0.1, z0 + fh, mat("#9c9c9c"))
+        parapet_roof(x0, y0, x1, y1, top, mat("#e0e0d8"), h=0.7)
+        box(4.0, 4.0, top, 8.5, 9.0, top + 2.8, mat("#d0d0c8", tex="panel"))
+        box(3.9, 3.9, top + 2.8, 8.6, 9.1, top + 3.0, mat("#9c9c9c"))
+        box(x1 - 1.0, y1 - 1.0, top + 0.6, x1 - 0.9, y1 - 0.9, top + 6.0, mat("#d8d8d8"))       # flagpole
+        box(x1 - 1.0, y1 - 0.9, top + 4.6, x1 - 0.95, y1 + 0.9, top + 5.9, mat("#c40000", tex="flat"))
+        roof_bits(x0, y0, x1, y1, top + 0.15, seed=11, vents=3, ants=1)
+    else:
+        wall = "#a86450"
+        box(x0, y0, 0, x1, y1, z0, mat("#686868"))
+        box(x0, y0, z0, x1, y1, top, mat(wall, tex="brick"))
+        for face in ("x", "y"):
+            a, b = (y0, y1) if face == "x" else (x0, x1)
+            n = int((b - a) / 2.4)
+            st = (b - a) / n
+            for i in range(n):
+                c = a + st * (i + 0.5)
+                put(face, x0, y0, x1, y1, c - 0.75, c + 0.75, z0 + 0.6, top - 0.6, 0, 0.06, mat("#d8d0c0"))
+                for fl in range(floors):
+                    put(face, x0, y0, x1, y1, c - 0.6, c + 0.6, z0 + fl * fh + 0.8, z0 + fl * fh + 2.5, 0, 0.12,
+                        glz(GLASS))
+                    put(face, x0, y0, x1, y1, c - 0.6, c + 0.6, z0 + fl * fh + 2.5, z0 + fl * fh + 3.0 + 0.6, 0, 0.1,
+                        mat("#6c6c74", tex="flat")) if fl < floors - 1 else None
+        door("x", x0, y0, x1, y1, 7.0, z0 - 0.4, w=2.4, h=2.6, stage=3)
+        parapet_roof(x0, y0, x1, y1, top, mat("#d8d0c0"), h=0.8)
+        box(3.0, 3.0, top, 7.0, 6.0, top + 3.2, mat(wall, tex="brick"))
+        cyl(9.0, 9.0, top, top + 4.5, 0.9, mat("#9c9c9c", tex="metal"), n=10)        # water tank
+        cone(9.0, 9.0, top + 4.5, top + 5.2, 1.0, mat("#7c7c7c", tex="metal"), n=10)
+        roof_bits(x0, y0, x1, y1, top + 0.15, seed=12, vents=2, ants=2)
+
+
+@kind
+def stalin_corner(stage=3):
+    """1951 office block (box 16 x 16 x 42): five storeys of ochre Stalinist plaster with a corner
+    tower, a small spire with a star, shops on the ground floor."""
+    x0, y0, x1, y1 = 1.0, 1.0, 14.0, 14.0
+    fh, z0, floors, wall = 3.2, 1.0, 5, "#d8b070"
+    if stage < 3:
+        top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.2, win_w=1.1, win_h=1.8)
+        raw_top(x0, y0, x1, y1, top)
+        if stage == 2:
+            scaffold(x0, y0, x1, y1, 0, top)
+        crane(15.2, 1.0, top + (8 if stage == 1 else 6), jib_dir="y", jib=7)
+        return
+    trim = mat(TRIM)
+    top = z0 + floors * fh
+    box(x0, y0, 0, x1, y1, z0 + fh, mat("#b08c5c", tex="plaster"))        # rusticated base storey
+    box(x0, y0, z0 + fh, x1, y1, top, mat(wall, tex="plaster"))
+    for k in range(4):
+        faces_box(x0, y0, x1, y1, 0.8 + k * 0.85, 0.9 + k * 0.85, mat("#8c6c44"), out=0.04)
+    for face in ("x", "y"):
+        shopfront(face, x0, y0, x1, y1, (y0 if face == "x" else x0) + 0.8, (y1 if face == "x" else x1) - 3.5, 0.3,
+                  fh + 0.3, "#b02c24", sign_h=0.6)
+        wins(face, x0, y0, x1, y1, z0, floors, fh, glz(GLASS), w=1.1, h=1.8, sill=0.7, pitch=2.2, frame=trim,
+             skip=(0,), arch=True)
+    faces_box(x0, y0, x1, y1, z0 + fh - 0.05, z0 + fh + 0.3, trim, out=0.2)
+    pilasters(x0, y0, x1, y1, z0 + fh, top, mat("#ecd8b0"), pitch=4.4, w=0.5, out=0.12)
+    for fl in (2, 4):
+        iron_balcony("x", x0, y0, x1, y1, 6.5, z0 + fl * fh, w=3.0)
+        iron_balcony("y", x0, y0, x1, y1, 6.5, z0 + fl * fh, w=3.0)
+    cornice(x0, y0, x1, y1, top, trim, out=0.5, h=0.6)
+    hip(x0, y0, x1, y1, top + 0.6, 2.6, mat("#687c4c", rough=0.6, tex="metal"), over=0.5)
+    # corner tower on the front corner
+    tx0, ty0, tx1, ty1 = x1 - 3.8, y1 - 3.8, x1 + 0.2, y1 + 0.2
+    box(tx0, ty0, top, tx1, ty1, top + 3.6, mat(wall, tex="plaster"))
+    for face in ("x", "y"):
+        wins(face, tx0, ty0, tx1, ty1, top, 1, 3.6, glz(GLASS), w=0.8, h=2.0, sill=0.8, pitch=1.3, frame=trim,
+             arch=True)
+    cornice(tx0, ty0, tx1, ty1, top + 3.6, trim, out=0.25, h=0.4)
+    box(tx0 + 0.9, ty0 + 0.9, top + 4.0, tx1 - 0.9, ty1 - 0.9, top + 5.4, mat(wall, tex="plaster"))
+    cone((tx0 + tx1) / 2, (ty0 + ty1) / 2, top + 5.4, top + 9.5, 0.8, mat("#d49c20", rough=0.35, metal=0.7, tex="metal"), n=8)
+    box((tx0 + tx1) / 2 - 0.25, (ty0 + ty1) / 2 - 0.25, top + 9.5, (tx0 + tx1) / 2 + 0.25, (ty0 + ty1) / 2 + 0.25,
+        top + 10.2, mat("#bc1c1c", rough=0.5))
+    for cx, cy in ((4.0, 4.0), (4.0, 9.0), (9.0, 4.0)):
+        chimney(cx, cy, top + 1.2, h=2.4, color=wall)
+
+
+@kind
+def constructivist(stage=3, v="grey"):
+    """1930s constructivist block: ribbon windows, a glazed round stair tower at the front corner,
+    flat roof with a roof terrace railing. v=grey (box x 1..15, y 3..14) or v=pink (L-shaped)."""
+    if v == "grey":
+        x0, y0, x1, y1, floors, wall, acc = 1.5, 3.3, 13.0, 13.3, 5, "#c8c4b8", "#a04838"
+    else:
+        x0, y0, x1, y1, floors, wall, acc = 1.5, 1.5, 13.2, 13.5, 4, "#dca890", "#6c7c8c"
+    fh, z0 = 3.1, 0.6
+    if stage < 3:
+        top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.0, win_w=1.5, win_h=1.4)
+        raw_top(x0, y0, x1, y1, top)
+        if stage == 1:
+            crane(x0 - 0.5 if x0 > 1 else 0.6, y1 + 1.0 if y1 < 14.5 else 15.2, top + 9, jib_dir="x", jib=-6)
+        return
+    top = z0 + floors * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#5c5c5c"))
+    box(x0, y0, z0, x1, y1, top, mat(wall, tex="plaster"))
+    g = glz(GLASS)
+    for fl in range(floors):
+        z = z0 + fl * fh + 0.9
+        for face in ("x", "y"):
+            if fl == 0 and face == "y" and v == "grey":
+                continue
+            ribbon(face, x0, y0, x1, y1, z, 1.3, g, u0=(y0 if face == "x" else x0) + 0.4,
+                   u1=(y1 if face == "x" else x1) - (2.8 if v == "grey" else 0.4), mull_pitch=1.2, mull="#e8e4dc")
+    if v == "grey":
+        shopfront("y", x0, y0, x1, y1, x0 + 0.4, x1 - 3.0, 0.2, fh + 0.4, "#b03028", sign_h=0.6)
+        # glazed stair cylinder at the front corner
+        cx, cy, r = x1 - 1.0, y1 - 1.0, 1.9
+        cyl(cx, cy, 0, top + 1.6, r, mat("#e8e4dc", tex="plaster"), n=20)
+        for fl in range(floors + 1):
+            cyl(cx, cy, z0 + fl * fh + 0.4, z0 + fl * fh + 2.7, r + 0.05, mat("#6878a0", rough=0.1, tex="glass"), n=20)
+        cyl(cx, cy, top + 1.6, top + 1.8, r + 0.15, mat(acc), n=20)
+        # cantilevered balconies with solid red fronts on the +X side
+        for fl in range(1, floors):
+            z = z0 + fl * fh
+            box(x1, 4.0, z - 0.1, x1 + 1.2, 9.5, z + 0.05, mat("#d8d4cc"))
+            box(x1 + 1.05, 4.0, z, x1 + 1.2, 9.5, z + 1.0, mat(acc))
+        door("x", x0, y0, x1, y1, 10.8, z0 - 0.4, w=1.6, stage=3)
+    else:
+        # corner balconies wrapping the front corner, a tall stair window, a red band on top
+        for fl in range(1, floors):
+            z = z0 + fl * fh
+            box(x1 - 4.0, y1, z - 0.1, x1 + 1.2, y1 + 1.2, z + 0.05, mat("#e8e4dc"))
+            box(x1, y1 - 4.0, z - 0.1, x1 + 1.2, y1 + 1.2, z + 0.05, mat("#e8e4dc"))
+            box(x1 - 4.0, y1 + 1.05, z, x1 + 1.2, y1 + 1.2, z + 0.9, mat(acc))
+            box(x1 + 1.05, y1 - 4.0, z, x1 + 1.2, y1 + 1.2, z + 0.9, mat(acc))
+        box(x1, 5.4, z0, x1 + 0.1, 7.0, top - 0.5, mat("#e8e4dc"))
+        box(x1, 5.6, z0 + 0.3, x1 + 0.16, 6.8, top - 0.8, mat("#6878a0", rough=0.1, tex="glass"))
+        door("x", x0, y0, x1, y1, 6.2, z0 - 0.3, w=1.4, stage=3)
+        shopfront("y", x0, y0, x1, y1, x0 + 0.5, x1 - 5.0, 0.2, fh + 0.4, "#2c7848", sign_h=0.6)
+    parapet_roof(x0, y0, x1, y1, top, mat(wall, tex="plaster"), h=0.9)
+    box(x0 + 1.0, y0 + 1.0, top, x0 + 4.5, y0 + 5.0, top + 2.6, mat(wall, tex="plaster"))     # roof pavilion
+    m = mat("#3c3c3c", tex="flat")
+    box(x0 + 4.5, y0 + 1.0, top + 1.6, x1 - 1.0, y0 + 1.06, top + 1.66, m)
+    roof_bits(x0, y0, x1, y1, top + 0.15, seed=21, vents=2, ants=2)
+
+
+@kind
+def merchant(stage=3):
+    """Pre-revolution merchant's house (box x 3..14, y 1..15): three storeys of red brick with white
+    window arches, a decorated cornice and a shop with arched windows downstairs."""
+    x0, y0, x1, y1 = 3.3, 1.3, 13.6, 14.6
+    fh, z0, wall = 3.4, 0.5, "#9c5040"
+    if stage < 3:
+        top = block(x0, y0, x1, y1, 3, fh, wall, stage, tex="brick", plinth_h=z0, pitch=2.2, win_w=1.1, win_h=1.9)
+        raw_top(x0, y0, x1, y1, top)
+        return
+    trim = mat("#e8dcc4")
+    top = z0 + 3 * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#6c6460"))
+    box(x0, y0, z0, x1, y1, top, mat(wall, tex="brick"))
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, z0, 3, fh, glz(GLASS), w=1.1, h=1.9, sill=0.8, pitch=2.2, frame=trim,
+             arch=True, skip=(0,))
+    shopfront("x", x0, y0, x1, y1, y0 + 0.5, y1 - 0.5, 0.2, fh + 0.4, "#2c7848", panes=5, sign_h=0.65,
+              frame="#5c3c20")
+    wins("y", x0, y0, x1, y1, z0, 1, fh, glz(GLASS), w=1.3, h=2.0, sill=0.6, pitch=2.2, frame=trim, arch=True)
+    for k in range(2):
+        faces_box(x0, y0, x1, y1, z0 + fh * (k + 1) - 0.1, z0 + fh * (k + 1) + 0.15, trim, out=0.1)
+    for (a, b) in ((x1 - 0.5, None),):
+        box(x1 - 0.5, y1 - 0.5, z0, x1 + 0.15, y1 + 0.15, top, trim)
+    # decorated cornice: dentils
+    cornice(x0, y0, x1, y1, top, mat(wall, tex="brick"), out=0.3, h=0.35)
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        u = a + 0.2
+        while u < b - 0.3:
+            put(face, x0, y0, x1, y1, u, u + 0.25, top - 0.45, top - 0.1, 0, 0.2, trim)
+            u += 0.55
+    cornice(x0, y0, x1, y1, top + 0.35, trim, out=0.45, h=0.3)
+    hip(x0, y0, x1, y1, top + 0.65, 2.2, mat("#747474", rough=0.6, tex="metal"), over=0.5)
+    # a little attic gable over the shop door with a round window
+    box(x1, 7.0, top, x1 + 0.3, 9.0, top + 1.8, mat(wall, tex="brick"))
+    gable(x1 - 1.0, 6.8, x1 + 0.4, 9.2, top + 1.8, 0.9, trim, along="x", over=0.0)
+    cyl(x1 + 0.32, 8.0, top + 0.6, top + 1.3, 0.0001, trim, n=4)
+    for cx, cy in ((6.0, 4.0), (6.0, 11.0), (10.5, 4.0)):
+        chimney(cx, cy, top + 1.0, h=2.0, color=wall)
+
+
+@kind
+def stalin_arch(stage=3):
+    """1930-60 office (box x 2..15): six storeys of mint plaster, an arcade on the ground floor,
+    white columns over two storeys and an attic with a balustrade."""
+    x0, y0, x1, y1 = 2.5, 1.0, 13.8, 15.0
+    fh, z0, floors, wall = 3.0, 0.8, 6, "#a8c4a0"
+    if stage < 3:
+        top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.0, win_w=1.0, win_h=1.7)
+        raw_top(x0, y0, x1, y1, top)
+        if stage == 2:
+            scaffold(x0, y0, x1, y1, 0, top)
+        crane(1.2, 15.5, top + (12 if stage == 1 else 5), jib_dir="x", jib=-5)
+        return
+    trim = mat(TRIM)
+    top = z0 + floors * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#8c8c80"))
+    box(x0, y0, z0, x1, y1, top, mat(wall, tex="plaster"))
+    box(x0, y0, z0, x1, y1, z0 + fh + 0.5, mat("#e4dcc8", tex="plaster"))
+    # arcade on the +X face: arched openings to a shaded gallery with shop windows
+    n = 5
+    for i in range(n):
+        c = y0 + (y1 - y0) * (i + 0.5) / n
+        box(x1, c - 1.0, 0.2, x1 + 0.12, c + 1.0, z0 + fh - 0.6, mat("#2c2c34", tex="flat"))
+        box(x1 + 0.05, c - 0.7, 0.6, x1 + 0.14, c + 0.7, z0 + fh - 1.2, mat("#7088a8", rough=0.1, tex="glass"))
+        cyl(x1 + 0.13, c, z0 + fh - 0.6, z0 + fh - 0.59, 1.0, mat("#2c2c34", tex="flat"), n=12)
+    wins("y", x0, y0, x1, y1, z0, 1, fh, glz(GLASS), w=1.3, h=2.0, sill=0.6, pitch=2.2, frame=trim, arch=True)
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, z0, floors, fh, glz(GLASS), w=1.0, h=1.7, sill=0.7, pitch=2.0, frame=trim,
+             skip=(0,))
+    faces_box(x0, y0, x1, y1, z0 + fh + 0.4, z0 + fh + 0.7, trim, out=0.2)
+    # giant order: white half columns over floors 3-4 on the +X face
+    for i in range(7):
+        c = y0 + 0.9 + i * (y1 - y0 - 1.8) / 6
+        cyl(x1 + 0.1, c, z0 + 2 * fh, z0 + 4 * fh, 0.28, trim, n=10)
+    faces_box(x0, y0, x1, y1, z0 + 4 * fh, z0 + 4 * fh + 0.35, trim, out=0.25)
+    cornice(x0, y0, x1, y1, top, trim, out=0.5, h=0.6)
+    # balustrade
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        u = a + 0.3
+        while u < b - 0.2:
+            put(face, x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, u, u + 0.18, top + 0.6, top + 1.4, -0.4, -0.2, trim)
+            u += 0.45
+        put(face, x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, a, b, top + 1.4, top + 1.6, -0.45, -0.15, trim)
+    box(x0 + 0.5, y0 + 0.5, top + 0.6, x1 - 0.6, y1 - 0.6, top + 0.75, mat(ROOF, tex="roof"))
+    box(x0 + 2.0, 6.0, top + 0.6, x0 + 6.0, 10.0, top + 3.0, mat(wall, tex="plaster"))
+    roof_bits(x0 + 1, y0 + 1, x1 - 1, y1 - 1, top + 0.75, seed=31, vents=2, ants=2)
+
+
+@kind
+def gastronom_corner(stage=3):
+    """Shops & offices up to 1955: five storeys of cream plaster, a cut front corner with the shop
+    entrance under a corner turret, Gastronom shop windows along both streets."""
+    x0, y0, x1, y1 = 1.0, 1.0, 14.0, 14.0
+    fh, z0, floors, wall = 3.1, 0.8, 5, "#e0c898"
+    trim = mat(TRIM)
+    top = z0 + floors * fh
+    ch = 3.2                                       # the cut front corner
+    pts = [(x0, y0), (x1, y0), (x1, y1 - ch), (x1 - ch, y1), (x0, y1)]
+    prism(pts, 0, z0, mat("#8c7c6c"))
+    prism(pts, z0, top, mat(wall, tex="plaster"))
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        shopfront(face, x0, y0, x1, y1, a + 0.6, b - ch - 0.3, 0.2, fh + 0.5, "#a83028", sign_h=0.7)
+        wins(face, x0, y0, x1, y1, z0, floors, fh, glz(GLASS), w=1.2, h=1.8, sill=0.7, pitch=2.3, frame=trim,
+             skip=(0,), u1=b - ch)
+    # the corner face: entrance below, a window per floor above
+    d = ch / math.sqrt(2)
+    cx, cy = x1 - ch / 2 + 0.05, y1 - ch / 2 + 0.05
+    for fl in range(floors):
+        z = z0 + fl * fh
+        za, zb = (0.2, 3.0) if fl == 0 else (z + 0.7, z + 2.5)
+        col = mat(DOOR, tex="wood") if fl == 0 else glz(GLASS)
+        prism([(cx - 0.5, cy + 0.5), (cx + 0.5, cy - 0.5), (cx + 0.62, cy - 0.38), (cx - 0.38, cy + 0.62)], za, zb, col)
+    prism([(cx - 1.3, cy + 1.3), (cx + 1.3, cy - 1.3), (cx + 2.2, cy - 0.4), (cx - 0.4, cy + 2.2)], 3.3, 3.5,
+          mat(CONCRETE))
+    def ring(o):
+        return [(x0 - o, y0 - o), (x1 + o, y0 - o), (x1 + o, y1 - ch + o * 0.41), (x1 - ch + o * 0.41, y1 + o),
+                (x0 - o, y1 + o)]
+    prism(ring(0.2), z0 + fh - 0.1, z0 + fh + 0.25, trim)
+    for fl in (1, 2, 3, 4):
+        iron_balcony("x", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
+        iron_balcony("y", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
+    prism(ring(0.5), top, top + 0.6, trim)
+    hip(x0, y0, x1, y1 - 1.5, top + 0.6, 2.4, mat("#8c4c40", rough=0.6, tex="metal"), over=0.5)
+    # corner turret
+    cyl(x1 - 1.0, y1 - 1.0, top, top + 4.0, 1.8, mat(wall, tex="plaster"), n=8)
+    for k in range(8):
+        ang = 2 * math.pi * k / 8
+        box(x1 - 1.0 + 1.75 * math.cos(ang) - 0.3, y1 - 1.0 + 1.75 * math.sin(ang) - 0.3, top + 1.0,
+            x1 - 1.0 + 1.75 * math.cos(ang) + 0.3, y1 - 1.0 + 1.75 * math.sin(ang) + 0.3, top + 3.0, glz(GLASS))
+    cyl(x1 - 1.0, y1 - 1.0, top + 4.0, top + 4.4, 2.0, trim, n=8)
+    cone(x1 - 1.0, y1 - 1.0, top + 4.4, top + 7.0, 1.9, mat("#50683c", rough=0.6, tex="metal"), n=8)
+    for cx, cy in ((4.0, 4.0), (4.0, 10.0), (10.0, 4.0)):
+        chimney(cx, cy, top + 1.0, h=2.2, color=wall)
+
+
+@kind
+def hotel(stage=3):
+    """1959 hotel over two tiles (y 0..32): seven storeys of cream plaster in vertical strips, a glazed
+    restaurant floor, a flat roof with a red sign frame and a lift tower."""
+    x0, y0, x1, y1 = 1.5, 1.5, 13.0, 30.5
+    fh, z0, floors, wall = 2.9, 0.8, 7, "#e4d8b8"
+    if stage < 3:
+        built = 2 if stage == 1 else floors
+        top = block(x0, y0, x1, y1, floors if stage == 2 else 2, fh, wall, 2, plinth_h=z0, pitch=2.0, win_w=1.2,
+                    win_h=1.5)
+        raw_top(x0, y0, x1, y1, top)
+        crane(14.6, 16.0, top + (12 if stage == 1 else 5), jib_dir="y", jib=-9)
+        return
+    top = z0 + floors * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#686868"))
+    box(x0, y0, z0, x1, y1, z0 + fh + 0.6, mat("#3c3c44"))
+    for face in ("x", "y"):
+        ribbon(face, x0, y0, x1, y1, z0 + 0.25, fh - 0.1, mat("#90a0b8", rough=0.1, tex="glass"), mull_pitch=1.8,
+               mull="#c8c8c0")
+    box(x0, y0, z0 + fh + 0.6, x1, y1, top, mat(wall, tex="plaster"))
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, z0 + fh + 0.6, floors - 1, fh, glz(GLASS), w=1.3, h=1.5, sill=0.6, pitch=2.1)
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = int((b - a) / 2.1)
+        for i in range(n + 1):
+            c = a + (b - a) * i / n
+            put(face, x0, y0, x1, y1, c - 0.18, c + 0.18, z0 + fh + 0.6, top, 0, 0.25, mat("#f4ecd8"))
+    # entrance canopy and flagpoles in front of the +X face
+    box(x1, 12.0, z0 + fh - 0.1, x1 + 3.0, 20.0, z0 + fh + 0.25, mat("#d8d8d8"))
+    for c in (12.4, 19.6):
+        box(x1 + 2.7, c - 0.1, 0, x1 + 2.9, c + 0.1, z0 + fh - 0.1, mat("#9c9c9c"))
+    for k, col in enumerate(("#c40000", "#2c58a0", "#c40000")):
+        c = 22.0 + k * 1.6
+        box(x1 + 2.0, c - 0.05, 0, x1 + 2.1, c + 0.05, 8.0, mat("#d8d8d8"))
+        box(x1 + 2.0, c + 0.05, 6.6, x1 + 2.06, c + 1.2, 7.8, mat(col, tex="flat"))
+    parapet_roof(x0, y0, x1, y1, top, mat("#f4ecd8"), h=0.7)
+    box(4.0, 13.0, top, 8.5, 19.0, top + 3.2, mat(wall, tex="plaster"))
+    box(3.9, 12.9, top + 3.2, 8.6, 19.1, top + 3.4, mat("#9c9c9c"))
+    # roof sign: a frame with red letter blocks (reads as "ГОСТИНИЦА")
+    m = mat("#5c5c5c", tex="flat")
+    sx = x1 - 1.0
+    for c in (6.0, 13.0, 20.0, 26.0):
+        box(sx - 0.05, c - 0.05, top, sx + 0.05, c + 0.05, top + 2.6, m)
+    box(sx - 0.05, 5.0, top + 1.0, sx + 0.05, 27.0, top + 1.1, m)
+    rnd = random.Random(7)
+    u = 5.6
+    while u < 26.5:
+        wl = 0.9 + rnd.random() * 0.3
+        box(sx + 0.05, u, top + 1.2, sx + 0.25, u + wl, top + 2.6, mat("#d41c1c", emit=0.3, tex="flat"))
+        u += wl + 0.35
+    roof_bits(x0, y0, x1, y1, top + 0.15, seed=41, vents=3, ants=3)
+
+
+@kind
+def dom_byta(stage=3):
+    """1983 'warehouse' as a Dom Byta (house of services, box x 1..16, y 2..14): two storeys, a glass
+    ribbon on the ground floor, an orange mosaic panel and a cantilevered upper floor."""
+    x0, y0, x1, y1 = 1.5, 2.5, 14.0, 13.6
+    fh, z0 = 3.6, 0.4
+    if stage < 3:
+        top = block(x0, y0, x1, y1, 2, fh, "#d8d8d0", stage, tex="panel", plinth_h=z0, pitch=1.6, win_w=1.3,
+                    win_h=2.0)
+        raw_top(x0, y0, x1, y1, top)
+        return
+    top = z0 + 2 * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#686868"))
+    box(x0, y0, z0, x1 - 0.8, y1 - 0.8, z0 + fh, mat("#4c4c54"))
+    for face in ("x", "y"):
+        ribbon(face, x0, y0, x1 - 0.8, y1 - 0.8, z0 + 0.1, fh - 0.4, mat("#8898b0", rough=0.1, tex="glass"),
+               mull_pitch=1.7, mull="#bcbcbc")
+    box(x0, y0, z0 + fh, x1, y1, top, mat("#e8e4dc", tex="panel"))
+    for face in ("x", "y"):
+        ribbon(face, x0, y0, x1, y1, z0 + fh + 0.9, 1.6, glz(GLASS), u0=(y0 if face == "x" else x0) + 0.5,
+               u1=(y1 if face == "x" else x1) - 5.5, mull_pitch=1.4, mull="#d8d8d8")
+    # mosaic panel (orange/yellow squares) at the front corner
+    rnd = random.Random(3)
+    cols = ("#d47c24", "#e8b030", "#c45024", "#f0d070", "#2c58a0")
+    for face, (a, b) in (("x", (y1 - 5.0, y1)), ("y", (x1 - 5.0, x1))):
+        for i in range(10):
+            for j in range(6):
+                u = a + i * (b - a) / 10
+                z = z0 + fh + 0.2 + j * (fh - 0.4) / 6
+                put(face, x0, y0, x1, y1, u, u + (b - a) / 10, z, z + (fh - 0.4) / 6, 0, 0.06,
+                    mat(rnd.choice(cols), tex="flat"))
+    box(x1 - 0.8, 5.0, z0 + fh - 0.4, x1 + 1.6, 10.0, z0 + fh - 0.1, mat("#d8d8d8"))     # canopy
+    parapet_roof(x0, y0, x1, y1, top, mat("#c84c2c"), h=0.5)                              # red fascia
+    rnd = random.Random(19)
+    u = 3.0
+    while u < 12.5:
+        wl = 0.4 + rnd.random() * 0.3
+        box(x1 + 0.02, u, top + 0.1, x1 + 0.08, u + wl, top + 0.4, mat("#f4f0e0", tex="flat"))
+        u += wl + 0.2
+    roof_bits(x0, y0, x1, y1, top + 0.4, seed=51, vents=3, ants=1)
+
+
+@kind
+def admin85(stage=3):
+    """1985 administration building (box x 1..15, y 0..15): six storeys of white concrete with
+    vertical fins, a two-storey glass entrance hall, a red flag on the roof."""
+    x0, y0, x1, y1 = 1.5, 1.0, 13.0, 14.0
+    fh, z0, floors = 3.2, 0.9, 6
+    if stage < 3:
+        top = block(x0, y0, x1, y1, floors, fh, "#d8d8d0", stage, tex="panel", plinth_h=z0, pitch=1.4, win_w=1.0,
+                    win_h=1.9)
+        raw_top(x0, y0, x1, y1, top)
+        crane(14.8, 1.0, top + (12 if stage == 1 else 5), jib_dir="y", jib=8)
+        return
+    top = z0 + floors * fh
+    box(x0, y0, 0, x1, y1, z0, mat("#8c8c8c"))
+    box(x0, y0, z0, x1, y1, top, mat("#e4e4dc", tex="panel"))
+    g = glz(GLASS)
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = int((b - a) / 1.45)
+        st = (b - a) / n
+        for i in range(n):
+            c = a + st * (i + 0.5)
+            put(face, x0, y0, x1, y1, c - 0.55, c + 0.55, z0 + 2 * fh + 0.2, top - 0.8, 0, 0.08, mat("#4c5468", tex="flat"))
+            for fl in range(2, floors):
+                put(face, x0, y0, x1, y1, c - 0.5, c + 0.5, z0 + fl * fh + 0.6, z0 + fl * fh + 2.6, 0, 0.12, g)
+        for i in range(n + 1):
+            c = a + st * i
+            put(face, x0, y0, x1, y1, c - 0.12, c + 0.12, z0 + 2 * fh, top, 0, 0.7, mat("#f0f0e8", tex="panel"))
+    # glazed hall over two floors
+    for face in ("x", "y"):
+        ribbon(face, x0, y0, x1, y1, z0 + 0.2, 2 * fh - 0.6, mat("#7c8ca8", rough=0.1, tex="glass"), mull_pitch=1.9,
+               mull="#5c5c5c")
+    box(x1, 4.0, z0 + 2 * fh - 0.4, x1 + 3.2, 11.0, z0 + 2 * fh, mat("#d8d8d0", tex="panel"))
+    for c in (4.4, 10.6):
+        box(x1 + 2.8, c - 0.2, 0, x1 + 3.2, c + 0.2, z0 + 2 * fh - 0.4, mat("#d8d8d0", tex="panel"))
+    # coat of arms panel over the canopy
+    box(x1 + 0.7, 6.6, z0 + 2 * fh, x1 + 0.9, 8.4, z0 + 2 * fh + 1.6, mat("#c49c30", metal=0.5, rough=0.4, tex="metal"))
+    parapet_roof(x0, y0, x1, y1, top, mat("#f0f0e8"), h=0.9)
+    box(4.0, 4.0, top, 8.5, 9.0, top + 2.6, mat("#d8d8d0", tex="panel"))
+    box(x1 - 1.0, 7.4, top, x1 - 0.9, 7.5, top + 6.0, mat("#d8d8d8"))
+    box(x1 - 1.0, 7.5, top + 4.5, x1 - 0.95, 9.4, top + 5.9, mat("#c40000", tex="flat"))
+    roof_bits(x0, y0, x1, y1, top + 0.15, seed=61, vents=3, ants=1)
+
+
+@kind
+def tower(stage=3):
+    """2000 offices (box 16 x 16 x 100): a 22-storey late-Soviet hotel tower, white with blue glass
+    corners, a two-storey podium and a lit sign on top."""
+    x0, y0, x1, y1 = 2.5, 2.5, 13.5, 13.5
+    fh, z0, floors = 2.9, 1.0, 22
+    if stage < 3:
+        built = floors // 2
+        box(x0 - 1, y0 - 1, 0, x1 + 1.5, y1 + 1.5, z0 + 3.5, mat(RAW, tex="panel"))
+        top = block(x0, y0, x1, y1, built, fh, "#d0d0c8", 2, tex="panel", z0=z0 + 3.5, plinth_h=0.0, pitch=2.2,
+                    win_w=1.5, win_h=1.6)
+        raw_top(x0, y0, x1, y1, top)
+        crane(1.0, 1.0, top + 10, jib_dir="y", jib=12)
+        return
+    pod = z0 + 3.6
+    box(x0 - 1.0, y0 - 1.0, 0, x1 + 1.5, y1 + 1.5, z0, mat("#787878"))
+    box(x0 - 1.0, y0 - 1.0, z0, x1 + 1.5, y1 + 1.5, pod, mat("#3c3c44"))
+    for face in ("x", "y"):
+        ribbon(face, x0 - 1.0, y0 - 1.0, x1 + 1.5, y1 + 1.5, z0 + 0.3, 2.8, mat("#8898b8", rough=0.1, tex="glass"),
+               mull_pitch=2.0, mull="#a8a8a8")
+    box(x0 - 1.1, y0 - 1.1, pod, x1 + 1.6, y1 + 1.6, pod + 0.5, mat("#e8e8e0"))
+    top = pod + floors * fh
+    box(x0, y0, pod, x1, y1, top, mat("#e8e8e0", tex="panel"))
+    g = glz(GLASS)
+    for fl in range(floors):
+        z = pod + fl * fh + 0.8
+        for face in ("x", "y"):
+            ribbon(face, x0, y0, x1, y1, z, 1.4, g, u0=(y0 if face == "x" else x0) + 2.2,
+                   u1=(y1 if face == "x" else x1) - 2.2, mull_pitch=1.6, mull="#d0d0c8")
+    # blue glass corners
+    gb = mat("#4c6c9c", rough=0.1, tex="glass")
+    box(x1 - 2.0, y1 - 2.0, pod, x1 + 0.1, y1 + 0.1, top, gb)
+    box(x1 - 2.0, y0 - 0.1, pod, x1 + 0.1, y0 + 2.0, top, gb)
+    box(x0 - 0.1, y1 - 2.0, pod, x0 + 2.0, y1 + 0.1, top, gb)
+    for fl in range(1, floors):
+        z = pod + fl * fh
+        box(x1 - 2.05, y1 - 2.05, z - 0.08, x1 + 0.15, y1 + 0.15, z + 0.08, mat("#d0d0c8"))
+        box(x1 - 2.05, y0 - 0.15, z - 0.08, x1 + 0.15, y0 + 2.05, z + 0.08, mat("#d0d0c8"))
+        box(x0 - 0.15, y1 - 2.05, z - 0.08, x0 + 2.05, y1 + 0.15, z + 0.08, mat("#d0d0c8"))
+    box(x0, y0, top, x1, y1, top + 1.2, mat("#e8e8e0", tex="panel"))
+    box(x0 + 2.5, y0 + 2.5, top + 1.2, x1 - 2.5, y1 - 2.5, top + 4.0, mat("#d0d0c8", tex="panel"))
+    m = mat("#d41c1c", emit=0.4, tex="flat")
+    for k in range(5):
+        box(x1 + 0.05, 4.0 + k * 1.6, top + 0.2, x1 + 0.2, 5.1 + k * 1.6, top + 1.0, m)
+    antenna(8.0, 8.0, top + 4.0, 5.0)
+
+
+@kind
+def cinema(stage=3):
+    """Modernist cinema (1945+, finished only): a tall blank hall with a mosaic, a glass foyer on the
+    +X side with a thin roof slab, film posters and a sign on the roof."""
+    trim = mat("#e8e4dc", tex="panel")
+    hx0, hy0, hx1, hy1 = 1.0, 1.5, 9.0, 14.5
+    box(hx0, hy0, 0, hx1, hy1, 0.6, mat("#787878"))
+    box(hx0, hy0, 0.6, hx1, hy1, 11.0, mat("#d8ccb0", tex="plaster"))
+    # mosaic on the +Y wall of the hall: abstract figures in blues and reds
+    rnd = random.Random(9)
+    cols = ("#2c58a0", "#c45024", "#e8b030", "#5878a8", "#e8e4dc", "#8c4c40")
+    for i in range(12):
+        for j in range(9):
+            u = hx0 + 0.8 + i * 0.55
+            z = 2.5 + j * 0.85
+            box(u, hy1, z, u + 0.55, hy1 + 0.05, z + 0.85, mat(rnd.choice(cols), tex="flat"))
+    box(hx0 - 0.1, hy0 - 0.1, 11.0, hx1 + 0.1, hy1 + 0.1, 11.5, trim)
+    box(hx0 + 0.3, hy0 + 0.3, 11.0, hx1 - 0.3, hy1 - 0.3, 11.4, mat(ROOF, tex="roof"))
+    # foyer: glass box in front of the hall, roof slab on thin columns
+    fx1 = 14.0
+    box(hx1, hy0 + 0.5, 0, fx1, hy1 - 0.5, 0.6, mat("#a8a8a0"))
+    for k in range(3):
+        box(fx1 + k * 0.4, hy0 + 1.0, 0, fx1 + 0.4 + k * 0.4, hy1 - 1.0, 0.6 - 0.2 * (k + 1), mat("#a8a8a0"))
+    box(hx1, hy0 + 1.0, 0.6, fx1 - 1.2, hy1 - 1.0, 6.4, mat("#3c3c44"))
+    ribbon("x", hx1, hy0 + 1.0, fx1 - 1.2, hy1 - 1.0, 0.8, 5.4, mat("#8898b8", rough=0.1, tex="glass"),
+           mull_pitch=1.3, mull="#5c5c5c")
+    ribbon("y", hx1, hy0 + 1.0, fx1 - 1.2, hy1 - 1.0, 0.8, 5.4, mat("#8898b8", rough=0.1, tex="glass"),
+           mull_pitch=1.3, mull="#5c5c5c")
+    box(hx1, hy0 + 0.3, 6.4, fx1 + 0.3, hy1 - 0.3, 7.0, trim)
+    for c in (hy0 + 0.8, (hy0 + hy1) / 2, hy1 - 0.8):
+        cyl(fx1, c, 0.6, 6.4, 0.18, mat("#d8d8d8"), n=8)
+    # film posters on stands by the door
+    for c, col in ((hy0 + 1.8, "#c45024"), (hy1 - 1.8, "#2c58a0")):
+        box(fx1 + 0.8, c - 0.7, 0.4, fx1 + 0.9, c + 0.7, 2.6, mat(col, tex="flat"))
+        box(fx1 + 0.85, c - 0.5, 1.2, fx1 + 0.95, c + 0.5, 2.3, mat("#e8b030", tex="flat"))
+    # roof sign over the foyer: "КИНО" in big red letters on a frame
+    m = mat("#5c5c5c", tex="flat")
+    for c in (4.0, 12.0):
+        box(fx1 - 1.5, c - 0.05, 7.0, fx1 - 1.4, c + 0.05, 9.8, m)
+    for k in range(4):
+        c = 4.4 + k * 1.9
+        box(fx1 - 1.4, c, 7.6, fx1 - 1.2, c + 1.4, 9.8, mat("#d41c1c", emit=0.3, tex="flat"))
+    roof_bits(hx0, hy0, hx1, hy1, 11.4, seed=71, vents=4, ants=0)
+
+
+# ---------------------------------------------------------------- stadiums (2 x 2 tiles: 32 x 32 m)
+
+CROWD = ("#c43c30", "#2c58a0", "#e8e4dc", "#3c3c3c", "#d8b070", "#5c7c3c", "#8c4c40")
+
+
+def _tribune(face, a, b, base, rows, deep, rise, z0, seat, crowd=0.0, seed=0):
+    """Seating rising away from the pitch. face "y": rows along x from a to b, rising towards y = base
+    (the stand faces +Y); face "x": along y, rising towards x = base (faces +X)."""
+    rnd = random.Random(seed)
+    for r in range(rows):
+        z = z0 + (r + 1) * rise
+        d0, d1 = base + (rows - r - 1) * deep, base + (rows - r) * deep
+        m = mat(seat if r % 2 else "#a8a8a0", tex="flat" if r % 2 else "panel")
+        if face == "y":
+            box(a, base, 0, b, d1, z, m)
+        else:
+            box(base, a, 0, d1, b, z, m)
+        if crowd:
+            u = a + 0.3
+            while u < b - 0.4:
+                if rnd.random() < crowd:
+                    c = mat(rnd.choice(CROWD), tex="flat")
+                    if face == "y":
+                        box(u, d1 - 0.55, z, u + 0.4, d1 - 0.2, z + 0.75, c)
+                    else:
+                        box(d1 - 0.55, u, z, d1 - 0.2, u + 0.4, z + 0.75, c)
+                u += 0.5
+    return base + rows * deep, z0 + rows * rise
+
+
+def _mast(x, y, h):
+    m = mat("#8c8c8c", rough=0.5, metal=0.6, tex="metal")
+    box(x - 0.25, y - 0.25, 0, x + 0.25, y + 0.25, h, m)
+    for k in range(int(h / 1.5)):
+        z = k * 1.5
+        box(x - 0.3, y - 0.3, z, x + 0.3, y + 0.3, z + 0.08, m)
+    box(x - 1.2, y - 1.2, h, x + 1.2, y + 1.2, h + 1.6, mat("#5c5c5c", tex="flat"))
+    box(x + 1.2, y - 1.0, h + 0.2, x + 1.26, y + 1.0, h + 1.4, mat("#f4f0d8", emit=0.6, tex="flat"))
+    box(x - 1.0, y + 1.2, h + 0.2, x + 1.0, y + 1.26, h + 1.4, mat("#f4f0d8", emit=0.6, tex="flat"))
+
+
+@gkind
+def stadium_ground(v=1):
+    """Pitch with markings and a red cinder running track over 2 x 2 tiles."""
+    A, B = -1.0, 33.0
+    z = 0.002
+    box(A, A, 0, B, B, z, mat("#7c7c74" if v == 2 else "#5c6c44", tex="panel" if v == 2 else "roof"))
+    tx0, ty0, tx1, ty1 = (5.5, 6.0, 26.5, 26.0) if v == 1 else (6.5, 7.0, 25.5, 25.0)
+    tr = mat("#a85030", tex="roof")
+    r = (ty1 - ty0) / 2
+    box(tx0 + r * 0.5, ty0, z, tx1 - r * 0.5, ty1, z + 0.001, tr)
+    cyl(tx0 + r * 0.5, (ty0 + ty1) / 2, z, z + 0.001, r, tr, n=32)
+    cyl(tx1 - r * 0.5, (ty0 + ty1) / 2, z, z + 0.001, r, tr, n=32)
+    px0, py0, px1, py1 = tx0 + 2.2, ty0 + 2.0, tx1 - 2.2, ty1 - 2.0
+    box(px0, py0, z, px1, py1, z + 0.002, mat("#3c7428", tex="roof"))
+    for k in range(6):                      # mown stripes
+        a = px0 + k * (px1 - px0) / 6
+        if k % 2:
+            box(a, py0, z, a + (px1 - px0) / 6, py1, z + 0.0025, mat("#4c8434", tex="roof"))
+    w = mat("#f0f0e8", tex="flat")
+    t = 0.12
+    for (a0, b0, a1, b1) in ((px0, py0, px1, py0 + t), (px0, py1 - t, px1, py1), (px0, py0, px0 + t, py1),
+                             (px1 - t, py0, px1, py1), ((px0 + px1) / 2 - t / 2, py0, (px0 + px1) / 2 + t / 2, py1)):
+        box(a0, b0, z, a1, b1, z + 0.003, w)
+    cm = (px0 + px1) / 2, (py0 + py1) / 2
+    for k in range(16):
+        ang = 2 * math.pi * k / 16
+        x, y = cm[0] + 2.2 * math.cos(ang), cm[1] + 2.2 * math.sin(ang)
+        box(x - 0.08, y - 0.08, z, x + 0.08, y + 0.08, z + 0.003, w)
+    for (xa, xb) in ((px0, px0 + 2.6), (px1 - 2.6, px1)):
+        ya, yb = cm[1] - 3.5, cm[1] + 3.5
+        for (a0, b0, a1, b1) in ((xa, ya, xb, ya + t), (xa, yb - t, xb, yb), ((xb if xa == px0 else xa) - t / 2, ya,
+                                                                              (xb if xa == px0 else xa) + t / 2, yb)):
+            box(a0, b0, z, a1, b1, z + 0.003, w)
+
+
+@kind
+def stadium(v=1, stage=3):
+    """v=1: an old stadium with brick-walled stands, a covered main stand and a columned gate.
+    v=2 (1958+): a concrete stadium with a big main stand under a cantilever roof and floodlights.
+    Only stands and masts here; the pitch is stadium_ground."""
+    rows = 6 if v == 1 else 10
+    wall = mat("#a85c4c", tex="brick") if v == 1 else mat("#b8b8b0", tex="panel")
+    seat = "#5c7c3c" if v == 1 else "#2c58a0"
+    rise, deep = (0.45, 0.75) if v == 1 else (0.5, 0.75)
+    # main stand: along the upper-left edge (y = 0.5), facing +Y
+    y_end, z_top = _tribune("y", 5.0, 27.0, 0.5, rows, deep, rise, 0.4, seat, crowd=0.35, seed=1)
+    box(5.0, 0.3, 0, 27.0, 0.5, z_top + 0.8, wall)
+    for xx in (4.8, 27.0):
+        box(xx, 0.3, 0, xx + 0.2, y_end, z_top + 0.8, wall)
+    if v == 1:
+        for xx in (7.0, 12.0, 17.0, 22.0, 26.5):
+            box(xx - 0.1, y_end - 0.2, 0, xx + 0.1, y_end, z_top + 2.6, mat("#d8d8d8"))
+        box(6.5, 0.3, z_top + 2.6, 27.0, y_end + 0.3, z_top + 2.9, mat("#747474", tex="metal"))
+    else:
+        for xx in (6.0, 11.5, 16.0, 20.5, 26.0):
+            box(xx - 0.2, 0.0, 0, xx + 0.2, 0.6, z_top + 3.6, mat("#d0d0c8", tex="panel"))
+            box(xx - 0.15, 0.0, z_top + 3.2, xx + 0.15, y_end + 0.6, z_top + 3.6, mat("#d0d0c8", tex="panel"))
+        box(5.0, 0.0, z_top + 3.6, 27.0, y_end + 0.6, z_top + 3.8, mat("#e8e8e0", tex="panel"))
+        # press box
+        box(13.0, 0.3, z_top - 0.2, 19.0, 2.0, z_top + 2.2, mat("#e8e8e0", tex="panel"))
+        box(13.2, 2.0, z_top + 0.6, 18.8, 2.1, z_top + 1.9, glz(GLASS))
+    # stand along the upper-right edge (x = 0.5), facing +X
+    rows2 = rows - 2 if v == 1 else rows - 3
+    x_end, z2 = _tribune("x", 6.5, 25.5, 0.5, rows2, deep, rise, 0.4, seat, crowd=0.25, seed=2)
+    box(0.3, 6.5, 0, 0.5, 25.5, z2 + 0.6, wall)
+    # low stands along the front edges: we see their back walls with gates
+    for face in ("x", "y"):
+        if face == "y":
+            x0, y0, x1, y1 = 5.0, 29.0, 27.0, 31.5
+        else:
+            x0, y0, x1, y1 = 29.0, 6.5, 31.5, 25.5
+        h = 2.4 if v == 1 else 3.2
+        box(x0, y0, 0, x1, y1, h, wall)
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = 4
+        for i in range(n):
+            c = a + (b - a) * (i + 0.5) / n
+            put(face, x0, y0, x1, y1, c - 0.8, c + 0.8, 0, 2.0, 0, 0.05, mat("#3c2c20", tex="flat"))
+        put(face, x0, y0, x1, y1, a, b, h - 0.3, h, 0, 0.1, mat("#e8e4dc" if v == 1 else "#c43c30"))
+        # seats on the pitch side, faced away from us: just the top rows behind the wall
+        if face == "y":
+            box(x0, y0 - 1.5, 0, x1, y0, h - 0.6, mat(seat, tex="flat"))
+        else:
+            box(x0 - 1.5, y0, 0, x0, y1, h - 0.6, mat(seat, tex="flat"))
+    if v == 1:
+        # gate with columns at the front corner, a scoreboard at the back
+        gx, gy = 29.5, 29.5
+        for (cx, cy) in ((27.6, 30.6), (30.6, 27.6), (28.6, 31.6), (31.6, 28.6)):
+            cyl(cx, cy, 0, 4.4, 0.32, mat(TRIM), n=10)
+        prism([(27.0, 30.0), (30.0, 27.0), (32.0, 29.0), (29.0, 32.0)], 4.4, 5.2, mat(TRIM))
+        prism([(27.6, 30.4), (30.4, 27.6), (31.4, 28.6), (28.6, 31.4)], 5.2, 6.4, mat("#e8dcc4", tex="plaster"))
+        box(29.4, 29.4, 6.4, 29.6, 29.6, 8.0, mat("#d8d8d8"))
+        box(29.4, 29.6, 7.0, 29.46, 30.8, 7.9, mat("#c40000", tex="flat"))
+        box(1.0, 1.0, 0, 4.0, 4.6, 0.4, wall)
+        box(1.4, 2.0, 0.4, 1.7, 2.3, 4.0, mat("#5c5c5c"))
+        box(1.4, 3.4, 0.4, 1.7, 3.7, 4.0, mat("#5c5c5c"))
+        box(1.4, 1.6, 4.0, 2.0, 4.4, 6.4, mat("#2c2c2c", tex="flat"))
+        for k in range(3):
+            box(2.0, 1.9 + k * 0.85, 4.6, 2.04, 2.5 + k * 0.85, 5.8, mat("#e8b030", emit=0.3, tex="flat"))
+    else:
+        for (mx, my) in ((2.0, 2.0), (2.0, 30.0), (30.0, 2.0), (30.0, 30.0)):
+            _mast(mx, my, 20.0)
+
+
+# ---------------------------------------------------------------- department store (2 x 2 tiles)
+
+@gkind
+def mall_ground(stage=3):
+    """Paving for the Univermag: a forecourt with flower beds on the front tile; foundations
+    while it is built."""
+    A, B = -1.0, 33.0
+    z = 0.002
+    if stage < 3:
+        box(A, A, 0, B, B, z, mat(DIRT, tex="roof"))
+        m = mat(RAW, tex="panel")
+        for (a0, b0, a1, b1) in ((2, 2, 2.4, 30), (2, 2, 30, 2.4), (13.6, 16, 14, 30), (16, 13.6, 30, 14),
+                                 (2, 29.6, 14, 30), (29.6, 2, 30, 14), (13.6, 13.6, 14, 14)):
+            box(a0, b0, 0, a1, b1, 1.0, m)
+        box(4, 4, 0, 13, 13, 0.25, mat("#7c7468", tex="panel"))
+        return
+    box(A, A, 0, B, B, z, mat(PAVE, tex="panel"))
+    for i in range(1, 17):
+        c = i * 2.0
+        box(c - 0.03, A, z, c + 0.03, B, z + 0.0005, mat("#74746c", tex="flat"))
+        box(A, c - 0.03, z, B, c + 0.03, z + 0.0005, mat("#74746c", tex="flat"))
+    # forecourt: flower beds with red flowers and a ring of benches around a round bed
+    for (bx, by) in ((20.5, 20.5), (26.5, 20.5), (20.5, 26.5)):
+        box(bx - 1.6, by - 1.6, 0, bx + 1.6, by + 1.6, 0.35, mat("#b8b8b0"))
+        box(bx - 1.4, by - 1.4, 0.35, bx + 1.4, by + 1.4, 0.4, mat("#4c7034", tex="roof"))
+        rnd = random.Random(int(bx * 10 + by))
+        for k in range(10):
+            fx, fy = bx - 1.2 + rnd.random() * 2.4, by - 1.2 + rnd.random() * 2.4
+            box(fx - 0.15, fy - 0.15, 0.4, fx + 0.15, fy + 0.15, 0.5, mat("#c43c30", tex="flat"))
+    cyl(26.0, 26.0, 0, 0.4, 2.2, mat("#b8b8b0"), n=20)
+    cyl(26.0, 26.0, 0.4, 0.45, 2.0, mat("#4c7034", tex="roof"), n=20)
+    for k in range(6):
+        ang = 2 * math.pi * k / 6 + 0.3
+        fx, fy = 26.0 + 1.2 * math.cos(ang), 26.0 + 1.2 * math.sin(ang)
+        box(fx - 0.2, fy - 0.2, 0.45, fx + 0.2, fy + 0.2, 0.55, mat("#e8b030", tex="flat"))
+
+
+@kind
+def univermag(stage=3):
+    """1983 department store: an L over three tiles round a forecourt on the front tile. Two tall
+    storeys: a glass ribbon at the bottom, a blank white upper floor with a big red sign,
+    a glazed stair tower at the corner."""
+    H1, H2 = 4.2, 8.6
+    wall = mat("#e8e4dc", tex="panel")
+    # the L: tile (0,0) whole, (0,1) to y = 30.5 (x 1.5..15.5), (1,0) to x = 30.5 (y 1.5..15.5)
+    parts = ((1.5, 1.5, 15.5, 15.5), (1.5, 15.5, 15.5, 30.5), (15.5, 1.5, 30.5, 15.5))
+    for (x0, y0, x1, y1) in parts:
+        box(x0, y0, 0, x1, y1, 0.4, mat("#686868"))
+        box(x0, y0, 0.4, x1, y1, H1, mat("#3c3c44"))
+        box(x0, y0, H1, x1, y1, H2, wall)
+        box(x0, y0, H2, x1, y1, H2 + 0.2, mat(ROOF, tex="roof"))
+        faces_box(x0, y0, x1, y1, H2, H2 + 0.6, mat("#c84c2c"), out=0.05)
+    gl = mat("#8898b8", rough=0.1, tex="glass")
+    # glass ribbons on every visible face
+    ribbon("x", 15.5, 15.5, 15.5, 30.5, 0.6, H1 - 0.9, gl, mull_pitch=2.0, mull="#a8a8a8")      # inner, (0,1)
+    ribbon("y", 15.5, 15.5, 30.5, 15.5, 0.6, H1 - 0.9, gl, mull_pitch=2.0, mull="#a8a8a8")      # inner, (1,0)
+    ribbon("y", 1.5, 15.5, 15.5, 30.5, 0.6, H1 - 0.9, gl, mull_pitch=2.0, mull="#a8a8a8")       # outer (0,1)
+    ribbon("x", 15.5, 1.5, 30.5, 15.5, 0.6, H1 - 0.9, gl, mull_pitch=2.0, mull="#a8a8a8")       # outer (1,0)
+    # canopy along the forecourt
+    box(15.5, 15.5, H1 - 0.2, 17.5, 30.5, H1 + 0.1, mat("#d8d8d8"))
+    box(15.5, 15.5, H1 - 0.2, 30.5, 17.5, H1 + 0.1, mat("#d8d8d8"))
+    # thin vertical ribs on the upper floor
+    for i in range(16):
+        c = 16.0 + i * (30.0 - 16.0) / 15
+        box(15.5, c - 0.08, H1, 15.6, c + 0.08, H2, mat("#c8c8c0", tex="flat"))
+        box(c - 0.08, 15.5, H1, c + 0.08, 15.6, H2, mat("#c8c8c0", tex="flat"))
+    # sign letters: "УНИВЕРМАГ" on both inner faces
+    rnd = random.Random(5)
+    for face in ("x", "y"):
+        u = 17.5
+        for k in range(9):
+            wl = 0.9 + rnd.random() * 0.25
+            if face == "x":
+                box(15.6, u, H1 + 1.4, 15.8, u + wl, H1 + 3.4, mat("#d41c1c", emit=0.3, tex="flat"))
+            else:
+                box(u, 15.6, H1 + 1.4, u + wl, 15.8, H1 + 3.4, mat("#d41c1c", emit=0.3, tex="flat"))
+            u += wl + 0.42
+    # glazed stair tower in the inner corner, with the main entrance
+    cx, cy = 15.0, 15.0
+    box(cx - 2.0, cy - 2.0, 0, cx + 2.6, cy + 2.6, H2 + 2.4, wall)
+    for face in ("x", "y"):
+        put(face, cx - 2.0, cy - 2.0, cx + 2.6, cy + 2.6, (cy if face == "x" else cx) - 1.4,
+            (cy if face == "x" else cx) + 2.0, 0.6, H2 + 1.8, 0, 0.1, mat("#6878a0", rough=0.1, tex="glass"))
+    box(cx - 2.1, cy - 2.1, H2 + 2.4, cx + 2.7, cy + 2.7, H2 + 2.7, mat("#c84c2c"))
+    roof_bits(2.0, 2.0, 14.0, 14.0, H2 + 0.5, seed=81, vents=4, ants=0)
+    roof_bits(2.0, 17.0, 14.0, 30.0, H2 + 0.5, seed=82, vents=3, ants=0)
+    roof_bits(17.0, 2.0, 30.0, 14.0, H2 + 0.5, seed=83, vents=3, ants=1)
