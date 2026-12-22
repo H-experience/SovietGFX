@@ -1,5 +1,4 @@
-SovietGFX is a Soviet-styled base graphics set for OpenTTD: panel blocks, izbas, buses and more, built on top of OpenGFX.
-Everything not yet redrawn falls back to the OpenGFX graphics it is based on.
-Base graphics are client-side only, so SovietGFX works on any vanilla multiplayer server.
-You can switch base graphics sets via the Game Options dialog in the main menu.
+SovietGFX turns OpenTTD into a grim late-Soviet country: grey prefab panel blocks with lived-in balconies, Stalinist towers, roof slogans, Lenin at the Palace of Culture, kolkhoz fields, birch and spruce forests, cracked asphalt, broad-gauge track with concrete sleepers, Soviet signals and catenary, cooling towers and blast furnaces, Aeroflot airports, and Soviet trains, lorries, buses, ships and aircraft.
+About 4000 sprites are redrawn from 3D models, with 32bpp graphics and 4x zoom (8bpp versions included). Temperate, sub-arctic (a snowy Norilsk) and sub-tropical (a Central Asian SSR) are covered; toyland keeps OpenGFX's graphics. Everything not yet redrawn falls back to OpenGFX, colour-graded to match.
+Base graphics are client-side only, so SovietGFX works on any vanilla multiplayer server. Switch base graphics sets in the Game Options dialog. With OpenTTD's default settings the 32bpp and 4x graphics are used automatically.
 SovietGFX is licensed under the GNU General Public License version 2.0. Based on OpenGFX by planetmaker and the OpenGFX team.

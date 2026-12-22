@@ -1,8 +1,12 @@
-# SovietGFX - Soviet-styled 8bpp base graphics set for [OpenTTD](https://www.openttd.org)
+# SovietGFX - a grim late-Soviet base graphics set for [OpenTTD](https://www.openttd.org)
 
-SovietGFX is a base graphics set for OpenTTD with a Soviet look: rendered panel
-blocks, izbas, buses and more. It is a fork of [OpenGFX](https://github.com/OpenTTD/OpenGFX):
-every sprite we have not redrawn yet is OpenGFX's original.
+SovietGFX is a base graphics set for OpenTTD that turns the game into a grey, worn, late-Soviet
+country: prefab panel blocks, Stalinist towers, slogans, kolkhoz fields, birch forests, cracked
+asphalt, Soviet signals and catenary, industries, Soviet trains, lorries, ships and aircraft.
+About 4000 sprites are redrawn from 3D models and painted tiles, in 32bpp with 4x zoom plus 8bpp
+versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork of
+[OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
+to match.
 
 It is its own base set (shortname `SOVG`, files `sovietgfx.obg` and `sgfx*.grf`),
 so it installs next to OpenGFX without replacing it.
@@ -19,9 +23,11 @@ Requirements: GNU make, gcc (used as C preprocessor), [NML](https://github.com/O
     make install    # copies the set into ~/.local/share/openttd/baseset/sovietgfx/
                     # (override with INSTALL_DIR=...)
 
-The Soviet replacement sprites live in `sprites/soviet/`. `sprites/soviet/soviet.pnml`
-is included at the very end of `sgfx1_base.pnml`, so its entries replace
-OpenGFX's sprites with the same ids.
+Put `.venv/bin` (NML, Pillow, numpy) and the directory with `grfid` first on PATH.
+The replacement sprites live in `sprites/soviet/` and are spliced in by `scripts/nmlc_override.py`.
+How they are made (Blender models and painted tiles in `tools/sgfx/`), how to re-make them all
+(`tools/sgfx/rebuild_all.sh`) and how to build a different theme from this repo:
+**[docs/THEMING.md](docs/THEMING.md)**. Claude Code users get the `basegfx-theme` skill in `.claude/skills/`.
 
 ## Installing and selecting
 
