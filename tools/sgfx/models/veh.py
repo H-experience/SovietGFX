@@ -181,15 +181,16 @@ def zil130(load=False):
     box(x1 - 0.1, -b, z0, x1, b, z1 + 0.25, steel)                           # front wall, taller
     box(x1 - 0.1, -b + 0.2, z1 + 0.2, x1 + 0.35, b - 0.2, z1 + 0.3, mat("#4a4a46"))  # cab guard
     for xx in (-2.6, -1.4, -0.2):                                            # side ribs
-        box(xx - 0.06, -b - 0.06, z0, xx + 0.06, b + 0.06, z1, mat("#5c5c56"))
+        for s in (1, -1):
+            box(xx - 0.06, s * b - 0.06, z0, xx + 0.06, s * b + 0.06, z1, mat("#5c5c56"))
     if load:
         coal = mat("#0c0c0c", 0.35)          # glossy, so the lit lumps give it some texture
         loft([(z0 + 0.1, x1 - 0.12, x0 + 0.12, b - 0.12, 0.05, 0.05),
               (z1 + 0.05, x1 - 0.12, x0 + 0.12, b - 0.12, 0.05, 0.05),
-              (z1 + 0.4, x1 - 0.45, x0 + 0.4, b - 0.4, 0.3, 0.3),
-              (z1 + 0.7, x1 - 1.2, x0 + 1.1, b - 0.85, 0.2, 0.2)], [coal] * 4, n=3)
+              (z1 + 0.5, x1 - 0.45, x0 + 0.4, b - 0.4, 0.3, 0.3),
+              (z1 + 0.85, x1 - 1.2, x0 + 1.1, b - 0.85, 0.2, 0.2)], [coal] * 4, n=3)
         for (cx, cy, r) in ((-2.4, 0.3, 0.35), (-1.0, -0.35, 0.3), (-1.8, -0.4, 0.28), (-0.6, 0.4, 0.25)):
-            kit.cone(cx, cy, z1 + 0.3, z1 + 0.85, r, coal, n=5)
+            kit.cone(cx, cy, z1 + 0.4, z1 + 1.0, r, coal, n=5)
     axle(2.85, b, r=0.5)
     axle(-2.2, b, r=0.5, dual=True)
     lamps(x0 - 0.05, b, 0.75, col=TAIL, emit=0.5)

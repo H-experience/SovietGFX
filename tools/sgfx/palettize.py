@@ -68,6 +68,27 @@ def cc_by_light(r, g, b):
     return CC_LUM[min(7, max(0, int(v * 8.5) - 1))]
 
 
+def magenta_votes(im):
+    """For company-colour jobs: per 1x pixel, the brightness of its magenta subpixels if they are
+    at least 40% of the opaque ones, else None. Box-averaging alone turns magenta next to light
+    paint into lavender, which is not a company colour."""
+    im = im.convert("RGBA")
+    px, out = im.load(), {}
+    for y in range(im.height // SS):
+        for x in range(im.width // SS):
+            mag, opaque = [], 0
+            for dy in range(SS):
+                for dx in range(SS):
+                    r, g, b, a = px[x * SS + dx, y * SS + dy]
+                    if a > 127:
+                        opaque += 1
+                        if is_magenta(r, g, b):
+                            mag.append(max(r, b))
+            if mag and len(mag) * 10 >= opaque * 4:
+                out[x, y] = sum(mag) // len(mag)
+    return out
+
+
 def downsample(im):
     """Premultiplied box filter from SS x to 1x."""
     im = im.convert("RGBA")
@@ -90,6 +111,7 @@ def downsample(im):
 def convert(job, renderdir):
     src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
     small = downsample(src)
+    votes = magenta_votes(src) if job.get("cc") else {}
     allowed = [i for i in range(256) if i not in NOT_FOR_ART and (job.get("cc") or i not in CC)]
     near_all = nearest_factory([i for i in allowed if i not in CC])
     out = Image.new("P", small.size, 0)
@@ -100,8 +122,9 @@ def convert(job, renderdir):
             r, g, b, a = sp[x, y]
             if a < job.get("alpha", 110):
                 continue
-            if job.get("cc") and is_magenta(r, g, b):
-                op[x, y] = cc_by_light(r, g, b)
+            if (x, y) in votes:
+                v = votes[x, y]
+                op[x, y] = cc_by_light(v, 0, v)
             else:
                 op[x, y] = near_all((r, g, b))
     bbox = out.point(lambda v: 255 if v else 0).getbbox()

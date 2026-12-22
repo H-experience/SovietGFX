@@ -32,3 +32,6 @@ house((1502, 1504, 1506), "village", k="long")
 house((1508, 1510, 1512), "village", k="twostorey")
 house((1514, 1516, 1518), "village", k="veranda")
 house((1571, 1573, 1575), "village", k="redbrick")
+
+import jobs_vehicles
+jobs_vehicles.add_vehicles(add)

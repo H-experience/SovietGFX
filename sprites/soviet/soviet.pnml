@@ -54,8 +54,8 @@ base_graphics sov3107(3107, "sprites/soviet/png/3107.png") { [0, 0, 23, 15, -11,
 base_graphics sov3188(3188, "sprites/soviet/png/3188.png") { [0, 0, 8, 15, -3, -11] }
 base_graphics sov3189(3189, "sprites/soviet/png/3189.png") { [0, 0, 23, 15, -10, -11] }
 base_graphics sov3190(3190, "sprites/soviet/png/3190.png") { [0, 0, 26, 12, -12, -10] }
-base_graphics sov3191(3191, "sprites/soviet/png/3191.png") { [0, 0, 23, 16, -10, -11] }
-base_graphics sov3192(3192, "sprites/soviet/png/3192.png") { [0, 0, 8, 17, -3, -12] }
+base_graphics sov3191(3191, "sprites/soviet/png/3191.png") { [0, 0, 23, 17, -10, -12] }
+base_graphics sov3192(3192, "sprites/soviet/png/3192.png") { [0, 0, 8, 18, -3, -13] }
 base_graphics sov3193(3193, "sprites/soviet/png/3193.png") { [0, 0, 23, 16, -11, -11] }
 base_graphics sov3194(3194, "sprites/soviet/png/3194.png") { [0, 0, 26, 12, -12, -10] }
 base_graphics sov3195(3195, "sprites/soviet/png/3195.png") { [0, 0, 23, 15, -11, -11] }
