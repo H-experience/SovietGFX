@@ -24,6 +24,13 @@ def setup():
         bpy.data.objects.remove(o, do_unlink=True)
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
+    if os.environ.get("SGFX_GPU"):          # SGFX_GPU=OPTIX or CUDA (needs blender.org's build)
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = os.environ["SGFX_GPU"]
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type != "CPU"
+        sc.cycles.device = "GPU"
     sc.cycles.samples = 128           # Debian's Blender has no OIDN; the SS box filter averages the rest
     sc.cycles.use_denoising = False
     sc.cycles.max_bounces = 3
