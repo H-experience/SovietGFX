@@ -1,4 +1,4 @@
-SovietGFX 1.0 (23 Dec 2026)
+SovietGFX 1.0 (22 Dec 2026)
 ---------------------------
 First public release: a grim late-Soviet look for the whole game, ~4000 sprites redrawn from 3D models
 and painted tiles, 32bpp with 4x zoom plus 8bpp versions.
