@@ -97,15 +97,9 @@ def depot_building(F, rail=True):
         F.box(u1 - 0.25, vb, H, u1 + 0.05, vf, H + 0.6, mw)
         F.box(u0 + 3, vb + 3, H, u0 + 4.5, vb + 4.5, H + 1.2, mat("#7c7c78", tex="metal"))   # vent
         # which way the gate faces, readable from every side (also in the depot orientation window):
-        # a painted white arrow on the roof pointing at the gate, and a sign board above the gate
+        # a sign board above the gate that stands up over the roof edge
         white = mat("#ecece4", tex="flat")
         c = (vb + vf) / 2
-        zr = H + 0.17
-        a0, a1 = F.pt(u0 + 2.5, c), F.pt(u1 - 2.0, c)
-        rod(a0[0], a0[1], zr, a1[0], a1[1], zr, 0.32, white)                           # shaft
-        for side in (-1, 1):                                                           # head
-            h0 = F.pt(u1 - 4.6, c + side * 2.4)
-            rod(h0[0], h0[1], zr, a1[0], a1[1], zr, 0.32, white)
         gw0s, gw1s = vb + 2.0, vf - 2.0
         F.box(u1 - 0.45, gw0s, H + 0.6, u1 - 0.2, gw1s, H + 2.1, mat("#b82418", tex="flat"))     # sign board
         F.box(u1 - 0.47, gw0s, H + 0.6, u1 - 0.18, gw1s, H + 0.75, white)
