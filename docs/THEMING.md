@@ -279,3 +279,41 @@ After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails o
 
 **Review.** Have a second, independent agent review risky changes (code + in-game) before merging. It caught
 real problems both times.
+
+## 9. What was never verified (as of SovietGFX 1.1): check these yourself
+
+Everything else in this file was checked in game. These were only checked on sprite sheets, or not at all:
+
+**Never seen in a running game**
+- Track junctions on snow and desert ground; signals with left-hand traffic, and the final semaphore sprites.
+- Sloped track sprites (OpenTTD only shows them as red path reservations), monorail on bridges, tram tracks on crossings with catenary.
+- The station building (vokzal): the test AI never builds one. Canal edges and river rapids (sheets only).
+- Locomotives P36, TEP60, D1, DR1A, ER200, Lev2/Lev3, Millennium and all loaded wagon variants (sheets only).
+- Diesel exhaust and pantograph sparks (never caught in a screenshot); switchyard sparks (offline composite only).
+- Arctic forest industry, tropic water tower, lumber mill construction stages; road bridges beyond the test yard.
+- Other blitters: OpenGL alignment, and 40bpp-anim (it crashes offscreen, also with OpenGFX).
+- JGRPP; multiplayer only on a local vanilla dedicated server, never with many players.
+
+**Known small flaws**
+- A few stray sleeper bits on unusual junction tiles where neither of the overlapping tracks is built (how OpenTTD draws junctions).
+- River rapids lose their foam at 4x zoomed out; at 8x out the sea shows a faint repeating pattern (old water and OpenGFX do too).
+- 8bpp blitter only: some browns turn grey (the stele's earth circle, the iron pit), thin poles vanish at the alpha cut.
+- Cheap-looking spots never redone: coal and ore heaps (smooth blobs), the steel mill ingot yard, the gold mine waste dump.
+- Some original engines have no OpenGFX slot for a Soviet counterpart (L, TE3, TEM2, VL8, VL80, ChS2).
+- Toyland and the smoke/spark of toyland industries are OpenGFX's (graded).
+
+## 10. Process traps (how we lost time, so you don't)
+
+- **Test the build you just made:** old bundle folders and a downloaded copy in `content_download/` with the
+  same version fooled us twice. Delete bundles, compare md5s, move downloaded copies away when testing locally.
+- **Agents and worktrees:** never use Claude Code's `EnterWorktree` while agents run (it pins their shells). Copy an
+  agent's `qa/` screenshots out before removing its worktree, or the proof is gone.
+- **Estimates:** an agent doing one area took about 1-2.5 hours; a full re-render of ~4000 sprites about 2-3 hours.
+- **Have a second agent review** risky changes (code and in game) before merging; it found real bugs each time.
+- **Players find what sheets can't:** flicker near vehicles, signal direction, lanes, rails at crossings and bridges,
+  junction overlaps, water at zoom-out. Test those in a real game before every release (section 8 and the skill's checklist).
+- **BaNaNaS:** one upload session per account (a second "Upload new content" discards the first), no `license.txt`
+  with GPL, description <= 511 characters, "Upload update" for new versions. Browser automation can't hand over files
+  above 10 MB, so the person uploads the file. Fill Vanilla OpenTTD minimum `>= 14.0`; leave JGRPP empty.
+- **Releases:** set `REPO_BLITTER = 32bpp`, tag the version, `make bundle_tar`, strip `license.txt`, test the tar in a fresh
+  game, make the repo public before publishing (GPL source).

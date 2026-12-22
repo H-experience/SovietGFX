@@ -46,4 +46,5 @@ their job and model live), the alignment rules, the test tools and the pitfalls.
 - Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (signal_ingame.sh).
 - Junctions: track_check.py over all 63 combinations, 0 rail pixels under another track's sleepers.
 - Bridges and crossings: rails continue without a step (overlay with plain track at 1x and 4x).
+- Read THEMING.md section 9 (what was never verified) and section 10 (process traps) before you start a new theme.
 
