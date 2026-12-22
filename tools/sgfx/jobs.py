@@ -34,8 +34,27 @@ house((1508, 1510, 1512), "village", k="twostorey")
 house((1514, 1516, 1518), "village", k="veranda")
 house((1571, 1573, 1575), "village", k="redbrick")
 
+# village grounds: our own yards instead of OpenGFX's footprint shadows (models/town.py ground())
+def ground(sid, style, foot):
+    add(sid, "town", args=dict(kind="ground", style=style, foot=foot), alpha=200)
+
+
+IZBA_FOOT = (4.0, 4.0, 11.5, 12.0)
+for sid in (1487, 1489, 1491, 1493, 1495):
+    ground(sid, "yard", IZBA_FOOT)
+for sids, foot in (((1501, 1503, 1505), (5.0, 2.0, 12.0, 14.0)),        # long house
+                   ((1507, 1509, 1511), (3.5, 3.0, 12.5, 13.0)),        # two-storey izba
+                   ((1513, 1515, 1517), (4.0, 3.0, 11.0, 14.0)),        # izba with veranda
+                   ((1570, 1572, 1574), (4.0, 4.0, 12.0, 12.5))):       # red-brick house
+    ground(sids[0], "dirt", foot)
+    ground(sids[1], "dirt", foot)
+    ground(sids[2], "yard", foot)
+ground(1497, "dirt", (3.0, 3.0, 13.0, 13.0))                            # Stalin-era house
+ground(1498, "dirt", (3.0, 3.0, 13.0, 13.0))
+ground(1499, "garden", (3.0, 3.0, 13.0, 13.0))
+
 # monuments and parks
-house((1454,), "lenin_statue", model="monuments")
+house((1454,), "honour_board", model="monuments")
 house((1455,), "fountain", model="monuments")
 house((1456,), "park_bust", model="monuments")
 house((1457,), "war_memorial", model="monuments")

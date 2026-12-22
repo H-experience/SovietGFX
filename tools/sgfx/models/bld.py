@@ -271,9 +271,10 @@ def village(k="long", stage=3):
 
 
 def palace(stage=3):
-    """Palace of culture: two storeys, portico of six columns, pediment, flag."""
+    """Palace of culture: two storeys, portico of six columns, pediment, flag, and Lenin out front
+    (the one place a town gets him: the statue slot is built too often)."""
     cream, trim = "#e0c898", "#f4ecd8"
-    x0, y0, x1, y1 = 2.0, 2.0, 12.0, 14.0
+    x0, y0, x1, y1 = 0.8, 2.0, 10.3, 14.0
     box(x0, y0, 0, x1 + 2.6, y1, 1.0, mat("#a8a8a8"))                     # stylobate
     for i in range(3):
         box(x1 + 0.6 + i * 0.6, y0 + 2.0, 0, x1 + 1.2 + i * 0.6, y1 - 2.0, 1.0 - i * 0.3, mat("#c8c8c8"))
@@ -286,15 +287,20 @@ def palace(stage=3):
     gable(x1, y0 + 1.8, x1 + 2.6, y1 - 1.8, 10.0, 2.6, mat(trim), along="x", over=0.0)
     box(x0, y0, 10.0, x1, y1, 10.6, mat(trim))
     box(x0 + 0.3, y0 + 0.3, 10.6, x1 - 0.3, y1 - 0.3, 10.8, mat("#7c8c84"))
-    box(5.5, 6.0, 10.8, 8.5, 10.0, 13.0, mat(cream))                        # stage tower
-    box(7.0, 8.0, 13.0, 7.15, 8.15, 17.0, mat("#d8d8d8"))                    # flag pole
-    box(7.0, 8.15, 15.6, 7.1, 10.4, 17.0, mat("#c40000", tex="flat"))                    # red flag
+    box(4.0, 6.0, 10.8, 7.0, 10.0, 13.0, mat(cream, tex="plaster"))         # stage tower
+    box(5.5, 8.0, 13.0, 5.65, 8.15, 17.0, mat("#d8d8d8"))                    # flag pole
+    box(5.5, 8.15, 15.6, 5.6, 10.4, 17.0, mat("#c40000", tex="flat"))        # red flag
+    from models.monuments import figure, bronze, GRANITE
+    import math
+    box(13.6, 7.0, 0, 15.6, 9.0, 0.3, mat("#8c8c88"))                      # Lenin on the square
+    box(14.0, 7.4, 0.3, 15.2, 8.6, 2.6, mat(GRANITE, rough=0.35))
+    figure(14.6, 8.0, 2.6, 3.4, bronze(), pose="lenin", facing=math.radians(20))
 
 
 SLOGAN_RED = "#c81c1c"
 
 
-def roof_slogan(words, x, y0, y1, z, h=1.7, face="x"):
+def roof_slogan(words, x, y0, y1, z, h=2.6, face="x"):
     """Red letters on a steel lattice along a roof edge, the way Soviet towers carried slogans.
     face "x": along the +X edge at x, from y0 to y1."""
     steel = mat("#505050", rough=0.5, metal=0.6)
@@ -362,14 +368,14 @@ def modern_office(stage=3, ox=-2.0):
     pod = 7.0
     box(X(2.5), 1.0, 0, X(14.5), 15.0, 0.6, mat("#8c8c88"))
     if stage == 3:
-        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod - 0.6, glz(GLASS2))           # glass podium
+        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod - 0.6, mat("#3c4c64", rough=0.15, tex="flat"))   # glass podium
         for i in range(8):
             c = 1.5 + i * 13.0 / 7
             box(X(14.0), c - 0.15, 0.6, X(14.2), c + 0.15, pod - 0.6, mat("#a0a0a0", metal=0.5))
         box(X(2.8), 1.3, pod - 0.6, X(14.3), 14.7, pod, fin)
     else:
         box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod, mat(RAW, tex="panel"))
-    floors = 18
+    floors = 12
     fh = 3.2
     built = floors if stage >= 2 else 3
     top = pod + built * fh
@@ -386,12 +392,8 @@ def modern_office(stage=3, ox=-2.0):
         c2 = x0 + i * (x1 - x0) / 6
         box(c2 - 0.18, y1, pod, c2 + 0.18, y1 + 0.7, top + 3.0, fin)
     box(x0, y0, top, x1, y1, top + 3.0, fin)                                    # crown
-    # the emblem: a red disc with a gold star on the +X face of the crown
-    from models.monuments import star
-    cyl_c = (x1 + 0.75, (y0 + y1) / 2, top + 1.5)
-    kit.limb((cyl_c[0] - 0.05, cyl_c[1], cyl_c[2]), (cyl_c[0] + 0.15, cyl_c[1], cyl_c[2]), 1.3, 1.3,
-             mat("#b81818", tex="flat"), n=24, smooth=False)
-    star(cyl_c[0] + 0.25, cyl_c[1], cyl_c[2], 1.0, mat("#e0b020", rough=0.3, metal=0.8, tex="flat"), depth=0.1, face="x")
+    # name band on the crown instead of the state emblem (that belongs to one building in town)
+    box(x1 + 0.7, y0 + 0.5, top + 0.9, x1 + 0.8, y1 - 0.5, top + 2.1, mat("#2c4c8c", tex="flat"))
     box(X(7.5), 6.0, top + 3.0, X(10.5), 10.0, top + 5.5, fin)                  # machine room
     rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 14.0, 0.08, mat("#c0c0c0", metal=0.7))   # mast
     rod(X(9.0), 8.0, top + 13.5, X(9.0), 9.8, top + 13.5, 0.03, mat("#c0c0c0"))

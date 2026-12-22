@@ -228,7 +228,30 @@ def company_statue(stage=3):
     box(cx + 0.25, cy + 0.65, 7.6, cx + 0.35, cy + 2.6, 9.0, mat(RED, tex="flat"))
 
 
-KINDS = dict(lenin_statue=lenin_statue, fountain=fountain, park_bust=park_bust, war_memorial=war_memorial,
+def honour_board(stage=3):
+    """Statue slot (1454): a small square with the Board of Honour (portraits of the best workers
+    under a red banner and a star), flower beds and benches. Built often, so no Lenin here."""
+    box(4.5, 4.0, 0, 11.0, 12.5, 0.15, mat(GREY_GRANITE))
+    g = mat("#9c9c98", tex="panel")
+    x = 7.0
+    for yy in (4.6, 11.4):                                              # posts
+        box(x - 0.2, yy - 0.2, 0.15, x + 0.2, yy + 0.2, 3.4, g)
+    box(x - 0.15, 4.6, 0.9, x + 0.15, 11.4, 3.0, mat("#c8c4b8", tex="plaster"))         # the board
+    box(x - 0.2, 4.4, 3.0, x + 0.25, 11.6, 3.7, mat(RED, tex="flat"))                    # banner
+    text("ДОСКА ПОЧЁТА", x + 0.25, 4.8, 3.12, 0.6, mat("#f4ecd8", tex="flat"), face="x", width=6.4, depth=0.04)
+    for i in range(6):                                                  # portraits
+        for j in range(2):
+            yy, zz = 5.2 + i * 1.0, 1.3 + j * 0.85
+            box(x + 0.15, yy, zz, x + 0.2, yy + 0.6, zz + 0.65, mat("#e8e4dc", tex="flat"))
+            box(x + 0.2, yy + 0.12, zz + 0.1, x + 0.24, yy + 0.48, zz + 0.5, mat("#5c5850", tex="flat"))
+    star(x + 0.1, 8.0, 4.4, 0.55, gold(), depth=0.12, face="x")
+    flowers(8.6, 4.5, 9.8, 11.5)
+    bench(10.3, 5.5)
+    bench(10.3, 9.0)
+    lamp(9.0, 12.2)
+
+
+KINDS = dict(honour_board=honour_board, lenin_statue=lenin_statue, fountain=fountain, park_bust=park_bust, war_memorial=war_memorial,
              company_statue=company_statue)
 
 
