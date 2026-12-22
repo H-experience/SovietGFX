@@ -34,17 +34,15 @@ def build(kind, **kw):
 # ---------------------------------------------------------------- plot, trees, ditches
 
 def poplar(x, y, h=11.0, r=0.9):
-    """An Uzbek pyramidal poplar: a slim column of leaves on a short white-washed trunk."""
-    box(x - 0.12, y - 0.12, 0, x + 0.12, y + 0.12, 1.4, mat("#d8d4c8"))
-    box(x - 0.1, y - 0.1, 1.4, x + 0.1, y + 0.1, 2.4, mat("#6c5c48", tex="wood"))
-    ball(x, y, 1.6 + (h - 1.6) / 2, r, mat("#4c6838", tex="roof"), sz=(h - 1.6) / (2 * r), n=10)
+    """A pyramidal poplar: the landscape's own tree (models/treeplace.py)."""
+    from models import treeplace
+    treeplace.place(x, y, "poplar_pyr", h=h, seed=int(x * 7 + y * 13))
 
 
 def crown_tree(x, y, h=5.0, r=2.0, color="#5c7440"):
-    """Mulberry / plane tree: a round crown."""
-    box(x - 0.15, y - 0.15, 0, x + 0.15, y + 0.15, 1.0, mat("#d8d4c8"))
-    kit.limb((x, y, 0), (x, y, h - r * 0.6), 0.18, 0.12, mat("#6c5c48", tex="wood"), n=6)
-    ball(x, y, h - r * 0.4, r, mat(color, tex="roof"), sz=0.75, n=12)
+    """A broad yard tree: mulberry, or a plane tree (chinar) when it is a big one."""
+    from models import treeplace
+    treeplace.place(x, y, "chinar" if r >= 3.0 else "mulberry", h=h, seed=int(x * 11 + y * 5))
 
 
 def aryk(axis="x", at=15.0, a=G0, b=G1):

@@ -96,19 +96,13 @@ def flowers(x0, y0, x1, y1, colour=RED):
 
 
 def birch(x, y, h=9.0):
-    limb((x, y, 0), (x + 0.2, y, h * 0.75), 0.22, 0.1, mat("#e8e4dc"))
-    for k in range(4):                                   # black marks on the bark
-        z = 1.0 + k * h * 0.15
-        box(x - 0.05, y - 0.24, z, x + 0.25, y + 0.24, z + 0.18, mat("#2c2c2c", tex="flat"))
-    for (dx, dy, dz, r) in ((0, 0, 0.72, 2.0), (0.8, 0.6, 0.55, 1.5), (-0.6, 0.7, 0.62, 1.4), (0.3, -0.8, 0.5, 1.3)):
-        ball(x + dx, y + dy, h * dz, r, mat("#6c9c34"), sz=1.3, n=10)
+    from models import treeplace
+    treeplace.place(x, y, "birch", h=h, seed=int(x * 7 + y * 3))
 
 
 def spruce(x, y, h=8.0):
-    cyl(x, y, 0, 1.2, 0.2, mat("#4c3020"))
-    for k in range(4):
-        z0 = 0.8 + k * h * 0.2
-        cone(x, y, z0, z0 + h * 0.42, 2.0 * (1 - k * 0.2), mat("#2c5444"), n=10)
+    from models import treeplace
+    treeplace.place(x, y, "spruce", h=h, seed=int(x * 5 + y * 11))
 
 
 def bench(x, y, along="y"):
