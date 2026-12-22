@@ -35,6 +35,8 @@ def add_jobs(add):
         first = 1576 + 7 * n
         for stage in range(7):
             add(first + stage, "terrain_trees", args=dict(species=species, stage=stage, seed=11 + n))
+    # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a grown lime
+    add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77))
 
 
 TREES = ("birch", "spruce", "pine", "spruce", "oak", "spruce", "birch", "spruce", "pine", "poplar",
