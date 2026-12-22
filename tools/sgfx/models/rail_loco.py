@@ -1,0 +1,666 @@
+"""Soviet locomotives and multiple-unit cars (built by rail.build for kinds not in rail.WAGONS).
+
+Same conventions as rail.py: 8 m long, front towards +X, rail head at z = 0. Models used by
+4-view sprite sets (m62, tep60, vl10) are symmetric end to end; the others have a front.
+Main paint is company colour (magenta); stripes in cream or yellow sit on dark lines so the
+company colour never blends into lavender.
+
+steam:   er (0-10-0 freight), su (2-6-2 passenger), p36 (4-8-4 streamlined express)
+diesel:  m62, tep60, te10 (one 2TE10L section), d1 (DMU head car), dr1 (DR1A head car)
+electric: vl10, er2 (EMU head car), er200 (high-speed EMU head car)
+"""
+import math
+import kit
+from kit import box, mat
+from models import vparts
+from models.vparts import RUBBER, LAMP, TAIL, acyl, arc, m_cc, m_glass, pane, prism, sbox
+from models import rail
+from models.rail import HL, B, ZF, dark, bogie, coupler, wheelset, roof_profile, arched_roof, star, star_side
+
+CREAM = "#e0d4a0"
+YELLOW = "#e0b830"
+REDB = "#8c1c16"        # buffer beams, steam wheels
+BLACK = "#1c1c1c"
+
+
+def face4(p, m, name="quad"):
+    return kit.mesh(p, [(0, 1, 2, 3)], m, name)
+
+
+def fbox(f, xa, xb, y0, y1, z0, z1, m):
+    """box between x = f*xa and x = f*xb (f = +1 front, -1 rear)."""
+    a, b2 = f * xa, f * xb
+    return box(min(a, b2), y0, z0, max(a, b2), y1, z1, m)
+
+
+def lamp(f, x, y, z, r=0.12, col=LAMP, emit=2.0):
+    """Round lamp on an end face looking towards f*X, with a dark rim."""
+    acyl("x", (y, z), min(f * x, f * (x + 0.06)), max(f * x, f * (x + 0.06)), r * 1.3, dark("#101010"), n=10)
+    acyl("x", (y, z), min(f * (x + 0.04), f * (x + 0.09)), max(f * (x + 0.04), f * (x + 0.09)), r,
+         mat(col, 0.2, emit=emit, tex="flat"), n=10)
+
+
+def stripe(x0, x1, z0, z1, col=CREAM, y=B, line=True):
+    """A light band along both sides between z0 and z1, on dark lines."""
+    for s in (1, -1):
+        if line:
+            sbox(x0, x1, s, y, y + 0.012, z0 - 0.04, z1 + 0.04, dark("#141414"))
+        sbox(x0, x1, s, y, y + 0.022, z0, z1, mat(col, 0.6))
+
+
+def windscreen(f, xa, za, xb, zb, hw, gap=0.1, frame=True):
+    """Two cab windows on a sloped end face from (xa, za) (bottom) to (xb, zb) (top), facing f*X."""
+    o = 0.015
+    rub = dark("#0c0c0c")
+    if frame:
+        face4([(f * (xa + o), -hw - 0.06, za - 0.05), (f * (xa + o), hw + 0.06, za - 0.05),
+               (f * (xb + o), hw + 0.06, zb + 0.05), (f * (xb + o), -hw - 0.06, zb + 0.05)][::f], rub)
+    for y0, y1 in ((-hw, -gap / 2), (gap / 2, hw)):
+        face4([(f * (xa + 2 * o), y0, za), (f * (xa + 2 * o), y1, za), (f * (xb + 2 * o), y1, zb),
+               (f * (xb + 2 * o), y0, zb)][::f], m_glass())
+
+
+def side_prism(pts, b, m, name="body"):
+    return prism("y", pts, -b, b, m, name)
+
+
+def pantograph(x, z, up=1.15, w=0.75):
+    """Diamond pantograph on two insulators: lower and upper frames as thin rods, a pan bar on top."""
+    ins = mat("#c8c4b4", 0.4, tex="flat")
+    met = mat("#3a3a38", 0.5, 0.5, tex="flat")
+    for xx in (x - 0.55, x + 0.55):
+        for y in (-0.45, 0.45):
+            acyl("z", (xx, y), z, z + 0.18, 0.06, ins, n=6)
+    box(x - 0.6, -0.5, z + 0.18, x + 0.6, 0.5, z + 0.24, met)
+    t = 0.03
+    top = z + 0.24 + up
+    for y in (-0.38, 0.38):
+        kit.rod(x - 0.5, y, z + 0.24, x + 0.05, y, top, t, met)
+        kit.rod(x + 0.5, y, z + 0.24, x - 0.05, y, top, t, met)
+    box(x - 0.07, -w, top, x + 0.07, w, top + 0.05, mat("#5a5a56", 0.4, 0.6, tex="flat"))
+    for y in (-w, w):
+        box(x - 0.07, y - 0.02, top - 0.1, x + 0.07, y + 0.02, top, met)
+
+
+def roof_box(x0, x1, y0, y1, z0, z1, col="#5a5c5a"):
+    box(x0, y0, z0, x1, y1, z1, mat(col, 0.7))
+
+
+def louvres_side(x0, x1, z0, z1, n, b=B):
+    m = dark("#1c1c1a")
+    for s in (1, -1):
+        for i in range(n):
+            xa = x0 + (x1 - x0) * i / n + 0.06
+            xb = x0 + (x1 - x0) * (i + 1) / n - 0.06
+            sbox(xa, xb, s, b, b + 0.02, z0, z1, m)
+            for k in range(3):
+                zz = z0 + (z1 - z0) * (k + 0.5) / 3
+                sbox(xa, xb, s, b + 0.02, b + 0.035, zz - 0.02, zz + 0.02, mat("#5a5a56", 0.5, tex="flat"))
+
+
+def bogie3(x, r=0.42, b=0.98, pitch=0.95):
+    """Three-axle (Co) bogie."""
+    m = mat(rail.BOGIE, 0.7)
+    for k in (-1, 0, 1):
+        wheelset(x + k * pitch, r)
+    for s in (1, -1):
+        pts = [(x - pitch - 0.45, r - 0.05), (x + pitch + 0.45, r - 0.05), (x + pitch + 0.4, r + 0.38),
+               (x - pitch - 0.4, r + 0.38)]
+        lo, hi = (b - 0.12, b) if s > 0 else (-b, -b + 0.12)
+        prism("y", pts, lo, hi, m, "sideframe")
+        for k in (-1, 0, 1):
+            sbox(x + k * pitch - 0.15, x + k * pitch + 0.15, s, b, b + 0.06, r - 0.16, r + 0.2, dark("#1e1e1c"))
+        for k in (-0.5, 0.5):
+            acyl("z", (x + k * pitch, s * (b - 0.02)), r + 0.38, r + 0.62, 0.08, mat("#4a4a46", 0.5, 0.4), n=6)
+
+
+def frame_skirt(hl, z0, z1, col=None, b=B):
+    """Main frame side beams with fuel tank between the bogies."""
+    m = col or dark("#222220")
+    box(-hl, -b + 0.04, z0, hl, b - 0.04, z1, m)
+
+
+def fuel_tank(x0, x1, z0, z1, b=B - 0.15):
+    from models.trucks import ecyl_x
+    ecyl_x(0, (z0 + z1) / 2, x0, x1, b, (z1 - z0) / 2, dark("#262624"), n=12)
+
+
+def headstock(f, hl, z, col=REDB, b=B):
+    """End beam (often red) with the coupler and hoses."""
+    fbox(f, hl - 0.05, hl + 0.08, -b + 0.05, b - 0.05, z - 0.25, z + 0.18, mat(col, 0.6))
+    fbox(f, hl + 0.08, hl + 0.26, -0.14, 0.14, z - 0.15, z + 0.08, dark("#1c1c1c"))
+    for y in (-0.5, 0.5):
+        fbox(f, hl + 0.06, hl + 0.14, y - 0.04, y + 0.04, z - 0.45, z - 0.1, dark("#101010"))
+
+
+# ================================================================ diesel and electric locomotives
+
+def box_loco_body(hl, b, z0, zw, ze, zc, nose=0.4, ends=(1, -1), roofcol=None):
+    """Body with sloping cab ends: side profile from z0 up to the window sill zw, the windscreen
+    leaning back by nose to the eaves ze, arched roof to the crown zc. ends: which ends have a cab."""
+    cc = m_cc()
+    fr = hl if 1 in ends else hl
+    pts = [(-hl, z0), (hl, z0), (hl, zw)]
+    pts += [(hl - nose, ze)] if 1 in ends else [(hl, ze)]
+    pts += [(-hl + nose, ze)] if -1 in ends else [(-hl, ze)]
+    pts += [(-hl, zw)]
+    side_prism(pts, b, cc)
+    x0 = -hl + (nose if -1 in ends else 0.0)
+    x1 = hl - (nose if 1 in ends else 0.0)
+    arched_roof(x0, x1, b, ze, zc, roofcol or mat("#5e605c", 0.7, tex="metal"), over=0.02)
+    # roof ends where a cab slopes: a flat lid over the cab
+    return x0, x1
+
+
+def cab_end(f, hl, b, zw, ze, nose, hw=None, stripe_col=YELLOW, star_on=True, lamps="soviet"):
+    """Windscreen, lamps, number plate, nose stripe and star on the cab end facing f*X."""
+    hw = hw or b - 0.25
+    windscreen(f, hl - 0.03, zw + 0.1, hl - nose + 0.06, ze - 0.12, hw)
+    # stripe across the nose below the windows, continuing along the sides
+    fbox(f, hl, hl + 0.015, -b, b, zw - 0.45, zw - 0.32, dark("#141414"))
+    fbox(f, hl + 0.015, hl + 0.03, -b, b, zw - 0.42, zw - 0.35, mat(stripe_col, 0.6))
+    if star_on:
+        star(f * (hl + 0.02), 0, zw - 0.75, 0.2, mat("#b81c14", 0.5), face=f)
+    # buffer-height lamps (two white) and the headlight above the windscreen
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(f, hl, y, zw - 0.75, r=0.1)
+        lamp(f, hl, y * 0.75, zw - 1.0, r=0.06, col=TAIL, emit=0.8)
+    lamp(f, hl - nose - 0.02, 0, ze + 0.05, r=0.13)
+    # handrails up the end
+    for y in (-0.75, 0.75):
+        fbox(f, hl + 0.02, hl + 0.06, y - 0.02, y + 0.02, ZF, zw - 0.5, dark("#8a8a84"))
+
+
+def cab_sides(xc0, xc1, zw, ze, b=B):
+    """Cab side window and door between xc0 and xc1 (|x| range near one end)."""
+    for s in (1, -1):
+        pane(min(xc0, xc1) + 0.1, max(xc0, xc1) - 0.1, zw + 0.1, ze - 0.15, s, b, frame=0.04)
+
+
+def m62():
+    """M62 (1965): long hood box with two cabs, the yellow-on-green stripe; 3-axle bogies.
+    Symmetric (4-view)."""
+    hl, b = 3.85, B
+    z0, zw, ze, zc = ZF, 2.55, 3.35, 3.65
+    frame_skirt(hl, z0 - 0.3, z0)
+    box_loco_body(hl, b, z0, zw, ze, zc, nose=0.25)
+    for f in (1, -1):
+        cab_end(f, hl, b, zw, ze, 0.25)
+        headstock(f, hl, ZF - 0.15)
+        for s in (1, -1):
+            pane(f * (hl - 0.4) - 0.3, f * (hl - 0.4) + 0.3, zw + 0.1, ze - 0.15, s, b, frame=0.04)
+            vparts.outline(f * (hl - 1.25) - 0.3, f * (hl - 1.25) + 0.3, z0 + 0.1, ze - 0.1, s, b)
+    stripe(-hl, hl, zw - 0.42, zw - 0.35, YELLOW)
+    louvres_side(-1.9, 1.9, 2.2, 3.1, 5)
+    for x in (-0.9, 0.9):                                  # cooling fans and exhaust on the roof
+        acyl("z", (x, 0), zc - 0.05, zc + 0.08, 0.5, dark("#2a2a2a"), n=12)
+    box(-0.2, -0.25, zc - 0.05, 0.2, 0.25, zc + 0.25, dark("#1e1e1e"))
+    fuel_tank(-1.2, 1.2, 0.55, 1.0)
+    bogie3(2.4)
+    bogie3(-2.4)
+
+
+def tep60():
+    """TEP60 (1960) passenger diesel: rounded cab noses at both ends, a wide cream band with the
+    porthole windows, 3-axle bogies. Symmetric (4-view)."""
+    hl, b = 3.85, B
+    z0, zw, ze, zc = ZF, 2.5, 3.3, 3.62
+    frame_skirt(hl, z0 - 0.35, z0)
+    cc = m_cc()
+    # rounded nose: a side profile with a curved front, then a narrower cap
+    prof = [(-hl, z0)] + [(hl, z0)]
+    nose = arc(hl - 0.55, zw - 0.1, 0.55, 0, 90, 5)       # rounded lower nose up to the screen
+    prof += [(hl, zw - 0.1)] + [(hl - 0.1, zw + 0.1), (hl - 0.5, ze), (-hl + 0.5, ze), (-hl + 0.1, zw + 0.1), (-hl, zw - 0.1)]
+    side_prism(prof, b, cc)
+    arched_roof(-hl + 0.5, hl - 0.5, b, ze, zc, mat("#5e605c", 0.7, tex="metal"), over=0.02)
+    for f in (1, -1):
+        windscreen(f, hl - 0.12, zw + 0.12, hl - 0.48, ze - 0.08, b - 0.3)
+        lamp(f, hl, 0, zw - 0.35, r=0.15)
+        for y in (-(b - 0.35), b - 0.35):
+            lamp(f, hl, y, zw - 0.55, r=0.08)
+        star(f * (hl + 0.02), 0, zw - 0.85, 0.22, mat("#b81c14", 0.5), face=f)
+        # cream "whiskers" sweeping round the nose
+        fbox(f, hl, hl + 0.02, -b, b, zw - 0.22, zw - 0.14, dark("#141414"))
+        fbox(f, hl + 0.02, hl + 0.035, -b, b, zw - 0.2, zw - 0.16, mat(CREAM, 0.6))
+        headstock(f, hl, ZF - 0.2, col="#2a2a28")
+        for s in (1, -1):
+            vparts.outline(f * (hl - 1.0) - 0.28, f * (hl - 1.0) + 0.28, z0 + 0.1, ze - 0.15, s, b)
+    stripe(-hl + 0.3, hl - 0.3, 1.85, 2.25, CREAM)
+    for s in (1, -1):                                  # porthole windows in the band
+        for x in (-1.6, -0.8, 0.0, 0.8, 1.6):
+            acyl("y", (x, 2.05), s * (b + 0.02) - 0.01, s * (b + 0.02) + 0.01, 0.15, m_glass(), n=10)
+    louvres_side(-2.0, 2.0, 2.45, 3.1, 6)
+    roof_box(-1.4, 1.4, -0.6, 0.6, zc - 0.05, zc + 0.12)
+    fuel_tank(-1.1, 1.1, 0.5, 0.92)
+    bogie3(2.35)
+    bogie3(-2.35)
+
+
+def te10():
+    """One section of a 2TE10L (1961): a cab with a short nose at the front, the rear end flat with
+    a gangway door; yellow stripe on company colour. The rear head of the pair is the same section
+    turned round (OpenTTD multihead)."""
+    hl, b = 3.85, B
+    z0, zw, ze, zc = ZF, 2.55, 3.35, 3.65
+    frame_skirt(hl, z0 - 0.3, z0)
+    cc = m_cc()
+    prof = [(-hl, z0), (hl, z0), (hl, 1.95), (hl - 0.35, 2.2), (hl - 0.55, zw), (hl - 0.8, ze), (-hl, ze)]
+    side_prism(prof, b, cc)
+    arched_roof(-hl, hl - 0.8, b, ze, zc, mat("#5e605c", 0.7, tex="metal"), over=0.02)
+    windscreen(1, hl - 0.55, zw + 0.08, hl - 0.78, ze - 0.1, b - 0.25)
+    # nose: lamps, stripe "whiskers", star
+    lamp(1, hl - 0.8, 0, ze + 0.05, r=0.13)
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(1, hl, y, 1.75, r=0.1)
+    fbox(1, hl - 0.36, hl + 0.01, -b, b, 2.12, 2.26, dark("#141414"))
+    fbox(1, hl - 0.36, hl + 0.025, -b, b, 2.15, 2.23, mat(YELLOW, 0.6))
+    star(hl + 0.02, 0, 1.6, 0.2, mat("#b81c14", 0.5), face=1)
+    headstock(1, hl, ZF - 0.15)
+    headstock(-1, hl, ZF - 0.15, col="#2a2a28")
+    fbox(-1, hl, hl + 0.06, -0.4, 0.4, z0 + 0.05, ze - 0.2, dark("#1a1a1a"))      # gangway bellows
+    stripe(-hl, hl - 0.4, 2.12, 2.26, YELLOW)
+    for s in (1, -1):
+        pane(hl - 1.4, hl - 0.9, zw + 0.1, ze - 0.15, s, b, frame=0.04)
+        vparts.outline(hl - 2.1, hl - 1.55, z0 + 0.1, ze - 0.1, s, b)
+    louvres_side(-3.4, 1.2, 2.45, 3.15, 7)
+    for x in (-2.6, -1.4):
+        acyl("z", (x, 0), zc - 0.05, zc + 0.08, 0.5, dark("#2a2a2a"), n=12)
+    box(-0.4, -0.25, zc - 0.05, 0.0, 0.25, zc + 0.25, dark("#1e1e1e"))
+    fuel_tank(-1.3, 1.1, 0.55, 1.0)
+    bogie3(2.4)
+    bogie3(-2.4)
+
+
+def vl10():
+    """VL10 (1961) two-section DC freight electric shown as one 8 m unit: flat cab fronts at both
+    ends, two diamond pantographs, roof resistors; yellow stripe. Symmetric (4-view)."""
+    hl, b = 3.85, B
+    z0, zw, ze, zc = ZF, 2.5, 3.3, 3.55
+    frame_skirt(hl, z0 - 0.28, z0)
+    box_loco_body(hl, b, z0, zw, ze, zc, nose=0.18)
+    for f in (1, -1):
+        cab_end(f, hl, b, zw, ze, 0.18)
+        headstock(f, hl, ZF - 0.12)
+        for s in (1, -1):
+            pane(f * (hl - 0.45) - 0.28, f * (hl - 0.45) + 0.28, zw + 0.1, ze - 0.15, s, b, frame=0.04)
+            vparts.outline(f * (hl - 1.2) - 0.28, f * (hl - 1.2) + 0.28, z0 + 0.1, ze - 0.1, s, b)
+        pantograph(f * 2.35, zc)
+    stripe(-hl, hl, zw - 0.42, zw - 0.35, YELLOW)
+    for s in (1, -1):                                   # small machine-room windows
+        for x in (-1.3, -0.45, 0.45, 1.3):
+            pane(x - 0.22, x + 0.22, 2.6, 3.0, s, b, frame=0.03)
+        for x in (-1.75, 1.75):
+            vparts.louvres(x - 0.25, x + 0.25, 1.4, 2.0, s, b, n=5)
+    # roof: resistor boxes and the high-voltage busbar between the pantographs
+    roof_box(-1.4, 1.4, -0.75, 0.75, zc - 0.05, zc + 0.2, "#4a4c4a")
+    box(-2.3, -0.03, zc + 0.3, 2.3, 0.03, zc + 0.34, dark("#8a8a84"))
+    for x in (-1.5, 0, 1.5):
+        acyl("z", (x, 0), zc + 0.15, zc + 0.32, 0.05, mat("#c8c4b4", 0.4, tex="flat"), n=6)
+    box(-1.0, -1.0, 0.5, 1.0, 1.0, z0 - 0.28, dark("#1e1e1c"))          # transformer / battery boxes
+    bogie(2.45, 2.0, 0.45)
+    bogie(-2.45, 2.0, 0.45)
+
+
+# ================================================================ multiple-unit head cars
+
+def mu_body(hl, b, z0, zt, zc, body, front_pts, roofcol="#6a6c68"):
+    """MU car body: side profile with the given front (list of (x, z) from the floor up to the
+    eaves, x decreasing), a flat rear with gangway."""
+    pts = [(-hl, z0)] + [(p[0], p[1]) for p in front_pts] + [(-hl, zt)]
+    side_prism(pts, b, body)
+    x1 = front_pts[-1][0]
+    arched_roof(-hl, x1, b, zt, zc, mat(roofcol, 0.8, tex="metal"), over=0.03)
+    fbox(-1, hl, hl + 0.14, -0.55, 0.55, z0 + 0.1, zt - 0.1, dark("#1a1a1a"))
+
+
+def passenger_windows(x0, x1, n, z0, z1, b=B, doors=()):
+    step = (x1 - x0) / n
+    for s in (1, -1):
+        for i in range(n):
+            c = x0 + step * (i + 0.5)
+            if any(d0 < c < d1 for d0, d1 in doors):
+                continue
+            pane(c - step * 0.38, c + step * 0.38, z0, z1, s, b, vent=True, frame=0.035)
+        for d0, d1 in doors:
+            vparts.outline(d0, d1, ZF + 0.05, z1 + 0.05, s, b)
+            pane(d0 + 0.08, (d0 + d1) / 2 - 0.03, z0 + 0.05, z1 - 0.05, s, b + 0.005)
+            pane((d0 + d1) / 2 + 0.03, d1 - 0.08, z0 + 0.05, z1 - 0.05, s, b + 0.005)
+
+
+def d1():
+    """D1 (Ganz, 1964) DMU head car: rounded cab front with a big two-piece windscreen, cream
+    band under the windows, maroon-ish company colour."""
+    hl, b = 3.85, B
+    z0, zt, zc = ZF, 3.25, 3.66
+    cc = m_cc()
+    front = [(hl, z0), (hl, 2.05), (hl - 0.12, 2.35), (hl - 0.45, zt)]
+    mu_body(hl, b, z0, zt, zc, cc, front)
+    box(-hl, -b + 0.05, z0 - 0.4, hl - 0.1, b - 0.05, z0, dark("#222220"))
+    windscreen(1, hl - 0.12, 2.42, hl - 0.42, zt - 0.08, b - 0.2, gap=0.12)
+    stripe(-hl, hl - 0.05, 1.95, 2.15, CREAM)
+    fbox(1, hl, hl + 0.015, -b, b, 1.92, 2.18, dark("#141414"))
+    fbox(1, hl + 0.015, hl + 0.03, -b, b, 1.95, 2.15, mat(CREAM, 0.6))
+    lamp(1, hl - 0.45, 0, zt + 0.08, r=0.14)
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(1, hl, y, 1.65, r=0.11)
+    star(hl + 0.02, 0, 1.6, 0.18, mat("#b81c14", 0.5), face=1)
+    headstock(1, hl, ZF - 0.15, col="#2a2a28")
+    coupler(hl)
+    passenger_windows(-hl + 0.3, hl - 1.5, 6, 2.3, 3.0, doors=((hl - 1.45, hl - 0.85),))
+    for s in (1, -1):
+        pane(hl - 0.75, hl - 0.25, 2.3, 3.0, s, b, frame=0.035)
+    for x in (-2.6, -1.0, 0.6):
+        acyl("z", (x, 0), zc - 0.05, zc + 0.12, 0.14, dark("#3a3a38"), n=8)
+    box(-1.6, -0.9, 0.5, 0.8, 0.9, z0 - 0.4, dark("#1c1c1a"))       # engine and gearbox under the floor
+    bogie(2.6, 1.8, 0.42)
+    bogie(-2.6, 1.8, 0.42)
+
+
+def dr1():
+    """DR1A (Riga, 1970s) DMU head car: tall sloped cab with a pointed nose, light upper body
+    over company colour, roof radiator box."""
+    hl, b = 3.85, B
+    z0, zt, zc = ZF, 3.25, 3.66
+    cc = m_cc()
+    front = [(hl, z0), (hl, 1.55), (hl - 0.25, 2.05), (hl - 0.45, 2.4), (hl - 0.7, zt)]
+    mu_body(hl, b, z0, zt, zc, cc, front)
+    box(-hl, -b + 0.05, z0 - 0.4, hl - 0.1, b - 0.05, z0, dark("#222220"))
+    windscreen(1, hl - 0.45, 2.45, hl - 0.68, zt - 0.08, b - 0.2, gap=0.12)
+    # light grey upper body round the windows
+    for s in (1, -1):
+        sbox(-hl, hl - 0.48, s, b, b + 0.012, 2.08, 3.12, dark("#141414"))
+        sbox(-hl, hl - 0.5, s, b, b + 0.02, 2.12, 3.08, mat("#b8b8b0", 0.6))
+    passenger_windows(-hl + 0.3, hl - 1.6, 6, 2.3, 2.98, doors=((hl - 1.55, hl - 0.95),))
+    for s in (1, -1):
+        pane(hl - 0.85, hl - 0.55, 2.3, 2.98, s, b + 0.02, frame=0.035)
+    fbox(1, hl - 0.26, hl + 0.01, -b, b, 1.95, 2.08, dark("#141414"))
+    fbox(1, hl - 0.25, hl + 0.02, -b, b, 1.98, 2.05, mat(CREAM, 0.6))
+    lamp(1, hl - 0.7, 0, zt + 0.08, r=0.14)
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(1, hl, y, 1.35, r=0.11)
+    star(hl + 0.02, 0, 1.4, 0.17, mat("#b81c14", 0.5), face=1)
+    headstock(1, hl, ZF - 0.15, col="#2a2a28")
+    coupler(hl)
+    box(-3.0, -0.8, zc - 0.05, -1.4, 0.8, zc + 0.3, mat("#4a4c4a", 0.7))       # radiator box
+    for x in (-2.6, -1.8):
+        acyl("z", (x, 0), zc + 0.3, zc + 0.36, 0.3, dark("#1e1e1e"), n=10)
+    box(-1.6, -0.9, 0.5, 0.8, 0.9, z0 - 0.4, dark("#1c1c1a"))
+    bogie(2.6, 1.8, 0.42)
+    bogie(-2.6, 1.8, 0.42)
+
+
+def er2():
+    """ER2 (Riga, 1962) suburban EMU head car: flat-ish cab front with a central window divider and
+    the roof headlight, cream band, company-colour body; one pantograph at the rear."""
+    hl, b = 3.85, B
+    z0, zt, zc = ZF, 3.25, 3.66
+    cc = m_cc()
+    front = [(hl, z0), (hl, 2.3), (hl - 0.25, zt)]
+    mu_body(hl, b, z0, zt, zc, cc, front)
+    box(-hl, -b + 0.05, z0 - 0.4, hl - 0.1, b - 0.05, z0, dark("#222220"))
+    windscreen(1, hl - 0.02, 2.38, hl - 0.24, zt - 0.08, b - 0.25, gap=0.3)
+    fbox(1, hl, hl + 0.015, -0.12, 0.12, 2.3, zt, dark("#121212"))
+    stripe(-hl, hl - 0.02, 1.95, 2.12, CREAM)
+    # red front panel below the windows with the cream "V"
+    fbox(1, hl, hl + 0.02, -b + 0.05, b - 0.05, 1.25, 1.92, mat("#9a2018", 0.6))
+    for k in (-1, 1):
+        fbox(1, hl + 0.02, hl + 0.035, k * 0.55 - 0.2, k * 0.55 + 0.2, 1.55, 1.65, mat(CREAM, 0.6))
+    lamp(1, hl - 0.25, 0, zt + 0.1, r=0.15)
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(1, hl, y, 1.4, r=0.1)
+    headstock(1, hl, ZF - 0.15, col="#2a2a28")
+    coupler(hl)
+    passenger_windows(-hl + 0.2, hl - 1.3, 6, 2.3, 3.0, doors=((-0.4, 0.35), (hl - 1.25, hl - 0.65)))
+    for s in (1, -1):
+        pane(hl - 0.55, hl - 0.22, 2.3, 3.0, s, b, frame=0.035)
+    pantograph(-2.4, zc - 0.05)
+    for x in (0.2, 1.6):
+        acyl("z", (x, 0), zc - 0.05, zc + 0.1, 0.13, dark("#3a3a38"), n=8)
+    box(-1.4, -0.9, 0.55, 1.0, 0.9, z0 - 0.4, dark("#1c1c1a"))
+    bogie(2.6, 1.8, 0.42)
+    bogie(-2.6, 1.8, 0.42)
+
+
+def er200():
+    """ER200 (1984) high-speed EMU head car: long low wedge nose, a grey window band and red
+    stripe on company colour, skirts over the bogies, one pantograph."""
+    hl, b = 3.85, B
+    z0, zt, zc = ZF, 3.15, 3.5
+    cc = m_cc()
+    front = [(hl, z0 + 0.1), (hl - 0.1, 1.55), (hl - 0.6, 2.1), (hl - 1.2, 2.65), (hl - 1.6, zt)]
+    mu_body(hl, b, z0 - 0.25, zt, zc, cc, front)
+    windscreen(1, hl - 1.05, 2.6, hl - 1.55, zt - 0.06, b - 0.3, gap=0.08)
+    for s in (1, -1):
+        sbox(-hl, hl - 1.25, s, b, b + 0.012, 2.25, 3.0, dark("#141414"))
+        sbox(-hl, hl - 1.27, s, b, b + 0.02, 2.29, 2.96, mat("#8a8c8a", 0.5))
+        sbox(-hl, hl - 0.3, s, b, b + 0.012, 1.55, 1.75, dark("#141414"))
+        sbox(-hl, hl - 0.3, s, b, b + 0.02, 1.59, 1.71, mat("#a82018", 0.6))
+    passenger_windows(-hl + 0.3, hl - 2.0, 5, 2.38, 2.88, doors=((hl - 1.95, hl - 1.4),))
+    lamp(1, hl - 0.15, 0, 1.3, r=0.13)
+    for y in (-(b - 0.45), b - 0.45):
+        lamp(1, hl - 0.2, y, 1.25, r=0.09)
+    fbox(1, hl - 0.05, hl + 0.15, -0.4, 0.4, 0.6, 0.95, dark("#2a2a28"))        # nose fairing coupler
+    pantograph(-2.6, zc - 0.05)
+    roof_box(-1.6, 0.6, -0.6, 0.6, zc - 0.05, zc + 0.1, "#6a6c68")
+    bogie(2.5, 1.8, 0.42)
+    bogie(-2.6, 1.8, 0.42)
+    for s in (1, -1):                                  # skirts over the bogies
+        for x in (2.5, -2.6):
+            sbox(x - 1.4, x + 1.4, s, b - 0.06, b, 0.75, z0 - 0.25, mat("#2a2a28", 0.6))
+
+
+# ================================================================ steam
+
+def driver(x, r, col=REDB, spokes=12, counter=True):
+    """Spoked driving wheel pair: red centre, dark tyre, hub and crank on the outside."""
+    for s in (1, -1):
+        y0 = s * 0.8
+        acyl("y", (x, r), y0 - 0.09, y0 + 0.09, r, dark("#1e1e1e"), n=18)            # tyre
+        yo = y0 + s * 0.09
+        acyl("y", (x, r), min(yo, yo + s * 0.02), max(yo, yo + s * 0.02), r * 0.86, mat(col, 0.6), n=16)
+        for i in range(spokes // 2):
+            a = math.pi * i / (spokes // 2)
+            kit.rod(x - r * 0.8 * math.cos(a), yo + s * 0.03, r - r * 0.8 * math.sin(a),
+                    x + r * 0.8 * math.cos(a), yo + s * 0.03, r + r * 0.8 * math.sin(a), 0.025, dark("#2a1210"))
+        acyl("y", (x, r), min(yo, yo + s * 0.07), max(yo, yo + s * 0.07), r * 0.22, mat(col, 0.5), n=10)
+        if counter:
+            prism("y", [(x + r * 0.75 * math.cos(math.radians(a)), r + r * 0.75 * math.sin(math.radians(a)))
+                        for a in range(200, 341, 20)], min(yo, yo + s * 0.04), max(yo, yo + s * 0.04),
+                  mat(col, 0.6), "counterweight")
+
+
+def small_wheels(x, r, col=REDB):
+    for s in (1, -1):
+        acyl("y", (x, r), s * 0.8 - 0.08, s * 0.8 + 0.08, r, dark("#1e1e1e"), n=14)
+        acyl("y", (x, r), s * 0.88 - 0.01, s * 0.88 + 0.02, r * 0.8, mat(col, 0.6), n=12)
+
+
+def rods(xs, r, z):
+    """Side rods coupling the drivers and the main rod to the cylinder."""
+    m = mat("#9a9a94", 0.4, 0.6, tex="flat")
+    for s in (1, -1):
+        y = s * 1.0
+        box(min(xs) - 0.05, min(y, y + s * 0.05), z - 0.05, max(xs) + 0.05, max(y, y + s * 0.05), z + 0.05, m)
+
+
+def boiler(x0, x1, cz, r, m, bands=True):
+    acyl("x", (0, cz), x0, x1, r, m, n=20)
+    if bands:
+        for i in range(1, 4):
+            x = x0 + (x1 - x0) * i / 4
+            acyl("x", (0, cz), x - 0.03, x + 0.03, r + 0.02, dark("#3a3a38"), n=20)
+
+
+def smokebox(x0, x1, cz, r, star_on=True):
+    blk = dark("#161616")
+    acyl("x", (0, cz), x0, x1, r + 0.03, mat("#1a1a1a", 0.5), n=20)
+    acyl("x", (0, cz), x1, x1 + 0.06, r * 0.82, mat("#222222", 0.4), n=20)       # door
+    acyl("x", (0, cz), x1 + 0.06, x1 + 0.1, 0.1, mat("#6a6a64", 0.4, 0.5), n=8)     # door wheel
+    if star_on:
+        star(x1 + 0.08, 0, cz + 0.32, 0.18, mat("#b81c14", 0.5), face=1)
+    lamp(1, x1 - 0.1, 0, cz + r + 0.12, r=0.14)                                    # headlamp on top
+
+
+def chimney(x, z0, z1, r=0.2):
+    acyl("z", (x, 0), z0, z1, r, mat("#1a1a1a", 0.6), n=12)
+    acyl("z", (x, 0), z1 - 0.08, z1, r + 0.05, mat("#1a1a1a", 0.6), n=12)
+
+
+def dome(x, z0, h, r):
+    acyl("z", (x, 0), z0, z0 + h, r, mat("#1e1e1e", 0.5), n=12)
+    kit.ball(x, 0, z0 + h, r, mat("#1e1e1e", 0.5), sz=0.5, n=12)
+
+
+def cab_steam(x0, x1, b, z0, zr, cc, windows=True):
+    """Steam cab: company-colour sides with a window, arched roof."""
+    box(x0, -b, z0, x1, b, zr - 0.3, cc)
+    arched_roof(x0 - 0.15, x1 + 0.15, b, zr - 0.3, zr, mat("#1e1e1e", 0.6), over=0.06)
+    if windows:
+        for s in (1, -1):
+            pane(x0 + 0.25, x1 - 0.2, zr - 1.1, zr - 0.5, s, b, frame=0.04)
+        box(x1, -b + 0.15, zr - 1.1, x1 + 0.02, -0.35, zr - 0.5, m_glass())      # front windows
+        box(x1, 0.35, zr - 1.1, x1 + 0.02, b - 0.15, zr - 0.5, m_glass())
+
+
+def tender(x0, x1, b, z0, zt, cc, bogies=True, coal=True, streamlined=False):
+    """Tender: company-colour tank with coal on top, on two bogies (or 3 axles)."""
+    box(x0, -b, z0, x1, b, zt, cc)
+    box(x0 - 0.05, -b - 0.03, z0 - 0.08, x1 + 0.05, b + 0.03, z0 + 0.05, dark("#1a1a1a"))
+    if coal and not streamlined:
+        box(x0 + 0.1, -b + 0.08, zt, x1 - 0.1, b - 0.08, zt + 0.25, cc)
+        from models import trucks
+        trucks.load_heap("coal", x0 + 0.5, x1 - 0.1, b - 0.12, zt + 0.15, zt + 0.55)
+    elif streamlined:
+        arched_roof(x0, x1, b, zt, zt + 0.25, cc, over=0.0)
+    for s in (1, -1):
+        sbox(x0, x1, s, b, b + 0.012, zt - 0.32, zt - 0.2, dark("#141414")) if streamlined else None
+    if bogies:
+        bogie((x0 + x1) / 2 + 0.75, 1.0, 0.33, b=0.95)
+        bogie((x0 + x1) / 2 - 0.75, 1.0, 0.33, b=0.95)
+    box(x0 - 0.2, -0.14, 0.85, x0, 0.14, 1.05, dark("#202020"))                   # rear coupler
+    box(x0 - 0.05, -b + 0.05, 0.75, x0, b - 0.05, 1.05, mat(REDB, 0.6))
+    for y in (-(b - 0.3), b - 0.3):
+        lamp(-1, -x0, y, zt - 0.4, r=0.09, col=TAIL, emit=0.8)
+
+
+def footplate(x0, x1, z, b=B + 0.05, edge=None):
+    box(x0, -b, z - 0.06, x1, b, z, dark("#1a1a1a"))
+    for s in (1, -1):
+        sbox(x0, x1, s, b - 0.01, b + 0.01, z - 0.1, z, edge or mat("#d8d4c8", 0.6, tex="flat"))
+
+
+def cylinders(x, cz, r=0.32, b=1.05):
+    for s in (1, -1):
+        acyl("x", (s * b, cz), x - 0.45, x + 0.45, r, mat("#1e1e1e", 0.5), n=12)
+        acyl("x", (s * b, cz), x + 0.45, x + 0.5, r * 0.9, mat("#5a5a56", 0.4, 0.5), n=12)
+
+
+def er():
+    """Er (0-10-0, 1931-57): the workhorse freight steam: five small drivers, black boiler, company
+    colour cab and tender, red wheels; compressed with its tender into 8 m."""
+    cc = m_cc()
+    blk = mat(BLACK, 0.45)
+    r = 0.5
+    xs = [3.0, 2.2, 1.4, 0.6, -0.2]
+    cz, br = 2.25, 0.72
+    for x in xs:
+        driver(x, r, counter=False)
+    rods(xs, r, r)
+    cylinders(3.35, 0.9)
+    box(-0.6, -0.65, 0.6, 3.7, 0.65, 1.45, dark("#1a1a1a"))                        # frames
+    footplate(-0.6, 3.85, 1.45)
+    boiler(-0.4, 3.1, cz, br, blk)
+    smokebox(3.1, 3.7, cz, br)
+    chimney(3.35, cz + br - 0.1, cz + br + 0.65)
+    dome(2.1, cz + br - 0.1, 0.3, 0.3)
+    dome(1.2, cz + br - 0.1, 0.25, 0.26)
+    for s in (1, -1):                                       # air pump and pipes on the side
+        acyl("z", (2.6, s * 0.9), 1.5, 2.3, 0.14, mat("#2a2a2a", 0.5), n=8)
+        acyl("x", (s * 0.75, cz - 0.2), 0.0, 3.0, 0.05, mat("#8a8a84", 0.4, 0.5, tex="flat"), n=6)
+    headstock(1, 3.85, 1.15)
+    cab_steam(-1.45, -0.35, B, 1.45, 3.7, cc)
+    tender(-3.85, -1.6, B - 0.05, 1.3, 2.75, cc)
+    for s in (1, -1):
+        sbox(-1.45, -0.35, s, B, B + 0.02, 2.1, 2.22, mat(YELLOW, 0.6))
+        sbox(-3.8, -1.65, s, B - 0.05, B - 0.03, 2.1, 2.22, mat(YELLOW, 0.6))
+
+
+def su():
+    """Su (2-6-2, 1925-51) passenger steam: three tall drivers, pony and trailing axles, company
+    colour boiler with a black smokebox, white-rimmed running board."""
+    cc = m_cc()
+    r = 0.68
+    xs = [2.15, 1.0, -0.15]
+    cz, br = 2.5, 0.72
+    small_wheels(3.3, 0.36)
+    small_wheels(-1.1, 0.4)
+    for x in xs:
+        driver(x, r)
+    rods(xs, r, r * 0.75)
+    cylinders(3.25, 1.05)
+    box(-1.4, -0.6, 0.7, 3.7, 0.6, 1.62, dark("#1a1a1a"))
+    footplate(-1.4, 3.85, 1.62)
+    boiler(-0.6, 3.0, cz, br, cc)
+    smokebox(3.0, 3.65, cz, br)
+    chimney(3.3, cz + br - 0.1, cz + br + 0.55)
+    dome(1.9, cz + br - 0.1, 0.32, 0.3)
+    dome(0.9, cz + br - 0.1, 0.28, 0.27)
+    for s in (1, -1):
+        acyl("z", (2.6, s * 0.92), 1.65, 2.45, 0.14, mat("#2a2a2a", 0.5), n=8)
+    headstock(1, 3.85, 1.25)
+    cab_steam(-1.7, -0.55, B, 1.62, 3.75, cc)
+    tender(-3.85, -1.85, B - 0.05, 1.3, 2.85, cc)
+    for s in (1, -1):
+        sbox(-3.8, -1.9, s, B - 0.05, B - 0.03, 2.2, 2.3, mat(CREAM, 0.6))
+
+
+def p36():
+    """P36 (4-8-4, 1950): the last Soviet express steam: streamlined smokebox cowl and a long
+    skirt over the wheels, company colour with a cream band, matching tender."""
+    cc = m_cc()
+    r = 0.7
+    xs = [2.15, 1.15, 0.15, -0.85]
+    cz, br = 2.55, 0.74
+    small_wheels(3.45, 0.36)
+    small_wheels(2.95, 0.36)
+    small_wheels(-1.7, 0.4)
+    for x in xs:
+        driver(x, r)
+    rods(xs, r, r * 0.75)
+    box(-2.0, -0.6, 0.7, 3.7, 0.6, 1.7, dark("#1a1a1a"))
+    boiler(-1.0, 3.0, cz, br, cc, bands=False)
+    # streamlined front: a sloping cowl over the smokebox
+    prism("y", [(2.9, 1.25), (3.85, 1.25), (3.85, 1.8), (3.55, 2.9), (3.1, cz + br + 0.05), (2.9, cz + br + 0.05)],
+          -br - 0.05, br + 0.05, cc, "cowl")
+    star(3.62, 0, 2.55, 0.2, mat("#b81c14", 0.5), face=1)
+    lamp(1, 3.3, 0, cz + br + 0.1, r=0.14)
+    for y in (-0.55, 0.55):
+        lamp(1, 3.85, y, 1.55, r=0.09)
+    chimney(2.7, cz + br - 0.1, cz + br + 0.25, r=0.25)
+    # long top casing over chimney and domes
+    box(-0.9, -0.35, cz + br - 0.15, 2.9, 0.35, cz + br + 0.22, cc)
+    # skirt along the side above the wheels with a cream band
+    for s in (1, -1):
+        sbox(-2.0, 3.85, s, B - 0.06, B, 1.5, 1.95, cc)
+        sbox(-2.0, 3.85, s, B, B + 0.012, 1.58, 1.76, dark("#141414"))
+        sbox(-2.0, 3.85, s, B, B + 0.022, 1.62, 1.72, mat(CREAM, 0.6))
+        # smoke deflector plates along the front
+        sbox(2.4, 3.6, s, br + 0.1, br + 0.16, 1.9, 3.0, cc)
+    headstock(1, 3.85, 1.15, col="#2a2a28")
+    cab_steam(-2.1, -1.0, B, 1.7, 3.8, cc)
+    tender(-3.85, -2.25, B - 0.05, 1.3, 3.1, cc, streamlined=True)
+    for s in (1, -1):
+        sbox(-3.85, -2.25, s, B - 0.05, B - 0.03, 1.62, 1.72, mat(CREAM, 0.6))
+        sbox(-2.1, -1.0, s, B, B + 0.022, 1.62, 1.72, mat(CREAM, 0.6))
+
+
+LOCOS = {"er": er, "su": su, "p36": p36, "m62": m62, "tep60": tep60, "te10": te10, "vl10": vl10,
+         "d1": d1, "dr1": dr1, "er2": er2, "er200": er200}
+
+
+def build(kind, load=False, **kw):
+    if kind in LOCOS:
+        LOCOS[kind]()
+    else:
+        from models import rail_future
+        rail_future.build(kind, load=load, **kw)
