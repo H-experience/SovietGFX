@@ -34,3 +34,13 @@ their job and model live), the alignment rules, the test tools and the pitfalls.
 - Paint company colour (magenta) without `cc=True` on the job.
 - Test with an old bundle folder: delete `*-2026*/` bundles first.
 - Remove `GIMP :=` from Makefile.config, or push to the upstream OpenGFX remote.
+
+## Before you ship (each one caught real bugs in SovietGFX 1.0)
+- `rm -rf sovietgfx-*/ && make bundle`, then compare `md5sum sgfx1_base.grf` with the bundle's copy (stale bundles fooled us twice).
+- Flicker: `tools/sgfx/flicker_ingame.sh` must show 0 differing pixels between partial and full redraws, with trains, buses and planes moving.
+- Lanes: `tools/sgfx/roadshift.py` within 0.5 px in every direction; trains and ships via their shift tables.
+- Water: calm and animating at every zoom level, in and out (water_ingame.sh + water_diff.py).
+- Smoke and effects start at the chimney (industry_cmd.cpp spawn points).
+- Raw-magenta scan (THEMING.md section 5); duplicate job ids; no ball trees (`treeplace.py`).
+- Read THEMING.md sections 7 (release) and 8 (bugs players found) before anything else.
+

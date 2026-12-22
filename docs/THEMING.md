@@ -201,3 +201,54 @@ E
 - GPL needs the source available: make the repo public before publishing.
 - Before releasing, test that the set works on a vanilla server: a local dedicated server with OpenGFX and
   a client with your set (`-n 127.0.0.1:PORT`) must join without NewGRF mismatches.
+
+## 8. Bugs players found after 1.0, and the rules that prevent them
+
+These all looked fine on sprite sheets and in still screenshots. They only show in a running game.
+
+**Flicker when vehicles pass ("only when a train/bus/plane is near").** When something moves, OpenTTD redraws
+only a small rectangle and draws the sprites that touch it. Two rules keep partial and full redraws identical:
+- A parent sprite's rectangle must cover its child sprites. OpenTTD drops a parent's children (track on
+  foundations, glass on station roofs) when the parent's rect misses the dirty area. Sprites that other
+  sprites stand on keep OpenGFX's full rect: job flags `NOCROP` and `rect=`.
+- A sprite must not draw outside its bounding box where OpenTTD doesn't sort it against neighbours
+  (station roofs, bridge decks, trusses and pylons that overhang the tile). Keep every part inside its tile.
+- Children placed relative to the parent's top-left corner (station glass, switchyard sparks, the house lift)
+  move when the parent is cropped differently: palettize `unify=True` / `child_of=`.
+- Test: `tools/sgfx/flicker_ingame.sh` takes `screenshot viewport` (built from partial redraws) and
+  `screenshot normal` (full render) in the same tick, with trains, buses and planes moving.
+  `flicker_diff.py` must report 0 differing pixels, as OpenGFX does.
+- Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
+- Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
+  worse than OpenGFX in the same scene.
+
+**Vehicles in the wrong lane.** A vehicle's lane comes from its game position, but where it appears comes
+from the sprite's offsets. Rotating a model around the origin is not enough. Measure every vehicle sprite
+against OpenGFX's per direction (horizontal centre and bottom edge): `tools/sgfx/roadshift.py --write` writes
+`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains and ships have the same
+correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every direction should be within
+0.5 px.
+
+**Level crossings.** Build the crossing's rails from the plain track's own geometry, not a copy. A copy drifts
+(ours sat 0.5 m low), and in the isometric view a height error looks like a sideways shift.
+
+**Smoke not coming out of the chimney.** Industry smoke and sparks spawn at positions fixed in OpenTTD's code
+(industry_cmd.cpp): the power station plume at tile (15, 14) and 59 px up, the copper mine puff at (6, 6)
+and 43 px up. Either put the chimney there or start the smoke sprite at your chimney (the plume sprites'
+own offsets). Smoke sprites shared with crash smoke can't move, so move the model instead.
+
+**Things that look cheap at 4x.**
+- Ball-and-stick trees inside building models: use `models/treeplace.py`, which plants the landscape's own trees.
+- Toy-box vehicles on industry tiles: build them from `trucks.py` / `vparts.py` parts (`models/industry_vehicles.py`).
+- Deep pits cut into tiles: OpenTTD crops a ground sprite 16 px below its diamond, so model a pit as one
+  continuous terrain mesh and show each tile only through its own diamond (`models/industry_pit.py`).
+- A slot that towns build often (the statue slot 1454, parks) must not hold a unique landmark.
+
+**Testing the wrong build.** `make bundle` does not replace an existing bundle folder from an earlier build or
+a release (`sovietgfx-1.0/`). Delete all bundle folders before every test (`rm -rf sovietgfx-*/`), and
+compare `md5sum sgfx1_base.grf` with the bundle's copy. When the player tests locally, move any copy
+downloaded through Online Content (`content_download/baseset/<id>-SovietGFX-*.tar`) out of the way, because
+both copies carry the same version.
+
+**Release updates.** On BaNaNaS, use "Upload update" on the package page for new versions. Remove
+`license.txt` from the tar and keep the description under 512 characters (section 7).
