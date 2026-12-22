@@ -96,7 +96,7 @@ def _build(m, rgb, rough, metal, emit, tex):
         col = _vary(nt, l, col, 0.12, 0.6, x=-500)
     elif tex == "panel":
         # concrete: fine grain, big blotches and vertical rain streaks
-        col = _vary(nt, l, col, 0.10, 0.35, x=-700)
+        col = _vary(nt, l, col, 0.18, 0.35, x=-700)
         col = _vary(nt, l, col, 0.08, 6.0, detail=4.0, x=-500)
         mp = _n(nt, "ShaderNodeMapping", -900, -600)
         mp.inputs["Scale"].default_value = (1.6, 1.6, 0.12)
@@ -105,7 +105,7 @@ def _build(m, rgb, rough, metal, emit, tex):
         l.new(mp.outputs[0], st.inputs["Vector"])
         r = _n(nt, "ShaderNodeMapRange", -500, -600)
         r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = 0.45, 0.75
-        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 1.0, 0.82
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 1.0, 0.68
         l.new(st.outputs["Fac"], r.inputs["Value"])
         mix = _n(nt, "ShaderNodeMix", -300, 0)
         mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
@@ -160,7 +160,7 @@ def _build(m, rgb, rough, metal, emit, tex):
         ao.samples = 8
         l.new(col, ao.inputs["Color"])
         r = _n(nt, "ShaderNodeMapRange", -150, 400)
-        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 0.72, 1.0
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = 0.6, 1.0
         l.new(ao.outputs["AO"], r.inputs["Value"])
         mix = _n(nt, "ShaderNodeMix", 0, 300)
         mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
@@ -175,6 +175,21 @@ def _build(m, rgb, rough, metal, emit, tex):
     l.new(col, b.inputs["Base Color"])
 
 
+# The look: grey, worn, overcast ("doomer" panel-block towns). Every colour is pulled towards grey
+# and a little darker; company colour (magenta) and lights are left alone.
+SATURATION, DARKEN, FLAT_SATURATION = 0.5, 0.86, 0.7
+
+
+def grade(rgb, tex, emit):
+    r, g, b = rgb
+    if emit or (g < 0.02 and r > 0.3 and b > 0.3):          # lights, company-colour magenta
+        return rgb
+    sat = FLAT_SATURATION if tex == "flat" else SATURATION
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    k = 1.0 if tex == "flat" else DARKEN
+    return tuple(max(0.0, (lum + (c - lum) * sat) * k) for c in rgb)
+
+
 def mat(color, rough=0.9, metal=0.0, emit=0.0, tex="plain"):
     """A material. tex picks the surface: plain (default: slight variation and grime), brick,
     panel (concrete with rain streaks), plaster, glass (each pane different), roof, wood,
@@ -185,7 +200,7 @@ def mat(color, rough=0.9, metal=0.0, emit=0.0, tex="plain"):
     assert tex in TEXTURES, tex
     m = bpy.data.materials.new("m%d" % len(_mats))
     m.use_nodes = True
-    rgb = hexrgb(color) if isinstance(color, str) else tuple(color)
+    rgb = grade(hexrgb(color) if isinstance(color, str) else tuple(color), tex, emit)
     _build(m, rgb, rough, metal, emit, tex)
     _mats[key] = m
     _tex_of[m.name] = tex

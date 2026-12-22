@@ -50,13 +50,8 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
                         box(c - 0.08, y1, 0.9, c + 0.08, y1 + 0.04, top, mat(joint))
         for (face, c) in balconies:          # stacked loggias: (face, centre along that face)
             for fl in range(1, built):
-                z = 0.9 + fl * fh
-                if face == "y":
-                    box(c - 1.4, y1, z - 0.1, c + 1.4, y1 + 1.1, z + 0.05, mat(CONCRETE))
-                    box(c - 1.4, y1 + 1.0, z, c + 1.4, y1 + 1.15, z + 1.0, mat(balc))
-                else:
-                    box(x1, c - 1.4, z - 0.1, x1 + 1.1, c + 1.4, z + 0.05, mat(CONCRETE))
-                    box(x1 + 1.0, c - 1.4, z, x1 + 1.15, c + 1.4, z + 1.0, mat(balc))
+                lived_in_balcony(face, c, 0.9 + fl * fh, x1 if face == "x" else y1, balc, seed=fl * 7 + int(c * 3))
+        clutter(x0, y0, x1, y1, 0.9, built, fh, pitch)
         box(x0, y0, top, x1, y1, top + 0.5, mat(joint))                  # parapet
         box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat(roof, tex="roof"))
         if machine:
@@ -75,20 +70,75 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
         crane(crane_at[0], crane_at[1], top + 5, jib=8)
 
 
-def khrushchyovka(stage=3, wall="#c8c4b8", joint="#8c8c8c"):
-    slab_block(3.0, 1.5, 12.5, 14.5, 5, 2.7, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#5878a8",
+def _rnd(seed, n):
+    """A fixed pseudo-random choice 0..n-1, so every render of a sprite looks the same."""
+    return (seed * 2654435761 >> 7) % n
+
+
+def _on(face, wall, a0, a1, z0, z1, d0, d1, m):
+    """A box on a visible wall: face "x" (wall at x = wall, a runs along y) or "y" (wall at y = wall)."""
+    if face == "x":
+        return box(wall + d0, a0, z0, wall + d1, a1, z1, m)
+    return box(a0, wall + d0, z0, a1, wall + d1, z1, m)
+
+
+def lived_in_balcony(face, c, z, wall, balc, seed):
+    """One balcony of a panel block as people really left it: open with laundry, glazed in by the
+    owners (white or brown frames), or boarded up; with a rust streak running down from the slab."""
+    style = _rnd(seed, 5)
+    _on(face, wall, c - 1.4, c + 1.4, z - 0.1, z + 0.05, 0, 1.1, mat(CONCRETE, tex="panel"))
+    _on(face, wall, c - 0.15, c + 0.15, z - 1.6 - _rnd(seed + 1, 3) * 0.5, z - 0.1, 1.08, 1.12,
+        mat("#6c4c34", tex="flat"))                                        # rust from the drain
+    if style in (0, 1):                                                    # open: parapet panel
+        _on(face, wall, c - 1.4, c + 1.4, z, z + 1.0, 1.0, 1.15, mat(balc, tex="panel"))
+        if style == 0:                                                     # laundry on a line
+            for k in range(3):
+                u = c - 0.9 + k * 0.7
+                cloth = ("#d8d4cc", "#7c8ca4", "#a85c4c")[_rnd(seed + k, 3)]
+                _on(face, wall, u, u + 0.45, z + 1.3, z + 1.9, 0.8, 0.85, mat(cloth, tex="flat"))
+    else:                                                                  # glazed in by the owners
+        frame = mat(("#e0dcd4", "#6c4c34", "#8c8c88")[style - 2], tex="flat")
+        _on(face, wall, c - 1.4, c + 1.4, z, z + 1.0, 1.0, 1.15,
+            mat(balc, tex="panel") if style != 4 else mat("#7c7c70", tex="wood"))
+        _on(face, wall, c - 1.4, c + 1.4, z + 1.0, z + 2.4, 1.0, 1.1, glz(GLASS2))
+        for k in range(5):
+            u = c - 1.4 + k * 0.7
+            _on(face, wall, u - 0.04, u + 0.04, z + 1.0, z + 2.4, 1.1, 1.14, frame)
+        _on(face, wall, c - 1.45, c + 1.45, z + 2.4, z + 2.55, 1.0, 1.2, frame)
+
+
+def clutter(x0, y0, x1, y1, z0, floors, fh, pitch):
+    """Satellite dishes and air conditioners hung under random windows."""
+    for face, (a, b), wall in (("x", (y0, y1), x1), ("y", (x0, x1), y1)):
+        n = max(1, int((b - a) / pitch))
+        for fl in range(1, floors):
+            for i in range(n):
+                seed = fl * 31 + i * 17 + (5 if face == "x" else 0)
+                c = a + (b - a) * (i + 0.5) / n
+                z = z0 + fl * fh
+                pick = _rnd(seed, 11)
+                if pick == 0:                                              # dish
+                    p = (wall + 0.35, c + 0.6, z + 0.3) if face == "x" else (c + 0.6, wall + 0.35, z + 0.3)
+                    ball(*p, 0.32, mat("#c8c8c4", rough=0.5), sx=0.35 if face == "x" else 1,
+                         sy=1 if face == "x" else 0.35, n=10)
+                elif pick == 1:                                            # air conditioner
+                    _on(face, wall, c - 0.4, c + 0.4, z + 0.05, z + 0.55, 0, 0.35, mat("#e4e4e0"))
+
+
+def khrushchyovka(stage=3, wall="#a8a8a4", joint="#787878"):
+    slab_block(3.0, 1.5, 12.5, 14.5, 5, 2.7, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#7c8898",
                machine=False, roof="#686868", crane_at=(1.5, 1.5))
 
 
 def panel9(stage=3):
-    slab_block(3.0, 1.0, 13.0, 15.0, 9, 2.7, "#d4c8a8", "#9c9078", stage=stage,
-               balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#a04838", crane_at=(1.2, 1.2))
+    slab_block(3.0, 1.0, 13.0, 15.0, 9, 2.7, "#b4b0a4", "#808078", stage=stage,
+               balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#8c6058", crane_at=(1.2, 1.2))
     if stage == 3:
         roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, 0.9 + 9 * 2.7 + 0.5)
 
 
 def panel12(stage=3):
-    slab_block(3.0, 3.0, 13.0, 13.0, 12, 2.65, "#d8d8d8", "#7088a8", stage=stage,
+    slab_block(3.0, 3.0, 13.0, 13.0, 12, 2.65, "#bcbcb8", "#68788c", stage=stage,
                balconies=(("y", 5.5), ("y", 10.5), ("x", 8.0)), balc="#3c5888", crane_at=(1.2, 1.2))
 
 
@@ -319,7 +369,7 @@ def tile_tower(stage=3):
     floors = 14
     built = floors if stage >= 2 else 3
     shop_h = 4.0
-    wall = mat("#e4e0d8", tex="panel") if stage == 3 else mat(RAW, tex="panel")
+    wall = mat("#d0d0cc", tex="panel") if stage == 3 else mat(RAW, tex="panel")
     box(x0, y0, 0, x1, y1, shop_h, mat("#585c60"))
     top = shop_h + built * fh
     box(x0, y0, shop_h, x1, y1, top, wall)
@@ -329,13 +379,11 @@ def tile_tower(stage=3):
         crane(1.2, 1.2, top + 5)
         return
     bands(x0, y0, x1, y1, shop_h, built, fh, mat("#c8c4bc"), t=0.15, out=0.03)
-    red = mat("#a8402c", tex="plaster")
-    for fl in range(built):                           # loggia strips in the middle of both faces
+    for fl in range(1, built):                        # loggia stacks in the middle of both faces
         z = shop_h + fl * fh
-        box(x1, 6.9, z + 0.1, x1 + 1.2, 9.1, z + 0.2, mat(CONCRETE))
-        box(x1 + 1.05, 6.9, z + 0.2, x1 + 1.2, 9.1, z + 1.15, red)
-        box(6.9, y1, z + 0.1, 9.1, y1 + 1.2, z + 0.2, mat(CONCRETE))
-        box(6.9, y1 + 1.05, z + 0.2, 9.1, y1 + 1.2, z + 1.15, red)
+        lived_in_balcony("x", 8.0, z, x1, "#a8402c", seed=fl * 5 + 1)
+        lived_in_balcony("y", 8.0, z, y1, "#a8402c", seed=fl * 5 + 3)
+    clutter(x0, y0, x1, y1, shop_h, built, fh, 2.25)
     # shop: big windows and a sign on both street faces
     for i in range(3):
         c = y0 + 1.5 + i * 3.0

@@ -58,14 +58,14 @@ def setup():
 
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sc.collection.objects.link(sun)
-    sun.data.energy = 4.2
-    sun.data.angle = math.radians(3)
+    sun.data.energy = 2.6
+    sun.data.angle = math.radians(14)   # overcast: soft shadows
     sun.rotation_euler = (-Vector((1.0, 0.35, 1.25))).to_track_quat("-Z", "Y").to_euler()
 
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.66, 0.74, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.66, 0.70, 0.76, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.85
     sc.world = world
 
 
