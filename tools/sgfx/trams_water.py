@@ -24,15 +24,9 @@ SEA_BRIGHT = 112
 
 
 def water_index(h, w, xo, yo, z):
-    """water_gen.water_index: animated index per pixel, the pattern fixed to the tile."""
-    jj, ii = np.mgrid[0:h, 0:w]
-    cw = 2 if z == 4 else 1
-    px = ((ii + xo) // cw).astype(np.int64) + 4096
-    py = (jj + yo).astype(np.int64) + 4096
-    hsh = (px * 73856093) ^ (py * 19349663) ^ (z * 83492791)
-    hsh = ((hsh ^ (hsh >> 13)) * 1274126177) & 0x7FFFFFFF
-    hsh ^= hsh >> 16
-    return np.array(WATER_IDX)[hsh % len(WATER_IDX)]
+    """water_gen.water_index: animated index per pixel, the wave pattern fixed to the tile."""
+    import water_gen
+    return water_gen.water_index(h, w, xo, yo, z)
 
 
 def key_mask(src):

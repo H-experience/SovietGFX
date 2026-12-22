@@ -1,1 +1,1 @@
-{"base": [32, 16, -31, -9, ""], "extra": ["extra-foundations.pnml", 36], "z4": [128, 64, -124, -36, false], "z2": [64, 32, -62, -18, false], "z1": [32, 16, -31, -9, false]}
+{"base": [64, 40, -31, -9, "NOCROP"], "extra": ["extra-foundations.pnml", 36], "z4": [256, 160, -124, -36, false], "z2": [128, 80, -62, -18, false], "z1": [64, 40, -31, -9, false]}

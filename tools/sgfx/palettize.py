@@ -203,6 +203,68 @@ def hires(job, src):
 META = os.path.join(OUT, "meta")      # one file per sprite, so parallel branches merge cleanly
 
 
+def pad_to_rect(sid, m, rect):
+    """Grow the cropped sprite of every zoom to at least rect = (w, h, xoff, yoff) at 1x (scaled for 2x/4x).
+
+    OpenTTD culls a parent sprite by its sprite rectangle, not by its pixels, and drops the parent's
+    child sprites with it. A foundation's top is mostly transparent, so cropping it shrank the rectangle
+    below the track/road drawn on it as a child: partial redraws (a passing train) then skipped the child
+    and the junction flickered. Jobs with rect= (and flags="NOCROP", so NML keeps it) keep OpenGFX's rect."""
+    w0, h0, x0, y0 = rect
+    for key, z, path in (("base", 1, "png/%s.png"), ("z1", 1, "z1/%s.png"), ("z2", 2, "z2/%s.png"), ("z4", 4, "z4/%s.png")):
+        if key not in m:
+            continue
+        w, h, xo, yo = m[key][:4]
+        L, T = min(xo, x0 * z), min(yo, y0 * z)
+        R, B = max(xo + w, (x0 + w0) * z), max(yo + h, (y0 + h0) * z)
+        if (L, T, R, B) == (xo, yo, xo + w, yo + h):
+            continue
+        files = [path % sid] + (["z%d/%s_m.png" % (z, sid)] if key != "base" and m[key][4] else [])
+        for f in files:
+            fn = os.path.join(OUT, f)
+            im = Image.open(fn)
+            if im.mode == "P":
+                big = Image.new("P", (R - L, B - T), 0)
+                big.putpalette(im.getpalette())
+                big.paste(im, (xo - L, yo - T))
+                big.save(fn, transparency=0)
+            else:
+                big = Image.new(im.mode, (R - L, B - T), (0, 0, 0, 0) if im.mode == "RGBA" else 0)
+                big.paste(im, (xo - L, yo - T))
+                big.save(fn)
+        m[key][:4] = [R - L, B - T, L, T]
+
+
+def unify_rect(sid, m, rect=None):
+    """Pad every zoom level (8bpp 1x, 32bpp 1x/2x/4x) to one common rectangle, in whole 1x pixels
+    (scaled exactly for 2x/4x), that also contains rect = (w, h, xoff, yoff) if given. OpenTTD pads
+    the zoom levels to their union anyway (spritecache PadSprites); doing it here makes the sprite's
+    top-left corner, which child sprites are placed against, known exactly."""
+    lv = [("base", 1)] + [("z%d" % z, z) for z in (1, 2, 4) if "z%d" % z in m]
+    L = min(m[k][2] // z for k, z in lv)
+    T = min(m[k][3] // z for k, z in lv)
+    R = max(-(-(m[k][2] + m[k][0]) // z) for k, z in lv)
+    B = max(-(-(m[k][3] + m[k][1]) // z) for k, z in lv)
+    if rect:
+        L, T, R, B = min(L, rect[2]), min(T, rect[3]), max(R, rect[2] + rect[0]), max(B, rect[3] + rect[1])
+    pad_to_rect(sid, m, (R - L, B - T, L, T))
+    return L, T
+
+
+def place_child(m, parent):
+    """Child sprites of a tile layout (TILE_SEQ_CHILD, e.g. the station roof glass on the roof) are
+    drawn relative to the parent sprite's top-left corner, not its origin: shift the child's offsets
+    by the parent's (unified) top-left so it lands where it was rendered."""
+    pm = json.load(open(os.path.join(META, "%d.json" % parent)))
+    L, T = pm["base"][2], pm["base"][3]
+    m["base"][2] -= L
+    m["base"][3] -= T
+    for z in (1, 2, 4):
+        if "z%d" % z in m:
+            m["z%d" % z][2] -= L * z
+            m["z%d" % z][3] -= T * z
+
+
 def write_pnml():
     """soviet.pnml from sprites/soviet/meta/*.json (run with --pnml after merging branches)."""
     tests = {str(j["id"]) for j in jobs.JOBS if j.get("test")}
@@ -246,6 +308,12 @@ def main():
             src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
             for z, info in hires(job, src).items():
                 m["z%d" % z] = list(info)
+            if job.get("rect"):
+                pad_to_rect(job["id"], m, job["rect"])
+            if job.get("unify"):
+                unify_rect(job["id"], m)
+            if job.get("child_of"):
+                place_child(m, job["child_of"])
             json.dump(m, open(os.path.join(META, "%s.json" % job["id"]), "w"))
             print("sprite", job["id"], m["base"])
     write_pnml()

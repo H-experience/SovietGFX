@@ -91,6 +91,8 @@ def add_jobs(add):
     # concrete foundations, made in 2D by tools/sgfx/extra_found.py (not render.py): base 990-1003 and the
     # temperate inclined / half-tile ones of extra-foundations.pnml (sprites 0-89) as 92000-92089
     for sid in range(990, 1004):
-        add(sid, "extra_found", flags="NOCROP")
+        add(sid, "extra_found", flags="NOCROP", rect=(64, 40, -31, -9))
+    # NOCROP + OpenGFX's rect: the track/road on a foundation is the foundation's child sprite and is culled
+    # with the foundation's rectangle; cropped, partial redraws dropped it (flickering junctions on slopes)
     for n in range(90):
-        add(92000 + n, "extra_found", extra=("extra-foundations.pnml", n))
+        add(92000 + n, "extra_found", extra=("extra-foundations.pnml", n), flags="NOCROP", rect=(64, 40, -31, -9))

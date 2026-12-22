@@ -81,8 +81,15 @@ def add_jobs(add):
           (1079, "x", "roof_a", (0, 0, 16)), (1080, "y", "roof_a", (0, 0, 16)), (1081, "x", "roof_b", (0, 0, 16)),
           (1082, "y", "roof_b", (0, 0, 16)), (1083, "x", "glass_a", (0, 0, 16)), (1084, "y", "glass_a", (0, 0, 16)),
           (1085, "x", "glass_b", (0, 0, 16)), (1086, "y", "glass_b", (0, 0, 16)))
+    # the roof glass is a child sprite (TILE_SEQ_CHILD): OpenTTD draws it relative to the roof sprite's
+    # top-left corner, so the roof keeps one exact rectangle (unify, NOCROP) and the glass is placed against it
     for sid, axis, part, o in ST:
-        add(sid, "infra_station", args=dict(kind="station", axis=axis, part=part, origin=o, seed=sid), cc=True)
+        kw = {}
+        if part.startswith("roof"):
+            kw = dict(unify=True, flags="NOCROP")
+        elif part.startswith("glass"):
+            kw = dict(child_of=sid - 4)
+        add(sid, "infra_station", args=dict(kind="station", axis=axis, part=part, origin=o, seed=sid), cc=True, **kw)
 
     # light signals 1275-1290: (facing, red/green) in SignalOffsets order
     for i, face in enumerate(("SW", "NE", "SE", "NW", "E", "W", "S", "N")):

@@ -226,23 +226,34 @@ def crossing(axis="x", closed=False, town=False, seed=0):
     before = set(bpy.data.objects)
     road(bits=5, slope=0, town=town, seed=seed + 40)
     yc = 8.0
-    mb = gmat(BALLAST, "gravel")
-    for x0, x1 in ((-1.0, A - 0.35), (B + 0.35, TILE + 1.0)):
-        poly(rect_pts((x0, yc - 2.5, x1, yc + 2.5)), 0.015, mb, "ballast")
-    poly(rect_pts((A - 0.35, yc - 1.8, B + 0.35, yc + 1.8)), 0.03, gmat("#8a8880", "concrete"), "panel")
-    for xj in (A - 0.35, MID_X := 8.0, B + 0.35):
-        poly(rect_pts((xj - 0.04, yc - 1.8, xj + 0.04, yc + 1.8)), 0.032, gmat("#5c5a56", "flat"), "joint")
-    ms = Mesh(gmat(SLEEPER, "concrete"), "sleepers")
-    for k in range(-1, 14):
-        x = (k + 0.5) * TILE / 12
-        if A - 0.6 < x < B + 0.6:
-            continue
-        ms.obox(x, yc, 0, 1, SLEEPER_LEN / 2, SLEEPER_W / 2, 0.015, 0.09)
-    ms.done()
+    # the track is the plain track's own geometry (ballast, sleepers, rails at the same height and
+    # gauge), so the rails continue without a step into the neighbouring track tiles; over the road
+    # a concrete crossing deck rises to the rail heads, with ramps down to the road surface
+    rnd = random.Random(seed * 13)
+    path = TRACKS["x"]
+    ballast(path, 0.0, gmat(BALLAST, "gravel"), gmat(BALLAST_DIRT, "gravel"), rnd)
+    sleepers_rails(path, 0.0)
+    top = BH + 0.25                        # deck surface: rail heads (BH + 0.28) just stand proud
+    x0, x1 = A - 0.35, B + 0.35
+    w0, w1 = 1.8, 3.2                      # deck half width, ramp foot half width
+    mc = gmat("#8a8880", "concrete")
+    md = Mesh(mc, "deck")
+    md.quad((x0, yc - w0, top), (x1, yc - w0, top), (x1, yc + w0, top), (x0, yc + w0, top))
+    md.quad((x0, yc + w0, top), (x1, yc + w0, top), (x1, yc + w1, 0.02), (x0, yc + w1, 0.02))
+    md.quad((x0, yc - w1, 0.02), (x1, yc - w1, 0.02), (x1, yc - w0, top), (x0, yc - w0, top))
+    for xe in (x0, x1):                    # deck ends facing the track beyond the road
+        md.quad((xe, yc - w1, 0.0), (xe, yc - w0, top), (xe, yc + w0, top), (xe, yc + w1, 0.0))
+    md.done()
+    mj = Mesh(gmat("#5c5a56", "flat"), "joint")
+    for xj in (x0 + 0.04, 8.0, x1 - 0.04):
+        mj.quad((xj - 0.04, yc - w0, top + 0.004), (xj + 0.04, yc - w0, top + 0.004),
+                (xj + 0.04, yc + w0, top + 0.004), (xj - 0.04, yc + w0, top + 0.004))
+    mj.done()
+    # rails over the deck again (the deck hides the sleepers, not the rail heads)
     mr, mt = Mesh(mat(RAIL_SIDE, rough=0.7, metal=0.4, tex="metal"), "rail"), Mesh(gmat(RAIL_TOP, "flat"), "railtop")
     for sgn in (-1, 1):
-        mr.obox(TILE / 2, yc + sgn * GAUGE / 2, 1, 0, TILE / 2 + 1.0, 0.12, 0.03, 0.12)
-        mt.obox(TILE / 2, yc + sgn * GAUGE / 2, 1, 0, TILE / 2 + 1.0, 0.10, 0.12, 0.135)
+        mr.obox(8.0, yc + sgn * GAUGE / 2, 1, 0, (x1 - x0) / 2, 0.12, top - 0.02, BH + 0.26)
+        mt.obox(8.0, yc + sgn * GAUGE / 2, 1, 0, (x1 - x0) / 2, 0.10, BH + 0.26, BH + 0.28)
     mr.done()
     mt.done()
     # barriers: posts outside the road on both sides of the track, arms over their half of the road

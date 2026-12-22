@@ -162,17 +162,24 @@ def paint_shore(k, aa=3):
 
 def water_index(h, w, xo, yo, z):
     """Animated water index per pixel at zoom z (xo, yo = the sprite's offsets at that zoom, so the
-    pattern is fixed to the tile and every sea / shore tile shows the same one). 1x: random per
-    pixel like OpenGFX's sea; 2x / 4x: a finer shimmer (2 x 1 pixel ripples at 4x) instead of the
-    1x pattern blown up into blocks."""
+    pattern is fixed to the tile and every sea / shore / river tile shows the same one).
+
+    OpenTTD shifts the five water colours one step along the indices 217..221 every few frames. With
+    a random index per pixel (as we had) every pixel blinks on its own; zoomed out, OpenTTD picks every
+    2nd / 4th / 8th pixel of the 1x sprite, so the blinking pixels stand for ever larger patches of sea
+    and the water sparkled and flickered. Here the phase rises evenly towards the south-east: 2.5 steps
+    per tile edge along X (32 px) plus 2.5 per 16 rows, i.e. p = 2.5 (X / 32 + Y / 16). That is the
+    gentlest gradient that is periodic in the tile lattice ((32, 16) and (-32, 16) shift it by 5 and
+    0 steps), so tiles join without seams; the colours sweep across the water as soft bands about
+    29 px apart, parallel to the tiles' NE-SW edges, and every 2nd / 4th / 8th pixel of the ramp is
+    again an even ramp (1.25 steps per row at most, 8x out), so zoomed out the bands get narrower
+    instead of sparkling. A wobble with a 32-px period (lattice periodic too) bends them."""
     jj, ii = np.mgrid[0:h, 0:w]
-    cw = 2 if z == 4 else 1
-    px = ((ii + xo) // cw).astype(np.int64) + 4096
-    py = (jj + yo).astype(np.int64) + 4096
-    hsh = (px * 73856093) ^ (py * 19349663) ^ (z * 83492791)
-    hsh = ((hsh ^ (hsh >> 13)) * 1274126177) & 0x7FFFFFFF
-    hsh ^= hsh >> 16
-    return np.array(WATER_IDX)[hsh % len(WATER_IDX)]
+    X = (ii + xo).astype(np.float64) / z            # world (1x) pixels
+    Y = (jj + yo).astype(np.float64) / z
+    wob = 0.8 * np.sin(2 * np.pi * X / 32.0) + 0.3 * np.sin(4 * np.pi * X / 32.0 + 0.7)
+    ph = np.floor(2.5 * (X / 32.0 + Y / 16.0) + wob).astype(np.int64)
+    return np.array(WATER_IDX)[np.mod(ph, len(WATER_IDX))]
 
 
 SEA_BRIGHT = 112          # 32bpp sea: a bit darker than the palette (128), calmer and moodier

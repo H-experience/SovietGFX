@@ -18,6 +18,11 @@ from models.infra_rail import SLEEPER, BALLAST, GAUGE, RAIL_SIDE, RAIL_TOP, SLEE
 from models.town import _shift
 
 DECK_UP = 3 * LEVEL / 8          # deck top above the middle sprites' origin
+# Middle pieces end (almost) exactly at the tile's edges along the bridge. OpenTTD does not order a
+# bridge's front part against a vehicle on the next bridge tile (they are apart along both axes), so
+# anything overhanging into that tile (we had 0.5 m, and pylon legs up to 0.75 m) was painted over or
+# under a passing train depending on the redraw: parts of the bridge showed only while trains passed.
+OV = 0.12
 CONCRETE, CONCRETE2 = "#aca89e", "#8c887e"
 STEEL = "#5c6466"
 
@@ -50,7 +55,7 @@ def t_func(axis, rev):
 WOOD = "#6c543c"
 
 
-def deck_surface(F, road, t0=-0.5, t1=16.5, sides=(True, True), wood=False):
+def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False):
     """Deck at top z = 0: slab, track or road, kerbs. Built flat (shear it for ramps)."""
     mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
     F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mc)
@@ -98,7 +103,7 @@ def deck_surface(F, road, t0=-0.5, t1=16.5, sides=(True, True), wood=False):
         F.box(t0, 11.6, -0.02, t1, 14.8, 0.12, mat("#9c9a92", tex="panel"))
 
 
-def parapet(F, v, t0=-0.5, t1=16.5, style="rail", wood=False):
+def parapet(F, v, t0=-OV, t1=TILE + OV, style="rail", wood=False):
     """Edge of the deck at v (0.9 or 15.1): concrete cornice and a steel railing (or timber)."""
     mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
     s = -1 if v < 8 else 1
@@ -120,8 +125,8 @@ def parapet(F, v, t0=-0.5, t1=16.5, style="rail", wood=False):
 def concrete_beam(F):
     """Prestressed concrete box girder under the deck."""
     mc = mat(CONCRETE2, tex="panel")
-    F.box(-0.5, 2.5, -2.4, 16.5, 13.5, -0.7, mc)
-    F.box(-0.5, 2.3, -2.5, 16.5, 13.7, -2.3, mc)
+    F.box(-OV, 2.5, -2.4, TILE + OV, 13.5, -0.7, mc)
+    F.box(-OV, 2.3, -2.5, TILE + OV, 13.7, -2.3, mc)
 
 
 def truss(F, v, front, h0=5.6, h1=5.6, col=STEEL):
@@ -130,8 +135,8 @@ def truss(F, v, front, h0=5.6, h1=5.6, col=STEEL):
     ms = mat(col, rough=0.55, metal=0.5, tex="metal")
     H = max(h0, h1)
     hh = lambda t: h0 + (h1 - h0) * min(max(t, 0.0), TILE) / TILE
-    limb((F.pt(-0.5, v)[0], F.pt(-0.5, v)[1], 0.3), (F.pt(16.5, v)[0], F.pt(16.5, v)[1], 0.3), 0.18, 0.18, ms, n=4, smooth=False)
-    limb((F.pt(-0.5, v)[0], F.pt(-0.5, v)[1], hh(-0.5)), (F.pt(16.5, v)[0], F.pt(16.5, v)[1], hh(16.5)), 0.2, 0.2, ms, n=4, smooth=False)
+    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], 0.3), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], 0.3), 0.18, 0.18, ms, n=4, smooth=False)
+    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], hh(-OV)), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], hh(TILE + OV)), 0.2, 0.2, ms, n=4, smooth=False)
     for k in range(4):
         t0, t1 = k * 4.0, k * 4.0 + 4.0
         a = F.pt(t0, v)
@@ -163,7 +168,7 @@ def tube(F, v, front, h0, h1):
     n = 12
     pts = []
     for i in range(n + 1):
-        t = -0.5 + 17.0 * i / n
+        t = -OV + (TILE + 2 * OV) * i / n
         x, y = F.pt(t, v)
         pts.append((x, y, hh(t)))
     for p0, p1 in zip(pts, pts[1:]):
@@ -203,7 +208,7 @@ def arch(F, v):
 
 
 # suspension: cable height above the deck at t = 0 and t = 16, and where a tower stands
-SUSP = {"A": (13.0, 3.2, 1.0), "B": (3.2, 13.0, 15.0), "C": (3.2, 13.0, 15.5), "D": (13.0, 3.2, None),
+SUSP = {"A": (13.0, 3.2, 1.0), "B": (3.2, 13.0, 15.0), "C": (3.2, 13.0, 15.0), "D": (13.0, 3.2, None),
         "E": (3.2, 3.2, None)}
 
 
@@ -219,8 +224,8 @@ def suspension(F, v, tile, front):
         if h1 > h0:
             return h0 + (h1 - h0) * a ** 2
         return h0
-    t_a = (tower + 0.5) if tower is not None and tower < 8 else -0.5
-    t_b = (tower - 0.5) if tower is not None and tower > 8 else 16.5
+    t_a = (tower + 0.5) if tower is not None and tower < 8 else -OV
+    t_b = (tower - 0.5) if tower is not None and tower > 8 else TILE + OV
     n = 12
     pts = []
     for i in range(n + 1):
@@ -259,19 +264,19 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
         if style == "concrete":
             concrete_beam(F)
         elif style == "girder":
-            F.box(-0.5, 1.6, -1.6, 16.5, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
+            F.box(-OV, 1.6, -1.6, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             truss(F, 0.6, False)
         elif style == "arch":
-            F.box(-0.5, 1.6, -1.4, 16.5, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
+            F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             arch(F, 0.6)
         elif style == "suspension":
-            F.box(-0.5, 1.6, -1.5, 16.5, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
+            F.box(-OV, 1.6, -1.5, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             suspension(F, 0.6, tile, False)
         elif style == "cantilever":
-            F.box(-0.5, 1.6, -1.6, 16.5, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
+            F.box(-OV, 1.6, -1.6, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             truss(F, 0.6, False, *PROFILE[piece], col="#6c645c")
         elif style == "tubular":
-            F.box(-0.5, 1.6, -1.4, 16.5, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
+            F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             tube(F, 0.6, False, *PROFILE[piece])
     elif part == "front":
         parapet(F, 15.1, wood=wood)

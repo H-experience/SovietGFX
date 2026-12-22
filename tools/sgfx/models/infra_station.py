@@ -74,7 +74,12 @@ def pillars(F, side):
         F.box(u - 0.45, w - 0.45, PLAT_H, u + 0.45, w + 0.45, PLAT_H + 0.5, mc)
 
 
-ROOF_Z = 5.6
+# The roof parts' box in station_land.h starts 16 units (two height levels, 6.53 m) up and covers exactly the
+# tile: every roof and glass pixel must stay inside it. Hanging lower or over the tile edges, the roof
+# overlapped trains and roofs of neighbouring tiles that OpenTTD does not order against it, and partial
+# redraws (a train entering) painted them in a different order than a full redraw: the roofs flickered.
+ROOF_Z = 6.75
+EDGE = 0.1
 
 
 def roof(F, tile="a", glass=False):
@@ -85,8 +90,8 @@ def roof(F, tile="a", glass=False):
     rise = 1.6
     pts = []
     for i in range(n + 1):
-        w = -0.4 + (16.8) * i / n
-        t = (w - 8.0) / 8.4
+        w = EDGE + (TILE - 2 * EDGE) * i / n
+        t = (w - 8.0) / (8.0 - EDGE)
         pts.append((w, ROOF_Z + 0.4 + rise * (1 - t * t)))
     for i in range(n):
         (wa, za), (wb, zb) = pts[i], pts[i + 1]
@@ -96,10 +101,8 @@ def roof(F, tile="a", glass=False):
         m = mg if middle else mc
         th = 0.08 if middle else 0.28
         # a sloped panel between the two profile points, as a thin prism
-        x0, y0 = F.pt(0.0, wa)
-        x1, y1 = F.pt(TILE, wb)
         verts = []
-        for (u, w, z) in ((0, wa, za), (TILE, wa, za), (TILE, wb, zb), (0, wb, zb)):
+        for (u, w, z) in ((EDGE, wa, za), (TILE - EDGE, wa, za), (TILE - EDGE, wb, zb), (EDGE, wb, zb)):
             x, y = F.pt(u, w)
             verts.append((x, y, z))
         top = [(x, y, z + th) for x, y, z in verts]
@@ -123,13 +126,14 @@ def roof(F, tile="a", glass=False):
         # glazing bars
         for k in range(9):
             u = k * 2.0
+            u = min(max(u, EDGE + 0.05), TILE - EDGE - 0.05)
             F.box(u - 0.05, 6.0, ROOF_Z + 1.9, u + 0.05, 10.0, ROOF_Z + 2.1, mat("#3c3c3c", tex="flat"))
         return
     # edge beams on the pillar lines, ribs, company-colour fascia
-    F.box(0, 0.3, ROOF_Z, TILE, 1.1, ROOF_Z + 0.5, mc)
-    F.box(0, 14.9, ROOF_Z, TILE, 15.7, ROOF_Z + 0.5, mc)
-    F.box(0, -0.45, ROOF_Z + 0.25, TILE, -0.35, ROOF_Z + 0.55, mat(CC, tex="flat"))
-    F.box(0, 16.35, ROOF_Z + 0.25, TILE, 16.45, ROOF_Z + 0.55, mat(CC, tex="flat"))
+    F.box(EDGE, 0.3, ROOF_Z, TILE - EDGE, 1.1, ROOF_Z + 0.5, mc)
+    F.box(EDGE, 14.9, ROOF_Z, TILE - EDGE, 15.7, ROOF_Z + 0.5, mc)
+    F.box(EDGE, EDGE, ROOF_Z + 0.25, TILE - EDGE, EDGE + 0.1, ROOF_Z + 0.55, mat(CC, tex="flat"))
+    F.box(EDGE, TILE - EDGE - 0.1, ROOF_Z + 0.25, TILE - EDGE, TILE - EDGE, ROOF_Z + 0.55, mat(CC, tex="flat"))
     ribs = (2.0, 10.0) if tile == "a" else (6.0, 14.0)
     for u in ribs:
         for i in range(n):
