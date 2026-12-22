@@ -1,3 +1,23 @@
+SovietGFX 1.0 (23 Dec 2026)
+---------------------------
+First public release: a grim late-Soviet look for the whole game, ~4000 sprites redrawn from 3D models
+and painted tiles, 32bpp with 4x zoom plus 8bpp versions.
+- Towns: grey prefab panel blocks with lived-in balconies, Khrushchyovkas, Stalinkas, Stalinist towers,
+  roof slogans, Gastronom and Univermag, polyclinic, hotels, cinema, stadiums, Palace of Culture with
+  Lenin, Board of Honour squares, WWII memorial, fountain, a landmark spire once per town
+- Landscape: steppe grass on all slopes, rough and rocky land, kolkhoz fields and fences, birch, spruce,
+  pine, poplar, lime and oak, sand-and-reed coasts, river banks, concrete canals, a darker sea
+- Infrastructure: worn asphalt roads, broad-gauge track with concrete sleepers, level crossings, colour-
+  light signals and semaphores, catenary, stations, bus pavilions, depots, tunnels, all bridges, trams
+  with overhead wire, locks, aqueducts, concrete foundations
+- Industries: coal mine, power station with cooling towers, steel mill, open-pit iron ore mine, oil
+  refinery and pumpjacks, sawmill, taiga logging, kolkhoz farm, factory, Gosbank, oil rig, airports,
+  docks, company headquarters
+- Vehicles: Soviet buses and lorries for every cargo, steam/diesel/electric locomotives and multiple
+  units, wagons, river ships and a hydrofoil, Aeroflot-era aircraft and helicopters
+- Sub-arctic (a snowy Norilsk) and sub-tropical (a Central Asian SSR) towns, industries and terrain
+- Everything not redrawn is OpenGFX's, colour-graded to the same grey, worn look; toyland stays OpenGFX
+
 SovietGFX 0.1 pilot (unreleased)
 --------------------------------
 - Fork of OpenGFX 8.0 as its own base set "SovietGFX" (shortname SOVG), installable next to OpenGFX
