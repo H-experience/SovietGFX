@@ -22,3 +22,6 @@
 #include "sprites/tropical/tropical-0531-level-crossings.pnml"
 #include "sprites/tropical/tropical-0543-farm.pnml"
 #include "sprites/tropical/tropical-0555-gui-road-palm.pnml"
+
+// SovietGFX climate overrides (tools/sgfx/climate_pnml.py). Must stay LAST.
+#include "sprites/soviet/tropic.pnml"

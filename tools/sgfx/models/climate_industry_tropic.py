@@ -1,0 +1,531 @@
+"""Sub-tropical industries as Soviet Central Asia (Uzbek, Turkmen SSR): ochre and whitewashed
+concrete, panjara sun screens, blue tiled friezes and domes, aryks and pyramidal poplars.
+
+Diamond mine (3 x 3), water supply (2 x 2), water tower, lumber mill (2 x 2), fruit orchard and the
+kok-saghyz (Soviet rubber dandelion) plantation; plus the cotton kolkhoz and the oil wells the
+tropic climate grf replaces.
+"""
+import math
+from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
+from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall, stack,
+                             slogan, fence, tank, roof_letters, wheel, _rand, _speckle, TILE,
+                             CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
+                             GLASS, RED, WHITE, YELLOW, CC)
+from models.climate_industry_common import (ckind, staged, truck, flag, ganch_screen, tile_band, dome, poplar,
+                                            fruit_tree, aryk, dust_sheet, G0, G1, OCHRE, OCHRE_D, CHALK, TILE_B,
+                                            TILE_T, TILE_W, SAND, SAND_D, NOSNOW)
+from models.industry_coal import heap
+from models.monuments import star
+
+EARTH = "#a88c68"        # dry loess
+PIT_FACE = "#8c6040"
+PIT_BENCH = "#b89870"
+BLUE_GROUND = "#6c7478"  # kimberlite
+
+
+def ca_block(x0, y0, x1, y1, h, wall=CHALK, screens=True, band=True, roof=ROOF, floors=None, fh=3.3, z0=0.0):
+    """A Central Asian concrete block: whitewashed or ochre walls, windows behind panjara screens,
+    a frieze of blue tiles under a deep flat cornice."""
+    box(x0, y0, z0, x1, y1, z0 + h, mat(wall, tex="plaster"))
+    floors = floors or max(1, int((h - 0.6) / fh))
+    for f in range(floors):
+        z = z0 + 0.9 + f * fh
+        windows_on("x", x0, y0, x1, y1, z, 1, fh, w=1.4, h=1.6, pitch=2.8, glass="#3c4458")
+        windows_on("y", x0, y0, x1, y1, z, 1, fh, w=1.4, h=1.6, pitch=2.8, glass="#3c4458")
+    if screens:
+        n = max(1, int((y1 - y0 - 2.0) / 6.0))
+        for k in range(n):
+            u = y0 + 1.0 + (y1 - y0 - 2.0) * (k + 0.5) / n
+            ganch_screen("x", x1, y1, u - 1.6, u + 1.6, z0 + 0.6, z0 + h - 1.0, out=0.35, cell=0.55)
+        n = max(1, int((x1 - x0 - 2.0) / 6.0))
+        for k in range(n):
+            u = x0 + 1.0 + (x1 - x0 - 2.0) * (k + 0.5) / n
+            ganch_screen("y", x1, y1, u - 1.6, u + 1.6, z0 + 0.6, z0 + h - 1.0, out=0.35, cell=0.55)
+    if band:
+        tile_band(x0, y0, x1, y1, z0 + h - 0.8, h=0.55)
+    box(x0 - 0.6, y0 - 0.6, z0 + h, x1 + 0.6, y1 + 0.6, z0 + h + 0.45, mat(CHALK if wall != CHALK else "#d8d0bc", tex="plaster"))
+    box(x0, y0, z0 + h + 0.45, x1, y1, z0 + h + 0.6, mat(roof, tex="roof"))
+    return z0 + h + 0.6
+
+
+def yard_dust(seed=1, colour="#c4ae88"):
+    dust_sheet(seed=seed, colour=colour)
+
+
+def site_dust(seed=1):
+    dust_sheet(seed=seed, colour="#b09872", n=14)
+
+
+# ---------------------------------------------------------------- diamond mine (3 x 3, gfx 91-99)
+
+DM_PIT = (32.0, 32.0, 14.6, 14.6)
+
+
+def dm_height(x, y, stage):
+    cx, cy, ax, ay = DM_PIT
+    u, v = (x - cx) / ax, (y - cy) / ay
+    r = (abs(u) ** 2.4 + abs(v) ** 2.4) ** (1 / 2.4)
+    if stage == 0 or r >= 1.0:
+        return 0.0
+    d = (1.0 - r) * ax
+    benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (4, 3.0, 3.0))[stage - 1]
+    k = int(d / band)
+    f = d - k * band
+    if k >= benches:
+        return -benches * step_h
+    return -(k + min(1.0, f / 1.2)) * step_h
+
+
+@ckind(ground=True)
+def diamond_pit(stage=3, part=(1, 1)):
+    """One tile of the kimberlite pit (2 x 2 in the corner of the mine), or the bare ground round it:
+    ochre benches, red-brown faces, the blue-grey kimberlite at the bottom, BelAZ trucks."""
+    px, py = part
+    x0, y0 = px * TILE + G0, py * TILE + G0
+    n = 40
+    st = (G1 - G0) / n
+    vs = [(x0 + i * st, y0 + j * st, dm_height(x0 + i * st, y0 + j * st, stage)) for j in range(n + 1) for i in range(n + 1)]
+    groups = {}
+    floor = -4 * 3.0
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            q = (a, a + 1, a + n + 2, a + n + 1)
+            zs = [vs[k][2] for k in q]
+            if max(zs) - min(zs) > st * 0.6:
+                c = "face"
+            elif stage == 3 and min(zs) <= floor + 0.01:
+                c = "blue"
+            elif max(zs) < -0.3:
+                c = "bench"
+            else:
+                c = "rim"
+            groups.setdefault(c, []).append(q)
+    mats = {"face": mat(PIT_FACE, tex="roof"), "blue": mat(BLUE_GROUND, tex="roof"), "bench": mat(PIT_BENCH, tex="roof"),
+            "rim": mat("#c4ac84", tex="roof")}
+    for c, faces in groups.items():
+        mesh(vs, faces, mats[c], "pit")
+    _speckle(x0 + 0.5, y0 + 0.5, x0 + 15.5, y0 + 15.5, 6, ("#b09872", "#a08460"), px * 3 + py, z=0.004, s=(0.8, 2.4))
+    if stage == 3 and part == (1, 2):
+        from models.industry_heavy import belaz
+        belaz(20.5, 44.5, 0.0, "x")          # a laden BelAZ on the rim road
+
+
+@ckind()
+def dm_office(stage=3):
+    """Tile (0, 0): the mine office, two storeys of whitewashed concrete behind sun screens, a blue
+    tiled portal, the flag and two poplars."""
+    def structure():
+        top = ca_block(2.0, 2.0, 12.0, 14.0, 7.2)
+        box(12.0, 6.0, 0, 13.2, 10.0, 8.4, mat(TILE_B, rough=0.25, tex="flat"))       # tiled portal (peshtak)
+        box(13.2, 6.6, 0, 13.25, 9.4, 6.2, mat("#3c4458", rough=0.1, tex="glass"))
+        box(13.2, 6.0, 7.0, 13.3, 10.0, 7.6, mat(TILE_W, tex="flat"))
+        flag(10.0, 4.0, top, h=4.0)
+        text("АЛМАЗЫ", 13.3, 6.3, 7.05, 0.5, mat(TILE_B, tex="flat"), face="x", depth=0.03, width=3.4)
+        poplar(14.6, 2.0, 13.0, seed=1)
+        poplar(14.6, 14.4, 12.0, seed=2)
+    staged(stage, structure, yard=lambda: yard_dust(31), site=lambda: site_dust(31))
+
+
+@ckind()
+def dm_plant(stage=3):
+    """Tile (0, 1): the concentrator (обогатительная фабрика): tall stepped ochre block with a sheeted
+    top storey and a conveyor gallery coming up from the pit."""
+    def structure():
+        box(1.5, 1.5, 0, 13.0, 14.5, 12.0, mat(OCHRE, tex="plaster"))
+        ribbon_windows("x", 1.5, 1.5, 13.0, 14.5, 3.0, 2.0, u0=2.5, u1=13.5)
+        ribbon_windows("x", 1.5, 1.5, 13.0, 14.5, 7.5, 2.0, u0=2.5, u1=13.5)
+        ribbon_windows("y", 1.5, 1.5, 13.0, 14.5, 3.0, 2.0, u0=2.5, u1=12.0)
+        tile_band(1.5, 1.5, 13.0, 14.5, 11.0, h=0.5)
+        flat_roof(1.5, 1.5, 13.0, 14.5, 12.0, parapet=0.4)
+        box(3.0, 3.0, 12.0, 9.0, 10.0, 17.0, mat("#c0bcb0", metal=0.3, tex="metal"))
+        flat_roof(3.0, 3.0, 9.0, 10.0, 17.0, parapet=0.3)
+        ribbon_windows("x", 3.0, 3.0, 9.0, 10.0, 13.5, 1.6, u0=3.6, u1=9.4)
+        beam((16.4, 8.0, 2.0), (9.0, 8.0, 14.0), 1.8, 1.8, mat("#b8b0a0", rough=0.6, metal=0.3, tex="metal"))
+        lattice(13.6, 7.3, 14.6, 8.7, 0, 5.0, mat(RUST_D, metal=0.3, tex="metal"), t=0.07, step=2.5)
+        stack(11.0, 12.0, 6.0, 0.4, 0.35, bands=False, z0=12.0, m=mat(STEEL, metal=0.4))
+        slogan("АЛМАЗЫ — РОДИНЕ!", "y", 1.5, 14.5, 3.0, 12.0, 9.2, h=1.0)
+    staged(stage, structure, yard=lambda: yard_dust(32), site=lambda: site_dust(32))
+
+
+@ckind()
+def dm_crusher(stage=3):
+    """Tile (0, 2): primary crusher on its ramp, an ore heap and the gallery up to the plant."""
+    def structure():
+        box(2.0, 2.0, 0, 9.0, 9.0, 8.0, mat("#c0b8a4", tex="panel"))
+        flat_roof(2.0, 2.0, 9.0, 9.0, 8.0, parapet=0.3)
+        tile_band(2.0, 2.0, 9.0, 9.0, 7.2, h=0.4, pattern=False)
+        gate("x", 9.0, 9.0, 5.5, 0, 3.0, 3.6)
+        # dump ramp for the trucks along +X
+        mesh([(9.0, 10.0, 0), (16.4, 10.0, 0), (16.4, 14.5, 0), (9.0, 14.5, 0), (9.0, 10.0, 4.0), (9.0, 14.5, 4.0)],
+             [(0, 3, 2, 1), (1, 2, 5, 4), (0, 1, 4), (3, 5, 2), (0, 4, 5, 3)], mat("#a89070", tex="roof"), "ramp")
+        box(6.0, 10.0, 0, 9.0, 14.5, 5.0, mat(CONC_D, tex="panel"))
+        beam((5.5, 2.0, 7.0), (5.5, -0.4, 9.5), 1.6, 1.6, mat("#b8b0a0", rough=0.6, metal=0.3, tex="metal"))
+        heap(13.0, 4.5, 3.0, 2.2, mat("#7c6c5c", tex="roof"), seed=6)
+    staged(stage, structure, yard=lambda: yard_dust(33), site=lambda: site_dust(33))
+
+
+@ckind()
+def dm_sorting(stage=3):
+    """Tile (1, 0): the X-ray sorting house (рентгенолюминесцентная сепарация): a closed white block
+    with a guarded steel door, a tower and a fence round it."""
+    def structure():
+        top = ca_block(3.0, 3.0, 12.5, 12.0, 6.8, screens=False)
+        box(5.0, 4.5, top, 9.0, 8.5, top + 5.0, mat(CHALK, tex="plaster"))
+        tile_band(5.0, 4.5, 9.0, 8.5, top + 4.0, h=0.5)
+        box(4.8, 4.3, top + 5.0, 9.2, 8.7, top + 5.3, mat(CHALK, tex="plaster"))
+        windows_on("x", 5.0, 4.5, 9.0, 8.5, top + 1.0, 1, 3.0, w=1.0, h=1.4, pitch=2.0)
+        box(12.5, 7.0, 0, 12.6, 8.6, 2.4, mat("#5c6470", metal=0.5, tex="metal"))
+        fence(1.0, 1.0, 15.0, 15.0, h=2.2, sides="XY")
+        for k in range(8):
+            xx = 1.0 + k * 2.0
+            rod(xx, 15.0, 2.2, xx + 2.0, 15.0, 2.2, 0.03, mat("#3c3c3c", tex="flat"))
+        box(13.0, 13.0, 0, 14.4, 14.4, 2.6, mat("#8c7c5c", tex="wood"))      # guard hut
+        box(12.8, 12.8, 2.6, 14.6, 14.6, 2.8, mat(ROOF))
+    staged(stage, structure, yard=lambda: yard_dust(34), site=lambda: site_dust(34))
+
+
+@ckind()
+def dm_water(stage=3):
+    """Tile (2, 0): process water: a steel tank with a blue band, pump house, settling basin."""
+    def structure():
+        tank(5.5, 5.5, 3.6, 7.0, m=mat("#c8c4b8", rough=0.5, metal=0.3, tex="metal"), stripe=TILE_B)
+        box(10.0, 2.0, 0, 14.5, 7.5, 4.0, mat(CHALK, tex="plaster"))
+        tile_band(10.0, 2.0, 14.5, 7.5, 3.2, h=0.4)
+        flat_roof(10.0, 2.0, 14.5, 7.5, 4.0, parapet=0.3)
+        gate("x", 14.5, 7.5, 4.5, 0, 1.4, 2.2)
+        pipe((9.1, 5.5, 1.0), (10.0, 5.5, 1.0), 0.25, mat(STEEL, metal=0.4))
+    def yard():
+        yard_dust(35)
+        box(3.0, 10.5, -0.05, 14.0, 15.0, 0.5, mat(CONC, tex="panel"))
+        box(3.4, 10.9, 0.5, 13.6, 14.6, 0.52, mat("#5c7c84", rough=0.1, tex="flat"))
+    staged(stage, structure, yard=yard, site=lambda: site_dust(35))
+
+
+# ---------------------------------------------------------------- water supply (2 x 2) and water tower
+
+@ckind()
+def ws_pump(stage=3):
+    """Artesian well pump house (gfx 118): whitewashed, a blue frieze, the wellhead with its valves,
+    a transformer on a pole; on a concrete pad in the sand."""
+    def structure():
+        box(2.0, 2.0, 0, 14.0, 14.0, 0.25, mat(CONC, tex="panel"))
+        top = ca_block(3.0, 3.0, 10.0, 9.5, 5.0, screens=True)
+        dome(6.5, 6.25, top, 1.8, colour=TILE_T, drum=0.8)
+        # wellhead and pipes
+        cyl(12.0, 5.0, 0.25, 1.6, 0.35, mat("#5c6c84", metal=0.5), n=10)
+        for z in (0.9, 1.4):
+            cyl(12.0, 5.0, z, z + 0.08, 0.5, mat(RED, tex="flat"), n=10)
+        pipe((12.0, 5.0, 1.0), (12.0, 16.4, 1.0), 0.28, mat("#6c7c94", metal=0.4))
+        pipe((10.0, 7.0, 1.0), (12.0, 7.0, 1.0), 0.2, mat("#6c7c94", metal=0.4))
+        box(3.5, 12.0, 0, 3.7, 12.2, 7.0, mat("#8c8a84", tex="panel"))
+        box(3.2, 11.6, 4.0, 4.2, 12.6, 5.4, mat("#7c8078", metal=0.4))
+    def yard():
+        poplar(14.8, 14.8, 12.0, seed=4)
+    staged(stage, structure, yard=yard)
+
+
+@ckind()
+def ws_reservoir(stage=3):
+    """Clean water reservoir (gfx 119): a sunk concrete tank with mushroom vents and a hatch, and an open
+    settling basin with blue water; an aryk takes the overflow."""
+    def structure():
+        box(1.0, 1.0, 0, 15.0, 8.5, 1.6, mat(CONC, tex="panel"))
+        box(1.0, 1.0, 1.6, 15.0, 8.5, 1.9, mat("#b8a47c", tex="roof"))         # earth on the roof
+        for (vx, vy) in ((4.0, 3.5), (8.0, 6.0), (12.0, 3.5)):
+            cyl(vx, vy, 1.9, 3.0, 0.2, mat(CHALK), n=8)
+            cyl(vx, vy, 3.0, 3.4, 0.6, mat(TILE_B, tex="flat"), n=10)
+        box(10.5, 6.5, 1.9, 12.0, 8.0, 2.6, mat(STEEL_D, metal=0.4))
+        box(1.0, 10.0, 0, 15.0, 15.0, 0.6, mat(CONC_D, tex="panel"))
+        box(1.4, 10.4, 0.55, 14.6, 14.6, 0.58, mat("#4c7c8c", rough=0.08, tex="flat"))
+    def yard():
+        aryk(G0, 9.0, G1, 9.6, along="x", w=0.4)
+    staged(stage, structure, yard=yard)
+
+
+@ckind()
+def water_tower(stage=3):
+    """Water tower of a Central Asian town: a white concrete shaft with panjara window bands, the tank
+    on top clad in blue tiles with a white zigzag, a crown of a cornice and a flag."""
+    def structure():
+        x, y = 8.0, 8.0
+        box(4.0, 4.0, 0, 12.0, 12.0, 0.3, mat(CONC, tex="panel"))
+        cyl(x, y, 0.3, 18.0, 2.2, mat(CHALK, tex="plaster"), n=20, r1=1.9)
+        for z in (4.0, 9.0, 14.0):                       # screened window bands round the shaft
+            for k in range(8):
+                a = 2 * math.pi * (k + 0.5) / 8
+                if math.cos(a) < -0.2 and math.sin(a) < -0.2:
+                    continue
+                r = 2.2 - (z / 18.0) * 0.3 + 0.02
+                box(x + r * math.cos(a) - 0.25, y + r * math.sin(a) - 0.25, z, x + r * math.cos(a) + 0.25,
+                    y + r * math.sin(a) + 0.25, z + 2.2, mat("#3c4458", tex="flat"))
+        cyl(x, y, 18.0, 19.0, 2.0, mat(CHALK, tex="plaster"), n=20, r1=4.0)
+        cyl(x, y, 19.0, 25.0, 4.0, mat(TILE_B, rough=0.25, tex="flat"), n=24)
+        for k in range(24):                               # white zigzag on the tiles
+            a = 2 * math.pi * k / 24
+            z = 21.0 + (1.2 if k % 2 else 0.0)
+            box(x + 4.02 * math.cos(a) - 0.2, y + 4.02 * math.sin(a) - 0.2, z, x + 4.02 * math.cos(a) + 0.2,
+                y + 4.02 * math.sin(a) + 0.2, z + 1.2, mat(TILE_W, tex="flat"))
+        cyl(x, y, 25.0, 25.6, 4.4, mat(CHALK, tex="plaster"), n=24)
+        cone(x, y, 25.6, 27.0, 4.0, mat("#8c8c84", metal=0.4), n=24)
+        flag(x, y, 27.0, h=3.0)
+        box(10.1, 7.4, 0.3, 10.2, 8.6, 2.6, mat("#5c3c20"))
+    def yard():
+        poplar(13.5, 3.0, 11.0, seed=7)
+        poplar(3.0, 13.5, 12.0, seed=8)
+    staged(stage, structure, yard=yard)
+
+
+# ---------------------------------------------------------------- lumber mill (2 x 2, gfx 125-128)
+
+@ckind()
+def lumber_mill(stage=3, part=(0, 0)):
+    """Woodworking kombinat over 2 x 2 tiles: office and open saw shed (0, 0), the saw hall with its
+    cyclones (0, 1), drying sheds (1, 0), the log yard (1, 1). Ochre brick, flat roofs on posts."""
+    def structure():
+        from models.industry_misc import log_stack, plank_stack
+        # (0, 0): office and an open shed on posts
+        top = ca_block(1.5, 1.5, 8.0, 14.0, 4.2, screens=True)
+        box(9.0, 1.5, 0, 15.5, 14.5, 0.3, mat(CONC_D, tex="panel"))
+        for (px_, py_) in ((9.3, 1.8), (15.2, 1.8), (9.3, 8.0), (15.2, 8.0), (9.3, 14.2), (15.2, 14.2)):
+            box(px_ - 0.15, py_ - 0.15, 0.3, px_ + 0.15, py_ + 0.15, 5.0, mat("#7c6448", tex="wood"))
+        box(8.8, 1.2, 5.0, 15.8, 14.8, 5.4, mat("#9c9c94", metal=0.3, tex="metal"))
+        box(11.0, 5.0, 0.3, 13.6, 11.0, 2.0, mat("#4c5c58", metal=0.4))      # band saw
+        limb((12.3, 3.0, 1.3), (12.3, 13.0, 1.3), 0.32, 0.3, mat("#a07c50", tex="wood"), n=8)
+        # (0, 1): saw hall, ochre brick, roof lights, two cyclones
+        box(1.5, 17.5, 0, 13.0, 30.5, 8.0, mat("#b08c64", tex="brick"))
+        tile_band(1.5, 17.5, 13.0, 30.5, 7.2, h=0.45, pattern=False)
+        flat_roof(1.5, 17.5, 13.0, 30.5, 8.0, parapet=0.4)
+        ribbon_windows("x", 1.5, 17.5, 13.0, 30.5, 3.0, 2.4, u0=18.5, u1=29.5)
+        ribbon_windows("y", 1.5, 17.5, 13.0, 30.5, 3.0, 2.4, u0=2.5, u1=12.0)
+        gate("x", 13.0, 30.5, 24.0, 0, 3.4, 4.0)
+        for (cx, cy) in ((4.0, 20.0), (7.0, 20.0)):
+            cm = mat("#b0aca0", rough=0.5, metal=0.4, tex="metal")
+            cyl(cx, cy, 10.5, 12.5, 0.9, cm, n=14)
+            cyl(cx, cy, 8.0, 10.5, 0.25, cm, n=14, r1=0.9)
+            pipe((cx, cy, 12.4), (cx, 26.0, 9.0), 0.25, cm)
+        stack(10.5, 21.0, 14.0, 0.6, 0.45, bands=False, z0=0.0, m=mat("#8c6448", tex="brick"))
+        # (1, 0): drying sheds, planks under flat roofs on posts
+        for k, ya in enumerate((1.5, 8.8)):
+            plank_stack(18.0, ya + 0.5, 30.0, ya + 5.6, 2.6, along="x")
+            for xx in (17.6, 23.8, 30.4):
+                for yy in (ya, ya + 6.2):
+                    box(xx - 0.12, yy - 0.12, 0, xx + 0.12, yy + 0.12, 4.6, mat("#7c6448", tex="wood"))
+            box(17.2, ya - 0.4, 4.6, 30.8, ya + 6.6, 4.9, mat("#9c9c94", metal=0.3, tex="metal"))
+    def yard():
+        from models.industry_misc import log_stack
+        yard_dust(41)
+        dust_sheet(16 + G0, 16 + G0, 16 + G1, 16 + G1, seed=42, colour="#b09872")
+        log_stack(18.0, 17.5, 24.0, 30.5, 4, r=0.35, seed=3)
+        log_stack(26.0, 18.0, 30.5, 25.0, 3, r=0.3, seed=4)
+        truck(28.5, 28.5, face="x", colour="#3c6c8c", body="#7c7464", cargo="#a07c50")
+        for k in range(4):
+            poplar(17.0 + k * 4.0, 31.4, 11.0 + k % 2, seed=10 + k)
+        dust_sheet(G0, 16 + G0, G1, 16 + G1, seed=43)
+        dust_sheet(16 + G0, G0, 16 + G1, G1, seed=44)
+    def site():
+        for (ox, oy) in ((0, 0), (0, 16), (16, 0), (16, 16)):
+            dust_sheet(ox + G0, oy + G0, ox + G1, oy + G1, seed=45 + ox + oy, colour="#b09872")
+    staged(stage, structure, yard=yard, site=site)
+
+
+# ---------------------------------------------------------------- plantations (every tile alike)
+
+@ckind(ground=True)
+def plantation_ground():
+    """Irrigated loess of a plantation: furrows along y, wet in the bottoms, an aryk along the x edge."""
+    box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#9c7c58", tex="roof"))
+    for k in range(9):
+        yy = 0.9 + k * 1.75
+        box(G0 - 1, yy, 0.002, G1 + 1, yy + 0.55, 0.003, mat("#6c5438", tex="roof"))
+    aryk(G0, 14.6, G1, 15.4, along="x", w=0.4)
+
+
+@ckind()
+def orchard():
+    """A kolkhoz orchard tile: apricot and apple trees in rows, trunks whitewashed against pests."""
+    rnd = _rand(5)
+    k = 0
+    for i in range(3):
+        for j in range(3):
+            x, y = 2.8 + i * 5.2 + (rnd() - 0.5) * 0.4, 2.4 + j * 4.6 + (rnd() - 0.5) * 0.4
+            fruit_tree(x, y, 4.6 + rnd() * 1.0, seed=k, fruit=("#d08830", "#b83c2c")[k % 2])
+            limb((x, y, 0), (x, y, 0.9), 0.15, 0.13, mat("#e8e4dc", tex="flat"), n=6)
+            k += 1
+    for k in range(4):            # crates of fruit at a picking point
+        box(7.0 + k * 0.7, 13.0, 0, 7.6 + k * 0.7, 13.6, 0.5, mat("#8c6c44", tex="wood"))
+        box(7.05 + k * 0.7, 13.05, 0.5, 7.55 + k * 0.7, 13.55, 0.56, mat("#c87830", tex="flat"))
+
+
+@ckind()
+def kok_saghyz():
+    """Rubber the Soviet way: rows of kok-saghyz (the Kazakh rubber dandelion) in flower, a windbreak of
+    pyramidal poplars along the aryk."""
+    rnd = _rand(9)
+    lm = mat("#5c7c30", tex="roof")
+    fm = mat("#e0c030", tex="flat")
+    for k in range(8):
+        yy = 1.2 + k * 1.75
+        if yy > 13.6:
+            break
+        for i in range(11):
+            x = 0.8 + i * 1.4 + (rnd() - 0.5) * 0.3
+            ball(x, yy + 0.25, 0.18, 0.42, lm, sz=0.45, n=8)
+            if rnd() < 0.6:
+                ball(x + 0.1, yy + 0.2, 0.42, 0.13, fm, sz=0.6, n=6)
+    for i in range(7):
+        poplar(1.2 + i * 2.25, 14.0, 12.0 + rnd() * 2.0, seed=i)
+
+
+# ---------------------------------------------------------------- cotton kolkhoz (gfx 33-38, tropic grf)
+
+@ckind(ground=True)
+def tropic_farm_ground(v="yard", seed=1):
+    """Kolkhoz grounds: dusty yard with ruts, the office's courtyard (rose beds, a vine trellis path), the
+    trampled cattle yard."""
+    A, B = G0 - 1, G1 + 1
+    z = 0.002
+    if v == "office":
+        box(A, A, 0, B, B, z, mat("#b8a07c", tex="roof"))
+        box(A, 6.0, 0, B, 10.5, z + 0.001, mat("#a8a090", tex="panel"))
+        _speckle(0.5, 0.5, 15.5, 15.5, 10, ("#5c7c30", "#b03c3c", "#4c6c28"), seed, z=z + 0.0008, s=(0.4, 1.0))
+        return
+    box(A, A, 0, B, B, z, mat("#c0a47c" if v == "yard" else "#a48c68", tex="roof"))
+    tm = mat("#8c7454", tex="roof")
+    for (a, b) in ((5.0, 5.8), (9.5, 10.3)):
+        box(A, a, 0, B, b, z + 0.0012, tm)
+    _speckle(1.0, 1.0, 15.0, 15.0, 10 if v == "yard" else 16, ("#a88c68", "#d0b890", "#7c6448"), seed + 2,
+             z=z + 0.0015, s=(0.6, 2.0))
+
+
+@ckind()
+def cotton_office(part=(0, 0)):
+    """Kolkhoz board («ПАХТАКОР», the cotton grower) over two tiles along y: a long whitewashed house with
+    an aiwan of carved wooden columns along the +X side, a blue tiled portal, ganch screens, the flag."""
+    x0, y0, x1, y1 = 3.5, 3.0, 11.5, 27.0
+    top = ca_block(x0, y0, x1, y1, 4.6, screens=False)
+    # aiwan: columns, a deep roof with a blue ceiling edge
+    for k in range(9):
+        yy = y0 + 0.6 + k * (y1 - y0 - 1.2) / 8
+        limb((x1 + 2.6, yy, 0), (x1 + 2.6, yy, 4.2), 0.17, 0.13, mat("#8c6c48", tex="wood"), n=8)
+        cyl(x1 + 2.6, yy, 3.9, 4.2, 0.3, mat("#8c6c48", tex="wood"), n=8)
+    box(x1, y0, 0, x1 + 3.2, y1, 0.35, mat("#a8a090", tex="panel"))
+    box(x1, y0 - 0.2, 4.2, x1 + 3.3, y1 + 0.2, 4.6, mat(TILE_T, tex="flat"))
+    box(x1, y0 - 0.2, 4.6, x1 + 3.3, y1 + 0.2, 4.9, mat(CHALK, tex="plaster"))
+    for k in range(4):
+        u = y0 + 2.0 + k * 6.0
+        ganch_screen("x", x1, y1, u, u + 2.6, 0.8, 3.6, cell=0.5)
+    # portal in the middle
+    pc = 15.0
+    box(x1 + 3.3, pc - 2.2, 0, x1 + 4.0, pc + 2.2, 7.0, mat(TILE_B, rough=0.25, tex="flat"))
+    box(x1 + 4.0, pc - 1.4, 0, x1 + 4.05, pc + 1.4, 5.0, mat("#5c3c20"))
+    box(x1 + 4.0, pc - 2.2, 6.2, x1 + 4.1, pc + 2.2, 7.0, mat(TILE_W, tex="flat"))
+    text("ПАХТАКОР", x1 + 4.1, pc - 1.9, 6.3, 0.55, mat(TILE_B, tex="flat"), face="x", depth=0.03, width=3.8)
+    star(x1 + 4.1, pc, 5.6, 0.4, mat(RED, tex="flat"), face="x")
+    flag(7.5, 15.0, top, h=4.5)
+    box(x1 + 4.2, 20.0, 0, x1 + 4.4, 23.0, 2.4, mat(CC, tex="flat"))        # honour board
+    for k in range(4):
+        poplar(1.2, 1.5 + k * 9.0, 13.0 + k % 2, seed=20 + k)
+
+
+@ckind()
+def cotton_barn(stage=3):
+    """Long saman (mud brick) barn with a flat earth roof, hay stored on it, a shade on posts, cattle."""
+    box(2.5, 1.0, 0, 9.5, 15.0, 3.2, mat("#a88c68", tex="plaster"))
+    box(2.3, 0.8, 3.2, 9.7, 15.2, 3.5, mat("#8c7454", tex="roof"))
+    for k in range(4):
+        box(3.0 + k * 1.6, 2.0, 3.5, 4.4 + k * 1.6, 13.0, 4.4 + (k % 2) * 0.3, mat("#b8a060", tex="roof"))
+    for k in range(5):
+        box(9.5, 1.8 + k * 2.9, 1.4, 9.55, 2.6 + k * 2.9, 2.2, mat("#3c3c3c", tex="flat"))
+    box(9.5, 7.0, 0, 9.58, 9.0, 2.4, mat(CC, tex="flat"))
+    for yy in (2.0, 8.0, 14.0):
+        box(13.6, yy - 0.1, 0, 13.8, yy + 0.1, 2.8, mat("#7c6448", tex="wood"))
+    box(9.5, 1.5, 2.8, 14.2, 14.5, 3.0, mat("#8c8478", metal=0.2, tex="roof"))
+    rnd = _rand(4)
+    for k in range(4):
+        cx, cy = 11.5 + rnd() * 2.5, 3.0 + k * 3.0
+        box(cx - 0.7, cy - 0.3, 0.6, cx + 0.7, cy + 0.3, 1.4, mat(("#6c4c34", "#3c3430", "#c8c0b0")[k % 3]))
+        box(cx + 0.6, cy - 0.2, 1.0, cx + 1.0, cy + 0.2, 1.5, mat(("#6c4c34", "#3c3430", "#c8c0b0")[k % 3]))
+        for (lx, ly) in ((cx - 0.5, cy), (cx + 0.5, cy)):
+            box(lx - 0.08, ly - 0.08, 0, lx + 0.08, ly + 0.08, 0.6, mat("#3c3430"))
+
+
+@ckind()
+def cotton_machines():
+    """Open machine shed on posts (naves) with tractors under it and a blue cotton picker in the yard."""
+    from models.industry_farm import tractor
+    for (px_, py_) in ((2.0, 1.5), (9.0, 1.5), (2.0, 7.5), (9.0, 7.5), (2.0, 13.5), (9.0, 13.5)):
+        box(px_ - 0.18, py_ - 0.18, 0, px_ + 0.18, py_ + 0.18, 4.2, mat("#a8a090", tex="panel"))
+    box(1.5, 1.0, 4.2, 9.5, 14.0, 4.5, mat("#9c9c94", metal=0.3, tex="metal"))
+    tractor(5.0, 4.5, facing="x", colour="#3c5c9c")
+    tractor(5.0, 10.5, facing="x")
+    # cotton picker (Tashkent-built, blue with a big mesh basket)
+    cm = mat("#3c6cac", rough=0.5, metal=0.3, tex="metal")
+    cx, cy = 13.0, 7.5
+    box(cx - 1.2, cy - 2.2, 0.8, cx + 1.2, cy + 1.6, 2.4, cm)
+    box(cx - 1.3, cy - 1.8, 2.4, cx + 1.3, cy + 1.4, 4.8, mat("#d8d8d0", metal=0.2))
+    for k in range(5):
+        box(cx + 1.3, cy - 1.8 + k * 0.8, 2.4, cx + 1.33, cy - 1.7 + k * 0.8, 4.8, mat("#8c8c84", tex="flat"))
+    box(cx - 0.7, cy + 1.6, 0.8, cx + 0.7, cy + 2.8, 3.0, mat("#4c5060", tex="glass"))
+    box(cx - 1.4, cy + 2.8, 0.3, cx + 1.4, cy + 3.6, 1.4, cm)
+    for (wy, r) in ((cy - 1.2, 0.8), (cy + 2.0, 0.5)):
+        for s in (-1, 1):
+            limb((cx + s * 1.2, wy, r), (cx + s * 1.5, wy, r), r, r, mat("#202020"), n=12)
+
+
+@ckind()
+def cotton_khirman():
+    """Khirman: the kolkhoz cotton yard, white heaps (bunts) of raw cotton under the sky, a trailer being
+    unloaded, the weighing hut."""
+    wm = mat("#ece8e0", tex="plaster")
+    for (x, y, r, h, s) in ((5.0, 5.0, 3.6, 3.4, 1), (5.5, 12.0, 3.2, 3.0, 2), (12.0, 5.5, 2.6, 2.6, 3)):
+        mesh_ = heap(x, y, r, h, wm, seed=s, sx=0.9, sy=1.2)
+    box(10.5, 10.5, 0, 14.5, 14.5, 3.0, mat(CHALK, tex="plaster"))
+    tile_band(10.5, 10.5, 14.5, 14.5, 2.4, h=0.35, pattern=False)
+    box(10.3, 10.3, 3.0, 14.7, 14.7, 3.2, mat(ROOF, tex="roof"))
+    box(14.5, 11.5, 0, 14.55, 12.8, 2.2, mat("#5c3c20"))
+    box(14.6, 9.0, 0, 16.4, 15.0, 0.15, mat("#6c6c64", metal=0.4))           # weighbridge
+    # trailer with cotton
+    box(9.0, 1.0, 0.8, 15.0, 3.6, 1.5, mat("#6c7c5c", metal=0.3))
+    for k in range(6):
+        box(9.0 + k * 1.2, 1.0, 1.5, 9.1 + k * 1.2, 3.6, 3.2, mat("#5c5c58", tex="flat"))
+    box(9.1, 1.1, 1.5, 14.9, 3.5, 3.4, mat("#e8e4dc", tex="plaster"))
+    for xx in (10.0, 14.0):
+        limb((xx, 0.8, 0.5), (xx, 3.8, 0.5), 0.5, 0.5, mat("#202020"), n=10)
+
+
+@ckind()
+def cotton_water():
+    """Pump at the head of the kolkhoz canal: a steel water tank on a trestle, the pump house, poplars."""
+    lattice(3.0, 3.0, 7.0, 7.0, 0, 9.0, mat("#5c6c6c", metal=0.4, tex="metal"), t=0.12, step=3.0)
+    cyl(5.0, 5.0, 9.0, 12.5, 2.8, mat("#8c9c9c", metal=0.4, tex="metal"), n=20)
+    cone(5.0, 5.0, 12.5, 13.4, 2.9, mat("#7c8c8c", metal=0.4), n=20)
+    box(9.0, 3.0, 0, 13.5, 8.0, 3.6, mat(CHALK, tex="plaster"))
+    tile_band(9.0, 3.0, 13.5, 8.0, 2.9, h=0.35, pattern=False)
+    flat_roof(9.0, 3.0, 13.5, 8.0, 3.6, parapet=0.3)
+    pipe((9.0, 5.0, 1.0), (5.0, 5.0, 1.0), 0.25, mat(STEEL, metal=0.4))
+    pipe((5.0, 5.0, 1.0), (5.0, 5.0, 9.0), 0.25, mat(STEEL, metal=0.4))
+    aryk(G0, 11.0, G1, 12.2, along="x", w=0.8)
+    for k in range(4):
+        poplar(1.5 + k * 4.2, 14.4, 11.0 + (k % 2) * 2.0, seed=30 + k)
+
+
+# ---------------------------------------------------------------- oil wells (gfx 29-32, tropic grf)
+
+@ckind(ground=True)
+def tropic_well_pad():
+    """A pad in the Karakum: sand, a gravel square, oil soaked into the sand round the wellhead."""
+    box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#c8b088", tex="roof"))
+    _speckle(0.5, 0.5, 15.5, 15.5, 8, ("#b89c74", "#d4bc94"), 5, z=0.003, s=(0.8, 2.6))
+    box(3.0, 3.0, 0, 13.0, 14.0, 0.006, mat("#9c9080", tex="roof"))
+    _speckle(4.0, 8.0, 12.0, 14.0, 6, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+
+
+@ckind()
+def tropic_pumpjack(phase=0):
+    """Master's SK pumpjack in Turkmenia, with a sun shade over the control cabinet."""
+    from models.industry import KINDS
+    KINDS["pumpjack"](phase=phase)
+    for (xx, yy) in ((10.6, 2.4), (12.2, 2.4), (10.6, 4.2), (12.2, 4.2)):
+        box(xx - 0.05, yy - 0.05, 0, xx + 0.05, yy + 0.05, 2.4, mat(STEEL_D))
+    box(10.3, 2.1, 2.4, 12.5, 4.5, 2.5, mat("#b8b4a8", metal=0.3))

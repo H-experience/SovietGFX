@@ -15,3 +15,6 @@
 #include "sprites/arctic/arctic-0322-forest.pnml"
 #include "sprites/arctic/arctic-0328-foundations.pnml"
 #include "sprites/arctic/arctic-0342-city-road-tree.pnml"
+
+// SovietGFX climate overrides (tools/sgfx/climate_pnml.py). Must stay LAST.
+#include "sprites/soviet/arctic.pnml"

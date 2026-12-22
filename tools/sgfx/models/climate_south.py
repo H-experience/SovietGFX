@@ -1,0 +1,633 @@
+"""Sub-tropical town houses: a Central Asian Soviet republic (Tashkent, Ashgabat, Samarkand).
+
+build(kind=..., stage=1|2|3, **kw) like models/town.py (the kinds register in its tables). OpenGFX's
+sub-tropical house sprites carry their own ground, so every kind here paints its plot too (a dusty loess
+yard, a paved forecourt or a building site, an aryk - irrigation ditch - along the street, poplars);
+the jobs palettize them with alpha=200 so the plot covers exactly the 64 x 31 diamond. All kinds are
+"ground kinds" for town.build(), so everything is clipped to the plot (G0..G1, per tile with part=).
+Ochre and white concrete, sun screens with ganch (carved plaster) lattice, blue tiled domes.
+"""
+import math
+import random
+import bpy
+import kit
+from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
+from models import town
+from models.town import (gkind, put, door, shopfront, loggia, pilasters, faces_box, cornice, parapet_roof,
+                         antenna, scaffold, block, raw_top, wins, ribbon, roof_bits, TRIM, DARK, DOOR, G0, G1)
+from models.climate_town import parapet
+from models.bld import crane, glz, HOLE, RAW, GLASS, GLASS2, CONCRETE, slab_block
+
+TILE = kit.TILE
+LOESS = "#d0a060"
+OCHRE = "#d4ac70"
+WHITE = "#ece8dc"
+BLUE = "#2c7cbc"
+TURQ = "#3ca0b0"
+LEAF = "#58703c"
+
+
+def build(kind, **kw):
+    town.build(kind, **kw)
+
+
+# ---------------------------------------------------------------- plot, trees, ditches
+
+def poplar(x, y, h=11.0, r=0.9):
+    """An Uzbek pyramidal poplar: a slim column of leaves on a short white-washed trunk."""
+    box(x - 0.12, y - 0.12, 0, x + 0.12, y + 0.12, 1.4, mat("#d8d4c8"))
+    box(x - 0.1, y - 0.1, 1.4, x + 0.1, y + 0.1, 2.4, mat("#6c5c48", tex="wood"))
+    ball(x, y, 1.6 + (h - 1.6) / 2, r, mat("#4c6838", tex="roof"), sz=(h - 1.6) / (2 * r), n=10)
+
+
+def crown_tree(x, y, h=5.0, r=2.0, color="#5c7440"):
+    """Mulberry / plane tree: a round crown."""
+    box(x - 0.15, y - 0.15, 0, x + 0.15, y + 0.15, 1.0, mat("#d8d4c8"))
+    kit.limb((x, y, 0), (x, y, h - r * 0.6), 0.18, 0.12, mat("#6c5c48", tex="wood"), n=6)
+    ball(x, y, h - r * 0.4, r, mat(color, tex="roof"), sz=0.75, n=12)
+
+
+def aryk(axis="x", at=15.0, a=G0, b=G1):
+    """A concrete-lined irrigation ditch along x (at = y) or y, with a trickle of water."""
+    c, w = mat("#a8a498", tex="panel"), mat("#4c5c60", rough=0.2, tex="flat")
+    if axis == "x":
+        box(a, at - 0.55, 0, b, at - 0.35, 0.08, c)
+        box(a, at - 0.35, 0, b, at + 0.35, 0.004, w)
+        box(a, at + 0.35, 0, b, at + 0.55, 0.08, c)
+    else:
+        box(at - 0.55, a, 0, at - 0.35, b, 0.08, c)
+        box(at - 0.35, a, 0, at + 0.35, b, 0.004, w)
+        box(at + 0.35, a, 0, at + 0.55, b, 0.08, c)
+
+
+def plot(style="yard", foot=None, ditch=True, seed=1):
+    """The ground of the plot: yard (loess and scrubby grass), paved (light concrete slabs), site."""
+    z = 0.002
+    rnd = random.Random(seed)
+    if style == "paved":
+        box(G0, G0, 0, G1, G1, z, mat("#b4aca0", tex="panel"))
+        for i in range(1, 8):
+            c = i * 2.0
+            box(c - 0.03, G0, z, c + 0.03, G1, z + 0.0005, mat("#948c80", tex="flat"))
+            box(G0, c - 0.03, z, G1, c + 0.03, z + 0.0005, mat("#948c80", tex="flat"))
+    elif style == "site":
+        box(G0, G0, 0, G1, G1, z, mat("#a0845c", tex="roof"))
+        for i in range(3):
+            x, y = rnd.uniform(2, 6), rnd.uniform(9, 14)
+            ball(x, y, 0, rnd.uniform(0.8, 1.3), mat("#94784c", tex="roof"), sx=1.4, sz=0.5, n=10)
+    else:
+        box(G0, G0, 0, G1, G1, z, mat(LOESS, tex="roof"))
+        for i in range(8):
+            x, y = rnd.uniform(0.5, 15.5), rnd.uniform(0.5, 15.5)
+            s = rnd.uniform(0.5, 1.1)
+            box(max(G0, x - s), max(G0, y - s * 0.8), 0, min(G1, x + s), min(G1, y + s * 0.8), z + 0.0008,
+                mat("#7c7c4c", tex="roof"))
+    if foot:
+        x0, y0, x1, y1 = foot
+        box(x0 - 0.6, y0 - 0.6, 0, x1 + 0.6, y1 + 0.6, z + 0.001, mat("#a49c90", tex="panel"))
+    if ditch:
+        aryk("x", 15.0)
+
+
+def duval(axis, at, a, b, h=2.2, color="#b09474"):
+    """An adobe yard wall with a little rounded coping."""
+    m = mat(color, tex="plaster")
+    if axis == "y":
+        h += 0.02                         # no coincident faces where two walls meet
+    if axis == "x":
+        box(a, at - 0.2, 0, b, at + 0.2, h, m)
+        box(a, at - 0.25, h, b, at + 0.25, h + 0.12, mat("#9c8064", tex="plaster"))
+    else:
+        box(at - 0.2, a, 0, at + 0.2, b, h, m)
+        box(at - 0.25, a, h, at + 0.25, b, h + 0.12, mat("#9c8064", tex="plaster"))
+
+
+def trellis(x0, y0, x1, y1, h=2.4):
+    """A grapevine pergola (tokcha): posts, a lattice of laths and vine leaves on top."""
+    m = mat("#6c5c48", tex="wood")
+    for x in (x0, x1):
+        for y in (y0, y1):
+            box(x - 0.08, y - 0.08, 0, x + 0.08, y + 0.08, h, m)
+    rnd = random.Random(int(x0 * 7 + y0))
+    for i in range(int((x1 - x0) / 0.5) + 1):
+        xx = x0 + i * 0.5
+        box(xx - 0.04, y0, h, xx + 0.04, y1, h + 0.06, m)
+    for i in range(14):
+        xx, yy = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+        ball(xx, yy, h + 0.15, rnd.uniform(0.4, 0.7), mat("#5c7c3c", tex="roof"), sz=0.35, n=8)
+
+
+def grille(face, x0, y0, x1, y1, u0, u1, z0, z1, d=0.0, color=WHITE, cell=0.45):
+    """A ganch sun screen: a diagonal lattice (rhombs) in a frame, standing d out from the wall."""
+    m = mat(color, tex="plaster")
+    t = 0.07
+    put(face, x0, y0, x1, y1, u0, u1, z0, z1, d - 0.05, d, mat("#3c3830", tex="flat"))      # the shade behind
+    put(face, x0, y0, x1, y1, u0, u1, z0, z0 + 0.12, d, d + 0.12, m)
+    put(face, x0, y0, x1, y1, u0, u1, z1 - 0.12, z1, d, d + 0.12, m)
+    put(face, x0, y0, x1, y1, u0, u0 + 0.12, z0, z1, d, d + 0.12, m)
+    put(face, x0, y0, x1, y1, u1 - 0.12, u1, z0, z1, d, d + 0.12, m)
+    wall = (x1 if face == "x" else y1) + d + 0.06
+    H = z1 - z0
+    k = -H
+    while k < (u1 - u0):
+        for sgn in (1, -1):
+            # line u = u0 + k + s, z = z0 + s (sgn 1) or z = z1 - s, clipped to the frame
+            s0, s1 = max(0.0, -k), min(H, u1 - u0 - k)
+            if s1 - s0 < 0.05:
+                continue
+            ua, ub = u0 + k + s0, u0 + k + s1
+            za, zb = (z0 + s0, z0 + s1) if sgn == 1 else (z1 - s0, z1 - s1)
+            if face == "x":
+                rod(wall, ua, za, wall, ub, zb, t / 2, m)
+            else:
+                rod(ua, wall, za, ub, wall, zb, t / 2, m)
+        k += cell
+
+
+def flat_roof(x0, y0, x1, y1, z, color="#9c8c74"):
+    """A flat clay / tar roof with a low parapet."""
+    box(x0 - 0.1, y0 - 0.1, z, x1 + 0.1, y1 + 0.1, z + 0.3, mat(color, tex="roof"))
+
+
+def dome(x, y, z, r, color=BLUE, ribs=True, drum=0.0):
+    if drum:
+        cyl(x, y, z, z + drum, r * 1.02, mat("#c8b898", tex="brick"), n=16)
+        z += drum
+    ball(x, y, z, r, mat(color, rough=0.35, tex="plain"), sz=1.15, n=16)
+    if ribs:
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            pts = []
+            for j in range(7):
+                t = j / 6 * math.pi / 2
+                pts.append((x + math.cos(a) * r * 1.02 * math.cos(t), y + math.sin(a) * r * 1.02 * math.cos(t),
+                            z + r * 1.17 * math.sin(t)))
+            for p0, p1 in zip(pts, pts[1:]):
+                rod(*p0, *p1, 0.05, mat("#1c5c8c", tex="flat"))
+    cyl(x, y, z + r * 1.12, z + r * 1.12 + 0.8, 0.06, mat("#c8a040", metal=0.6, tex="flat"), n=6)
+
+
+# ---------------------------------------------------------------- low houses
+
+@gkind
+def mahalla_house(stage=3):
+    """A courtyard house of the old town (mahalla): one storey of ochre adobe with a flat clay roof, a
+    wooden aivan (porch) on carved columns facing the yard, a high wall with a carved gate, a vine."""
+    plot("yard", seed=21)
+    x0, y0, x1, y1, h = 1.5, 1.5, 8.5, 14.0, 3.2          # main wing along the back
+    if stage == 1:
+        duval("x", 14.0, 1.0, 15.0, h=0.8)
+        box(x0, y0, 0, x1, y1, 0.9, mat("#a08460", tex="plaster"))
+        for k in range(5):
+            box(10.0 + k * 0.5, 3.0, 0, 10.4 + k * 0.5, 5.0, 0.3 * (k % 3 + 1), mat("#9c7c58", tex="brick"))
+        return
+    m = mat("#c8a478", tex="plaster") if stage == 3 else mat("#a08460", tex="plaster")
+    box(x0, y0, 0, x1, y1, h, m)
+    box(x1, 1.5, 0, 14.5, 5.0, h - 0.02, m)               # side wing
+    duval("x", 14.6, 0.5, 15.5)
+    duval("y", 15.0, 5.0, 15.0)
+    if stage == 2:
+        return
+    flat_roof(x0, y0, x1, y1, h)
+    flat_roof(x1 + 0.1, 1.5, 14.5, 5.0, h + 0.02)
+    for k in range(4):                                     # wooden aivan along the yard side
+        c = 6.0 + k * 2.4
+        cyl(x1 + 1.8, c, 0.3, h, 0.14, mat("#7c5c3c", tex="wood"), n=8)
+    box(x1, 5.0, 0, x1 + 2.2, y1, 0.3, mat("#9c8c78", tex="panel"))
+    box(x1, 5.0, h, x1 + 2.2, y1, h + 0.2, mat("#7c5c3c", tex="wood"))
+    g = glz(GLASS)
+    for c in (6.5, 9.5, 12.5):
+        put("x", x0, y0, x1, y1, c - 0.6, c + 0.6, 0.8, 2.5, 0, 0.1, mat("#5c7ca0", tex="flat"))
+        put("x", x0, y0, x1, y1, c - 0.5, c + 0.5, 0.9, 2.4, 0.1, 0.14, g)
+    for c in (10.5, 13.0):
+        put("y", 0, 1.5, 14.5, 5.0, c - 0.5, c + 0.5, 0.9, 2.3, 0, 0.12, g)
+    # carved double gate in the street wall
+    put("y", 0, 0, 16, 14.6, 11.0, 13.0, 0, 2.6, 0.2, 0.3, mat("#6c4c2c", tex="wood"))
+    put("y", 0, 0, 16, 14.6, 11.95, 12.05, 0, 2.6, 0.3, 0.33, mat("#3c2c1c", tex="flat"))
+    trellis(10.0, 6.5, 13.5, 11.5)
+    box(11.0, 8.0, 0, 13.0, 9.6, 0.45, mat("#a08c70", tex="wood"))       # topchan (sitting platform)
+    crown_tree(4.5, 3.5, h=6.0, r=2.0)
+
+
+@gkind
+def south_villa(stage=3):
+    """A two-storey whitewashed house with a wooden gallery on the upper floor, a low tin roof, a garden
+    behind a wall."""
+    plot("yard", seed=22)
+    x0, y0, x1, y1, fh = 3.0, 2.0, 11.0, 12.0, 3.0
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, 1.0, mat("#a8a090", tex="brick"))
+        return
+    wall = mat(WHITE, tex="plaster") if stage == 3 else mat("#a89c84", tex="brick")
+    box(x0, y0, 0, x1, y1, 0.5, mat("#8c8478"))
+    box(x0, y0, 0.5, x1, y1, 0.5 + 2 * fh, wall)
+    top = 0.5 + 2 * fh
+    g = glz(GLASS if stage == 3 else HOLE)
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, 0.5, 2, fh, g, w=1.1, h=1.6, sill=0.8, pitch=2.5,
+             frame=mat("#4c7ca0") if stage == 3 else None)
+    if stage == 2:
+        raw_top(x0, y0, x1, y1, top)
+        return
+    # gallery on the +Y side, upstairs, on wooden posts
+    box(x0, y1, 0.5 + fh, x1, y1 + 1.6, 0.5 + fh + 0.2, mat("#7c5c3c", tex="wood"))
+    for k in range(5):
+        c = x0 + 0.3 + k * (x1 - x0 - 0.6) / 4
+        box(c - 0.1, y1 + 1.4, 0, c + 0.1, y1 + 1.6, top, mat("#7c5c3c", tex="wood"))
+    put("y", x0, y0, x1, y1, x0, x1, 0.5 + fh + 0.2, 0.5 + fh + 1.1, 1.5, 1.6, mat("#e8e0d0", tex="wood"))
+    hip(x0, y0, x1, y1 + 1.6, top, 1.4, mat("#8c9094", rough=0.5, metal=0.4, tex="metal"), over=0.5)
+    duval("y", 15.2, 0.5, 15.5, h=1.8, color="#d8d0c0")
+    duval("x", 14.6, 0.5, 15.2, h=1.8, color="#d8d0c0")
+    for (x, y) in ((13.0, 4.0), (13.5, 9.5)):
+        crown_tree(x, y, h=4.5, r=1.6, color="#5c7840")
+    poplar(1.0, 1.0, h=11.0)
+    poplar(1.0, 6.0, h=10.0)
+
+
+@gkind
+def south_cottage(stage=3):
+    """A one-storey brick house painted pale blue with a veranda, a garden of fruit trees and vines."""
+    plot("yard", seed=23)
+    x0, y0, x1, y1, h = 3.5, 3.0, 10.5, 11.0, 3.2
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, 0.6, mat("#8c8478", tex="panel"))
+        for k in range(3):
+            box(x0, y0 + k * 3.5, 0.6, x0 + 0.4, y0 + k * 3.5 + 2, 1.4, mat("#a8604c", tex="brick"))
+        return
+    wall = mat("#bcc8cc", tex="plaster") if stage == 3 else mat("#a8604c", tex="brick")
+    box(x0, y0, 0, x1, y1, 0.6, mat("#8c8478"))
+    box(x0, y0, 0.6, x1, y1, h, wall)
+    g = glz(GLASS if stage == 3 else HOLE)
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, 0.6, 1, h, g, w=1.1, h=1.4, sill=0.8, pitch=2.4,
+             frame=mat(WHITE) if stage == 3 else None)
+    if stage == 2:
+        return
+    box(x1, 4.5, 0, x1 + 2.2, 9.5, 0.6, mat("#9c948c", tex="panel"))
+    for c in (4.7, 7.0, 9.3):
+        box(x1 + 2.0, c - 0.1, 0.6, x1 + 2.2, c + 0.1, h, mat(WHITE, tex="wood"))
+    box(x1, 4.4, h, x1 + 2.4, 9.6, h + 0.15, mat("#8c9094", metal=0.4, tex="metal"))
+    hip(x0, y0, x1, y1, h, 1.8, mat("#8c9094", rough=0.5, metal=0.4, tex="metal"), over=0.5)
+    trellis(3.5, 12.0, 9.5, 14.2, h=2.2)
+    for (x, y) in ((13.5, 3.0), (13.5, 7.0), (13.5, 11.0)):
+        crown_tree(x, y, h=3.6, r=1.2, color="#5c7c40")
+    box(G0 + 0.4, 0.5, 0, 15.5, 0.6, 1.3, mat("#6c6c64", tex="metal"))      # wire fence
+
+
+@gkind
+def kishlak(v=0, stage=3):
+    """Small houses at the edge of town, four kinds: v0 flat-roofed adobe houses, v1 a Turkmen yurt by a
+    clay house, v2 a domed brick house, v3 a teahouse (chaikhana) with platforms under a plane tree."""
+    plot("yard", seed=30 + v)
+    clay = mat("#bc9c74", tex="plaster")
+    roof = "#8c7c64"
+    if v == 0:
+        for (x0, y0, x1, y1, h) in ((2.0, 2.0, 8.0, 9.0, 2.9), (9.0, 2.5, 13.5, 7.0, 2.6), (3.0, 10.0, 7.5, 14.0, 2.5)):
+            box(x0, y0, 0, x1, y1, h, clay)
+            flat_roof(x0, y0, x1, y1, h, roof)
+            put("x", x0, y0, x1, y1, (y0 + y1) / 2 - 0.5, (y0 + y1) / 2 + 0.5, 0, 2.0, 0, 0.1, mat("#6c4c2c", tex="wood"))
+            put("y", x0, y0, x1, y1, (x0 + x1) / 2 - 0.4, (x0 + x1) / 2 + 0.4, 0.9, 1.8, 0, 0.1, glz(GLASS))
+        duval("x", 14.8, 9.0, 15.5, h=1.6)
+        crown_tree(12.0, 11.5, h=4.6, r=1.7)
+        box(9.5, 9.0, 0, 10.5, 10.0, 1.6, mat("#c8c0b0", tex="plaster"))     # tandyr oven
+        ball(10.0, 9.5, 1.5, 0.55, mat("#c8c0b0", tex="plaster"), n=10)
+    elif v == 1:
+        cyl(8.5, 9.0, 0, 2.0, 3.2, mat("#d8d0c0", tex="plaster"), n=20)
+        cone(8.5, 9.0, 2.0, 3.6, 3.3, mat("#c8bca8", tex="plaster"), n=20)
+        for k in range(20):
+            a = 2 * math.pi * k / 20
+            rod(8.5 + 3.22 * math.cos(a), 9.0 + 3.22 * math.sin(a), 0.6, 8.5 + 3.22 * math.cos(a), 9.0 + 3.22 * math.sin(a),
+                0.75, 0.05, mat("#8c3c30", tex="flat"))
+        put("x", 0, 0, 11.6, 16, 8.0, 9.0, 0, 1.6, 0, 0.1, mat("#8c3c30", tex="wood"))
+        box(2.0, 1.5, 0, 6.5, 6.0, 2.6, clay)
+        flat_roof(2.0, 1.5, 6.5, 6.0, 2.6, roof)
+        put("x", 2.0, 1.5, 6.5, 6.0, 3.2, 4.2, 0, 2.0, 0, 0.1, mat("#6c4c2c", tex="wood"))
+        poplar(1.0, 9.0, 10.0)
+        poplar(1.0, 12.5, 11.0)
+    elif v == 2:
+        box(3.0, 3.0, 0, 11.0, 11.0, 3.0, mat("#c0a47c", tex="brick"))
+        for (cx, cy) in ((5.0, 5.0), (9.0, 5.0), (5.0, 9.0), (9.0, 9.0)):
+            ball(cx, cy, 3.0, 1.9, mat("#b8a07c", tex="plaster"), sz=0.7, n=12)
+        for face in ("x", "y"):
+            put(face, 3.0, 3.0, 11.0, 11.0, 6.2, 7.8, 0, 2.2, 0, 0.12, mat("#6c4c2c", tex="wood"))
+            put(face, 3.0, 3.0, 11.0, 11.0, 6.2, 7.8, 2.2, 2.6, 0, 0.1, mat("#b8a07c", tex="brick"))
+        duval("y", 15.0, 1.0, 15.0, h=1.8)
+        crown_tree(13.0, 4.0, h=5.0, r=1.8)
+    else:
+        # chaikhana: a raised terrace with carpets and low tables under a big plane tree, a kitchen hut
+        box(1.5, 1.5, 0, 7.0, 7.0, 3.0, mat(WHITE, tex="plaster"))
+        flat_roof(1.5, 1.5, 7.0, 7.0, 3.0, roof)
+        put("x", 1.5, 1.5, 7.0, 7.0, 3.0, 6.0, 0.5, 2.6, 0, 0.12, mat("#3c5c7c", tex="flat"))
+        text("ЧАЙХАНА", 7.15, 2.0, 2.0, 0.7, mat("#2c5c9c", tex="flat"), face="x", width=4.2)
+        for (x0, y0) in ((8.5, 2.5), (8.5, 8.0), (3.0, 9.0)):
+            box(x0, y0, 0, x0 + 4.0, y0 + 4.0, 0.5, mat("#8c6c48", tex="wood"))
+            box(x0 + 0.3, y0 + 0.3, 0.5, x0 + 3.7, y0 + 3.7, 0.55, mat(("#8c3c30", "#3c5c8c")[int(y0) % 2], tex="flat"))
+            box(x0 + 1.4, y0 + 1.4, 0.55, x0 + 2.6, y0 + 2.6, 0.9, mat("#6c4c2c", tex="wood"))
+            for k in range(4):
+                box(x0 + k * 1.3 + 0.1, y0 + 3.8, 0.5, x0 + k * 1.3 + 0.2, y0 + 3.9, 1.1, mat("#6c4c2c", tex="wood"))
+        crown_tree(10.0, 7.0, h=8.0, r=3.6, color="#56703a")
+        aryk("y", 14.6, 0.0, 14.4)
+
+
+@gkind
+def south_hall(stage=3):
+    """The church slot: a fourteenth-century mausoleum, kept by the republic as a museum: a tall portal
+    (pishtaq) with blue and white tiles, a ribbed turquoise dome on a drum."""
+    plot("paved", ditch=False, seed=24)
+    x0, y0, x1, y1, h = 3.0, 3.0, 12.0, 12.0, 7.0
+    brick = mat("#c4a47c", tex="brick")
+    box(x0, y0, 0, x1, y1, h, brick)
+    # tile bands
+    for z in (h - 1.2, h - 0.5):
+        faces_box(x0, y0, x1, y1, z, z + 0.4, mat(BLUE, tex="flat"), out=0.05)
+    # portal on +X, taller than the cube
+    c, w, ph = 7.5, 6.5, 11.0
+    put("x", x0, y0, x1, y1, c - w / 2, c + w / 2, 0, ph, 0, 1.0, brick)
+    put("x", x0, y0, x1, y1, c - 1.6, c + 1.6, 0, 5.5, 1.0, 1.05, mat("#3c3430", tex="flat"))      # niche
+    put("x", x0, y0, x1, y1, c - 1.6, c + 1.6, 5.5, 6.7, 0.7, 1.02, mat("#3c3430", tex="flat"))
+    for (u0, u1, z0, z1) in ((c - w / 2, c - w / 2 + 0.6, 0, ph), (c + w / 2 - 0.6, c + w / 2, 0, ph),
+                             (c - w / 2, c + w / 2, ph - 0.8, ph), (c - 2.1, c - 1.6, 0, 7.2), (c + 1.6, c + 2.1, 0, 7.2),
+                             (c - 2.1, c + 2.1, 6.7, 7.2)):
+        put("x", x0, y0, x1, y1, u0, u1, z0, z1, 1.0, 1.08, mat(BLUE, tex="flat"))
+    rnd = random.Random(5)
+    for i in range(6):                                     # mosaic flecks in the spandrels
+        for j in range(3):
+            u = c - w / 2 + 0.8 + i * 0.9
+            if c - 2.1 < u < c + 2.1 and j < 2:
+                continue
+            put("x", x0, y0, x1, y1, u, u + 0.4, 7.4 + j * 0.9, 7.8 + j * 0.9, 1.08, 1.12,
+                mat(rnd.choice((TURQ, WHITE, "#d8b048")), tex="flat"))
+    put("x", x0, y0, x1, y1, c - 0.9, c + 0.9, 0, 2.8, 1.04, 1.1, mat("#6c4c2c", tex="wood"))
+    for u in (c - w / 2 + 0.3, c + w / 2 - 0.3):           # little corner minarets (guldasta)
+        p = (x1 + 0.9, u)
+        cyl(p[0], p[1], ph, ph + 1.4, 0.35, brick, n=10)
+        ball(p[0], p[1], ph + 1.4, 0.4, mat(TURQ, tex="plain"), n=10)
+    # drum and dome
+    dome(7.5, 7.5, h, 3.4, color=TURQ, drum=2.4)
+    text("МУЗЕЙ", x1 + 1.1, c - 1.3, 5.9, 0.55, mat("#e8e4dc", tex="flat"), face="x", width=2.6)
+    for (x, y) in ((1.0, 13.0), (13.5, 1.0)):
+        poplar(x, y, h=10.0)
+
+
+@gkind
+def south_house2(stage=3):
+    """A 1950s two-storey house of yellow brick with an arcaded veranda on both floors and a hipped roof
+    of red tiles (Tashkent's old Russian quarter)."""
+    plot("yard", seed=25)
+    x0, y0, x1, y1, fh = 3.0, 2.5, 11.5, 12.0, 3.2
+    wall = "#d4b47c"
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, 0.8, mat("#8c8478", tex="panel"))
+        box(x0, y0, 0.8, x1, y1, 2.0, mat(wall, tex="brick"))
+        return
+    top = 0.8 + 2 * fh
+    box(x0, y0, 0, x1, y1, 0.8, mat("#8c8478", tex="panel"))
+    box(x0, y0, 0.8, x1, y1, top, mat(wall, tex="brick") if stage == 3 else mat("#b8a080", tex="brick"))
+    g = glz(GLASS if stage == 3 else HOLE)
+    for face in ("x", "y"):
+        wins(face, x0, y0, x1, y1, 0.8, 2, fh, g, w=1.1, h=1.7, sill=0.8, pitch=2.4,
+             frame=mat(WHITE) if stage == 3 else None, arch=True)
+    if stage == 2:
+        raw_top(x0, y0, x1, y1, top)
+        return
+    # two-storey arcade on +X
+    box(x1, 4.0, 0, x1 + 2.0, 10.5, 0.8, mat("#9c948c", tex="panel"))
+    for fl in range(2):
+        z = 0.8 + fl * fh
+        box(x1, 4.0, z + fh - 0.5, x1 + 2.0, 10.5, z + fh, mat(WHITE, tex="plaster"))
+        for k in range(4):
+            c = 4.2 + k * 2.03
+            box(x1 + 1.6, c - 0.2, z, x1 + 2.0, c + 0.2, z + fh - 0.5, mat(WHITE, tex="plaster"))
+        if fl:
+            box(x1 + 1.8, 4.0, z, x1 + 2.0, 10.5, z + 0.9, mat(WHITE, tex="plaster"))
+    hip(x0, y0, x1 + 2.0, y1, top, 2.4, mat("#a8604c", rough=0.6, tex="roof"), over=0.5)
+    town.chimney(6.0, 6.0, top + 1.0, h=1.8, color=wall)
+    duval("y", 15.0, 0.5, 15.5, h=1.6, color="#d8d0c0")
+    crown_tree(1.5, 13.5, h=5.0, r=1.6)
+    poplar(14.5, 1.0, h=11.0)
+
+
+# ---------------------------------------------------------------- flats and offices
+
+def sun_block(x0, y0, x1, y1, floors, fh, wall, stage, z0=0.9, screens=(), fins=False, roof=WHITE, win_w=1.3):
+    """A panel block of the south: deep loggias behind ganch screens on the sunny faces, optional
+    concrete fins. screens = (face, u0, u1) stacks of screened loggias. Returns the top."""
+    built = floors if stage >= 2 else max(1, floors // 3)
+    w = mat(wall, tex="panel") if stage == 3 else mat(RAW, tex="panel")
+    box(x0, y0, 0, x1, y1, z0, mat("#8c8478" if stage == 3 else RAW))
+    top = z0 + built * fh
+    box(x0, y0, z0, x1, y1, top, w)
+    windows(x0, y0, x1, y1, z0, built, fh, glz(GLASS if stage == 3 else HOLE), w=win_w, h=1.5, sill=0.75, pitch=2.8)
+    if stage < 3:
+        raw_top(x0, y0, x1, y1, top)
+        return top
+    bands(x0, y0, x1, y1, z0, built, fh, mat("#a89c88"), t=0.16, out=0.04)
+    for face, u0, u1 in screens:
+        put(face, x0, y0, x1, y1, u0, u1, z0, top, 0, 0.02, mat("#3c3830", tex="flat"))
+        for fl in range(built):
+            z = z0 + fl * fh
+            put(face, x0, y0, x1, y1, u0, u1, z - 0.1, z + 0.1, 0, 1.1, mat(WHITE, tex="panel"))
+            grille(face, x0, y0, x1, y1, u0 + 0.1, u1 - 0.1, z + 0.1, z + fh - 0.1, d=0.95)
+        put(face, x0, y0, x1, y1, u0, u1, top - 0.1, top + 0.1, 0, 1.1, mat(WHITE, tex="panel"))
+    if fins:
+        for face in ("x", "y"):
+            a, b = (y0, y1) if face == "x" else (x0, x1)
+            n = max(2, int((b - a) / 1.4))
+            for i in range(n + 1):
+                c = a + (b - a) * i / n
+                if any(f == face and u0 - 0.2 < c < u1 + 0.2 for f, u0, u1 in screens):
+                    continue
+                put(face, x0, y0, x1, y1, c - 0.1, c + 0.1, z0, top, 0, 0.8, mat(WHITE, tex="panel"))
+            for fl in range(1, built):
+                z = z0 + fl * fh
+                put(face, x0, y0, x1, y1, a, b, z - 0.08, z + 0.08, 0, 0.8, mat(WHITE, tex="panel"))
+    parapet(x0, y0, x1, y1, top, mat(roof))
+    return top
+
+
+@gkind
+def tashkent9(stage=3):
+    """9-storey block of the Tashkent series (after the 1966 earthquake): ochre panels, white ganch
+    screens over the loggias, a water tank on the roof."""
+    plot("paved" if stage == 3 else "site", foot=(3.0, 2.5, 13.0, 14.0) if stage == 3 else None, seed=26)
+    if stage == 1:
+        for k in range(3):
+            box(3.0, 2.5 + k * 4.0, 0, 13.0, 2.9 + k * 4.0, 0.9, mat("#a8a49c", tex="panel"))
+        crane(1.2, 1.2, 14.0, jib=9)
+        return
+    top = sun_block(3.0, 2.5, 13.0, 14.0, 9, 2.8, OCHRE, stage, screens=(("y", 4.0, 7.0), ("y", 9.0, 12.0), ("x", 6.5, 10.0)))
+    if stage < 3:
+        crane(1.2, 1.2, top + 5, jib=9)
+        return
+    box(5.0, 5.0, top, 9.0, 8.0, top + 2.4, mat(OCHRE, tex="panel"))
+    cyl(10.5, 6.0, top, top + 2.8, 1.0, mat("#a8a8a4", metal=0.5, tex="metal"), n=12)
+    box(13.0, 7.0, 0.9, 14.6, 9.0, 3.2, mat(WHITE, tex="panel"))
+    poplar(1.0, 1.0, 12.0)
+    poplar(1.0, 15.0, 11.0)
+    poplar(15.0, 1.0, 12.0)
+
+
+@gkind
+def ganch5(stage=3):
+    """1973 5-storey block: white panels, every loggia behind a ganch screen, a mosaic on the end wall."""
+    plot("yard" if stage == 3 else "site", foot=(2.5, 2.0, 13.5, 14.0) if stage == 3 else None, seed=27)
+    if stage == 1:
+        box(2.5, 2.0, 0, 13.5, 14.0, 0.9, mat("#a8a49c", tex="panel"))
+        box(2.5, 2.0, 0.9, 13.5, 14.0, 3.6, mat(RAW, tex="panel"))
+        crane(1.2, 1.2, 12.0, jib=9)
+        return
+    top = sun_block(2.5, 2.0, 13.5, 14.0, 5, 2.8, "#d8d4c8", stage,
+                    screens=(("y", 3.5, 6.5), ("y", 9.5, 12.5), ("x", 3.5, 6.5), ("x", 9.5, 12.5)))
+    if stage < 3:
+        crane(1.2, 1.2, top + 5, jib=9)
+        return
+    rnd = random.Random(3)
+    for i in range(4):
+        for j in range(9):
+            put("y", 2.5, 2.0, 13.5, 14.0, 7.2 + i * 0.45, 7.65 + i * 0.45, 1.5 + j * 1.25, 2.75 + j * 1.25, 0, 0.06,
+                mat(rnd.choice((BLUE, TURQ, WHITE, "#d8b048")), tex="flat"))
+    poplar(1.0, 15.0, 11.0)
+    crown_tree(13.8, 3.0, h=5.0, r=1.6)
+
+
+@gkind
+def brise4(stage=3):
+    """1962 4-storey block: a Khrushchyovka for the heat, its windows in an egg-crate of concrete fins."""
+    plot("yard" if stage == 3 else "site", foot=(3.0, 2.0, 13.0, 14.0) if stage == 3 else None, seed=28)
+    if stage == 1:
+        box(3.0, 2.0, 0, 13.0, 14.0, 0.9, mat("#a8a49c", tex="panel"))
+        box(3.0, 2.0, 0.9, 13.0, 14.0, 2.4, mat(RAW, tex="panel"))
+        return
+    top = sun_block(3.0, 2.0, 13.0, 14.0, 4, 2.8, "#c8b08c", stage, fins=True, roof="#d8d4c8")
+    if stage < 3:
+        crane(1.2, 1.2, top + 6, jib=9)
+        return
+    for c in (5.5, 10.5):
+        box(13.0, c - 0.9, 0.9, 14.4, c + 0.9, 3.1, mat(WHITE, tex="panel"))
+    crown_tree(13.8, 12.0, h=5.0, r=1.7)
+    poplar(1.0, 1.0, 11.0)
+
+
+@gkind
+def flats4(stage=3):
+    """A 4-storey block of yellow brick with arched loggias (1950s), flat roof with a cornice."""
+    plot("yard" if stage == 3 else "site", foot=(2.5, 2.5, 13.0, 13.5) if stage == 3 else None, seed=29)
+    x0, y0, x1, y1, fh, z0 = 2.5, 2.5, 13.0, 13.5, 3.0, 0.8
+    wall = "#d0ac74"
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, z0, mat("#8c8478", tex="panel"))
+        box(x0, y0, z0, x1, y1, z0 + 1.5, mat(wall, tex="brick"))
+        return
+    top = block(x0, y0, x1, y1, 4, fh, wall, stage, tex="brick", plinth="#8c8478", plinth_h=z0, win_w=1.2,
+                win_h=1.7, pitch=2.4, frame=WHITE)
+    if stage < 3:
+        scaffold(x0, y0, x1, y1, 0, top)
+        raw_top(x0, y0, x1, y1, top)
+        return
+    for fl in range(1, 4):
+        z = z0 + fl * fh
+        for face, c in (("y", 5.5), ("y", 10.0), ("x", 8.0)):
+            put(face, x0, y0, x1, y1, c - 1.3, c + 1.3, z - 0.1, z + 0.05, 0, 1.0, mat(WHITE))
+            put(face, x0, y0, x1, y1, c - 1.3, c - 1.05, z, z + fh - 0.1, 0.75, 1.0, mat(WHITE))
+            put(face, x0, y0, x1, y1, c + 1.05, c + 1.3, z, z + fh - 0.1, 0.75, 1.0, mat(WHITE))
+            put(face, x0, y0, x1, y1, c - 1.3, c + 1.3, z + fh - 0.6, z + fh - 0.1, 0.75, 1.0, mat(WHITE))
+            grille(face, x0, y0, x1, y1, c - 1.05, c + 1.05, z, z + 1.0, d=0.85, cell=0.35)
+    door("x", x0, y0, x1, y1, 5.0, z0 - 0.3)
+    door("x", x0, y0, x1, y1, 11.0, z0 - 0.3)
+    cornice(x0, y0, x1, y1, top, mat(WHITE), out=0.4, h=0.5)
+    box(x0 + 0.3, y0 + 0.3, top + 0.5, x1 - 0.3, y1 - 0.3, top + 0.6, mat("#8c7c64", tex="roof"))
+    roof_bits(x0, y0, x1, y1, top + 0.6, seed=8, vents=2, ants=2)
+    poplar(1.0, 1.0, 11.0)
+    poplar(14.6, 14.6, 9.0)
+
+
+@gkind
+def hotel_uzb(stage=3):
+    """2 x 1 tiles: the 1974 hotel Uzbekistan - a 16-storey slab whose whole front is a white ganch
+    lattice of concrete, on a glazed podium; the name on top."""
+    x0, y0, x1, y1, fh, n = 3.0, 4.0, 29.0, 12.0, 2.9, 16
+    # plot over both tiles (build() clips to one); the ditch and poplars along the street
+    z = 0.002
+    box(G0, G0, 0, TILE + G1, G1, z, mat("#b4aca0" if stage == 3 else "#a0845c", tex="panel" if stage == 3 else "roof"))
+    aryk("x", 15.0, G0, TILE + G1)
+    if stage == 1:
+        for k in range(6):
+            box(x0 + k * 5.0, y0, 0, x0 + k * 5.0 + 0.6, y1, 0.9, mat("#a8a49c", tex="panel"))
+        crane(16.0, 2.0, 22.0, jib=10)
+        return
+    built = n if stage == 3 else 8
+    box(1.5, 2.0, 0, 30.5, 14.0, 4.5, mat("#3c3c40", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
+    if stage == 3:
+        ribbon("y", 1.5, 2.0, 30.5, 14.0, 0.3, 3.6, glz(GLASS2), mull_pitch=2.0)
+        ribbon("x", 1.5, 2.0, 30.5, 14.0, 0.3, 3.6, glz(GLASS2), mull_pitch=2.0)
+        parapet(1.5, 2.0, 30.5, 14.0, 4.5, mat(WHITE))
+    zt = 4.5
+    top = zt + built * fh
+    box(x0, y0, zt, x1, y1, top, mat("#3c3830", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
+    windows(x0, y0, x1, y1, zt, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.4, h=1.6, sill=0.7, pitch=2.0)
+    if stage < 3:
+        raw_top(x0, y0, x1, y1, top)
+        crane(16.0, 2.0, top + 5, jib=10)
+        return
+    # the lattice: horizontal slabs, vertical fins, and a ganch rhomb in every bay of the long +Y face
+    w = mat("#e4dccc", tex="panel")
+    for fl in range(built + 1):
+        zz = zt + fl * fh
+        put("y", x0, y0, x1, y1, x0, x1, zz - 0.12, zz + 0.12, 0, 0.9, w)
+        put("x", x0, y0, x1, y1, y0, y1, zz - 0.12, zz + 0.12, 0, 0.9, w)
+    for i in range(14):
+        u = x0 + i * 2.0
+        put("y", x0, y0, x1, y1, u - 0.1, u + 0.1, zt, top, 0, 0.9, w)
+    for i in range(5):
+        u = y0 + i * 2.0
+        put("x", x0, y0, x1, y1, u - 0.1, u + 0.1, zt, top, 0, 0.9, w)
+    for fl in range(built):
+        zz = zt + fl * fh
+        for i in range(13):
+            u = x0 + 1.0 + i * 2.0
+            pts = [(u, zz + 0.3), (u + 0.75, zz + fh / 2), (u, zz + fh - 0.3), (u - 0.75, zz + fh / 2), (u, zz + 0.3)]
+            for (ua, za), (ub, zb) in zip(pts, pts[1:]):
+                rod(ua, y1 + 0.85, za, ub, y1 + 0.85, zb, 0.06, w)
+    box(x0, y0, top, x1, y1, top + 0.9, w)
+    box(12.0, 6.0, top + 0.9, 20.0, 10.0, top + 3.4, w)
+    text("УЗБЕКИСТАН", 26.0, y1 + 0.3, top + 1.1, 2.0, mat("#2c7cbc", emit=0.3, tex="flat"), face="y", width=20.0)
+    poplar(1.2, 1.2, 12.0)
+    poplar(30.6, 1.2, 12.0)
+
+
+@gkind
+def ministry_uzb(stage=3):
+    """1993 (late Soviet) ministry: a white cube on a podium wrapped in a deep ganch screen, a band of blue
+    tiles under the roof, a flag."""
+    plot("paved" if stage == 3 else "site", seed=31)
+    x0, y0, x1, y1, fh, n, z0 = 3.0, 3.0, 13.0, 13.0, 3.4, 9, 1.4
+    if stage == 1:
+        box(x0, y0, 0, x1, y1, z0, mat("#a8a49c", tex="panel"))
+        for (cx, cy) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+            box(cx - 0.4, cy - 0.4, z0, cx + 0.4, cy + 0.4, 8.0, mat(RAW, tex="panel"))
+        crane(1.2, 1.2, 20.0, jib=9)
+        return
+    built = n if stage == 3 else 5
+    for k in range(4):
+        box(x1, 5.0, 0, x1 + 2.2 - k * 0.4, 11.0, z0 * (k + 1) / 4, mat("#c8c0b0", tex="panel"))
+    box(x0 - 1.0, y0 - 1.0, 0, x1 + 0.6, y1 + 0.6, z0, mat("#c8c0b0", tex="panel"))
+    top = z0 + built * fh
+    box(x0 + 0.6, y0 + 0.6, z0, x1 - 0.6, y1 - 0.6, top, mat("#3c3c40", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
+    windows(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, z0, built, fh, glz(GLASS2 if stage == 3 else HOLE), w=2.0, h=2.2, sill=0.5, pitch=2.3)
+    if stage < 3:
+        crane(1.2, 1.2, top + 5, jib=9)
+        return
+    for face in ("x", "y"):
+        grille(face, x0, y0, x1, y1, (y0 if face == "x" else x0) + 0.2, (y1 if face == "x" else x1) - 0.2,
+               z0 + fh, top - 1.6, d=-0.1, color="#ece8dc", cell=0.9)
+    faces_box(x0, y0, x1, y1, top - 1.6, top, mat(BLUE, tex="flat"), out=0.06)
+    for (cx, cy) in ((x1, y1), (x1, y0 + 0.4), (x0 + 0.4, y1)):
+        box(cx - 0.4, cy - 0.4, z0, cx, cy, top + 0.4, mat(WHITE, tex="panel"))
+    box(x0, y0, top, x1, y1, top + 0.4, mat(WHITE, tex="panel"))
+    put("x", x0, y0, x1, y1, 6.5, 9.5, z0, z0 + fh, 0, 0.12, mat("#3c3c40", tex="glass"))
+    box(x1, 5.5, z0 + fh - 0.2, x1 + 2.0, 10.5, z0 + fh + 0.2, mat(WHITE, tex="panel"))
+    box(11.0, 11.0, top + 0.4, 11.1, 11.1, top + 5.0, mat("#9c9c9c", metal=0.6, tex="flat"))
+    box(11.1, 11.0, top + 3.6, 11.15, 13.0, top + 5.0, mat("#c83c30", tex="flat"))
+    box(11.1, 11.0, top + 3.6, 11.16, 13.0, top + 3.9, mat(BLUE, tex="flat"))
+    poplar(0.8, 15.0, 11.0)
+    poplar(15.0, 0.8, 11.0)
