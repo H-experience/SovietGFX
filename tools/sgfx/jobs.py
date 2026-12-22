@@ -65,3 +65,8 @@ jobs_town.add_town(lambda ids, kind, flags="", **kw: house(ids, kind, flags, mod
 
 import jobs_vehicles
 jobs_vehicles.add_vehicles(add)
+
+# the rest of the game, one module per area (each worked on in its own branch)
+import jobs_terrain, jobs_infra, jobs_industry, jobs_rail
+for _m in (jobs_terrain, jobs_infra, jobs_industry, jobs_rail):
+    _m.add_jobs(add)
