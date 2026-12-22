@@ -43,4 +43,7 @@ their job and model live), the alignment rules, the test tools and the pitfalls.
 - Smoke and effects start at the chimney (industry_cmd.cpp spawn points).
 - Raw-magenta scan (THEMING.md section 5); duplicate job ids; no ball trees (`treeplace.py`).
 - Read THEMING.md sections 7 (release) and 8 (bugs players found) before anything else.
+- Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (signal_ingame.sh).
+- Junctions: track_check.py over all 63 combinations, 0 rail pixels under another track's sleepers.
+- Bridges and crossings: rails continue without a step (overlay with plain track at 1x and 4x).
 

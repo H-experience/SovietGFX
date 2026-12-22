@@ -257,3 +257,25 @@ both copies carry the same version.
 
 **Release updates.** On BaNaNaS, use "Upload update" on the package page for new versions. Remove
 `license.txt` from the tar and keep the description under 512 characters (section 7).
+
+**Signals (found in 1.0).** OpenTTD's signal slots are named by the direction of the train they protect
+(OpenGFX's `tmpl_signals` comments: "ne-sw", "sw-ne", ...). For every slot the lamps must face that approaching
+train, exactly like OpenGFX's sprite for that slot. Our two Y-axis slots were mirrored, so players read the
+travel direction backwards. Check every slot side by side with OpenGFX in game (`signal_ingame.sh`,
+`signal_sheet.py`). Different signal types (path vs one-way path) must be distinguishable at a glance.
+
+**Junctions.** A rail tile is one combined ground sprite plus rails-only overlays drawn on top. An overlay must
+never draw sleepers over a rail of a track drawn earlier: move those sleeper pixels into the junction ground
+sprites. `track_sheet.py` / `track_check.py` check all 63 flat combinations (0 covered rail pixels).
+
+**Bridges and crossings** use the plain track's exact geometry (`ballast()`, `sleepers_rails()`), never a copy.
+Bridge heads continue the track past the tile edge.
+
+**Water and zoom levels.** OpenTTD makes zoomed-out views by point-sampling the 1x sprite, so per-pixel detail
+sparkles there. Give water sprites explicit out-2x/4x/8x levels (palettize `OUT_ZOOMS`, `water_zoomout.py`)
+with a calm pattern, and keep the detailed pattern for 1x and zoom-in. Only sprites that contain water get
+out levels; giving them to land overlays (banks, dikes, rocks) produced a dotted blue line along river banks.
+After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files.
+
+**Review.** Have a second, independent agent review risky changes (code + in-game) before merging. It caught
+real problems both times.
