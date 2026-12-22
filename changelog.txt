@@ -1,3 +1,14 @@
+SovietGFX 1.1 (23 Dec 2026)
+---------------------------
+Fixes from the first players:
+- No more flicker when vehicles pass: track on slopes, station roofs, bridges, junctions
+- Signals face the trains they protect (two directions were mirrored); one-way path signals get a sighting board
+- Track junctions: rails always on top of sleepers; level crossings and bridge ramps line up with the track
+- Road vehicles drive in their own lane in every direction
+- Water: detailed up close, calm when zoomed out (own zoom-out sprites)
+- Smoke rises from the chimneys; new soft smoke, steam and spark effects
+- New open-pit mines, detailed industry vehicles, real trees everywhere, an emblem stele, road depots show their gate side
+
 SovietGFX 1.0 (22 Dec 2026)
 ---------------------------
 First public release: a grim late-Soviet look for the whole game, ~4000 sprites redrawn from 3D models
