@@ -131,11 +131,14 @@ def light(face="SW", green=False, sig="entry"):
     infra_rail._signal(face, green)
     fx, fy = infra_rail.FACING[face]
     _plates(fx, fy, MARKS[sig], 3.3)
-    if sig == "path1":                       # one-way path signal: a black triangle plate under the head
+    if sig == "path1":                       # one-way path signal: a big sighting board behind the head
         L = math.hypot(fx, fy)
-        tri = kit.mesh([(0, -0.22, 3.75), (0, 0.22, 3.75), (0, 0, 3.4)], [(0, 1, 2)], mat("#181818", tex="flat"))
-        tri.rotation_euler = (0, 0, math.atan2(fy, fx))
-        tri.location = (fx / L * 0.17, fy / L * 0.17, 0)
+        ux, uy = fx / L, fy / L
+        for (d, w, z0, z1, col) in ((0.05, 0.78, 3.55, 6.45, "#e8e8e0"),      # white border
+                                    (0.07, 0.66, 3.67, 6.33, "#161616")):     # black board
+            b = box(-0.02, -w, z0, 0.02, w, z1, mat(col, rough=0.6, tex="flat"))
+            b.rotation_euler = (0, 0, math.atan2(fy, fx))
+            b.location = (ux * d, uy * d, 0)
     for o in new_objs(before):
         o.matrix_world = Matrix.Scale(1.45, 4) @ o.matrix_world
 
