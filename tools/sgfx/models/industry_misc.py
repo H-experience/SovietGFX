@@ -206,12 +206,8 @@ def plank_yard():
     plank_stack(7.5, 8.5, 10.5, 13.5, 2.4, along="x")
     plank_stack(12.5, 3.0, 15.0, 7.0, 1.6, along="y")
     # forklift (Lvov) with planks
-    fm = mat("#c89c30", rough=0.6, metal=0.3, tex="metal")
-    box(12.6, 9.4, 0.3, 14.4, 10.8, 1.3, fm)
-    box(12.6, 9.6, 1.3, 13.5, 10.6, 2.3, mat("#4c5060", tex="glass"))
-    box(14.4, 9.5, 0, 14.5, 10.7, 2.8, mat(STEEL_D))
-    for (wx, wy) in ((12.9, 9.4), (14.0, 9.4), (12.9, 10.8), (14.0, 10.8)):
-        limb((wx, wy - 0.1, 0.35), (wx, wy + 0.1, 0.35), 0.35, 0.35, mat("#202020"), n=10)
+    from models.industry_vehicles import put, lvov
+    put(lvov, 13.0, 10.1, 0.0, 0.0)
 
 
 # ---------------------------------------------------------------- forest
@@ -231,34 +227,22 @@ def ragged_cone(x, y, z0, z1, r, m, n=12, seed=0, droop=0.35):
 
 
 def spruce(x, y, h, seed=0, m=None):
-    """A dark Siberian spruce: narrow ragged tiers, darker towards the bottom."""
-    rnd = _rand(seed)
-    cols = (("#0c5428", "#0c6c2c", "#167434"), ("#0c4c26", "#0c6430", "#147030"))[seed % 2]
-    cyl(x, y, 0, h * 0.25, 0.12 + h * 0.012, mat("#4c3828", tex="wood"), n=6)
-    tiers = 7
-    for k in range(tiers):
-        z0 = h * (0.1 + 0.12 * k)
-        r = (h * 0.21) * (1 - k / (tiers + 0.8)) * (0.9 + rnd() * 0.2)
-        c = cols[min(2, k * 3 // tiers)]
-        ragged_cone(x + (rnd() - 0.5) * 0.12, y + (rnd() - 0.5) * 0.12, z0, z0 + h * 0.24, r, m or mat(c, tex="roof"),
-                    n=12, seed=seed * 7 + k, droop=r * 0.25)
+    """The landscape's spruce (models/terrain_trees.py, through treeplace), h metres tall."""
+    from models.industry_vehicles import tree
+    tree(x, y, "spruce", h=h, seed=seed)
 
 
 def birch(x, y, h, seed=0):
-    rnd = _rand(seed)
-    limb((x, y, 0), (x + (rnd() - 0.5) * 0.6, y + (rnd() - 0.5) * 0.6, h * 0.8), 0.08 + h * 0.012, 0.05, mat("#d8d4c8"), n=6)
-    for k in range(3):
-        box(x - 0.03, y - 0.13, 0.6 + k * h * 0.18, x + 0.13, y + 0.13, 0.7 + k * h * 0.18, mat("#2c2c2c", tex="flat"))
-    leaf = mat(("#3c8c18", "#4c941c")[seed % 2], tex="roof")
-    for (dx, dy, dz, r) in ((0, 0, 0.72, 0.22), (0.5, 0.3, 0.58, 0.16), (-0.4, 0.4, 0.62, 0.16), (0.2, -0.5, 0.52, 0.14)):
-        ball(x + dx * h * 0.15, y + dy * h * 0.15, h * dz, r * h, leaf, sz=1.25, n=8)
+    """The landscape's birch, h metres tall."""
+    from models.industry_vehicles import tree
+    tree(x, y, "birch", h=h, seed=seed)
 
 
 @kind
 def forest_trees(age=3, seed=1):
     """Taiga: mostly spruce with some birches; age 0..3 grows them from saplings to mature forest."""
     rnd = _rand(seed * 13 + 1)
-    hmax = (2.0, 5.0, 8.5, 12.0)[age]
+    hmax = (2.5, 6.0, 10.0, 14.0)[age]
     n = (14, 16, 18, 20)[age]
     pts = []
     tries = 0
@@ -290,15 +274,9 @@ def forest_felled():
         rod(x, y, 0.1, x + 1.2 * math.cos(a), y + 1.2 * math.sin(a), 0.15, 0.06, mat("#4c4430", tex="flat"))
     log_stack(3.0, 4.0, 7.0, 13.0, 4, r=0.28, seed=4)
     log_stack(9.5, 8.0, 13.0, 14.0, 3, r=0.26, seed=6)
-    # skidder: green-blue crawler tractor with a winch shield
-    tm = mat("#4c6c5c", rough=0.6, metal=0.3, tex="metal")
-    tx, ty = 11.5, 3.5
-    box(tx - 1.6, ty - 0.9, 0, tx + 1.6, ty - 0.5, 0.8, mat("#262626"))
-    box(tx - 1.6, ty + 0.5, 0, tx + 1.6, ty + 0.9, 0.8, mat("#262626"))
-    box(tx - 1.4, ty - 0.6, 0.6, tx + 1.5, ty + 0.6, 1.6, tm)
-    box(tx + 0.1, ty - 0.6, 1.6, tx + 1.3, ty + 0.6, 2.6, tm)
-    box(tx + 1.3, ty - 0.55, 1.7, tx + 1.36, ty + 0.55, 2.4, mat("#4c5060", tex="glass"))
-    box(tx - 1.9, ty - 0.8, 0.5, tx - 1.6, ty + 0.8, 1.9, tm)
+    # TDT-55 skidder dragging a hitch of logs
+    from models.industry_vehicles import put, tdt55
+    put(tdt55, 12.6, 2.2, 0.0, 0.0)
 
 
 @gkind

@@ -12,24 +12,10 @@ WHITEWASH = "#d4d0c4"
 TRIM = "#ece4d0"
 
 
-def tractor(x, y, facing="x", colour="#8c3020"):
-    """A Belarus MTZ-80 tractor: red body, big rear wheels, glass cab."""
-    bm = mat(colour, rough=0.5, metal=0.3, tex="metal")
-    tm = mat("#202020")
-    if facing == "x":
-        box(x - 1.6, y - 0.45, 0.6, x + 0.9, y + 0.45, 1.5, bm)              # bonnet/body
-        box(x - 1.7, y - 0.7, 1.4, x - 0.5, y + 0.7, 2.9, mat("#4c5060", tex="glass"))
-        box(x - 1.75, y - 0.75, 2.9, x - 0.45, y + 0.75, 3.05, bm)
-        for s in (-1, 1):
-            limb((x - 1.2, y + s * 0.65, 0.75), (x - 1.2, y + s * 1.05, 0.75), 0.75, 0.75, tm, n=12)
-            limb((x + 0.6, y + s * 0.5, 0.45), (x + 0.6, y + s * 0.8, 0.45), 0.45, 0.45, tm, n=10)
-    else:
-        box(x - 0.45, y - 1.6, 0.6, x + 0.45, y + 0.9, 1.5, bm)
-        box(x - 0.7, y - 1.7, 1.4, x + 0.7, y - 0.5, 2.9, mat("#4c5060", tex="glass"))
-        box(x - 0.75, y - 1.75, 2.9, x + 0.75, y - 0.45, 3.05, bm)
-        for s in (-1, 1):
-            limb((x + s * 0.65, y - 1.2, 0.75), (x + s * 1.05, y - 1.2, 0.75), 0.75, 0.75, tm, n=12)
-            limb((x + s * 0.5, y + 0.6, 0.45), (x + s * 0.8, y + 0.6, 0.45), 0.45, 0.45, tm, n=10)
+def tractor(x, y, facing="x", colour="#a02a1e"):
+    """A Belarus MTZ-80 (models/industry_vehicles.py) driving towards +X (facing "x") or +Y."""
+    from models.industry_vehicles import put, mtz80
+    put(mtz80, x, y, 0.0, 90.0 if facing == "y" else 0.0, col=colour)
 
 
 def hay(x, y, r=1.4, h=2.2):
@@ -137,16 +123,9 @@ def machine_yard():
     gable(x0, y0, x1, y1, 4.5, 1.8, mat("#6c6c64", rough=0.5, metal=0.4, tex="roof"), along="y", over=0.3)
     gate("x", x1, y1, 6.5, 0, 4.0, 3.8, m=mat("#6c7068", rough=0.6, metal=0.4, tex="metal"))
     gate("y", x1, y1, 5.0, 0, 3.5, 3.6)
-    # combine harvester (Niva: red with a white header) on the +Y side
-    cm = mat("#a83428", rough=0.5, metal=0.3, tex="metal")
-    cx, cy = 12.5, 7.0
-    box(cx - 1.3, cy - 2.0, 0.8, cx + 1.3, cy + 2.4, 3.4, cm)
-    box(cx - 0.9, cy - 2.4, 2.6, cx + 0.9, cy - 0.8, 4.2, mat("#4c5060", tex="glass"))
-    box(cx - 2.4, cy - 3.6, 0.3, cx + 2.4, cy - 2.6, 1.2, mat("#c8c4b8", metal=0.3))   # header
-    limb((cx + 0.5, cy + 1.8, 3.6), (cx + 2.6, cy + 2.8, 4.4), 0.25, 0.25, cm, n=6)      # unloading auger
-    for s in (-1, 1):
-        limb((cx + s * 1.3, cy - 1.0, 0.8), (cx + s * 1.6, cy - 1.0, 0.8), 0.8, 0.8, mat("#202020"), n=12)
-        limb((cx + s * 1.3, cy + 1.8, 0.55), (cx + s * 1.5, cy + 1.8, 0.55), 0.55, 0.55, mat("#202020"), n=10)
+    # combine harvester (Niva: red, header towards -Y) beside the shed
+    from models.industry_vehicles import put, niva
+    put(niva, 12.9, 7.6, 0.0, -90.0)
     tractor(5.0, 14.3, facing="x")
     # fuel tank on stands
     for yy in (1.5, 3.5):

@@ -161,10 +161,11 @@ def blast_furnace():
         limb((sx - 1.9, sy, 13.0), (sx - 3.0, fy, 13.0), 0.5, 0.5, rm, n=10)
     stack(27.0, 8.0, 38.0, 1.6, 1.1, m=mat("#8c8478", tex="panel"))
     limb((20.5, 8.0, 2.0), (27.0, 8.0, 2.0), 0.9, 0.9, mat(RUST_D, metal=0.4), n=12)
-    # pig casting / slag ladle car at the front
-    box(24.0, 12.0, 0, 30.0, 15.0, 0.8, mat(STEEL_D, metal=0.4))
-    ball(27.0, 13.5, 2.0, 1.4, mat("#3c3430", metal=0.4), sz=0.9, n=14)
-    ball(27.0, 13.5, 2.9, 1.0, mat("#ff6c20", emit=3.0, tex="flat"), sz=0.25, n=12)
+    # slag ladle car on its siding at the front
+    from models.industry_vehicles import put, slag_car
+    for yy in (12.78, 14.22):
+        box(22.5, yy - 0.04, 0.0, 31.5, yy + 0.04, 0.16, mat("#5c5c58", metal=0.6, tex="flat"))
+    put(slag_car, 27.0, 13.5, 0.0, 0.0)
 
 
 # ---------------------------------------------------------------- factory (2 x 2)
@@ -242,6 +243,10 @@ def factory_ground(v="hall", seed=1):
     box(9.0, 12.0, 0, 15.0, 14.4, 2.5, mat("#5c7c8c", rough=0.6, metal=0.3, tex="metal"))   # container
     for k in range(10):
         box(9.0 + k * 0.6, 14.4, 0.1, 9.1 + k * 0.6, 14.45, 2.4, mat("#4c6c7c", tex="flat"))
+    # two lorries backed up to the loading line: a ZIL flatbed with crates, a GAZ box van
+    from models.industry_vehicles import put, lorry
+    put(lorry, 2.3, 3.0, 0.0, 90.0, scale=0.82, cab="zil130", body="flat", col="#3c5c7c", load="#8c6c44")
+    put(lorry, 4.9, 3.0, 0.0, 90.0, scale=0.82, cab="gaz53", body="box", col="#5c6c4c", body_col="#9ca098")
     box(9.5, 1.5, 0, 14.5, 4.0, 1.2, mat(CC))                                 # finished machines under tarp
     box(9.6, 1.6, 1.2, 14.4, 3.9, 1.6, mat("#4c5c40", tex="roof"))
 
@@ -250,13 +255,9 @@ def factory_ground(v="hall", seed=1):
 def site_crane():
     """The yard tile under construction: a dug pit and a mobile crane (2160)."""
     box(3.0, 3.0, 0, 13.0, 13.0, 0.05, mat("#4c3c28", tex="roof"))
-    cm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
+    from models.industry_vehicles import put, truck_crane
+    put(truck_crane, 9.6, 9.6, 0.0, 225.0)
     cx, cy = 9.0, 9.0
-    box(cx - 1.2, cy - 2.6, 0, cx + 1.2, cy + 2.6, 1.6, mat("#5c5c58", metal=0.3))
-    box(cx - 1.0, cy - 1.0, 1.6, cx + 1.0, cy + 1.4, 3.0, cm)
-    box(cx - 1.0, cy + 1.4, 1.6, cx + 0.2, cy + 2.6, 3.2, mat("#4c5060", tex="glass"))
-    beam((cx, cy - 0.5, 2.8), (cx - 4.0, cy - 4.0, 22.0), 0.6, 0.6, cm)
-    rod(cx - 4.0, cy - 4.0, 22.0, cx - 4.0, cy - 4.0, 8.0, 0.03, mat("#202020", tex="flat"))
     box(cx - 4.6, cy - 4.6, 6.0, cx - 3.4, cy - 3.4, 8.0, mat(RAW, tex="panel"))
 
 
@@ -312,8 +313,12 @@ def ore_crusher():
     box(x0, y1, 0, x1, y1 + 0.03, 2.5, mat("#7c4c3c", tex="flat"))
     for (vx, vy) in ((5.0, 4.0), (7.0, 7.0)):
         cyl(vx, vy, 16.0, 18.5, 0.4, mat(STEEL, metal=0.4))
-    beam((10.5, y1, 8.0), (10.5, 15.8, 2.0), 1.8, 1.6, mat(SHIFER, tex="roof"))
-    box(10.0, 14.0, 0, 11.0, 14.6, 3.0, mat(RUST_D, metal=0.3))
+    beam((12.0, y1, 8.0), (12.0, 15.8, 2.0), 1.6, 1.6, mat(SHIFER, tex="roof"))
+    box(11.5, 14.0, 0, 12.5, 14.6, 3.0, mat(RUST_D, metal=0.3))
+    # drying-kiln stack: OpenTTD's copper mine smoke (EV_COPPER_MINE_SMOKE) starts at tile point
+    # (6, 6), 43 px up; the lip sits on that view ray, at (9.4, 9.4) and 20.3 m
+    box(8.6, 8.6, 0, 10.4, 10.2, 3.2, mat("#7c4c3c", tex="brick"))
+    stack(9.4, 9.4, 20.0, 1.0, 0.62, bands=False, m=mat("#8a5444", tex="brick"))
     heap(13.5, 13.5, 2.0, 1.4, mat("#7c4434", tex="roof"), seed=3)
 
 
@@ -353,122 +358,15 @@ def ore_bins():
     box(x1, y0, 0, x1 + 0.03, y1, 1.5, mat("#7c4c3c", tex="flat"))
 
 
-# ---------------------------------------------------------------- iron ore mine: open pit (4 x 4 ground tiles)
+# ---------------------------------------------------------------- iron ore mine: open pit (models/industry_pit.py)
 
-PIT = 64.0
-
-
-def pit_depth(x, y, stage):
-    """Terraced open pit (karyer) over the 4 x 4 tiles: a superellipse, benches 3 m high and 4.5 m
-    wide; the outer 2 m stay at ground level so the pit meets the neighbouring tiles."""
-    u, v = (x - PIT / 2) / (PIT / 2 - 2.0), (y - PIT / 2) / (PIT / 2 - 2.0)
-    r = (abs(u) ** 3 + abs(v) ** 3) ** (1 / 3)
-    d = (1.0 - r) * (PIT / 2 - 2.0)               # metres in from the rim
-    if d <= 0:
-        return 0.0
-    benches = (1, 3, 3, 5)[stage]
-    step_h = 0.8 if stage == 0 else 3.0
-    band = 4.5
-    k = int(d / band)
-    f = d - k * band
-    if k >= benches:
-        return -benches * step_h
-    wall = min(1.0, f / 1.6)                      # the first 1.6 m of every band is the bench face
-    return -(k + wall) * step_h
+def shovel(x, y, z, heading=0.0):
+    """EKG-5 rope shovel at (x, y) on ground z, boom towards heading (models/industry_vehicles.py)."""
+    from models.industry_vehicles import put, ekg5
+    put(ekg5, x, y, z, heading)
 
 
-@kind
-def iron_pit(stage=3, part=(0, 0)):
-    """One tile of the open pit: a heightfield of benches (faces dark and rusty, benches red-brown,
-    the rim scraped dirt), plus BelAZ dump trucks and an EKG rope shovel on the tiles they sit on."""
-    px, py = part
-    x0, y0 = px * TILE + G0, py * TILE + G0
-    n = 36
-    step = (G1 - G0) / n
-    vs, flat, steep, rim = [], [], [], []
-    for j in range(n + 1):
-        for i in range(n + 1):
-            x, y = x0 + i * step, y0 + j * step
-            vs.append((x - px * TILE, y - py * TILE, pit_depth(x, y, stage)))
-    for j in range(n):
-        for i in range(n):
-            a = j * (n + 1) + i
-            q = (a, a + 1, a + n + 2, a + n + 1)
-            zs = [vs[k][2] for k in q]
-            if max(zs) >= -0.01 and min(zs) >= -0.01:
-                rim.append(q)
-            elif max(zs) - min(zs) > step * 0.9:
-                steep.append(q)
-            else:
-                flat.append(q)
-    for faces, m in ((rim, mat("#7c5c30", tex="flat")), (flat, mat("#8a5a34", tex="flat")),
-                     (steep, mat("#643820", tex="flat"))):
-        if faces:
-            ob = mesh(vs, faces, m, "pit")
-    import bpy
-    # drop unused vertices is not needed: they are harmless for rendering
-    if stage == 0:
-        return
-    floor = -(1, 3, 3, 5)[stage] * 3.0
-
-    def here(x, y):          # world point -> this tile's coordinates if it lies inside the tile
-        lx, ly = x - px * TILE, y - py * TILE
-        return (lx, ly) if 1.0 <= lx <= 15.0 and 1.0 <= ly <= 15.0 else None
-    if stage == 3:
-        # rain water in the deepest corner
-        p = here(36.0, 36.0)
-        if p:
-            box(p[0] - 4.0, p[1] - 3.0, floor + 0.02, p[0] + 3.0, p[1] + 3.0, floor + 0.05, mat("#4c5c58", rough=0.15, tex="flat"))
-        # EKG rope shovel on the floor
-        p = here(28.0, 28.0)
-        if p:
-            shovel(p[0], p[1], floor)
-        for (wx, wy, face) in ((26.0, 37.0, "y"), (11.0, 30.0, "y"), (40.0, 10.5, "x")):
-            p = here(wx, wy)
-            if p:
-                belaz(p[0], p[1], min(pit_depth(wx + dx_, wy + dy_, stage) for dx_ in (-1.5, 1.5) for dy_ in (-1.5, 1.5)), face)
-    else:
-        p = here(26.0, 26.0)
-        if p:
-            shovel(p[0], p[1], floor)
-
-
-def shovel(x, y, z):
-    """EKG-type electric rope shovel: crawlers, a grey machinery house with a red stripe, boom, dipper."""
-    tm, hm = mat("#2c2c2c"), mat("#8c8c84", rough=0.6, metal=0.3, tex="metal")
-    for s in (-1, 1):
-        box(x - 2.4, y + s * 1.6 - 0.6, z, x + 2.4, y + s * 1.6 + 0.6, z + 1.2, tm)
-    cyl(x, y, z + 1.2, z + 1.8, 2.0, hm, n=14)
-    box(x - 3.2, y - 1.8, z + 1.8, x + 1.4, y + 1.8, z + 5.2, hm)
-    box(x + 1.4, y - 0.8, z + 2.8, x + 2.6, y + 1.2, z + 5.2, mat("#4c5060", tex="glass"))
-    box(x - 3.22, y - 1.82, z + 4.0, x + 1.42, y + 1.82, z + 4.4, mat(RED, tex="flat"))
-    limb((x + 1.0, y, z + 2.4), (x + 7.0, y, z + 11.0), 0.35, 0.25, hm, n=6, smooth=False)
-    limb((x + 2.0, y, z + 3.5), (x + 5.5, y, z + 3.0), 0.25, 0.25, hm, n=6, smooth=False)
-    box(x + 5.0, y - 1.0, z + 1.6, x + 7.0, y + 1.0, z + 3.6, mat("#4c4c48", metal=0.5))
-    rod(x + 7.0, y, z + 11.0, x + 6.5, y, z + 3.6, 0.04, mat("#202020", tex="flat"))
-
-
-def belaz(x, y, z, face="y"):
-    """A BelAZ dump truck (yellow-orange body, dark tyres), laden with red ore."""
-    bm, km = mat("#c89430", rough=0.6, metal=0.3, tex="metal"), mat("#202020")
-    if face == "y":
-        box(x - 1.6, y - 3.4, z + 1.0, x + 1.6, y + 1.4, z + 3.0, bm)
-        box(x - 1.4, y - 3.2, z + 2.8, x + 1.4, y + 1.0, z + 3.4, mat("#7c4434", tex="roof"))
-        box(x - 1.5, y + 1.4, z + 1.0, x + 1.5, y + 3.2, z + 2.4, bm)
-        box(x - 1.0, y + 2.2, z + 2.4, x + 0.2, y + 3.2, z + 3.4, mat("#4c5060", tex="glass"))
-        for (wy, r) in ((y - 2.2, 0.95), (y + 2.4, 0.9)):
-            for s in (-1, 1):
-                limb((x + s * 1.3, wy, z + r), (x + s * 1.8, wy, z + r), r, r, km, n=12)
-    else:
-        box(x - 3.4, y - 1.6, z + 1.0, x + 1.4, y + 1.6, z + 3.0, bm)
-        box(x - 3.2, y - 1.4, z + 2.8, x + 1.0, y + 1.4, z + 3.4, mat("#7c4434", tex="roof"))
-        box(x + 1.4, y - 1.5, z + 1.0, x + 3.2, y + 1.5, z + 2.4, bm)
-        box(x + 2.2, y - 1.0, z + 2.4, x + 3.2, y + 0.2, z + 3.4, mat("#4c5060", tex="glass"))
-        for (wx, r) in ((x - 2.2, 0.95), (x + 2.4, 0.9)):
-            for s in (-1, 1):
-                limb((wx, y + s * 1.3, z + r), (wx, y + s * 1.8, z + r), r, r, km, n=12)
-
-
-GROUNDS_ = __import__("models.industry", fromlist=["GROUNDS"]).GROUNDS
-GROUNDS_.add("iron_pit")
-NOCLIP.add("iron_pit")
+def belaz(x, y, z, face="y", load="ore"):
+    """BelAZ-540 dump truck driving towards +X (face "x") or +Y (face "y"), laden."""
+    from models.industry_vehicles import put, belaz540
+    put(belaz540, x, y, z, 90.0 if face == "y" else 0.0, load=load)

@@ -180,10 +180,11 @@ def coal_yard(v=0, ore=False):
     elif v == 1:        # two piles
         heap(5.0, 6.0, 4.4, 2.8, m, seed=2)
         heap(11.0, 11.0, 4.2, 2.5, m, seed=3)
-    else:               # a pile and the cleared floor with a dozer
+        # a ZIL-130 tipper waiting to be loaded
+        from models.industry_vehicles import put, lorry
+        put(lorry, 13.4, 3.8, 0.0, 90.0, scale=0.9, cab="zil130", body="tipper", col="#3c5c7c",
+            load="ore" if ore else "coal")
+    else:               # a pile and the cleared floor with a T-130 dozer
         heap(5.5, 9.0, 4.8, 3.0, m, seed=4, sy=1.2)
-        d = mat("#b89838", rough=0.6, tex="metal")
-        box(11.0, 4.0, 0, 13.6, 5.6, 1.2, mat("#2c2c2c"))
-        box(11.4, 4.1, 1.2, 13.2, 5.5, 2.2, d)
-        box(11.4, 4.3, 2.2, 12.4, 5.3, 3.0, mat("#4c5060", tex="glass"))
-        box(13.6, 3.7, 0, 14.0, 5.9, 1.2, mat(STEEL_D, metal=0.5))
+        from models.industry_vehicles import put, dozer
+        put(dozer, 12.0, 4.8, 0.0, 0.0)

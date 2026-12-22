@@ -7,6 +7,12 @@ spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 dia
 
 
 def add_jobs(add):
+    import os
+    if os.environ.get("SGFX_INDPREVIEW"):     # machine previews for models/industry_vehicles.py (not in the set)
+        for k, (w, h) in enumerate((("belaz", 0), ("ekg", 0), ("mtz", 0), ("niva", 0), ("picker", 0), ("trailer", 0),
+                                    ("tdt", 0), ("lvov", 0), ("loader", 0), ("dozer", 0), ("crane", 0), ("lorry", 0),
+                                    ("belaz", 90), ("ekg", 90))):
+            add(99600 + k, "industry", test=True, args=dict(kind="veh_preview", which=w, heading=h))
     def b(sid, kind, stage=3, dx=0, dy=0, cc=False, anim=False, **kw):
         o = dict(cc=True) if cc else {}
         if anim:
@@ -147,6 +153,21 @@ def add_jobs(add):
     g(2173, kind="well_pad")
     for k, sid in enumerate(range(2174, 2180)):
         b(sid, "pumpjack", 3, 0, 0, phase=k)
+
+    # ---- effects (models/effects.py, painted cards): smoke, steam, sparks; offsets put them on our stacks
+    def fx(sid, kind, frame, alpha=90):
+        add(sid, "effects", args=dict(kind=kind, frame=frame), alpha=alpha)
+    for k in range(8):
+        fx(3701 + k, "chimney", k)              # power station plume (EV_CHIMNEY_SMOKE)
+    for k in range(5):
+        fx(2040 + k, "smoke", k)                # copper mine stack, crash smoke
+        fx(3079 + k, "steam", k)                # steam engines
+    for k in range(6):
+        fx(3073 + k, "diesel", k)               # diesel engines
+        fx(3084 + k, "espark", k, alpha=60)     # electric trains
+        fx(2055 + k, "psspark", k, alpha=60)    # power station switchyard flashovers
+    for k in range(4):
+        fx(3737 + k, "breakdown", k)            # broken-down vehicles
 
     # ---- objects: TV transmitter, lighthouse
     b(2601, "transmitter", 3, 7, 7)

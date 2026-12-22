@@ -97,37 +97,43 @@ def gm_class(x, y, z, steep, stage):
     return "snow"
 
 
-@ckind(ground=True)
+_GM_CACHE = {}
+
+
+def _gm_field(stage):
+    """The mine field (columns x = 1..3) on the 0.125 m lattice: heights and masks (road, rut, -, ice)."""
+    if stage in _GM_CACHE:
+        return _GM_CACHE[stage]
+    import numpy as np
+    from models.industry_pit import _grid, _sm
+    X, Y, faces = _grid(16.0 + G0 - 1.0, G0 - 1.0, 48.0 + G1 + 1.5, 48.0 + G1 + 1.5, 0.125)
+    Z = np.vectorize(lambda x, y: gm_height(x, y, stage))(X, Y)
+    dist = np.full(X.shape, 99.0)
+    for (ax, ay), (bx, by) in GM_ROADS:
+        dx, dy = bx - ax, by - ay
+        t = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy), 0, 1)
+        dist = np.minimum(dist, np.hypot(X - ax - t * dx, Y - ay - t * dy))
+    road = np.clip(1 - (dist - 1.4) / 0.4, 0, 1) * (Z > -0.01) * (stage >= 1)
+    rut = np.exp(-((dist - 0.75) / 0.18) ** 2) * road
+    px_, py_, pa, pb = GM_POND
+    ice = (1 - _sm((np.hypot((X - px_) / pa, (Y - py_) / pb) - 0.96) / 0.06)) * (stage >= 1)
+    M = np.stack([road, rut, np.zeros_like(Z), ice], -1)
+    _GM_CACHE[stage] = (X, Y, faces, Z, M)
+    return _GM_CACHE[stage]
+
+
+@ckind(ground=True, window=True)
 def gold_pit(stage=3, part=(1, 0)):
-    """One tile of the mine field: heightfield of the pit and dump, the frozen pond, haul roads; a
-    shovel and BelAZ trucks in the pit, the pad round the shaft on tile (1, 3)."""
+    """One tile of the mine field: the snow-filled pit, the frozen pond, the waste dump, haul roads, as
+    one continuous terrain seen through this tile's window (models/industry_pit.py window_terrain); a
+    shovel and BelAZ trucks in the pit, a dozer on the dump, the pad round the shaft on tile (1, 3)."""
+    from models.industry_pit import window_terrain, window_finish, terrain_mat
     px, py = part
     x0, y0 = px * TILE + G0, py * TILE + G0
-    n = 40
-    st = (G1 - G0) / n
-    vs = []
-    for j in range(n + 1):
-        for i in range(n + 1):
-            x, y = x0 + i * st, y0 + j * st
-            vs.append((x, y, gm_height(x, y, stage)))
-    groups = {}
-    for j in range(n):
-        for i in range(n):
-            a = j * (n + 1) + i
-            q = (a, a + 1, a + n + 2, a + n + 1)
-            zs = [vs[k][2] for k in q]
-            cxy = (x0 + (i + 0.5) * st, y0 + (j + 0.5) * st)
-            c = gm_class(cxy[0], cxy[1], sum(zs) / 4, max(zs) - min(zs) > st * 0.6, stage)
-            groups.setdefault(c, []).append(q)
-    mats = {"ice": mat(ICE, rough=0.2, tex="roof"), "road": mat(ROAD, tex="roof"), "rock": mat(ROCK, tex="roof"),
-            "dump": mat(ROCK_L, tex="roof"), "bench": mat(SNOW_BENCH, tex="roof"), "snow": mat(SNOW_D, tex="roof")}
-    for c, faces in groups.items():
-        mesh(vs, faces, mats[c], "pit")
+    before = set(bpy.data.objects)
+    X, Y, faces, Z, M = _gm_field(stage)
+    window_terrain(px, py, X, Y, faces, Z, M, terrain_mat("gold"))
     rnd = _rand(px * 7 + py * 13 + stage)
-
-    def inside(x, y, m=1.5, my=None):
-        my = m if my is None else my
-        return px * TILE + m <= x <= (px + 1) * TILE - m and py * TILE + my <= y <= (py + 1) * TILE - my
     if stage == 0:
         # survey stakes and a bulldozer scrape in the snow
         _speckle(x0 + 1, y0 + 1, x0 + 15, y0 + 15, 4, ("#a8a49c", "#b4b2ac"), px * 5 + py, z=0.01, s=(1.2, 3.0))
@@ -135,26 +141,17 @@ def gold_pit(stage=3, part=(1, 0)):
             sx, sy = x0 + 2 + rnd() * 12, y0 + 2 + rnd() * 12
             box(sx, sy, 0, sx + 0.08, sy + 0.08, 1.2, mat("#8c6c44", tex="flat"))
             box(sx + 0.08, sy, 0.9, sx + 0.1, sy + 0.4, 1.15, mat(RED, tex="flat"))
+        window_finish(before, px, py)
         return
-    # snow drifts on the dump top and pond ice cracks
     if stage == 3:
-        from models.industry_heavy import shovel, belaz
-        cx, cy, ax, ay = GM_PIT
+        from models.industry_vehicles import put, dozer, ekg5, belaz540
         floor = -3 * 3.0
-        if inside(41.0, 21.0, 3.5):
-            shovel(41.0, 21.0, floor)
-        for (wx, wy, face) in ((45.5, 26.0, "y"), (27.5, 42.0, "y")):
-            if inside(wx, wy, 2.0, 3.6):
-                zz = min(gm_height(wx + a, wy + b, stage) for a in (-1.6, 1.6) for b in (-3.4, 3.4))
-                belaz(wx, wy, zz, face)
-        if inside(57.0, 56.0, 2.0):           # dozer on the dump
-            d = mat("#b89838", rough=0.6, tex="metal")
-            z = 2.6
-            box(55.5, 55.0, z, 58.0, 56.6, z + 1.2, mat("#2c2c2c"))
-            box(55.9, 55.1, z + 1.2, 57.6, 56.5, z + 2.2, d)
-            box(55.9, 55.3, z + 2.2, 56.9, 56.3, z + 3.0, mat("#4c5060", tex="glass"))
-            box(58.0, 54.7, z, 58.4, 56.9, z + 1.2, mat(STEEL_D, metal=0.5))
-    if part == (1, 3):
+        put(ekg5, 41.0, 21.0, floor + 0.05, 0.0)
+        for (wx, wy, hd) in ((45.5, 26.0, 90.0), (27.5, 42.0, 90.0)):
+            zz = min(gm_height(wx + a, wy + b, stage) for a in (-1.6, 1.6) for b in (-3.4, 3.4))
+            put(belaz540, wx, wy, zz + 0.05, hd, load="ore")
+        put(dozer, 56.7, 55.8, 2.6, 0.0)                # on the dump
+    if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
         box(20.5, 50.5, 0, 31.5, 61.5, 0.06, mat("#8c8a84", tex="panel"))
         for yy in (57.2, 58.4):
@@ -165,6 +162,7 @@ def gold_pit(stage=3, part=(1, 0)):
                 box(xx, 57.0, 0.2, xx + 1.5, 58.6, 1.2, mat("#6c5c3c", metal=0.3, tex="metal"))
                 box(xx + 0.1, 57.1, 1.2, xx + 1.4, 58.5, 1.35, mat(ROCK, tex="roof"))
         heat_main((16.0 + G0, 53.0), (21.0, 53.0), z=1.2, n=2)
+    window_finish(before, px, py)
 
 
 @ckind(snow=True)
@@ -247,14 +245,9 @@ def gold_yard(stage=3):
     if stage == 3:
         heap(6.5, 8.0, 4.5, 2.6, mat("#5c5850", tex="roof"), seed=3, sx=0.9, sy=1.2)
         drift(1.0, 1.0, 4.0, 15.0, h=0.5, seed=4)
-        # wheel loader
-        lm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
-        box(9.0, 11.0, 0.6, 12.0, 12.6, 1.8, lm)
-        box(10.6, 11.1, 1.8, 11.8, 12.5, 3.0, mat("#4c5060", tex="glass"))
-        box(8.2, 10.6, 0.2, 8.6, 13.0, 1.4, mat(STEEL_D, metal=0.5))
-        for wx in (9.3, 11.4):
-            for s in (10.9, 12.7):
-                limb((wx, s - 0.2, 0.6), (wx, s + 0.2, 0.6), 0.6, 0.6, mat("#202020"), n=10)
+        # wheel loader at the ore heap
+        from models.industry_vehicles import put, loader
+        put(loader, 10.3, 11.8, 0.0, 180.0)
     else:
         heap(6.5, 8.0, 3.0, 1.2, mat("#5c5850", tex="roof"), seed=3)
 
@@ -273,7 +266,7 @@ def gold_garage(stage=3):
         _gm_main()
     def yard():
         yard_snow(3, dirt=1.2)
-        truck(12.8, 8.0, face="x", colour="#5c6c4c", body="#6c7458")
+        truck(12.8, 8.0, face="x", colour="#5c6c4c", body="#6c7458", kind="tipper")
     staged(stage, structure, yard=yard, site=lambda: (site_snow(3), _gm_main()))
 
 
@@ -492,8 +485,7 @@ def print_works(stage=3, part=(0, 0)):
         box(17.0, 16.5, z, 32.0 + G1 - 16, 31.5, z + 0.01, mat("#9c9a94", tex="roof"))     # cleared yard
         for (x, y) in ((20.0, 19.0), (21.4, 19.0), (20.7, 20.3)):
             cyl(x, y, 0, 1.6, 0.6, mat("#e4e0d4", tex="plaster"), n=14)
-        truck(26.0, 22.0, face="y", colour="#3c5c7c", body="#c8c4b8")
-        text("ПЕЧАТЬ", 27.2, 20.6, 1.6, 0.6, mat("#3c5c7c", tex="flat"), face="x", depth=0.03, width=1.8)
+        truck(26.0, 22.0, face="y", colour="#3c5c7c", body="#c8c4b8", sign="ПЕЧАТЬ", sign_col="#3c5c7c")
         truck(29.0, 27.0, face="x", colour="#5c6c4c", body="#c8c4b8")
         drift(17.5, 30.0, 31.5, 31.6, h=0.7, seed=5)
         drift(30.0, 16.5, 31.6, 26.0, h=0.7, seed=6)
@@ -514,37 +506,16 @@ def _master(kind_, **kw):
 
 
 def snowy_spruce(x, y, h, seed=0):
-    """Siberian spruce weighed down with snow: master's spruce plus a white cap on every tier."""
-    from models.industry_misc import spruce, ragged_cone
-    spruce(x, y, h, seed=seed)
-    rnd = _rand(seed + 77)
-    sm = mat(SNOW, tex="plaster")
-    tiers = 7
-    for k in range(tiers):
-        z0 = h * (0.1 + 0.12 * k)
-        r = (h * 0.21) * (1 - k / (tiers + 0.8)) * 0.72
-        ob = ragged_cone(x + (rnd() - 0.5) * 0.1, y + (rnd() - 0.5) * 0.1, z0 + h * 0.06, z0 + h * 0.25, r, sm,
-                         n=10, seed=seed * 5 + k, droop=r * 0.15)
-        ob.name = "snowcap"
+    """The sub-arctic landscape's Siberian spruce under snow (models/climate_trees.py)."""
+    from models.industry_vehicles import tree
+    tree(x, y, "sib_spruce", h=h, seed=seed, snow=True)
 
 
 def larch(x, y, h, seed=0):
-    """A Dahurian larch in winter: bare, grey-brown twigs round a straight trunk."""
-    rnd = _rand(seed + 31)
-    tm = mat("#5c4c40", tex="wood")
-    limb((x, y, 0), (x, y, h), 0.1 + h * 0.012, 0.03, tm, n=6)
-    twig = mat("#6c5c4c", tex="roof")
-    for k in range(6):
-        z = h * (0.25 + 0.12 * k)
-        r = h * 0.16 * (1 - k / 7)
-        for j in range(4):
-            a = j * math.pi / 2 + rnd() * 0.8 + k
-            rod(x, y, z, x + r * math.cos(a), y + r * math.sin(a), z - r * 0.25, 0.035, twig)
-    from models.industry_misc import ragged_cone
-    for k in range(4):                      # sparse twiggy tiers, see-through grey-brown
-        z0 = h * (0.3 + 0.16 * k)
-        r = h * 0.13 * (1 - k / 5)
-        ob = ragged_cone(x, y, z0, z0 + h * 0.2, r, mat("#4c443c", tex="roof"), n=8, seed=seed * 3 + k, droop=r * 0.3)
+    """The sub-arctic landscape's larch in winter: bare, snow along the boughs."""
+    from models.industry_vehicles import tree
+    ob = tree(x, y, "larch", h=h, seed=seed, snow=True)
+    if ob:
         ob.name = NOSNOW + "larch"
 
 
@@ -552,7 +523,7 @@ def larch(x, y, h, seed=0):
 def arctic_forest(age=3, seed=1):
     """Snowbound taiga: snow-laden spruce with a few bare larches; age 0..3 grows it."""
     rnd = _rand(seed * 13 + 1)
-    hmax = (2.0, 5.0, 8.5, 12.0)[age]
+    hmax = (2.5, 6.0, 10.0, 14.0)[age]
     n = (14, 16, 18, 20)[age]
     pts = []
     tries = 0

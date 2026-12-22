@@ -92,10 +92,8 @@ def fp_yard(stage=3):
         if stage > 0:
             truck(10.0, 10.0, face="x", colour="#5c6c4c", body="#7c7c70", cargo="#8c6c44")
         return
-    truck(6.0, 5.0, face="x", colour="#a8a8a0", body="#e0e0d8")
-    text("ПРОДУКТЫ", 6.4, 4.0, 1.4, 0.7, mat("#2c5c9c", tex="flat"), face="y", depth=0.03, width=3.0)
-    truck(6.0, 11.0, face="x", colour="#3c6c8c", body="#d8dcd8")
-    text("МОЛОКО", 6.0, 12.0, 1.5, 0.7, mat("#2c5c9c", tex="flat"), face="y", depth=0.03, width=2.6)
+    truck(6.0, 5.0, face="x", colour="#a8a8a0", body="#e0e0d8", sign="ПРОДУКТЫ")
+    truck(6.0, 11.0, face="x", colour="#3c6c8c", body="#d8dcd8", sign="МОЛОКО")
     wm = mat("#8c6c44", tex="wood")
     for i in range(3):
         for j in range(2):
@@ -125,7 +123,8 @@ def bank2_square(stage=3):
             box(xx, by, 0, xx + 0.1, by + 0.5, 0.4, mat(STEEL_D))
     # lawns with fir trees in the corners
     box(12.0, 12.0, 0.05, 15.5, 15.5, 0.12, mat("#56702c", tex="roof"))
-    cone(13.8, 13.8, 0.12, 4.0, 1.2, mat("#1c5c2c", tex="roof"), n=10)
+    from models.industry_vehicles import tree
+    tree(13.8, 13.8, "spruce", h=4.2, seed=3)
 
 
 @ckind()

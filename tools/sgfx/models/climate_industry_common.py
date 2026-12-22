@@ -42,11 +42,12 @@ SAND_D = "#a89068"
 POPLAR = "#4c6c28"
 
 
-def ckind(snow=False, ground=False):
-    """Register a climate kind: f(stage=, part=, **kw) builds the whole structure in industry coordinates."""
+def ckind(snow=False, ground=False, window=False):
+    """Register a climate kind: f(stage=, part=, **kw) builds the whole structure in industry coordinates.
+    window=True: the kind cuts and moves its tile itself (models/industry_pit.py window_terrain)."""
     def deco(f):
         KINDS[f.__name__] = f
-        CLIMATE[f.__name__] = dict(snow=snow, ground=ground)
+        CLIMATE[f.__name__] = dict(snow=snow, ground=ground, window=window)
         if ground:
             GROUNDS.add(f.__name__)
         return f
@@ -64,6 +65,8 @@ def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
     if "part" in ps:
         kw["part"] = part or (0, 0)
     f(**kw)
+    if CLIMATE[kind].get("window"):
+        return
     objs = _objs(before)
     bake(objs)
     sn = CLIMATE[kind]["snow"]
@@ -398,28 +401,15 @@ def dome(x, y, z, r, colour=TILE_B, drum=0.0, ribs=True):
 
 
 def poplar(x, y, h, seed=0):
-    """A Lombardy poplar (pyramidal poplar), the tree of every Central Asian road and aryk."""
-    rnd = _rand(seed + 3)
-    limb((x, y, 0), (x, y, h * 0.3), 0.14 + h * 0.008, 0.1, mat("#6c6454", tex="wood"), n=6)
-    cols = ("#4c6c28", "#56742c", "#44602a")
-    for k in range(4):
-        zc = h * (0.32 + 0.16 * k)
-        r = h * (0.085 - 0.012 * k) * (0.9 + rnd() * 0.2)
-        ball(x + (rnd() - 0.5) * 0.2, y + (rnd() - 0.5) * 0.2, zc, r, mat(cols[(k + seed) % 3], tex="roof"),
-             sx=1.0, sy=1.0, sz=2.4, n=8)
+    """The Uzbek pyramidal poplar of the sub-tropical landscape (models/climate_trees.py), h metres tall."""
+    from models.industry_vehicles import tree
+    tree(x, y, "poplar_pyr", h=h, seed=seed)
 
 
 def fruit_tree(x, y, h, seed=0, blossom=False, fruit="#c87830"):
-    """A low round orchard tree (apricot, apple): short trunk, round crown, some fruit."""
-    rnd = _rand(seed + 11)
-    limb((x, y, 0), (x + (rnd() - 0.5) * 0.3, y + (rnd() - 0.5) * 0.3, h * 0.45), 0.12, 0.08, mat("#5c4c3c", tex="wood"), n=6)
-    leaf = mat(("#4c7428", "#567c2c", "#46702a")[seed % 3], tex="roof")
-    for (dx, dy, dz, r) in ((0, 0, 0.66, 0.36), (0.35, 0.2, 0.55, 0.26), (-0.3, 0.3, 0.58, 0.25), (0.1, -0.35, 0.5, 0.24)):
-        ball(x + dx * h * 0.4, y + dy * h * 0.4, h * dz, r * h, leaf, sz=0.85, n=8)
-    fm = mat(fruit, tex="flat")
-    for k in range(5):
-        a = rnd() * 2 * math.pi
-        ball(x + math.cos(a) * h * 0.32, y + math.sin(a) * h * 0.32, h * (0.45 + rnd() * 0.25), 0.11, fm, n=6)
+    """An orchard tree of the sub-tropical landscape: apricot (orange fruit) or walnut, h metres tall."""
+    from models.industry_vehicles import tree
+    tree(x, y, "apricot" if fruit in ("#c87830", "#d08830") else "walnut", h=h, seed=seed)
 
 
 def aryk(x0, y0, x1, y1, along="x", w=0.8):
@@ -451,28 +441,14 @@ def flag(x, y, z, h=4.0, face="y"):
         box(x, y + 0.1, z + h - 1.3, x + 0.06, y + 1.9, z + h - 0.1, mat(RED, tex="flat"))
 
 
-def truck(x, y, face="x", colour="#5c6c4c", body="#6c7c5c", cargo=None, cab_col=None):
-    """A GAZ-53 / ZIL-130 style lorry: bonnet cab, flatbed or box body (cargo: colour of a load)."""
-    km = mat("#202020")
-    cm = mat(cab_col or colour, rough=0.5, metal=0.3, tex="metal")
-    bm = mat(body, rough=0.6, metal=0.2, tex="metal")
-    if face == "x":           # driving towards +X
-        box(x - 2.8, y - 1.1, 0.8, x + 0.4, y + 1.1, 2.9 if cargo is None else 1.3, bm)
-        if cargo:
-            box(x - 2.7, y - 1.0, 1.3, x + 0.3, y + 1.0, 2.0, mat(cargo, tex="roof"))
-        box(x + 0.5, y - 1.0, 0.8, x + 1.9, y + 1.0, 2.5, cm)
-        box(x + 1.9, y - 0.8, 0.8, x + 2.9, y + 0.8, 1.7, cm)
-        box(x + 1.88, y - 0.85, 1.75, x + 1.92, y + 0.85, 2.35, mat("#3c4458", tex="glass"))
-        for wx in (x - 1.9, x + 2.2):
-            for s in (-1, 1):
-                limb((wx, y + s * 0.85, 0.45), (wx, y + s * 1.12, 0.45), 0.45, 0.45, km, n=10)
-    else:
-        box(x - 1.1, y - 2.8, 0.8, x + 1.1, y + 0.4, 2.9 if cargo is None else 1.3, bm)
-        if cargo:
-            box(x - 1.0, y - 2.7, 1.3, x + 1.0, y + 0.3, 2.0, mat(cargo, tex="roof"))
-        box(x - 1.0, y + 0.5, 0.8, x + 1.0, y + 1.9, 2.5, cm)
-        box(x - 0.8, y + 1.9, 0.8, x + 0.8, y + 2.9, 1.7, cm)
-        box(x - 0.85, y + 1.88, 1.75, x + 0.85, y + 1.92, 2.35, mat("#3c4458", tex="glass"))
-        for wy in (y - 1.9, y + 2.2):
-            for s in (-1, 1):
-                limb((x + s * 0.85, wy, 0.45), (x + s * 1.12, wy, 0.45), 0.45, 0.45, km, n=10)
+def truck(x, y, face="x", colour="#5c6c4c", body="#6c7c5c", cargo=None, cab_col=None, kind=None, sign=None,
+          sign_col="#2c5c9c", cab="gaz53"):
+    """A GAZ-53 lorry of models/trucks.py, scaled to about 5.6 m: a box van in the body colour (sign on
+    its sides), or with cargo a dropside with crates; kind="logs" a timber lorry, kind="tipper" a tipper
+    with ore."""
+    from models.industry_vehicles import put, lorry
+    if kind is None:
+        kind = "box" if cargo is None else "flat"
+    load = {"tipper": "ore", "flat": cargo}.get(kind)
+    put(lorry, x, y, 0.0, 90.0 if face == "y" else 0.0, scale=0.88, cab=cab, body=kind, col=cab_col or colour,
+        body_col=body, load=load, sign=sign, sign_col=sign_col)

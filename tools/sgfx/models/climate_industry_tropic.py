@@ -68,7 +68,7 @@ def dm_height(x, y, stage):
     if stage == 0 or r >= 1.0:
         return 0.0
     d = (1.0 - r) * ax
-    benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (4, 3.0, 3.0))[stage - 1]
+    benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (4, 3.0, 2.6))[stage - 1]
     k = int(d / band)
     f = d - k * band
     if k >= benches:
@@ -76,39 +76,43 @@ def dm_height(x, y, stage):
     return -(k + min(1.0, f / 1.2)) * step_h
 
 
-@ckind(ground=True)
+_DM_CACHE = {}
+
+
+def _dm_field(stage):
+    """The whole 3 x 3 mine ground on the 0.125 m lattice: pit heights; the "wet" channel is the blue
+    kimberlite at the bottom, the toe channel darkens the foot of each face."""
+    if stage in _DM_CACHE:
+        return _DM_CACHE[stage]
+    import numpy as np
+    from models.industry_pit import _grid
+    X, Y, faces = _grid(G0 - 1.0, G0 - 1.0, 48.0 + G1 - 16.0 + 1.5, 48.0 + G1 - 16.0 + 1.5, 0.125)
+    Z = np.vectorize(lambda x, y: dm_height(x, y, stage))(X, Y)
+    Z = Z + np.where(Z < -0.05, 0.05 * np.sin(1.7 * X + 0.3) * np.sin(1.3 * Y + 1.1), 0.0)
+    floor = Z.min()
+    blue = np.clip((floor + 1.0 - Z) / 0.6, 0, 1) * (stage == 3)
+    zero = np.zeros_like(Z)
+    M = np.stack([zero, zero, zero, blue], -1)
+    _DM_CACHE[stage] = (X, Y, faces, Z, M)
+    return _DM_CACHE[stage]
+
+
+@ckind(ground=True, window=True)
 def diamond_pit(stage=3, part=(1, 1)):
     """One tile of the kimberlite pit (2 x 2 in the corner of the mine), or the bare ground round it:
-    ochre benches, red-brown faces, the blue-grey kimberlite at the bottom, BelAZ trucks."""
+    ochre benches, red-brown faces, the blue-grey kimberlite at the bottom, one continuous terrain seen
+    through this tile's window (models/industry_pit.py window_terrain); a BelAZ on the rim road."""
+    import bpy
+    from models.industry_pit import window_terrain, window_finish, terrain_mat
     px, py = part
     x0, y0 = px * TILE + G0, py * TILE + G0
-    n = 40
-    st = (G1 - G0) / n
-    vs = [(x0 + i * st, y0 + j * st, dm_height(x0 + i * st, y0 + j * st, stage)) for j in range(n + 1) for i in range(n + 1)]
-    groups = {}
-    floor = -4 * 3.0
-    for j in range(n):
-        for i in range(n):
-            a = j * (n + 1) + i
-            q = (a, a + 1, a + n + 2, a + n + 1)
-            zs = [vs[k][2] for k in q]
-            if max(zs) - min(zs) > st * 0.6:
-                c = "face"
-            elif stage == 3 and min(zs) <= floor + 0.01:
-                c = "blue"
-            elif max(zs) < -0.3:
-                c = "bench"
-            else:
-                c = "rim"
-            groups.setdefault(c, []).append(q)
-    mats = {"face": mat(PIT_FACE, tex="roof"), "blue": mat(BLUE_GROUND, tex="roof"), "bench": mat(PIT_BENCH, tex="roof"),
-            "rim": mat("#c4ac84", tex="roof")}
-    for c, faces in groups.items():
-        mesh(vs, faces, mats[c], "pit")
-    _speckle(x0 + 0.5, y0 + 0.5, x0 + 15.5, y0 + 15.5, 6, ("#b09872", "#a08460"), px * 3 + py, z=0.004, s=(0.8, 2.4))
-    if stage == 3 and part == (1, 2):
-        from models.industry_heavy import belaz
-        belaz(20.5, 44.5, 0.0, "x")          # a laden BelAZ on the rim road
+    before = set(bpy.data.objects)
+    X, Y, faces, Z, M = _dm_field(stage)
+    window_terrain(px, py, X, Y, faces, Z, M, terrain_mat("diamond"))
+    if stage == 3:
+        from models.industry_vehicles import put, belaz540
+        put(belaz540, 30.0, 29.8, Z.min() + 0.06, 0.0, load="ore")      # a laden BelAZ on the pit floor
+    window_finish(before, px, py)
 
 
 @ckind()
@@ -318,7 +322,7 @@ def lumber_mill(stage=3, part=(0, 0)):
         dust_sheet(16 + G0, 16 + G0, 16 + G1, 16 + G1, seed=42, colour="#b09872")
         log_stack(18.0, 17.5, 24.0, 30.5, 4, r=0.35, seed=3)
         log_stack(26.0, 18.0, 30.5, 25.0, 3, r=0.3, seed=4)
-        truck(28.5, 28.5, face="x", colour="#3c6c8c", body="#7c7464", cargo="#a07c50")
+        truck(28.5, 28.5, face="x", colour="#3c6c8c", body="#7c7464", kind="logs")
         for k in range(4):
             poplar(17.0 + k * 4.0, 31.4, 11.0 + k % 2, seed=10 + k)
         dust_sheet(G0, 16 + G0, G1, 16 + G1, seed=43)
@@ -459,18 +463,9 @@ def cotton_machines():
     box(1.5, 1.0, 4.2, 9.5, 14.0, 4.5, mat("#9c9c94", metal=0.3, tex="metal"))
     tractor(5.0, 4.5, facing="x", colour="#3c5c9c")
     tractor(5.0, 10.5, facing="x")
-    # cotton picker (Tashkent-built, blue with a big mesh basket)
-    cm = mat("#3c6cac", rough=0.5, metal=0.3, tex="metal")
-    cx, cy = 13.0, 7.5
-    box(cx - 1.2, cy - 2.2, 0.8, cx + 1.2, cy + 1.6, 2.4, cm)
-    box(cx - 1.3, cy - 1.8, 2.4, cx + 1.3, cy + 1.4, 4.8, mat("#d8d8d0", metal=0.2))
-    for k in range(5):
-        box(cx + 1.3, cy - 1.8 + k * 0.8, 2.4, cx + 1.33, cy - 1.7 + k * 0.8, 4.8, mat("#8c8c84", tex="flat"))
-    box(cx - 0.7, cy + 1.6, 0.8, cx + 0.7, cy + 2.8, 3.0, mat("#4c5060", tex="glass"))
-    box(cx - 1.4, cy + 2.8, 0.3, cx + 1.4, cy + 3.6, 1.4, cm)
-    for (wy, r) in ((cy - 1.2, 0.8), (cy + 2.0, 0.5)):
-        for s in (-1, 1):
-            limb((cx + s * 1.2, wy, r), (cx + s * 1.5, wy, r), r, r, mat("#202020"), n=12)
+    # cotton picker (Tashkent-built, blue with a big mesh bunker)
+    from models.industry_vehicles import put, cotton_picker
+    put(cotton_picker, 13.0, 7.5, 0.0, 90.0)
 
 
 @ckind()
@@ -486,12 +481,8 @@ def cotton_khirman():
     box(14.5, 11.5, 0, 14.55, 12.8, 2.2, mat("#5c3c20"))
     box(14.6, 9.0, 0, 16.4, 15.0, 0.15, mat("#6c6c64", metal=0.4))           # weighbridge
     # trailer with cotton
-    box(9.0, 1.0, 0.8, 15.0, 3.6, 1.5, mat("#6c7c5c", metal=0.3))
-    for k in range(6):
-        box(9.0 + k * 1.2, 1.0, 1.5, 9.1 + k * 1.2, 3.6, 3.2, mat("#5c5c58", tex="flat"))
-    box(9.1, 1.1, 1.5, 14.9, 3.5, 3.4, mat("#e8e4dc", tex="plaster"))
-    for xx in (10.0, 14.0):
-        limb((xx, 0.8, 0.5), (xx, 3.8, 0.5), 0.5, 0.5, mat("#202020"), n=10)
+    from models.industry_vehicles import put, cotton_trailer
+    put(cotton_trailer, 12.2, 2.3, 0.0, 180.0)
 
 
 @ckind()
