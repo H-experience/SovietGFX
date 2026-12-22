@@ -187,3 +187,17 @@ E
 - **Disk space:** render into `qa/` inside the repo (git-ignored), not `/tmp`, which may be a small tmpfs.
 - **Statue slot:** `1454` is built many times per town. Unique landmarks belong in the church slot
   (1434–1436, once per town) or the stadium slot.
+
+## 7. Releasing on BaNaNaS (the in-game content list)
+
+- Declare the set 32bpp: `REPO_BLITTER = 32bpp` in Makefile.config, or OpenTTD may pick the 8bpp blitter
+  and nobody sees the 32bpp/4x sprites.
+- Tag the release (`git tag -a 1.0`); the build takes its version from the tag. Then `make bundle_tar`.
+- BaNaNaS rejects `license.txt` when the licence is GPL v2: remove it from the tar before uploading
+  (`tar xf X.tar && rm X/license.txt && tar cf X-bananas.tar X`). The description may be at most 511 characters.
+- Upload on https://bananas.openttd.org/manager in ONE tab: each "Upload new content" click starts a new
+  session and throws away the previous upload. Order: terms box, upload the tar with "Add", "Auto-fill",
+  check the fields (project site, GPL v2, `>= 14.0`), Validate, Publish.
+- GPL needs the source available: make the repo public before publishing.
+- Before releasing, test that the set works on a vanilla server: a local dedicated server with OpenGFX and
+  a client with your set (`-n 127.0.0.1:PORT`) must join without NewGRF mismatches.
