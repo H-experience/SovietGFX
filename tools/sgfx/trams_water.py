@@ -6,7 +6,8 @@ shows water as pure emissive cyan; every pixel that is mostly cyan becomes water
 8bpp: one of the animated water indices 217-221 (the same per-pixel pattern as
 tools/sgfx/water_gen.py, fixed to the tile, so the water joins canals and the sea);
 32bpp: brightness SEA_BRIGHT grey plus an 8bpp mask holding those indices (has_mask in the meta),
-so the palette animation keeps running at every zoom.
+so the palette animation keeps running at every zoom. Out 2x / 4x / 8x get explicit levels with
+the calm water pattern (water_zoomout.py), as every sprite that holds water.
 """
 import json, os, sys
 import numpy as np
@@ -24,7 +25,7 @@ SEA_BRIGHT = 112
 
 
 def water_index(h, w, xo, yo, z):
-    """water_gen.water_index: animated index per pixel, the wave pattern fixed to the tile."""
+    """water_gen.water_index: animated index per pixel (detailed, random phases), fixed to the tile."""
     import water_gen
     return water_gen.water_index(h, w, xo, yo, z)
 
@@ -97,6 +98,8 @@ def fix(sid, rdir):
         m["z%d" % z][4] = True
     if "ANIM" not in (m["base"][4] or ""):
         m["base"][4] = "ANIM"
+    import water_zoomout
+    water_zoomout.make(SOV, str(sid), m)          # explicit out 2x / 4x / 8x levels with the calm water pattern
     json.dump(m, open(mpath, "w"))
     print("water", sid, n8, "px")
 

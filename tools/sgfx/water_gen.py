@@ -161,23 +161,44 @@ def paint_shore(k, aa=3):
 
 
 def water_index(h, w, xo, yo, z):
-    """Animated water index per pixel at zoom z (xo, yo = the sprite's offsets at that zoom, so the
-    pattern is fixed to the tile and every sea / shore / river tile shows the same one).
-
-    OpenTTD shifts the five water colours one step along the indices 217..221 every few frames. With
-    a random index per pixel (as we had) every pixel blinks on its own; zoomed out, OpenTTD picks every
-    2nd / 4th / 8th pixel of the 1x sprite, so the blinking pixels stand for ever larger patches of sea
-    and the water sparkled and flickered. Here the phase rises evenly towards the south-east: 2.5 steps
-    per tile edge along X (32 px) plus 2.5 per 16 rows, i.e. p = 2.5 (X / 32 + Y / 16). That is the
-    gentlest gradient that is periodic in the tile lattice ((32, 16) and (-32, 16) shift it by 5 and
-    0 steps), so tiles join without seams; the colours sweep across the water as soft bands about
-    29 px apart, parallel to the tiles' NE-SW edges, and every 2nd / 4th / 8th pixel of the ramp is
-    again an even ramp (1.25 steps per row at most, 8x out), so zoomed out the bands get narrower
-    instead of sparkling. A wobble with a 32-px period (lattice periodic too) bends them."""
+    """Animated water index per pixel at zoom z = 4, 2, 1 (xo, yo = the sprite's offsets at that zoom,
+    so the pattern is fixed to the tile and every sea / shore / river tile shows the same one). 1x: a
+    random phase per pixel, like OpenGFX's sea; 2x / 4x: a finer shimmer (2 x 1 pixel ripples at 4x)
+    instead of the 1x pattern blown up into blocks. OpenTTD shifts the five water colours one step
+    along 217..221 every few frames, so every pixel twinkles on its own: rich up close, but OpenTTD's
+    own zoom-out (point-sampling the 1x level) turns that into a sparkle, so every sprite that holds water also
+    has explicit out levels with calm_index (water_zoomout.py)."""
     jj, ii = np.mgrid[0:h, 0:w]
-    X = (ii + xo).astype(np.float64) / z            # world (1x) pixels
-    Y = (jj + yo).astype(np.float64) / z
-    wob = 0.8 * np.sin(2 * np.pi * X / 32.0) + 0.3 * np.sin(4 * np.pi * X / 32.0 + 0.7)
+    cw = 2 if z == 4 else 1
+    px = ((ii + xo) // cw).astype(np.int64) + 4096
+    py = (jj + yo).astype(np.int64) + 4096
+    hsh = (px * 73856093) ^ (py * 19349663) ^ (z * 83492791)
+    hsh = ((hsh ^ (hsh >> 13)) * 1274126177) & 0x7FFFFFFF
+    hsh ^= hsh >> 16
+    return np.array(WATER_IDX)[hsh % len(WATER_IDX)]
+
+
+# calm_index per zoom-out level f: (wobble amplitude, 1x sample point inside the out pixel's f x f
+# footprint). (1.0, 0, 0) everywhere reproduces the zoomed-out look of b0008d48's water, which the owner
+# judged by eye (it is what OpenTTD's own point-sampling made of that water's 1x level).
+CALM = {2: (1.0, 0, 0), 4: (1.0, 0, 0), 8: (1.0, 0, 0)}
+
+
+def calm_index(h, w, xo, yo, f):
+    """Animated water index for the zoom-OUT level f = 2, 4, 8 (xo, yo = offsets in that level's
+    pixels; out pixel (c, r) stands for the 1x pixels from (f c, f r)). A smooth phase ramp instead of
+    random phases: the colours sweep across the water as soft bands instead of sparkling. The phase
+    rises evenly towards the south-east, 2.5 steps per tile edge along X (32 px) plus 2.5 per 16 rows,
+    p = 2.5 (X / 32 + Y / 16) at a 1x point (X, Y) = (f c + dx, f r + dy) of the out pixel: the gentlest
+    gradient that is periodic in the tile lattice ((32, 16) and (-32, 16) shift it by 5 and 0 steps,
+    and both are multiples of f), so tiles join without seams at every out level; a wobble with a 32-px
+    period (lattice periodic too) bends the bands. (This is what water_index was for every zoom from
+    18d37e36 to b0008d48: calm zoomed out, flat up close.)"""
+    wa, dx, dy = CALM[f]
+    jj, ii = np.mgrid[0:h, 0:w]
+    X = (ii + xo).astype(np.float64) * f + dx       # world (1x) pixels
+    Y = (jj + yo).astype(np.float64) * f + dy
+    wob = wa * (0.8 * np.sin(2 * np.pi * X / 32.0) + 0.3 * np.sin(4 * np.pi * X / 32.0 + 0.7))
     ph = np.floor(2.5 * (X / 32.0 + Y / 16.0) + wob).astype(np.int64)
     return np.array(WATER_IDX)[np.mod(ph, len(WATER_IDX))]
 
@@ -317,6 +338,8 @@ def write_base(sid, k):
     m = {"base": base + ["ANIM"]}
     for z, v in zi.items():
         m["z%d" % z] = v
+    import water_zoomout
+    water_zoomout.make(SOV, str(sid), m)                     # out 2x / 4x / 8x with the calm pattern (if water)
     os.makedirs(os.path.join(SOV, "meta"), exist_ok=True)
     json.dump(m, open(os.path.join(SOV, "meta", "%d.json" % sid), "w"))
     print("shore", sid, "slope", k, m["base"], flush=True)
@@ -327,6 +350,10 @@ def write_named(name, painted):
     foam = painted[6] if len(painted) > 6 else None
     base = write_8bpp(name, WDIR, rgb, wat, cov, xo, yo, foam4=foam)
     zi = write_zooms(name, WDIR, rgb, wat, wb, cov, xo, yo, foam4=foam)
+    import water_zoomout
+    zi["base"] = base
+    water_zoomout.make(WDIR, name, zi)                       # out 2x / 4x / 8x with the calm pattern (if water)
+    del zi["base"]
     return [name, base, zi]
 
 
@@ -598,6 +625,23 @@ def _alts(L, block, sprites):
             m = ', "%sz%d/%s_m.png"' % (REL, z, name) if has_m else ""
             L.append('\t[0, 0, %d, %d, %d, %d, ANIM, "%sz%d/%s.png"%s]' % (w, h, xo, yo, REL, z, name, m))
         L.append("}")
+    # explicit zoom-out levels (water_zoomout.py), only if every sprite of the block has them
+    from water_zoomout import OUTS
+    ents = [e for e in sprites if e is not None]
+    for f, zname in OUTS:
+        if ents and all("o%d" % f in e[2] for e in ents):
+            L.append('alternative_sprites(%s, %s, BIT_DEPTH_32BPP) {' % (block, zname))
+            for name, _, zi in ents:
+                w, h, xo, yo, has_m = zi["o%d" % f]
+                m = ', "%so%d/%s_m.png"' % (REL, f, name) if has_m else ""
+                L.append('\t[0, 0, %d, %d, %d, %d, ANIM, "%so%d/%s.png"%s]' % (w, h, xo, yo, REL, f, name, m))
+            L.append("}")
+        if ents and all("p%d" % f in e[2] for e in ents):
+            L.append('alternative_sprites(%s, %s, BIT_DEPTH_8BPP) {' % (block, zname))
+            for name, _, zi in ents:
+                w, h, xo, yo = zi["p%d" % f]
+                L.append('\t[0, 0, %d, %d, %d, %d, ANIM, "%so%d/%s_p.png"]' % (w, h, xo, yo, REL, f, name))
+            L.append("}")
 
 
 def write_extra_pnml(sets):
@@ -674,6 +718,22 @@ def export_extra(sets):
                 shutil.copyfile(os.path.join(WDIR, "z%d" % z, name + suf + ".png"),
                                 os.path.join(SOV, "z%d" % z, "%d%s.png" % (sid, suf)))
             m["z%d" % z] = list(v)
+        for f in (2, 4, 8):                    # zoom-out levels (water_zoomout.py)
+            o, p = zi.get("o%d" % f), zi.get("p%d" % f)
+            if not (o and p):              # no water, no out levels: remove old ones
+                for suf in ("", "_m", "_p"):
+                    stale = os.path.join(SOV, "o%d" % f, "%d%s.png" % (sid, suf))
+                    if os.path.exists(stale):
+                        os.remove(stale)
+                continue
+            os.makedirs(os.path.join(SOV, "o%d" % f), exist_ok=True)
+            for suf in ("", "_m", "_p") if o[4] else ("", "_p"):
+                shutil.copyfile(os.path.join(WDIR, "o%d" % f, name + suf + ".png"),
+                                os.path.join(SOV, "o%d" % f, "%d%s.png" % (sid, suf)))
+            stale = os.path.join(SOV, "o%d" % f, "%d_m.png" % sid)
+            if not o[4] and os.path.exists(stale):
+                os.remove(stale)
+            m["o%d" % f], m["p%d" % f] = list(o), list(p)
         json.dump(m, open(os.path.join(SOV, "meta", "%d.json" % sid), "w"))
 
 

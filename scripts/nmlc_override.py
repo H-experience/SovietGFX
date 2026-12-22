@@ -184,6 +184,18 @@ def _our_sprites(sid, m, pos):
             mask = "sprites/soviet/z%d/%s_m.png" % (z, sid) if info[4] else None
             layers.append((zl, 32, "sprites/soviet/z%d/%s.png" % (z, sid), mask, info[:4]))
             global_constants.any_32bpp_sprites = True
+    # explicit zoom-out levels, only if the meta has them (water: tools/sgfx/water_zoomout.py):
+    # "o<f>" 32bpp (+ mask) and "p<f>" 8bpp, files sprites/soviet/o<f>/<id>.png, _m.png, _p.png
+    if global_constants.allow_extra_zoom:
+        for f, zname in ((2, "ZOOM_LEVEL_OUT_2X"), (4, "ZOOM_LEVEL_OUT_4X"), (8, "ZOOM_LEVEL_OUT_8X")):
+            zl = global_constants.zoom_levels[zname]
+            info = m.get("o%d" % f)
+            if info and global_constants.allow_32bpp:
+                mask = "sprites/soviet/o%d/%s_m.png" % (f, sid) if info[4] else None
+                layers.append((zl, 32, "sprites/soviet/o%d/%s.png" % (f, sid), mask, info[:4]))
+            info = m.get("p%d" % f)
+            if info:
+                layers.append((zl, 8, "sprites/soviet/o%d/%s_p.png" % (f, sid), None, info[:4]))
     for zl, depth, f, mask, (w, h, xo, yo) in layers:
         s = real_sprite.RealSprite(poslist=[pos])
         s.xpos, s.ypos, s.xsize, s.ysize = _num(0), _num(0), _num(w), _num(h)

@@ -93,6 +93,8 @@ def write():
                 files = '"sprites/soviet/z%d/%d.png"' % (z, src) + (', "sprites/soviet/z%d/%d_m.png"' % (z, src) if has_mask else "")
                 af = ", ANIM" if "ANIM" in (flags or "") else ""      # animated water in the mask
                 lines.append('alternative_sprites(sov%d, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d%s] }' % (sid, zname, files, w, h, xo, yo, af))
+            from palettize import out_alts
+            lines += out_alts("sov%d" % sid, src, m)       # explicit zoom-out levels (water), if any
             n += 1
         open(os.path.join(OUT, "%s.pnml" % name), "w").write("\n".join(lines) + "\n")
         print("%s.pnml: %d sprites" % (name, n))

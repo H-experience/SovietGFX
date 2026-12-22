@@ -142,6 +142,12 @@ def convert(job, renderdir):
 
 
 ZOOMS = ((4, "ZOOM_LEVEL_IN_4X"), (2, "ZOOM_LEVEL_IN_2X"), (1, "ZOOM_LEVEL_NORMAL"))
+# explicit zoom-out levels, only for sprites whose meta has them (water: tools/sgfx/water_zoomout.py):
+# "o<f>": [w, h, xoff, yoff, has_mask] -> o<f>/<id>.png (+ _m.png), "p<f>": [w, h, xoff, yoff] -> o<f>/<id>_p.png (8bpp)
+# palettize itself never makes them: converting a job writes a fresh meta without them (they would show
+# the old render), so the aqueducts (water=True jobs) need trams_water.py after palettize.py, as
+# rebuild_all.sh / trams_build.sh run them, to get their water and their out levels back.
+OUT_ZOOMS = ((2, "ZOOM_LEVEL_OUT_2X"), (4, "ZOOM_LEVEL_OUT_4X"), (8, "ZOOM_LEVEL_OUT_8X"))
 CC_MID = 0xCA          # 32bpp company colour: mask index, brightness carries the shading
 CC_REF = 168           # paint brightness that means "this ramp step unchanged" (128 in OpenTTD)
 
@@ -286,8 +292,28 @@ def write_pnml():
             w, h, xo, yo, has_mask = info
             files = '"sprites/soviet/z%d/%s.png"' % (z, sid) + (', "sprites/soviet/z%d/%s_m.png"' % (z, sid) if has_mask else "")
             lines.append('alternative_sprites(sov%s, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d] }' % (sid, zname, files, w, h, xo, yo))
+        lines += out_alts("sov" + sid, sid, m)
     open(os.path.join(OUT, "soviet.pnml"), "w").write("\n".join(lines) + "\n")
     print("soviet.pnml:", len(ids), "sprites")
+
+
+def out_alts(block, src, m, root="sprites/soviet/"):
+    """alternative_sprites lines for the explicit zoom-out levels in meta m (none if it has none);
+    the files are those of sprite src, the flags those of its 8bpp sprite."""
+    flags = m["base"][4]
+    f_ = ", " + flags if flags else ""
+    lines = []
+    for f, zname in OUT_ZOOMS:
+        info = m.get("o%d" % f)
+        if info:
+            w, h, xo, yo, has_mask = info
+            files = '"%so%d/%s.png"' % (root, f, src) + (', "%so%d/%s_m.png"' % (root, f, src) if has_mask else "")
+            lines.append('alternative_sprites(%s, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d%s] }' % (block, zname, files, w, h, xo, yo, f_))
+        info = m.get("p%d" % f)
+        if info:
+            w, h, xo, yo = info
+            lines.append('alternative_sprites(%s, %s, BIT_DEPTH_8BPP, "%so%d/%s_p.png") { [0, 0, %d, %d, %d, %d%s] }' % (block, zname, root, f, src, w, h, xo, yo, f_))
+    return lines
 
 
 def main():

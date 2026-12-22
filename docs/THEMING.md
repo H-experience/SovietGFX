@@ -134,7 +134,12 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   flag the magenta stays raw in 32bpp; the scan in section 5 catches it. Industries use the same range for
   their random colour.
 - **Water:** water pixels must keep OpenGFX's animated palette indices (217–223); 32bpp water carries an
-  8bpp mask with those indices. See water_gen.py.
+  8bpp mask with those indices. See water_gen.py. Random per-pixel indices look rich at 4x/2x/1x, but
+  OpenTTD makes the zoomed-out levels by point-sampling the 1x sprite, so they sparkle there: every sprite
+  that holds water (sea, shores, river / lock water, aqueducts) therefore has explicit out 2x/4x/8x levels
+  (32bpp + mask and 8bpp) with a smooth, lattice-periodic phase ramp (water_zoomout.py, `calm_index`; meta
+  keys `o2/o4/o8`, `p2/p4/p8`). Sprites without water get none. palettize.py writes a meta without them:
+  after re-palettizing an aqueduct, run trams_water.py (it restores the water and the out levels).
 - **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
 
 ## 5. Checking your work

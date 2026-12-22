@@ -50,6 +50,78 @@ alternative_sprites(sov_coast_a, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP) {
 	[0, 0, 64, 31, -31, 0, ANIM, "sprites/soviet/water/z1/a_shore5.png", "sprites/soviet/water/z1/a_shore5_m.png"]
 	[0, 0, 64, 31, -31, -8, ANIM, "sprites/soviet/water/z1/a_shore10.png", "sprites/soviet/water/z1/a_shore10_m.png"]
 }
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_2X, BIT_DEPTH_32BPP) {
+	[0, 0, 32, 8, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore16.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore17.png", "sprites/soviet/water/o2/a_shore17_m.png"]
+	[0, 0, 32, 12, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore7.png"]
+	[0, 0, 32, 24, -15, -8, ANIM, "sprites/soviet/water/o2/a_shore15.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore11.png", "sprites/soviet/water/o2/a_shore11_m.png"]
+	[0, 0, 32, 20, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore13.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore14.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore18.png"]
+	[0, 0, 32, 16, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore5.png", "sprites/soviet/water/o2/a_shore5_m.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore10.png", "sprites/soviet/water/o2/a_shore10_m.png"]
+}
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_2X, BIT_DEPTH_8BPP) {
+	[0, 0, 32, 8, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore16_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore17_p.png"]
+	[0, 0, 32, 12, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore7_p.png"]
+	[0, 0, 32, 24, -15, -8, ANIM, "sprites/soviet/water/o2/a_shore15_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore11_p.png"]
+	[0, 0, 32, 20, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore13_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore14_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore18_p.png"]
+	[0, 0, 32, 16, -15, 0, ANIM, "sprites/soviet/water/o2/a_shore5_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/a_shore10_p.png"]
+}
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_4X, BIT_DEPTH_32BPP) {
+	[0, 0, 16, 4, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore16.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore17.png"]
+	[0, 0, 16, 6, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore7.png"]
+	[0, 0, 16, 12, -7, -4, ANIM, "sprites/soviet/water/o4/a_shore15.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore11.png"]
+	[0, 0, 16, 10, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore13.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore14.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore18.png"]
+	[0, 0, 16, 8, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore5.png", "sprites/soviet/water/o4/a_shore5_m.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore10.png", "sprites/soviet/water/o4/a_shore10_m.png"]
+}
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_4X, BIT_DEPTH_8BPP) {
+	[0, 0, 16, 4, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore16_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore17_p.png"]
+	[0, 0, 16, 6, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore7_p.png"]
+	[0, 0, 16, 12, -7, -4, ANIM, "sprites/soviet/water/o4/a_shore15_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore11_p.png"]
+	[0, 0, 16, 10, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore13_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore14_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore18_p.png"]
+	[0, 0, 16, 8, -7, 0, ANIM, "sprites/soviet/water/o4/a_shore5_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/a_shore10_p.png"]
+}
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_8X, BIT_DEPTH_32BPP) {
+	[0, 0, 8, 2, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore16.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore17.png"]
+	[0, 0, 8, 3, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore7.png"]
+	[0, 0, 8, 6, -3, -2, ANIM, "sprites/soviet/water/o8/a_shore15.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore11.png"]
+	[0, 0, 8, 5, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore13.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore14.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore18.png"]
+	[0, 0, 8, 4, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore5.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore10.png"]
+}
+alternative_sprites(sov_coast_a, ZOOM_LEVEL_OUT_8X, BIT_DEPTH_8BPP) {
+	[0, 0, 8, 2, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore16_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore17_p.png"]
+	[0, 0, 8, 3, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore7_p.png"]
+	[0, 0, 8, 6, -3, -2, ANIM, "sprites/soviet/water/o8/a_shore15_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore11_p.png"]
+	[0, 0, 8, 5, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore13_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore14_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore18_p.png"]
+	[0, 0, 8, 4, -3, 0, ANIM, "sprites/soviet/water/o8/a_shore5_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/a_shore10_p.png"]
+}
 }
 
 if (climate == CLIMATE_TROPICAL) {
@@ -100,6 +172,78 @@ alternative_sprites(sov_coast_t, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP) {
 	[0, 0, 64, 31, -31, -8, ANIM, "sprites/soviet/water/z1/t_shore18.png", "sprites/soviet/water/z1/t_shore18_m.png"]
 	[0, 0, 64, 31, -31, 0, ANIM, "sprites/soviet/water/z1/t_shore5.png", "sprites/soviet/water/z1/t_shore5_m.png"]
 	[0, 0, 64, 31, -31, -8, ANIM, "sprites/soviet/water/z1/t_shore10.png", "sprites/soviet/water/z1/t_shore10_m.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_2X, BIT_DEPTH_32BPP) {
+	[0, 0, 32, 8, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore16.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore17.png", "sprites/soviet/water/o2/t_shore17_m.png"]
+	[0, 0, 32, 12, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore7.png"]
+	[0, 0, 32, 24, -15, -8, ANIM, "sprites/soviet/water/o2/t_shore15.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore11.png", "sprites/soviet/water/o2/t_shore11_m.png"]
+	[0, 0, 32, 20, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore13.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore14.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore18.png"]
+	[0, 0, 32, 16, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore5.png", "sprites/soviet/water/o2/t_shore5_m.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore10.png", "sprites/soviet/water/o2/t_shore10_m.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_2X, BIT_DEPTH_8BPP) {
+	[0, 0, 32, 8, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore16_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore17_p.png"]
+	[0, 0, 32, 12, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore7_p.png"]
+	[0, 0, 32, 24, -15, -8, ANIM, "sprites/soviet/water/o2/t_shore15_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore11_p.png"]
+	[0, 0, 32, 20, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore13_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore14_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore18_p.png"]
+	[0, 0, 32, 16, -15, 0, ANIM, "sprites/soviet/water/o2/t_shore5_p.png"]
+	[0, 0, 32, 16, -15, -4, ANIM, "sprites/soviet/water/o2/t_shore10_p.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_4X, BIT_DEPTH_32BPP) {
+	[0, 0, 16, 4, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore16.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore17.png"]
+	[0, 0, 16, 6, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore7.png"]
+	[0, 0, 16, 12, -7, -4, ANIM, "sprites/soviet/water/o4/t_shore15.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore11.png"]
+	[0, 0, 16, 10, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore13.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore14.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore18.png"]
+	[0, 0, 16, 8, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore5.png", "sprites/soviet/water/o4/t_shore5_m.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore10.png", "sprites/soviet/water/o4/t_shore10_m.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_4X, BIT_DEPTH_8BPP) {
+	[0, 0, 16, 4, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore16_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore17_p.png"]
+	[0, 0, 16, 6, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore7_p.png"]
+	[0, 0, 16, 12, -7, -4, ANIM, "sprites/soviet/water/o4/t_shore15_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore11_p.png"]
+	[0, 0, 16, 10, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore13_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore14_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore18_p.png"]
+	[0, 0, 16, 8, -7, 0, ANIM, "sprites/soviet/water/o4/t_shore5_p.png"]
+	[0, 0, 16, 8, -7, -2, ANIM, "sprites/soviet/water/o4/t_shore10_p.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_8X, BIT_DEPTH_32BPP) {
+	[0, 0, 8, 2, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore16.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore17.png"]
+	[0, 0, 8, 3, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore7.png"]
+	[0, 0, 8, 6, -3, -2, ANIM, "sprites/soviet/water/o8/t_shore15.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore11.png"]
+	[0, 0, 8, 5, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore13.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore14.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore18.png"]
+	[0, 0, 8, 4, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore5.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore10.png"]
+}
+alternative_sprites(sov_coast_t, ZOOM_LEVEL_OUT_8X, BIT_DEPTH_8BPP) {
+	[0, 0, 8, 2, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore16_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore17_p.png"]
+	[0, 0, 8, 3, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore7_p.png"]
+	[0, 0, 8, 6, -3, -2, ANIM, "sprites/soviet/water/o8/t_shore15_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore11_p.png"]
+	[0, 0, 8, 5, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore13_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore14_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore18_p.png"]
+	[0, 0, 8, 4, -3, 0, ANIM, "sprites/soviet/water/o8/t_shore5_p.png"]
+	[0, 0, 8, 4, -3, -1, ANIM, "sprites/soviet/water/o8/t_shore10_p.png"]
 }
 }
 
