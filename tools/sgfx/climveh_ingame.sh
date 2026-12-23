@@ -51,6 +51,7 @@ never_expire_airports = true
 forbid_90_deg = false
 [gui]
 zoom_min = 0
+show_finances = false
 [misc]
 screenshot_format = png
 CFG
@@ -64,7 +65,7 @@ pid=$!
 for _ in $(seq 1200); do grep -q "SGFX DONE" "$H/log.txt" 2>/dev/null && break; kill -0 $pid 2>/dev/null || break; sleep 0.5; done
 read -r BX BY < <(grep -o "SGFX BASE [0-9]* [0-9]*" "$H/log.txt" | head -1 | cut -d" " -f3,4)
 TILES=()
-for T in "$@"; do DX=${T%,*}; DY=${T#*,}; TILES+=($(( (BY + DY) * 128 + BX + DX ))); done
+for T in "$@"; do DX=${T%,*}; DY=${T#*,}; TILES+=($(( (BY + DY) * (1 << ${MAPX:-8}) + BX + DX ))); done
 TILES+=($(grep -o "SGFX SHOT [0-9]*" "$H/log.txt" | cut -d" " -f3))
 W=${WAIT:-2}
 for k in $(seq 1 "$W"); do printf 'schedule on-next-calendar-month scripts/d%d.scr\n' "$((k+1))" > "$H/scripts/d$k.scr"; done
