@@ -318,3 +318,7 @@ Everything else in this file was checked in game. These were only checked on spr
   above 10 MB, so the person uploads the file. Fill Vanilla OpenTTD minimum `>= 14.0`; leave JGRPP empty.
 - **Releases:** set `REPO_BLITTER = 32bpp`, tag the version, `make bundle_tar`, strip `license.txt`, test the tar in a fresh
   game, make the repo public before publishing (GPL source).
+
+**Same-day releases:** the set's internal version (obg `version`) is the commit date in days since 2000, and
+OpenTTD uses it to pick the newer of two installed copies. Two releases on the same day get the same number; then
+build the second with a bumped number: `make bundle_tar NEWGRF_VERSION=<previous + 1>`.
