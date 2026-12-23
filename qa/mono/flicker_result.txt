@@ -1,0 +1,60 @@
+stn z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+stn z2
+pair 1: 51 px differ (box x194..198 y229..246)
+pair 2: 51 px differ (box x194..198 y229..246)
+pair 3: 51 px differ (box x194..198 y229..246)
+pair 4: 51 px differ (box x194..198 y229..246)
+real z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+real z2
+pair 1: 39 px differ (box x636..643 y599..614)
+pair 2: 39 px differ (box x636..643 y599..614)
+pair 3: 0 px differ
+pair 4: 0 px differ
+combo z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+combo z2
+pair 1: 90 px differ (box x654..1074 y139..301)
+pair 2: 90 px differ (box x654..1074 y139..301)
+pair 3: 0 px differ
+pair 4: 0 px differ
+mstn z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+mstn z2
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+cross z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+cross z2
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+mreal z0
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
+mreal z2
+pair 1: 0 px differ
+pair 2: 0 px differ
+pair 3: 0 px differ
+pair 4: 0 px differ
