@@ -10,3 +10,10 @@
 - **Wall mosaics** (cinema / Dom Byta / shops, models/town.py): currently random coloured squares that read as noise
   (https://files.catbox.moe/ft6lb0.png). Make real Soviet mosaic motifs (cosmonaut and rocket, workers, sun with
   wheat ears, a dove) in tile colours. The plain red sign boards over the canopy should carry lettering (КИНО, ДОМ БЫТА, ...).
+
+## Future: SovietSFX (a base sounds set)
+A matching base **sound** set (https://bananas.openttd.org/package/base-sounds), client-only like SovietGFX:
+Soviet train horns and diesel/electric loco sounds (TE/VL/ChS), steam whistles (Su/Er), LiAZ/Ikarus/ZIL engine and
+door sounds, Aeroflot-era jet and propeller aircraft, tram bells, station chimes and announcements, industry
+ambience. Only our own recordings/synthesis or properly licensed (CC0/CC-BY) sounds; GPL-compatible, same release
+path as SovietGFX (obs file, BaNaNaS "Base Sounds").
