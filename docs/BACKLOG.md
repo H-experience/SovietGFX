@@ -27,5 +27,5 @@ Note for players: as a NewGRF it works in single player and on servers that load
 - **Docks** (2727-2732, models/industry_airport.py / industry_objects.py docks): need more detail
   (https://files.catbox.moe/r6ibz4.png): bollards, fenders, cranes with detail, crates and containers, quay edge,
   lighting, rail/road access.
-- **Oil tanker ship** (Volgoneft, ships.py, 3669-3700 range): looks weird from the back
+- **Oil tanker ship** (in game "MPS Oil Tanker", our Volgoneft, ships.py, 3669-3700 range): looks weird from the back
   (https://files.catbox.moe/buic2w.png): check the stern views (all 8 directions) on vehsheet/railsheet --ships.
