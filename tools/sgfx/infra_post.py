@@ -198,8 +198,41 @@ def process(job, rdir, odir):
     finish(job, Image.open(src).convert("RGBA"), dst)
 
 
+SLOPE_KINDS = ("road", "track", "crossing")
+SLOPE_GAIN = 1.3          # the grass's exaggerated slope shading (terrain_gen.SLOPE_GAIN 1.6) less the
+                          # true shading the render already has
+
+
+def slope_shade(job, im):
+    """Shade a render lying on a sloped tile like the grass under it (terrain_gen.slope_light): the
+    renders only get the true light of a 1-in-2 slope, which is too little to see, so sloped roads and
+    track looked flat on hills that the grass showed clearly."""
+    a = job.get("args", {})
+    k = a.get("slope", 0)
+    if not k or a.get("kind") not in SLOPE_KINDS:
+        return im
+    import numpy as np
+    import terrain_gen as TG
+    sp = {1: 1, 2: 2, 3: 3, 4: 4, 6: 6, 7: 7, 8: 8, 9: 9, 11: 11, 12: 12, 13: 13, 14: 14}.get(k)
+    if sp is None:
+        return im
+    key = ("slope", k)
+    if key not in _cache:
+        jj, ii = np.mgrid[0:im.height, 0:im.width].astype(float)
+        sx = (ii + 0.5) / SS - W // 2
+        sy = (jj + 0.5) / SS - H // 2
+        x, y = TG.screen_to_world(sp, sx, sy)
+        _cache[key] = TG.slope_light(sp, x, y, SLOPE_GAIN)
+    f = _cache[key]
+    arr = np.asarray(im).astype(float)
+    lin = TG.srgb2lin(arr[..., :3]) * f[..., None]
+    arr[..., :3] = TG.lin2srgb(lin)
+    return Image.fromarray(arr.round().clip(0, 255).astype("uint8"), "RGBA")
+
+
 def finish(job, im, dst):
     g, m = job.get("ground"), job.get("mask")
+    im = slope_shade(job, im)
     layer = ground_layer(g if g is not None else m)
     if g is not None:
         out = layer.copy()

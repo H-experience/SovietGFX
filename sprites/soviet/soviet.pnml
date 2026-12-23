@@ -4854,7 +4854,7 @@ alternative_sprites(sov2544, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/
 alternative_sprites(sov2544, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2544.png") { [0, 0, 63, 35, -30, -11] }
 base_graphics sov2545(2545, "sprites/soviet/png/2545.png") { [0, 0, 62, 35, -30, -5] }
 alternative_sprites(sov2545, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2545.png") { [0, 0, 245, 141, -118, -20] }
-alternative_sprites(sov2545, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2545.png") { [0, 0, 123, 71, -59, -10] }
+alternative_sprites(sov2545, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2545.png") { [0, 0, 123, 70, -59, -10] }
 alternative_sprites(sov2545, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2545.png") { [0, 0, 62, 35, -30, -5] }
 base_graphics sov2546(2546, "sprites/soviet/png/2546.png") { [0, 0, 62, 35, -30, -5] }
 alternative_sprites(sov2546, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2546.png") { [0, 0, 245, 141, -119, -20] }
@@ -4862,7 +4862,7 @@ alternative_sprites(sov2546, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/
 alternative_sprites(sov2546, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2546.png") { [0, 0, 62, 35, -30, -5] }
 base_graphics sov2547(2547, "sprites/soviet/png/2547.png") { [0, 0, 62, 35, -30, -5] }
 alternative_sprites(sov2547, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2547.png") { [0, 0, 245, 141, -118, -20] }
-alternative_sprites(sov2547, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2547.png") { [0, 0, 123, 71, -59, -10] }
+alternative_sprites(sov2547, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2547.png") { [0, 0, 123, 70, -59, -10] }
 alternative_sprites(sov2547, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2547.png") { [0, 0, 62, 35, -30, -5] }
 base_graphics sov2548(2548, "sprites/soviet/png/2548.png") { [0, 0, 62, 35, -30, -5] }
 alternative_sprites(sov2548, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2548.png") { [0, 0, 245, 141, -119, -20] }

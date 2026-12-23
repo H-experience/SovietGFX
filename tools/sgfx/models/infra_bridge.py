@@ -16,6 +16,7 @@ from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind, A, B, ASPHALT
 from models.infra_bld import Frame
 from models.infra_rail import SLEEPER, BALLAST, GAUGE, RAIL_SIDE, RAIL_TOP, SLEEPER_LEN, SLEEPER_W, BH, HALF_TOP, HALF_BOTTOM
 from models.town import _shift
+from models.infra_shade import shade
 
 DECK_UP = 3 * LEVEL / 8          # deck top above the middle sprites' origin
 # Middle pieces end (almost) exactly at the tile's edges along the bridge. OpenTTD does not order a
@@ -103,8 +104,8 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
             for s in (a, a + 8.0):
                 if t0 <= s <= t1 - 3.0:
                     F.box(s, 7.92, 0.0, s + 3.0, 8.08, 0.006, gmat("#c8c8bc", "flat"))
-        F.box(t0, 1.2, -0.02, t1, A, 0.18, mat("#9c9a92", tex="panel"))      # footpaths
-        F.box(t0, B, -0.02, t1, 14.8, 0.18, mat("#9c9a92", tex="panel"))
+        F.box(t0, 1.2, -0.02, t1, A, 0.18, mat("#8e8c84", tex="panel"))      # footpaths
+        F.box(t0, B, -0.02, t1, 14.8, 0.18, mat("#8e8c84", tex="panel"))
     else:
         # the plain track's own geometry (infra_rail.py: ballast profile, sleeper pitch and size, rail
         # gauge and heights over the deck top), so rails run on and off the bridge without a step
@@ -112,8 +113,8 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
         prism_ballast(F, tt, t1)
         plain_sleepers(F, tt, t1)
         track_rails(F, tt, t1)
-        F.box(t0, 1.2, -0.02, t1, 4.4, 0.12, mat("#9c9a92", tex="panel"))      # service walkways
-        F.box(t0, 11.6, -0.02, t1, 14.8, 0.12, mat("#9c9a92", tex="panel"))
+        F.box(t0, 1.2, -0.02, t1, 4.4, 0.12, mat("#8e8c84", tex="panel"))      # service walkways
+        F.box(t0, 11.6, -0.02, t1, 14.8, 0.12, mat("#8e8c84", tex="panel"))
 
 
 def plain_sleepers(F, t0, t1):
@@ -360,6 +361,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
             for vtx in o.data.vertices:
                 vtx.co.z += DECK_UP
             o.data.update()
+    shade(objs)
 
 
 # ---------------------------------------------------------------- heads
@@ -411,6 +413,7 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
             if t < 4.0:
                 vtx.co.z = max(vtx.co.z, gz(max(t, 0.0)) - 0.03)     # (just under the deck top: no flipped faces)
         o.data.update()
+    shade(new_objs(before))
 
 
 def build(kind, **kw):
