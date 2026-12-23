@@ -22,3 +22,5 @@ path as SovietGFX (obs file, BaNaNaS "Base Sounds").
 Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
 (Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
+- **Stadiums** (town stadium tiles 1483-1486 / 1558-1561, models/town.py stadium): remove the coloured box
+  "spectators" on the stands; vanilla stadiums are empty too (https://files.catbox.moe/vm60id.png).
