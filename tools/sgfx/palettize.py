@@ -14,7 +14,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import jobs
 
-SS, W, H = 4, 160, 320
+SS = 4
+# The canvas is jobs.canvas(job) (160 x 320, town buildings 160 x 480); convert() and hires() read it from
+# the render itself, so the origin is always pixel edge (W/2, H/2) of whatever canvas the job was rendered on.
+W, H = jobs.CANVAS
 OUT = os.path.join(ROOT, "sprites", "soviet")
 REF = os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")
 
@@ -111,6 +114,7 @@ def downsample(im):
 def convert(job, renderdir):
     src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
     small = downsample(src)
+    W, H = small.size                      # the job's canvas (jobs.canvas): origin at (W/2, H/2)
     votes = magenta_votes(src) if job.get("cc") else {}
     allowed = [i for i in range(256) if i not in NOT_FOR_ART and (job.get("cc") or i not in CC)]
     near_all = nearest_factory([i for i in allowed if i not in CC])
@@ -163,6 +167,7 @@ def scaled(im, z):
 def hires(job, src):
     """32bpp sprites for 4x, 2x and 1x zoom (+ 8bpp company colour masks). Returns {z: (w, h, xoff, yoff, mask?)}."""
     src = src.convert("RGBA")
+    W, H = src.width // SS, src.height // SS      # the job's canvas, as in convert()
     mag = Image.new("L", src.size, 0)
     if job.get("cc"):
         sp, mp = src.load(), mag.load()
