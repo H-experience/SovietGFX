@@ -344,7 +344,7 @@ def _check_cache_stamp():
     import shutil
     for n in os.listdir(d):
         p = os.path.join(d, n)
-        if n == "sgfx_stamp.txt":
+        if n.startswith("sgfx_stamp.txt"):   # incl. another process's temp stamp (parallel make)
             continue
         if os.path.isdir(p):
             shutil.rmtree(p, ignore_errors=True)
