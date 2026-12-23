@@ -10,6 +10,19 @@ CONCRETE, RAW, HOLE = "#a8a8a8", "#949494", "#242424"
 GLASS, GLASS2 = "#40405c", "#505074"
 CRANE = "#fcd000"
 
+# ---- standards shared by every town building (bld.py, town.py, monuments.py, climate_*.py) ----------
+# One storey height for the whole set, floor to floor:
+FH = 2.8           # panel and brick housing: Khrushchyovka, 9- and 12-storey blocks, towers, barracks
+FH_PUBLIC = 3.3    # Stalinist and pre-revolution buildings, offices, schools, clinics, hotels
+FH_SHOP = 4.2      # a ground floor of shops, a lobby or a restaurant under housing / offices
+FH_VILLAGE = 3.0   # the one storey of a log or brick village house (eaves height above the plinth)
+PLINTH = 0.9       # the raised ground floor of a block of flats
+# Flat roofs are bitumen / rubiroid / tar: dark grey-brown, patched; parapet caps are dark flashing.
+# (Tops catch the full overcast sky, so these come out a mid-dark grey-brown in game.)
+BITUMEN, BITUMEN2, PATCH, GRAVEL = "#34302b", "#28241f", "#4a443c", "#55504a"
+CAP = "#3c3b39"            # galvanised flashing gone dark on parapets
+TIN_GREEN, TIN_RED, TIN_GREY = "#4c5a40", "#6c4a3e", "#5a5a58"   # muted painted metal pitched roofs
+
 
 def glz(c):
     """Window glass, or a dark hole while the building is going up."""
@@ -25,6 +38,123 @@ def crane(x, y, top, jib_dir="y", jib=9.0):
     else:
         box(x - 3.0, y - 0.35, top, x + jib, y + 0.35, top + 0.8, m)
     box(x - 0.6, y - 0.6, top + 0.8, x + 0.6, y + 0.6, top + 2.2, m)
+
+
+def tar_roof(x0, y0, x1, y1, z, seed=0, gravel=False, t=0.12):
+    """A flat bitumen roof from x0..x1, y0..y1 at height z: a dark membrane with rubiroid repair strips,
+    a few lighter worn patches and (gravel=True) a gravel ballast field. Returns the roof's top."""
+    import random
+    rnd = random.Random(seed * 101 + int(x0 * 7 + y1 * 3))
+    box(x0, y0, z, x1, y1, z + t, mat(BITUMEN, rough=0.95, tex="roof"))
+    top = z + t
+    if gravel:
+        box(x0 + 0.5, y0 + 0.5, top, x1 - 0.5, y1 - 0.5, top + 0.01, mat(GRAVEL, tex="roof"))
+    w, d = x1 - x0, y1 - y0
+    for k in range(3 + int(w * d / 40)):                   # rubiroid strips, laid along x or y
+        along_x = rnd.random() < 0.5
+        L = (0.35 + rnd.random() * 0.5) * (w if along_x else d)
+        a = rnd.random() * ((w if along_x else d) - L)
+        b = rnd.random() * ((d if along_x else w) - 1.0)
+        m = mat(BITUMEN2 if rnd.random() < 0.6 else PATCH, rough=0.95, tex="roof")
+        if along_x:
+            box(x0 + a, y0 + b, top, x0 + a + L, y0 + b + 1.0, top + 0.012 + 0.002 * k, m)
+        else:
+            box(x0 + b, y0 + a, top, x0 + b + 1.0, y0 + a + L, top + 0.012 + 0.002 * k, m)
+    return top
+
+
+def cap(x0, y0, x1, y1, z, h=0.5, m_wall=None, t=0.3):
+    """A parapet ring of height h on top of a wall (outer edge x0..x1, y0..y1, thickness t) with a dark
+    metal cap; m_wall is the parapet's facade material (default: the cap colour all over)."""
+    mw = m_wall or mat(CAP, rough=0.6, metal=0.3, tex="metal")
+    mc = mat(CAP, rough=0.6, metal=0.3, tex="metal")
+    for (a0, b0, a1, b1) in ((x0, y0, x1, y0 + t), (x0, y1 - t, x1, y1), (x0, y0 + t, x0 + t, y1 - t),
+                             (x1 - t, y0 + t, x1, y1 - t)):
+        box(a0, b0, z, a1, b1, z + h - 0.06, mw)
+    box(x0 - 0.03, y0 - 0.03, z + h - 0.06, x1 + 0.03, y0 + t + 0.03, z + h, mc)
+    box(x0 - 0.03, y1 - t - 0.03, z + h - 0.06, x1 + 0.03, y1 + 0.03, z + h, mc)
+    box(x0 - 0.03, y0 + t, z + h - 0.06, x0 + t + 0.03, y1 - t, z + h, mc)
+    box(x1 - t - 0.03, y0 + t, z + h - 0.06, x1 + 0.03, y1 - t, z + h, mc)
+
+
+def flat_roof(x0, y0, x1, y1, z, m_wall=None, h=0.5, seed=0, gravel=False):
+    """Parapet with a dark cap round a bitumen roof: the standard Soviet flat roof. Returns the roof top."""
+    cap(x0, y0, x1, y1, z, h=h, m_wall=m_wall)
+    return tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, z, seed=seed, gravel=gravel)
+
+
+# ---- greenery round the houses ------------------------------------------------------------------
+LAWN, LAWN2, KERB, WALK = "#4a7430", "#5a803a", "#8c8a84", "#77756e"
+LEAVES = ("#3c5c20", "#46682a", "#35521c", "#507030")
+
+
+def bush(x, y, r=0.8, seed=0, h=None):
+    """A shrub (lilac, acacia, clipped privet): a few overlapping leafy blobs."""
+    import random
+    rnd = random.Random(seed * 13 + int(x * 31 + y * 17))
+    h = h or r * 1.4
+    for k in range(3):
+        dx, dy = (rnd.random() - 0.5) * r * 0.9, (rnd.random() - 0.5) * r * 0.9
+        rr = r * (0.55 + rnd.random() * 0.25)
+        ball(x + dx, y + dy, h * (0.45 + 0.15 * k), rr, mat(LEAVES[rnd.randrange(len(LEAVES))], tex="roof"),
+             sz=0.85, n=8)
+
+
+def hedge(x0, y0, x1, y1, h=0.9, seed=0):
+    """A clipped hedge, slightly lumpy."""
+    import random
+    rnd = random.Random(seed + int(x0 * 3 + y0 * 5))
+    box(x0, y0, 0, x1, y1, h, mat(LEAVES[1], tex="roof"))
+    n = int(max(x1 - x0, y1 - y0) / 0.9)
+    for i in range(n):
+        u = (i + 0.5) / n
+        cx, cy = x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
+        if x1 - x0 > y1 - y0:
+            cy = (y0 + y1) / 2
+        else:
+            cx = (x0 + x1) / 2
+        ball(cx, cy, h - 0.05, 0.45 + rnd.random() * 0.15, mat(LEAVES[rnd.randrange(len(LEAVES))], tex="roof"),
+             sz=0.5, n=8)
+
+
+def yard(foot, paths=(), trees=(), bushes=(), hedges=(), seed=1, edge=0.35, strip=0.8, lawn=True, area=None):
+    """Greenery on a house plot, drawn with the building (it also covers OpenGFX's concrete ground):
+    a lawn over the tile (inset by edge from the tile border), a concrete strip round the walls
+    (foot = x0, y0, x1, y1; strip wide), paths [(x0, y0, x1, y1)] from the doors to the street,
+    shrubs [(x, y[, r])], hedges [(x0, y0, x1, y1)] and trees [(x, y, species, h)] (models/treeplace.py).
+    Every coordinate is in the tile's own metres, before build()'s dx/dy/part shift."""
+    import random
+    rnd = random.Random(seed)
+    z = 0.004
+    ax0, ay0, ax1, ay1 = area or (0.0, 0.0, kit.TILE, kit.TILE)       # the plot (several tiles: area=)
+    A, B = edge, kit.TILE - edge
+    if lawn:
+        box(ax0 + A, ay0 + A, 0, ax1 - edge, ay1 - edge, z, mat(LAWN, tex="roof"))
+        for k in range(5):                                  # worn and greener patches
+            px, py = ax0 + A + rnd.random() * (ax1 - ax0 - 2 * A - 3), ay0 + A + rnd.random() * (ay1 - ay0 - 2 * A - 3)
+            box(px, py, z, px + 1.5 + rnd.random() * 2, py + 1.2 + rnd.random() * 2, z + 0.0004 * (k + 1),
+                mat(LAWN2 if k % 2 else "#5a5a3c", tex="roof"))
+        X0, Y0, X1, Y1 = ax0 + A, ay0 + A, ax1 - edge, ay1 - edge
+        for (a0, b0, a1, b1) in ((X0, Y0, X1, Y0 + 0.12), (X0, Y1 - 0.12, X1, Y1), (X0, Y0 + 0.12, X0 + 0.12, Y1 - 0.12),
+                                 (X1 - 0.12, Y0 + 0.12, X1, Y1 - 0.12)):
+            box(a0, b0, 0, a1, b1, 0.12, mat(KERB, tex="panel"))       # kerb stones round the lawn
+    if foot:
+        x0, y0, x1, y1 = foot
+        box(max(ax0, x0 - strip), max(ay0, y0 - strip), 0, min(ax1, x1 + strip), min(ay1, y1 + strip),
+            z + 0.003, mat(WALK, tex="panel"))
+    for i, (a0, b0, a1, b1) in enumerate(paths):        # each a little higher: no coplanar faces
+        box(a0, b0, 0, a1, b1, z + 0.004 + 0.002 * i, mat(WALK, tex="panel"))
+    for hd in hedges:
+        hedge(*hd, seed=seed)
+    for i, b in enumerate(bushes):
+        bush(b[0], b[1], b[2] if len(b) > 2 else 0.8, seed=seed + i)
+    if trees:
+        from models import treeplace
+        for i, t in enumerate(trees):
+            x, y = t[0], t[1]
+            sp = t[2] if len(t) > 2 else "birch"
+            h = t[3] if len(t) > 3 else 9.0
+            treeplace.place(x, y, sp, h=h, seed=seed * 7 + i)
 
 
 def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, balconies=(), balc="#8c4c40",
@@ -52,18 +182,18 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
             for fl in range(1, built):
                 lived_in_balcony(face, c, 0.9 + fl * fh, x1 if face == "x" else y1, balc, seed=fl * 7 + int(c * 3))
         clutter(x0, y0, x1, y1, 0.9, built, fh, pitch)
-        box(x0, y0, top, x1, y1, top + 0.5, mat(joint))                  # parapet
-        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat(roof, tex="roof"))
+        flat_roof(x0, y0, x1, y1, top, m_wall=w, h=0.5, seed=floors)
         if machine:
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
             box(mx - 1.6, my - 2.0, top, mx + 1.6, my + 2.0, top + 2.4, mat(wall, tex="panel"))
-            box(mx - 1.7, my - 2.1, top + 2.4, mx + 1.7, my + 2.1, top + 2.6, mat(joint))
+            tar_roof(mx - 1.7, my - 2.1, mx + 1.7, my + 2.1, top + 2.4, seed=floors + 1, t=0.2)
         # entrance canopies on the +X side
         n = max(1, int((y1 - y0) / 7))
         for i in range(n):
             c = y0 + (y1 - y0) * (i + 0.5) / n
-            box(x1, c - 1.0, 0.9, x1 + 0.05, c + 1.0, 3.0, mat("#5c3c20"))
-            box(x1, c - 1.3, 3.0, x1 + 1.4, c + 1.3, 3.25, mat(CONCRETE))
+            box(x1, c - 1.0, 0.9, x1 + 0.05, c + 1.0, 0.9 + 2.2, mat("#5c3c20"))
+            box(x1, c - 1.3, 3.1, x1 + 1.4, c + 1.3, 3.3, mat(CONCRETE))
+            box(x1, c - 1.3, 3.3, x1 + 1.4, c + 1.3, 3.34, mat(PATCH, tex="roof"))
     elif stage == 2:
         box(x0, y0, top, x1, y1, top + 0.3, mat(RAW))
     if stage < 3 and crane_at:
@@ -125,21 +255,81 @@ def clutter(x0, y0, x1, y1, z0, floors, fh, pitch):
                     _on(face, wall, c - 0.4, c + 0.4, z + 0.05, z + 0.55, 0, 0.35, mat("#e4e4e0"))
 
 
-def khrushchyovka(stage=3, wall="#a8a8a4", joint="#787878"):
-    slab_block(3.0, 1.5, 12.5, 14.5, 5, 2.7, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#7c8898",
-               machine=False, roof="#686868", crane_at=(1.5, 1.5))
+def khrushchyovka(stage=3, wall="#a8a8a4", joint="#787878", green=True):
+    """Five-storey panel Khrushchyovka (series 1-464 / K-7), the commonest house in the set."""
+    slab_block(3.0, 1.5, 12.5, 14.5, 5, FH, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#7c8898",
+               machine=False, crane_at=(1.5, 1.5))
+    if stage == 3 and green:
+        yard((3.0, 1.5, 12.5, 14.5), paths=((12.5, 7.0, 15.7, 9.0),), seed=2,
+             trees=((14.4, 2.6, "birch", 9.5), (14.3, 13.4, "lime", 8.0), (1.4, 15.0, "poplar", 12.0)),
+             bushes=((13.7, 5.2, 0.8), (13.8, 10.9, 0.9), (9.8, 15.3, 0.6), (5.5, 15.3, 0.7)))
+
+
+def brick_khrushchyovka(stage=3):
+    """Five-storey brick Khrushchyovka (series 1-447) of sand-lime brick with a Gastronom on the ground
+    floor along the street (shops and offices 1973)."""
+    x0, y0, x1, y1 = 2.5, 1.5, 13.0, 14.5
+    shop = FH_SHOP - 0.6
+    floors = 4
+    built = floors if stage >= 2 else 1
+    wall = mat("#c8c0b0", tex="brick") if stage == 3 else mat(RAW, tex="panel")
+    box(x0, y0, 0, x1, y1, shop, mat("#6c6c68") if stage == 3 else mat(RAW))
+    top = shop + built * FH
+    box(x0, y0, shop, x1, y1, top, wall)
+    windows(x0, y0, x1, y1, shop, built, FH, glz(GLASS if stage == 3 else HOLE), w=1.3, h=1.45, sill=0.85,
+            pitch=2.7, frame=mat("#e0dcd0") if stage == 3 else None)
+    if stage < 3:
+        box(x0, y0, top, x1, y1, top + 0.3, mat(RAW))
+        crane(1.2, 1.2, top + 6, jib=8)
+        return
+    for fl in range(1, built):                                      # stacked balconies
+        lived_in_balcony("y", 5.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 2)
+        lived_in_balcony("y", 10.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 5)
+    clutter(x0, y0, x1, y1, shop, built, FH, 2.7)
+    # the shop: glass band, a sign band with the name, the entrance on the corner
+    for face, (a, b) in (("x", (y0 + 0.6, y1 - 0.6)), ("y", (x0 + 0.6, x1 - 0.6))):
+        n = int((b - a) / 2.2)
+        for i in range(n):
+            u = a + (b - a) * i / n
+            _on(face, x1 if face == "x" else y1, u + 0.15, u + (b - a) / n - 0.15, 0.5, shop - 1.1, 0, 0.1,
+                glz(GLASS2))
+        _on(face, x1 if face == "x" else y1, a - 0.4, b + 0.4, shop - 1.0, shop - 0.15, 0, 0.18,
+            mat("#2c4c8c", tex="flat"))
+    text("ГАСТРОНОМ", x1 + 0.18, y0 + 1.2, shop - 0.88, 0.62, mat("#f4ecd8", tex="flat"), face="x",
+         width=10.0, depth=0.04)
+    text("ПРОДУКТЫ", x1 - 1.0, y1 + 0.18, shop - 0.88, 0.62, mat("#f4ecd8", tex="flat"), face="y",
+         width=8.0, depth=0.04)
+    box(x0, y0, shop - 0.1, x1 + 0.3, y1 + 0.3, shop + 0.05, mat("#8c8c88"))     # slab over the shop
+    flat_roof(x0, y0, x1, y1, top, m_wall=wall, h=0.5, seed=9)
+    for (cx, cy) in ((5.0, 4.0), (9.0, 4.0), (5.0, 11.0), (9.0, 11.0)):           # vent stacks
+        box(cx - 0.4, cy - 0.3, top, cx + 0.4, cy + 0.3, top + 1.1, mat("#c8c0b0", tex="brick"))
+        box(cx - 0.5, cy - 0.4, top + 1.1, cx + 0.5, cy + 0.4, top + 1.2, mat(CAP))
+    ant = mat("#606060", metal=0.6)
+    rod(7.0, 7.5, top, 7.0, 7.5, top + 2.4, 0.04, ant)
+    rod(6.2, 7.5, top + 2.2, 7.8, 7.5, top + 2.2, 0.03, ant)
+    yard((x0, y0, x1, y1), paths=((13.0, 0.5, 15.7, 15.7), (0.5, 14.5, 15.7, 15.7)), seed=4, lawn=True,
+         trees=((1.2, 15.0, "lime", 9.0), (15.0, 0.9, "birch", 9.5)),
+         bushes=((1.4, 3.0, 0.7), (1.4, 8.0, 0.8)))
 
 
 def panel9(stage=3):
-    slab_block(3.0, 1.0, 13.0, 15.0, 9, 2.7, "#b4b0a4", "#808078", stage=stage,
+    """Nine-storey panel block (series II-49 / 1-467), the 1960s-70s mass housing."""
+    slab_block(3.0, 1.0, 13.0, 15.0, 9, FH, "#b4b0a4", "#808078", stage=stage,
                balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#8c6058", crane_at=(1.2, 1.2))
     if stage == 3:
-        roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, 0.9 + 9 * 2.7 + 0.5)
+        roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, PLINTH + 9 * FH + 0.5)
+        yard((3.0, 1.0, 13.0, 15.0), paths=((13.0, 3.0, 15.7, 4.6), (13.0, 11.4, 15.7, 13.0)), seed=5,
+             trees=((14.6, 8.0, "birch", 10.0), (1.5, 15.2, "poplar", 13.0), (14.8, 15.0, "lime", 8.5)),
+             bushes=((14.0, 1.4, 0.8), (14.0, 6.3, 0.7), (14.0, 10.0, 0.7), (8.0, 15.4, 0.6)))
 
 
 def panel12(stage=3):
-    slab_block(3.0, 3.0, 13.0, 13.0, 12, 2.65, "#bcbcb8", "#68788c", stage=stage,
+    slab_block(3.0, 3.0, 13.0, 13.0, 12, FH, "#bcbcb8", "#68788c", stage=stage,
                balconies=(("y", 5.5), ("y", 10.5), ("x", 8.0)), balc="#3c5888", crane_at=(1.2, 1.2))
+    if stage == 3:
+        yard((3.0, 3.0, 13.0, 13.0), paths=((13.0, 7.2, 15.7, 8.8),), seed=6,
+             trees=((14.6, 2.0, "birch", 10.0), (14.4, 14.4, "lime", 9.0), (2.0, 14.6, "birch", 11.0)),
+             bushes=((14.2, 5.0, 0.8), (14.2, 11.2, 0.8), (6.0, 14.4, 0.7), (10.5, 14.4, 0.7)))
 
 
 def brick_tower(stage=3):
@@ -160,8 +350,7 @@ def brick_tower(stage=3):
                 box(c - 1.3, y1 + 0.9, z, c + 1.3, y1 + 1.05, z + 0.95, mat("#e8e0d0"))
             box(x1, 7.0, z - 0.1, x1 + 1.0, 9.0, z + 0.05, mat("#e8e0d0"))
             box(x1 + 0.9, 7.0, z, x1 + 1.05, 9.0, z + 0.95, mat("#e8e0d0"))
-        box(x0, y0, top, x1, y1, top + 0.6, mat("#e8e0d0"))
-        box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.45, mat("#585858", tex="roof"))
+        flat_roof(x0, y0, x1, y1, top, m_wall=mat("#b8946c", tex="brick"), h=0.6, seed=11)
         box(6.5, 6.5, top, 9.5, 9.5, top + 2.6, mat("#b8946c", tex="brick"))
         box(x1, 7.2, 1.0, x1 + 1.6, 8.8, 3.3, mat("#e8e0d0"))
     else:
@@ -174,25 +363,28 @@ def stalin_spire(stage=3, ox=-1.0):
     cream, base, trim = "#dcc8a0", "#a08058", "#f4ecd8"
     X = lambda v: v + ox
     # podium, 4 floors
-    pz = 13.0
-    box(X(2.5), 1.0, 0, X(14.5), 15.0, 3.2, mat(base if stage == 3 else RAW))
-    box(X(2.5), 1.0, 3.2, X(14.5), 15.0, pz, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
-    windows(X(2.5), 1.0, X(14.5), 15.0, 3.2, 3, 3.2, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.9, sill=0.7, pitch=2.4,
+    gz = FH_SHOP - 0.9                             # rusticated ground floor
+    pz = gz + 3 * FH_PUBLIC
+    box(X(2.5), 1.0, 0, X(14.5), 15.0, gz, mat(base if stage == 3 else RAW))
+    box(X(2.5), 1.0, gz, X(14.5), 15.0, pz, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
+    windows(X(2.5), 1.0, X(14.5), 15.0, gz, 3, FH_PUBLIC, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.9, sill=0.7, pitch=2.4,
             frame=mat(trim) if stage == 3 else None)
     if stage == 3:
-        box(X(2.4), 0.9, pz, X(14.6), 15.1, pz + 0.7, mat(trim))
+        cap(X(2.4), 0.9, X(14.6), 15.1, pz, h=0.7, m_wall=mat(trim))
+        tar_roof(X(2.7), 1.2, X(14.3), 14.8, pz, seed=3)
     if stage == 1:
         crane(X(1.8), 1.2, pz + 5, jib=7)
         return
     # tower body
-    tz = pz + 18.0
+    tz = pz + 6 * FH_PUBLIC
     box(X(5.5), 4.0, pz, X(11.5), 12.0, tz, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
-    windows(X(5.5), 4.0, X(11.5), 12.0, pz, 6, 3.0, glz(GLASS if stage == 3 else HOLE), w=1.0, h=1.7, sill=0.7, pitch=2.0)
+    windows(X(5.5), 4.0, X(11.5), 12.0, pz, 6, FH_PUBLIC, glz(GLASS if stage == 3 else HOLE), w=1.0, h=1.7, sill=0.7, pitch=2.0)
     if stage == 2:
         crane(X(1.8), 1.2, tz + 4, jib=7)
         return
-    for zz in (pz + 9.0, tz):
-        box(X(5.4), 3.9, zz, X(11.6), 12.1, zz + 0.5, mat(trim))
+    box(X(5.4), 3.9, pz + 3 * FH_PUBLIC, X(11.6), 12.1, pz + 3 * FH_PUBLIC + 0.5, mat(trim))
+    cap(X(5.4), 3.9, X(11.6), 12.1, tz, h=0.5, m_wall=mat(trim))
+    tar_roof(X(5.7), 4.2, X(11.3), 11.8, tz, seed=4)
     # corner pinnacles and the stepped top
     for (cx, cy) in ((X(5.9), 4.4), (X(11.1), 4.4), (X(5.9), 11.6), (X(11.1), 11.6)):
         box(cx - 0.56, cy - 0.56, tz, cx + 0.56, cy + 0.56, tz + 2.2, mat(trim))
@@ -207,32 +399,39 @@ def stalin_spire(stage=3, ox=-1.0):
 
 
 def stalin_house(stage=3):
-    """Two-storey stucco house with pilasters and a hipped metal roof (1950s)."""
+    """Two-storey stucco house with pilasters and a hipped metal roof (1950s), lilacs in the garden."""
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
+    top = 0.8 + 2 * FH_PUBLIC
     box(x0, y0, 0, x1, y1, 0.8, mat("#7c6848"))
-    box(x0, y0, 0.8, x1, y1, 7.2, mat("#d8b868", tex="plaster"))
-    windows(x0, y0, x1, y1, 0.8, 2, 3.2, glz(GLASS), w=1.1, h=1.7, sill=0.8, pitch=2.5, frame=mat("#f4ecd8"))
+    box(x0, y0, 0.8, x1, y1, top, mat("#d8b868", tex="plaster"))
+    windows(x0, y0, x1, y1, 0.8, 2, FH_PUBLIC, glz(GLASS), w=1.1, h=1.8, sill=0.8, pitch=2.5, frame=mat("#f4ecd8"))
     for c in (x0 + 0.2, x1 - 0.2):
-        box(c - 0.25, y1, 0.8, c + 0.25, y1 + 0.15, 7.2, mat("#f4ecd8"))
+        box(c - 0.25, y1, 0.8, c + 0.25, y1 + 0.15, top, mat("#f4ecd8"))
     for c in (y0 + 0.2, y1 - 0.2):
-        box(x1, c - 0.25, 0.8, x1 + 0.15, c + 0.25, 7.2, mat("#f4ecd8"))
-    box(x0 - 0.2, y0 - 0.2, 7.2, x1 + 0.2, y1 + 0.2, 7.6, mat("#f4ecd8"))
-    hip(x0, y0, x1, y1, 7.6, 3.2, mat("#687c4c", rough=0.6, tex="metal"), over=0.3)
+        box(x1, c - 0.25, 0.8, x1 + 0.15, c + 0.25, top, mat("#f4ecd8"))
+    box(x0 - 0.2, y0 - 0.2, top, x1 + 0.2, y1 + 0.2, top + 0.4, mat("#e4d8c0"))
+    hip(x0, y0, x1, y1, top + 0.4, 3.2, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.3)
     box(x1, 6.8, 0.8, x1 + 1.8, 9.2, 3.6, mat("#f4ecd8"))          # porch
+    box(x1, 6.8, 3.6, x1 + 1.8, 9.2, 3.64, mat(TIN_GREEN, tex="metal"))
     box(x1 + 0.1, 7.3, 0.8, x1 + 0.2, 8.7, 2.9, mat("#5c3c20"))
+    for (cx, cy) in ((5.5, 5.5), (10.0, 6.0)):
+        box(cx - 0.3, cy - 0.3, top + 1.6, cx + 0.3, cy + 0.3, top + 3.6, mat("#8c4c40", tex="brick"))
 
 
-IZBA = {  # roof, trim, wall
-    "a": ("#a04838", "#f4ecd8", "#74581c"),
-    "b": ("#50683c", "#5890e8", "#684018"),
-    "c": ("#747474", "#f4ecd8", "#7c542c"),
-    "d": ("#3c5830", "#e8d8b0", "#603c08"),
-    "e": ("#8c4c40", "#80c4fc", "#74581c"),
+IZBA = {  # roof (muted tin or slate), trim, wall
+    "a": ("#74483c", "#f4ecd8", "#74581c"),
+    "b": (TIN_GREEN, "#5890e8", "#684018"),
+    "c": (TIN_GREY, "#f4ecd8", "#7c542c"),
+    "d": ("#3e4c34", "#e8d8b0", "#603c08"),
+    "e": (TIN_RED, "#80c4fc", "#74581c"),
 }
 
 
-def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=True, stage=3):
+def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True, fence=True, stage=3, green=False):
     roof, trim, wall = IZBA[v]
+    if green and stage == 3:                       # lilacs along the street fence, a birch at the back
+        yard(None, lawn=False, seed=ord(v), bushes=((14.4, 2.2, 0.8), (14.4, 13.8, 0.9), (13.0, 15.0, 0.6)),
+             trees=((1.8, 14.6, "birch", 9.5),) if v in "ace" else ((14.6, 15.0, "lime", 8.0),))
     built = wall_h if stage >= 2 else 1.1
     box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
     box(x0, y0, 0.5, x1, y1, 0.5 + built, mat(wall, tex="wood"))
@@ -246,12 +445,12 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=
     if stage >= 2:
         # three windows with carved frames on the street gable (+X), two on the long side
         for c in (y0 + 1.6, (y0 + y1) / 2, y1 - 1.6):
-            box(x1, c - 0.75, 1.5, x1 + 0.12, c + 0.75, 3.3, mat(trim))
-            box(x1, c - 0.5, 1.7, x1 + 0.2, c + 0.5, 3.0, glz(GLASS2 if stage == 3 else HOLE))
-            box(x1, c - 0.9, 3.3, x1 + 0.18, c + 0.9, 3.6, mat(trim))
+            box(x1, c - 0.75, 1.3, x1 + 0.12, c + 0.75, 3.0, mat(trim))
+            box(x1, c - 0.5, 1.5, x1 + 0.2, c + 0.5, 2.8, glz(GLASS2 if stage == 3 else HOLE))
+            box(x1, c - 0.9, 3.0, x1 + 0.18, c + 0.9, 3.3, mat(trim))
         for c in (x0 + 2.0, x1 - 2.0):
-            box(c - 0.75, y1, 1.5, c + 0.75, y1 + 0.12, 3.3, mat(trim))
-            box(c - 0.5, y1, 1.7, c + 0.5, y1 + 0.2, 3.0, glz(GLASS2 if stage == 3 else HOLE))
+            box(c - 0.75, y1, 1.3, c + 0.75, y1 + 0.12, 3.0, mat(trim))
+            box(c - 0.5, y1, 1.5, c + 0.5, y1 + 0.2, 2.8, glz(GLASS2 if stage == 3 else HOLE))
     if stage == 3:
         gable(x0, y0, x1, y1, top, 3.0, mat(roof, tex="roof"), along="x", over=0.5)
         # gable board and attic window
@@ -259,7 +458,7 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=
         box(x0 + 1.5, y0 + 1.5, top + 1.5, x0 + 2.2, y0 + 2.2, top + 4.0, mat("#a85c4c"))   # chimney
         if porch:
             box(x1 - 3.5, y1, 0.3, x1 - 1.0, y1 + 1.8, 0.6, mat("#7c542c"))
-            box(x1 - 3.5, y1, 2.9, x1 - 1.0, y1 + 1.9, 3.1, mat(roof))
+            box(x1 - 3.5, y1, 2.7, x1 - 1.0, y1 + 1.9, 2.9, mat(roof))
             for c in (x1 - 3.4, x1 - 1.1):
                 box(c - 0.1, y1 + 1.6, 0.6, c + 0.1, y1 + 1.8, 2.9, mat("#7c542c"))
         if fence:
@@ -273,28 +472,38 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=3.4, porch=True, fence=
             gable(c - 0.12, y0, c + 0.12, y1, top, 3.0, mat("#b8a078"), along="x", over=0.3)
 
 
+VILLAGE_GREEN = {   # shrubs by the street fence and a tree in the corner of the plot
+    "long": dict(bushes=((14.6, 3.0, 0.8), (14.6, 12.5, 0.9)), trees=((14.6, 15.0, "birch", 9.0),)),
+    "twostorey": dict(bushes=((14.0, 14.8, 0.8), (2.0, 14.8, 0.7)), trees=((1.6, 1.8, "lime", 10.0),)),
+    "veranda": dict(bushes=((13.0, 2.0, 0.9), (13.2, 8.5, 0.8), (12.5, 15.0, 0.7)), trees=((14.8, 14.8, "birch", 9.0),)),
+    "redbrick": dict(bushes=((14.0, 2.5, 0.8), (2.5, 14.5, 0.8), (8.0, 14.6, 0.7)), trees=((14.0, 14.4, "lime", 8.5),)),
+}
+
+
 def village(k="long", stage=3):
     kind = k
+    if stage == 3:
+        yard(None, lawn=False, seed=len(k), **VILLAGE_GREEN[k])
     if kind == "long":            # long one-storey house of white silicate brick
         x0, y0, x1, y1 = 5.0, 2.0, 12.0, 14.0
-        h = 3.4 if stage >= 2 else 1.0
+        h = FH_VILLAGE if stage >= 2 else 1.0
         box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
         box(x0, y0, 0.5, x1, y1, 0.5 + h, mat("#d4d0c4", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
         if stage >= 2:
-            windows(x0, y0, x1, y1, 0.5, 1, 3.4, glz(GLASS if stage == 3 else HOLE), w=1.2, h=1.5, sill=0.9, pitch=3.0,
+            windows(x0, y0, x1, y1, 0.5, 1, FH_VILLAGE, glz(GLASS if stage == 3 else HOLE), w=1.2, h=1.5, sill=0.9, pitch=3.0,
                     frame=mat("#5c9c34") if stage == 3 else None)
         if stage == 3:
-            gable(x0, y0, x1, y1, 3.9, 2.4, mat("#848484", tex="roof"), along="y", over=0.5)
-            box(x1, 7.0, 0.5, x1 + 1.5, 9.0, 3.0, mat("#d4d0c4"))
-            box(x1, 6.8, 3.0, x1 + 1.7, 9.2, 3.2, mat("#848484"))
+            gable(x0, y0, x1, y1, 0.5 + FH_VILLAGE, 2.4, mat("#6c6c6a", tex="roof"), along="y", over=0.5)
+            box(x1, 7.0, 0.5, x1 + 1.5, 9.0, 2.8, mat("#d4d0c4"))
+            box(x1, 6.8, 2.8, x1 + 1.7, 9.2, 3.0, mat("#6c6c6a"))
             box(7.0, 4.0, 4.5, 7.6, 4.6, 7.0, mat("#a85c4c"))
     elif kind == "twostorey":     # wooden two-storey house with a mezzanine
-        izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=3.4, fence=True, stage=stage, porch=False)
+        izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=FH_VILLAGE, fence=True, stage=stage, porch=False)
         if stage == 3:
             box(6.0, 6.0, 5.5, 10.5, 10.0, 8.2, mat("#7c542c"))
             box(10.5, 7.2, 6.3, 10.62, 8.8, 7.6, glz(GLASS2))
             box(10.5, 7.0, 6.1, 10.6, 9.0, 6.3, mat("#f4ecd8"))
-            gable(6.0, 6.0, 10.5, 10.0, 8.2, 1.8, mat("#747474"), along="x", over=0.3)
+            gable(6.0, 6.0, 10.5, 10.0, 8.2, 1.8, mat(TIN_GREY, tex="roof"), along="x", over=0.3)
     elif kind == "veranda":       # izba with a glazed green veranda
         izba("b", x0=4.0, y0=3.0, x1=11.0, y1=10.5, stage=stage, porch=False, fence=False)
         if stage == 3:
@@ -303,17 +512,17 @@ def village(k="long", stage=3):
             box(4.6, 10.6, 1.4, 10.4, 13.9, 3.0, mat("#80a8c8", rough=0.3))
             for c in (4.6, 6.6, 8.6, 10.4):
                 box(c - 0.1, 13.8, 1.4, c + 0.1, 14.0, 3.0, mat("#5c9c34"))
-            box(4.4, 10.4, 3.0, 10.6, 14.2, 3.3, mat("#50683c"))
+            box(4.4, 10.4, 3.0, 10.6, 14.2, 3.3, mat(TIN_GREEN, tex="metal"))
     elif kind == "redbrick":      # village house of red brick with a rusty roof
         x0, y0, x1, y1 = 4.0, 4.0, 12.0, 12.5
-        h = 3.6 if stage >= 2 else 1.0
+        h = FH_VILLAGE if stage >= 2 else 1.0
         box(x0, y0, 0, x1, y1, 0.6, mat("#686868"))
         box(x0, y0, 0.6, x1, y1, 0.6 + h, mat("#a85c4c", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
         if stage >= 2:
-            windows(x0, y0, x1, y1, 0.6, 1, 3.6, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.6, sill=1.0, pitch=2.8,
+            windows(x0, y0, x1, y1, 0.6, 1, FH_VILLAGE, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.6, sill=1.0, pitch=2.8,
                     frame=mat("#f4ecd8") if stage == 3 else None)
         if stage == 3:
-            hip(x0, y0, x1, y1, 4.2, 2.6, mat("#8c4c40", tex="roof"), over=0.45)
+            hip(x0, y0, x1, y1, 0.6 + FH_VILLAGE, 2.6, mat(TIN_RED, tex="roof"), over=0.45)
             box(9.5, 6.0, 5.0, 10.1, 6.6, 7.4, mat("#a85c4c"))
             for i in range(12):
                 c = 1.0 + i * 1.2
@@ -321,30 +530,39 @@ def village(k="long", stage=3):
 
 
 def palace(stage=3):
-    """Palace of culture: two storeys, portico of six columns, pediment, flag, and Lenin out front
-    (the one place a town gets him: the statue slot is built too often)."""
+    """Palace of culture (theatre slot, built often): two tall storeys, a portico of six columns, a pediment,
+    the stage tower with a flag; a small square with flower beds and lime trees in front."""
     cream, trim = "#e0c898", "#f4ecd8"
     x0, y0, x1, y1 = 0.8, 2.0, 10.3, 14.0
+    top = 1.0 + 2 * FH_SHOP
     box(x0, y0, 0, x1 + 2.6, y1, 1.0, mat("#a8a8a8"))                     # stylobate
     for i in range(3):
-        box(x1 + 0.6 + i * 0.6, y0 + 2.0, 0, x1 + 1.2 + i * 0.6, y1 - 2.0, 1.0 - i * 0.3, mat("#c8c8c8"))
-    box(x0, y0, 1.0, x1, y1, 10.0, mat(cream, tex="plaster"))
-    windows(x0, y0, x1, y1, 1.0, 2, 4.4, glz(GLASS), w=1.2, h=2.8, sill=0.6, pitch=2.4, frame=mat(trim))
+        box(x1 + 0.6 + i * 0.6, y0 + 2.0, 0, x1 + 1.2 + i * 0.6, y1 - 2.0, 1.0 - i * 0.3, mat("#b8b8b4"))
+    box(x0, y0, 1.0, x1, y1, top, mat(cream, tex="plaster"))
+    windows(x0, y0, x1, y1, 1.0, 2, FH_SHOP, glz(GLASS), w=1.2, h=2.6, sill=0.7, pitch=2.4, frame=mat(trim))
     for i in range(6):                                                      # portico columns
         c = y0 + 2.5 + i * (y1 - y0 - 5.0) / 5
-        cyl(x1 + 2.0, c, 1.0, 9.2, 0.42, mat(trim), n=10)
-    box(x1, y0 + 1.8, 9.2, x1 + 2.6, y1 - 1.8, 10.0, mat(trim))
-    gable(x1, y0 + 1.8, x1 + 2.6, y1 - 1.8, 10.0, 2.6, mat(trim), along="x", over=0.0)
-    box(x0, y0, 10.0, x1, y1, 10.6, mat(trim))
-    box(x0 + 0.3, y0 + 0.3, 10.6, x1 - 0.3, y1 - 0.3, 10.8, mat("#7c8c84"))
-    box(4.0, 6.0, 10.8, 7.0, 10.0, 13.0, mat(cream, tex="plaster"))         # stage tower
-    box(5.5, 8.0, 13.0, 5.65, 8.15, 17.0, mat("#d8d8d8"))                    # flag pole
-    box(5.5, 8.15, 15.6, 5.6, 10.4, 17.0, mat("#c40000", tex="flat"))        # red flag
-    from models.monuments import figure, bronze, GRANITE
-    import math
-    box(13.6, 7.0, 0, 15.6, 9.0, 0.3, mat("#8c8c88"))                      # Lenin on the square
-    box(14.0, 7.4, 0.3, 15.2, 8.6, 2.6, mat(GRANITE, rough=0.35))
-    figure(14.6, 8.0, 2.6, 3.4, bronze(), pose="lenin", facing=math.radians(20))
+        cyl(x1 + 2.0, c, 1.0, top - 0.8, 0.42, mat(trim), n=10)
+    box(x1, y0 + 1.8, top - 0.8, x1 + 2.6, y1 - 1.8, top, mat(trim))
+    gable(x1, y0 + 1.8, x1 + 2.6, y1 - 1.8, top, 2.6, mat(TIN_GREY, tex="metal"), along="x", over=0.0)
+    box(x1 + 2.6, y0 + 1.8, top, x1 + 2.7, y1 - 1.8, top + 0.3, mat(trim))
+    cap(x0, y0, x1, y1, top, h=0.6, m_wall=mat(trim))
+    tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, top, seed=5)
+    box(4.0, 6.0, top, 7.0, 10.0, top + 3.2, mat(cream, tex="plaster"))      # stage tower
+    tar_roof(4.0, 6.0, 7.0, 10.0, top + 3.2, seed=6, t=0.15)
+    box(5.5, 8.0, top + 3.35, 5.65, 8.15, top + 7.4, mat("#d8d8d8"))         # flag pole
+    box(5.5, 8.15, top + 6.0, 5.6, 10.4, top + 7.4, mat("#c40000", tex="flat"))   # red flag
+    text("ДВОРЕЦ КУЛЬТУРЫ", x1 + 2.72, y0 + 2.4, top + 0.6, 0.6, mat("#c8a040", rough=0.4, metal=0.5, tex="flat"),
+         face="x", width=7.2, depth=0.04)
+    # the square in front: paving, two flower beds, lime trees, benches
+    box(x1 + 2.6, 0.5, 0, 15.6, 15.5, 0.01, mat("#8c8a84", tex="panel"))
+    yard(None, lawn=False, seed=8, trees=((14.6, 1.6, "lime", 9.0), (14.6, 14.4, "lime", 9.5)),
+         bushes=((12.0, 0.9, 0.7), (12.0, 15.1, 0.7)))
+    from models.monuments import flowers, bench
+    flowers(13.6, 5.0, 15.2, 7.4)
+    flowers(13.6, 8.6, 15.2, 11.0)
+    bench(13.7, 3.0)
+    bench(13.7, 11.4)
 
 
 SLOGAN_RED = "#c81c1c"
@@ -364,9 +582,9 @@ def roof_slogan(words, x, y0, y1, z, h=2.6, face="x"):
 
 
 def tile_tower(stage=3):
-    """14-storey point tower of white glazed tiles with red loggia strips, a shop below and a slogan."""
-    x0, y0, x1, y1, fh = 3.5, 3.5, 12.5, 12.5, 2.75
-    floors = 14
+    """12-storey point tower of white glazed tiles with red loggia strips, a shop below and a slogan."""
+    x0, y0, x1, y1, fh = 3.5, 3.5, 12.5, 12.5, FH
+    floors = 12
     built = floors if stage >= 2 else 3
     shop_h = 4.0
     wall = mat("#d0d0cc", tex="panel") if stage == 3 else mat(RAW, tex="panel")
@@ -394,9 +612,9 @@ def tile_tower(stage=3):
     text("ХЛЕБ  МОЛОКО", x1 + 0.25, y0 + 0.6, 3.25, 0.65, mat("#f4ecd8", tex="flat"), face="x", width=7.8, depth=0.05)
     box(x0, y1, 3.1, x1, y1 + 0.25, 3.9, mat("#2c4c8c", tex="flat"))
     text("ОВОЩИ", x1 - 2.0, y1 + 0.25, 3.25, 0.65, mat("#f4ecd8", tex="flat"), face="y", width=5.0, depth=0.05)
-    box(x0, y0, top, x1, y1, top + 0.5, mat("#c8c4bc"))
-    box(x0 + 0.3, y0 + 0.3, top, x1 - 0.3, y1 - 0.3, top + 0.35, mat("#585858", tex="roof"))
+    flat_roof(x0, y0, x1, y1, top, m_wall=wall, h=0.5, seed=14)
     box(5.0, 5.0, top, 8.0, 8.5, top + 2.6, wall)                       # lift machine room
+    tar_roof(4.9, 4.9, 8.1, 8.6, top + 2.6, seed=15, t=0.15)
     ant = mat("#606060", metal=0.6)
     for (ax, ay) in ((6.0, 6.0), (7.2, 7.6)):                         # fishbone TV aerials
         rod(ax, ay, top + 2.6, ax, ay, top + 4.6, 0.04, ant)
@@ -405,6 +623,8 @@ def tile_tower(stage=3):
             yy = ay - 0.9 + k * 0.45
             rod(ax - 0.35 + k * 0.04, yy, top + 4.6, ax + 0.35 - k * 0.04, yy, top + 4.6, 0.02, ant)
     roof_slogan("МИРУ - МИР!", x1 - 0.2, y0 + 0.4, y1 - 0.4, top + 0.5)
+    yard((x0, y0, x1, y1), paths=((x1, 0.5, 15.7, 15.7), (0.5, y1, 15.7, 15.7)), seed=7, strip=0.5,
+         trees=((1.8, 14.6, "birch", 10.5), (14.6, 1.8, "lime", 9.0)), bushes=((1.6, 1.6, 0.9), (2.0, 8.0, 0.8)))
 
 
 def modern_office(stage=3, ox=-2.0):
@@ -420,11 +640,12 @@ def modern_office(stage=3, ox=-2.0):
         for i in range(8):
             c = 1.5 + i * 13.0 / 7
             box(X(14.0), c - 0.15, 0.6, X(14.2), c + 0.15, pod - 0.6, mat("#a0a0a0", metal=0.5))
-        box(X(2.8), 1.3, pod - 0.6, X(14.3), 14.7, pod, fin)
+        cap(X(2.8), 1.3, X(14.3), 14.7, pod - 0.6, h=0.9, m_wall=fin)
+        tar_roof(X(3.1), 1.6, X(14.0), 14.4, pod - 0.6, seed=17)
     else:
         box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod, mat(RAW, tex="panel"))
-    floors = 12
-    fh = 3.2
+    floors = 9
+    fh = FH_PUBLIC
     built = floors if stage >= 2 else 3
     top = pod + built * fh
     box(x0, y0, pod, x1, y1, top, glass if stage == 3 else mat(RAW, tex="panel"))
@@ -440,15 +661,18 @@ def modern_office(stage=3, ox=-2.0):
         c2 = x0 + i * (x1 - x0) / 6
         box(c2 - 0.18, y1, pod, c2 + 0.18, y1 + 0.7, top + 3.0, fin)
     box(x0, y0, top, x1, y1, top + 3.0, fin)                                    # crown
+    tar_roof(x0 + 0.2, y0 + 0.2, x1 - 0.2, y1 - 0.2, top + 3.0, seed=18)
     # name band on the crown instead of the state emblem (that belongs to one building in town)
     box(x1 + 0.7, y0 + 0.5, top + 0.9, x1 + 0.8, y1 - 0.5, top + 2.1, mat("#2c4c8c", tex="flat"))
     box(X(7.5), 6.0, top + 3.0, X(10.5), 10.0, top + 5.5, fin)                  # machine room
+    tar_roof(X(7.4), 5.9, X(10.6), 10.1, top + 5.5, seed=19, t=0.15)
     rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 14.0, 0.08, mat("#c0c0c0", metal=0.7))   # mast
     rod(X(9.0), 8.0, top + 13.5, X(9.0), 9.8, top + 13.5, 0.03, mat("#c0c0c0"))
     box(X(9.0), 8.05, top + 11.8, X(9.05), 9.8, top + 13.4, mat("#c40000", tex="flat"))   # red flag
 
 
 KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=khrushchyovka, panel9=panel9, panel12=panel12, brick_tower=brick_tower,
+             brick_khrushchyovka=brick_khrushchyovka,
              stalin_spire=stalin_spire, stalin_house=stalin_house, izba=izba, village=village, palace=palace)
 
 

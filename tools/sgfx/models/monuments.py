@@ -211,15 +211,114 @@ def war_memorial(stage=3):
     flowers(9.5, 6.0, 10.5, 11.0)
 
 
+def _hero(P, s, m, woman=False, raise_side=-1):
+    """One figure of a worker-and-kolkhoz-woman group in the local frame P(forward, left, up), s = scale
+    (1 = 1.8 m). Striding forward; the arm on raise_side (-1 right, +1 left) is raised high with the tool."""
+    # legs: a long stride
+    limb(P(0.42 * s, 0.1 * s, 0.05 * s), P(0.08 * s, 0.1 * s, 0.9 * s), 0.08 * s, 0.11 * s, m)
+    limb(P(-0.48 * s, -0.1 * s, 0.08 * s), P(-0.05 * s, -0.1 * s, 0.92 * s), 0.08 * s, 0.11 * s, m)
+    ball(*P(0.5 * s, 0.1 * s, 0.05 * s), 0.09 * s, m, sx=1.6, sz=0.6)
+    ball(*P(-0.52 * s, -0.1 * s, 0.07 * s), 0.09 * s, m, sx=1.6, sz=0.6)
+    if woman:                                       # a skirt blown back by the wind
+        limb(P(0.0, 0, 0.98 * s), P(-0.12 * s, 0, 0.42 * s), 0.2 * s, 0.36 * s, m, n=14)
+    limb(P(0.0, 0, 0.9 * s), P(0.08 * s, 0, 1.45 * s), 0.16 * s, 0.2 * s, m, n=14)          # torso, leaning in
+    ball(*P(0.08 * s, 0, 1.45 * s), 0.21 * s, m, sx=0.7, sz=0.4)                           # shoulders
+    limb(P(0.09 * s, 0, 1.48 * s), P(0.1 * s, 0, 1.6 * s), 0.07 * s, 0.07 * s, m)
+    ball(*P(0.12 * s, 0, 1.68 * s), 0.095 * s, m, sz=1.15)                                 # head, chin up
+    if woman:
+        ball(*P(0.06 * s, 0, 1.74 * s), 0.12 * s, m, sx=1.2, sz=0.7)                       # kerchief / hair
+    r = raise_side
+    sh = P(0.08 * s, r * 0.24 * s, 1.43 * s)                                               # raised arm
+    el = P(0.22 * s, r * 0.3 * s, 1.78 * s)
+    ha = P(0.36 * s, r * 0.18 * s, 2.15 * s)
+    limb(sh, el, 0.075 * s, 0.065 * s, m)
+    limb(el, ha, 0.065 * s, 0.05 * s, m)
+    ball(*ha, 0.065 * s, m)
+    sh2 = P(0.04 * s, -r * 0.24 * s, 1.43 * s)                                             # the other arm back
+    el2 = P(-0.22 * s, -r * 0.34 * s, 1.15 * s)
+    ha2 = P(-0.48 * s, -r * 0.36 * s, 1.0 * s)
+    limb(sh2, el2, 0.075 * s, 0.065 * s, m)
+    limb(el2, ha2, 0.065 * s, 0.05 * s, m)
+    ball(*ha2, 0.06 * s, m)
+    return ha
+
+
 def company_statue(stage=3):
-    """The company's statue (2632): a worker with a red banner on a plinth in company colour."""
+    """The company's monument (2632): a worker and a kolkhoz woman striding forward, hammer and sickle raised
+    high, a scarf in company colour streaming behind them; a stepped red granite pedestal with company-colour
+    reliefs and a gilded star; a small paved square with flower beds, spruces, benches and lamps."""
+    import bpy
+    from mathutils import Matrix
     cx, cy = 8.0, 8.0
-    box(cx - 2.0, cy - 2.0, 0, cx + 2.0, cy + 2.0, 0.4, mat(GREY_GRANITE))
-    box(cx - 1.4, cy - 1.4, 0.4, cx + 1.4, cy + 1.4, 1.0, mat(GREY_GRANITE))
-    box(cx - 0.9, cy - 0.9, 1.0, cx + 0.9, cy + 0.9, 4.0, mat("#a800a8", tex="flat"))   # company colour
-    figure(cx, cy, 4.0, 3.6, bronze(), pose="down", facing=math.radians(45))
-    rod(cx + 0.3, cy + 0.6, 4.0, cx + 0.3, cy + 0.6, 9.0, 0.05, mat("#d8d8d8", tex="flat"))
-    box(cx + 0.25, cy + 0.65, 7.6, cx + 0.35, cy + 2.6, 9.0, mat(RED, tex="flat"))
+    # the square
+    box(0.4, 0.4, 0, 15.6, 15.6, 0.04, mat("#8c8a84", tex="panel"))
+    jm = mat("#74726c", tex="flat")
+    for k in range(1, 8):
+        c = k * 2.0
+        box(c - 0.03, 0.4, 0.04, c + 0.03, 15.6, 0.042, jm)
+        box(0.4, c - 0.03, 0.04, 15.6, c + 0.03, 0.042, jm)
+    for (x0, y0, x1, y1) in ((0.4, 0.4, 15.6, 0.6), (0.4, 15.4, 15.6, 15.6), (0.4, 0.6, 0.6, 15.4), (15.4, 0.6, 15.6, 15.4)):
+        box(x0, y0, 0, x1, y1, 0.18, mat(GREY_GRANITE, rough=0.5))                         # granite kerb
+    flowers(12.6, 3.4, 14.6, 6.6)
+    flowers(3.4, 12.6, 6.6, 14.6)
+    flowers(11.2, 11.2, 13.4, 13.4)
+    spruce(1.8, 12.4, 8.0)
+    spruce(12.4, 1.8, 8.0)
+    spruce(1.6, 15.0, 6.0)
+    bench(13.6, 8.6)
+    bench(8.6, 13.6, along="x")
+    for (lx, ly) in ((14.6, 2.0), (2.0, 14.6), (14.6, 14.6)):
+        lamp(lx, ly, 4.0)
+    # stepped pedestal
+    g, rg = mat(GREY_GRANITE, rough=0.4), mat(GRANITE, rough=0.35)
+    box(cx - 3.0, cy - 3.0, 0.04, cx + 3.0, cy + 3.0, 0.4, g)
+    box(cx - 2.4, cy - 2.4, 0.4, cx + 2.4, cy + 2.4, 0.76, g)
+    box(cx - 1.9, cy - 1.9, 0.76, cx + 1.9, cy + 1.9, 1.1, g)
+    box(cx - 1.4, cy - 1.4, 1.1, cx + 1.4, cy + 1.4, 5.2, rg)
+    box(cx - 1.6, cy - 1.6, 5.2, cx + 1.6, cy + 1.6, 5.55, rg)
+    box(cx - 1.55, cy - 1.55, 0.95, cx + 1.55, cy + 1.55, 1.25, rg)
+    cc = mat("#a800a8", tex="flat")                                                          # company colour reliefs
+    box(cx + 1.4, cy - 1.0, 1.7, cx + 1.48, cy + 1.0, 4.6, cc)
+    box(cx - 1.0, cy + 1.4, 1.7, cx + 1.0, cy + 1.48, 4.6, cc)
+    star(cx + 1.52, cy, 3.9, 0.55, gold(), depth=0.08, face="x")
+    star(cx, cy + 1.52, 3.9, 0.55, gold(), depth=0.08, face="y")
+    for face, (x, y) in (("x", (cx + 1.5, cy - 0.85)), ("y", (cx + 0.85, cy + 1.5))):       # gilded band
+        text("СЛАВА ТРУДУ", x, y, 2.2, 0.36, gold(), face=face, width=1.7, depth=0.04)
+    # the group, built in a local frame facing +X, then turned towards the viewer
+    before = set(bpy.data.objects)
+    m = mat("#b0b4b0", rough=0.3, metal=0.85, tex="metal")                                 # stainless steel
+    s = 3.6
+    hand_w = _hero(lambda f, l, u: (f, l + 0.36 * s, u), s, m, woman=False, raise_side=-1)
+    hand_k = _hero(lambda f, l, u: (f - 0.05 * s, l - 0.36 * s, u), s, m, woman=True, raise_side=1)
+    hx, hy, hz = hand_w
+    limb((hx - 0.35 * s, hy, hz + 0.05 * s), (hx + 0.3 * s, hy - 0.05 * s, hz + 0.55 * s), 0.035 * s, 0.035 * s, m)
+    box(hx + 0.18 * s, hy - 0.12 * s, hz + 0.42 * s, hx + 0.42 * s, hy + 0.02 * s, hz + 0.7 * s, m)   # hammer head
+    kx, ky, kz = hand_k
+    for i in range(7):                                                                       # the sickle's blade
+        a0, a1 = math.radians(200 - i * 30), math.radians(200 - (i + 1) * 30)
+        r = 0.34 * s
+        limb((kx + 0.05 * s + r * math.cos(a0), ky, kz + 0.45 * s + r * math.sin(a0)),
+             (kx + 0.05 * s + r * math.cos(a1), ky, kz + 0.45 * s + r * math.sin(a1)),
+             0.045 * s * (1 - i / 9), 0.045 * s * (1 - (i + 1) / 9), m, n=6)
+    limb((kx, ky, kz), (kx - 0.12 * s, ky, kz + 0.25 * s), 0.03 * s, 0.03 * s, m, n=6)
+    # the scarf: a band in company colour flying back from the woman's neck over both figures
+    pts = [(0.1, -0.35, 1.5), (-0.4, -0.2, 1.62), (-0.9, 0.0, 1.85), (-1.35, 0.25, 1.95), (-1.8, 0.45, 2.15),
+           (-2.2, 0.6, 2.1)]
+    verts, faces = [], []
+    for i, (f, l, u) in enumerate(pts):
+        w = 0.32 - 0.03 * i
+        wave = 0.08 * math.sin(i * 1.7)
+        verts += [(f * s, l * s, (u - w / 2 + wave) * s), (f * s, l * s, (u + w / 2 + wave) * s)]
+        if i:
+            k = 2 * i
+            faces.append((k - 2, k, k + 1, k - 1))
+    kit.mesh(verts, faces, mat("#a800a8", tex="flat"), "scarf")
+    verts2 = [(v[0], v[1] + 0.03, v[2]) for v in verts]
+    kit.mesh(verts2, [tuple(reversed(f)) for f in faces], mat("#a800a8", tex="flat"), "scarf")
+    new = [o for o in bpy.data.objects if o not in before]
+    T = Matrix.Translation((cx, cy, 5.55)) @ Matrix.Rotation(math.radians(15), 4, "Z")
+    for o in new:
+        o.matrix_world = T @ o.matrix_world
 
 
 def honour_board(stage=3):
