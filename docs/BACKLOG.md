@@ -17,3 +17,8 @@ Soviet train horns and diesel/electric loco sounds (TE/VL/ChS), steam whistles (
 door sounds, Aeroflot-era jet and propeller aircraft, tram bells, station chimes and announcements, industry
 ambience. Only our own recordings/synthesis or properly licensed (CC0/CC-BY) sounds; GPL-compatible, same release
 path as SovietGFX (obs file, BaNaNaS "Base Sounds").
+
+## Future: buildings-only NewGRF (asked for on the OpenTTD Discord)
+Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
+(Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
+Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
