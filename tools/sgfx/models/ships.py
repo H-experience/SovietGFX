@@ -33,21 +33,21 @@ def hull(L, b, fh, bow=0.25, stern=0.08, col=HULL, cc_band=True, sheer=0.3):
     """Hull above the waterline: plan with a pointed bow and rounded stern, freeboard fh, bow
     raised by sheer. A company-colour band along the top, a red boot line at the waterline."""
     xb, xs = L / 2, -L / 2
-    nb = 6
+    # stations: dense over the rounded stern and the bow, so both read as shapes, not a blunt wedge
+    ts = [stern * k / 5 for k in range(5)] + [stern, 0.5 * (stern + 1 - bow)] + \
+         [1 - bow + bow * k / 8 for k in range(9)]
     plan = []
-    for i in range(nb + 1):                     # starboard: stern to bow
-        t = i / nb
+    for t in ts:                                # starboard: stern to bow
         x = xs + (xb - xs) * t
         y = -b
         if t > 1 - bow:
             u = (t - (1 - bow)) / bow
             y = -b * max(0.0, math.cos(u * math.pi / 2)) ** 0.8
         if t < stern:
-            u = (stern - t) / stern
-            y = -b * (1 - 0.25 * u * u)
+            u = (stern - t) / stern            # cruiser stern: an elliptic round-off to a narrow transom
+            y = -b * math.sqrt(max(0.0, 1 - (0.88 * u) ** 2))
         plan.append((x, y))
     plan = plan + [(x, -y) for x, y in reversed(plan[:-1])]
-    plan = plan[:-1]
     verts, faces = [], []
     n = len(plan)
     for z, k in ((0.0, 0.97), (fh, 1.0)):
@@ -102,6 +102,14 @@ def house(x0, x1, b, z0, h, decks=2, col=WHITE, front_glass=True, n_win=None):
         box(xa, -bb, z, xb, bb, z + h, w)
         box(xa - 0.1, -bb - 0.1, z + h, xb + 0.1, bb + 0.1, z + h + 0.08, mat("#9a9a94", 0.6))
         windows_row(xa + 0.2, xb - 0.2, z + h * 0.35, z + h * 0.75, bb, n_win or max(2, int((xb - xa) / 1.1)))
+        nw = max(2, int(bb * 2 / 1.1))
+        for i in range(nw):                       # portholes / windows on the aft and forward faces
+            c = -bb + 2 * bb * (i + 0.5) / nw
+            box(xa - 0.03, c - 0.22, z + h * 0.35, xa, c + 0.22, z + h * 0.75, m_glass())
+            if d == 0 and not front_glass or d < decks - 1:
+                box(xb, c - 0.22, z + h * 0.35, xb + 0.03, c + 0.22, z + h * 0.75, m_glass())
+        if d == 0:
+            box(xa - 0.04, -0.3, z, xa, 0.3, z + h * 0.85, mat("#5a5c58", 0.6))      # aft door
         z += h + 0.08
     if front_glass:
         box(x1 - 0.5 * (decks - 1) * 0.25 + 0.0, -b * 0.7, z - h * 0.65, x1 - 0.5 * (decks - 1) * 0.25 + 0.03,
@@ -132,6 +140,25 @@ def lifeboat(x, s, y, z):
     box(x - 0.85, sb * y - 0.3, z + 0.12, x + 0.85, sb * y + 0.3, z + 0.28, mat("#e0dcd0", 0.6))
 
 
+def stern_deck(xs, b, fh, x_house):
+    """The aft mooring deck between the transom and the house: a bollard pair and a mooring winch
+    each side, fairleads, the stern rail round the transom, the flag staff with the red ensign."""
+    bm = mat("#2a2a28", 0.6, 0.4)
+    for s_ in (1, -1):
+        for dx in (0.5, 1.0):
+            acyl("z", (xs + dx, s_ * (b - 0.75)), fh, fh + 0.35, 0.12, bm, n=8)
+        box(x_house - 1.1, s_ * 0.5 - 0.3, fh, x_house - 0.3, s_ * 0.5 + 0.3, fh + 0.5, mat("#5a6a5a", 0.6, 0.3))
+        acyl("y", (x_house - 0.7, fh + 0.55), s_ * 0.2 - 0.3, s_ * 0.2 + 0.3, 0.22, bm, n=10)
+    rm = mat("#c8c8c0", 0.5, tex="flat")
+    w = 0.55 * b
+    box(xs + 0.02, -w, fh + 0.6, xs + 0.08, w, fh + 0.66, rm)                 # stern rail
+    for k in range(5):
+        y = -w + 2 * w * k / 4
+        box(xs + 0.02, y - 0.03, fh, xs + 0.08, y + 0.03, fh + 0.66, rm)
+    acyl("z", (xs + 0.25, 0.0), fh, fh + 1.6, 0.04, rm, n=6)                 # flag staff
+    box(xs + 0.27, -0.02, fh + 1.05, xs + 0.95, 0.02, fh + 1.55, mat("#b02818", 0.7, tex="flat"))
+
+
 # ---------------------------------------------------------------- ships
 
 def tanker():
@@ -145,15 +172,16 @@ def tanker():
         acyl("z", (x, 0.8), fh + 0.35, fh + 0.9, 0.15, mat("#8a3a24", 0.6), n=8)
         box(x - 0.6, -1.1, fh + 0.35, x + 0.6, 1.1, fh + 0.45, dark("#2a2a28"))
     box(-6.5, -0.2, fh + 0.8, 9.5, 0.2, fh + 0.86, mat("#c8c8c0", 0.5, tex="flat"))    # catwalk
-    rail_line(-12.0, 11.5, b, fh)
-    # aft superstructure, funnel, mast
-    top = house(-11.8, -7.2, b - 0.25, fh, 0.95, decks=2)
-    funnel(-11.0, top, 1.3, r=0.5)
-    mast(-8.0, top, 1.6)
+    rail_line(-10.6, 11.5, b - 0.05, fh)
+    # aft superstructure set in from the round stern, funnel, mast; the mooring deck behind it
+    top = house(-10.4, -6.4, b - 0.45, fh, 0.95, decks=2)
+    funnel(-9.7, top, 1.3, r=0.5)
+    mast(-7.2, top, 1.6)
+    stern_deck(-12.5, b, fh, -10.4)
     mast(10.5, fh + 0.3, 2.0)
     box(10.0, -0.8, fh, 11.3, 0.8, fh + 0.5, mat(DECK, 0.8))                         # forecastle
     for s in (1, -1):
-        lifeboat(-10.0, s, b - 0.5, top - 0.5)
+        lifeboat(-8.8, s, b - 0.65, top - 0.5)
 
 
 def cargo():
@@ -170,14 +198,15 @@ def cargo():
     acyl("z", (-0.2, 0), fh, fh + 2.6, 0.25, mat("#c8a020", 0.6), n=8)
     kit.rod(-0.2, 0, fh + 2.4, 4.5, 0.0, fh + 3.4, 0.08, mat("#c8a020", 0.6))
     kit.rod(4.5, 0, fh + 3.4, 4.5, 0.0, fh + 1.2, 0.015, dark("#202020"))
-    rail_line(-13.5, 13.0, b, fh)
-    top = house(-13.4, -8.0, b - 0.2, fh, 0.95, decks=2)
-    funnel(-12.6, top, 1.4, r=0.55)
-    mast(-8.3, top, 1.8)
+    rail_line(-12.2, 13.0, b - 0.05, fh)
+    top = house(-12.0, -7.2, b - 0.45, fh, 0.95, decks=2)
+    funnel(-11.2, top, 1.4, r=0.55)
+    mast(-7.6, top, 1.8)
+    stern_deck(-14.0, b, fh, -12.0)
     mast(12.0, fh + 0.4, 2.2)
     box(11.5, -1.0, fh, 13.2, 1.0, fh + 0.55, mat(DECK, 0.8))
     for s in (1, -1):
-        lifeboat(-11.5, s, b - 0.5, top - 0.5)
+        lifeboat(-10.2, s, b - 0.65, top - 0.5)
 
 
 def river():

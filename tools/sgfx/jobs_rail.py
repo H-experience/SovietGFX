@@ -80,7 +80,10 @@ SHIPS = [
     (3693, "raketa"),        # Bakewell 300 hovercraft -> Raketa hydrofoil
 ]
 # OpenGFX draws ships off their position (half a tile or more on the axis views); measured
-# world shift per direction (x, y), see railsheet.py --ships
+# world shift per direction (x, y), see railsheet.py --ships.
+# Do not re-measure these with shipshift.py --write: since the rounded sterns (r12industry) the NW
+# views 3676/3684/3692 measure 1-2 units off because the silhouette changed, not the hull centre;
+# in game they sit in the middle of the lane (checked at 4x in ind_dockgame.sh).
 SHIP_SHIFT = {
     3669: (2.88, 3.12),
     3670: (12.25, 4.75),

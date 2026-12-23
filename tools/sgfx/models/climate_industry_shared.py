@@ -45,22 +45,28 @@ def fp_hall(stage=3):
 
 @ckind()
 def fp_boiler(stage=3):
-    """Boiler house of the combine: red brick, tall windows, a brick chimney and the name on the roof."""
+    """Boiler and refrigeration wing of the combine. OpenTTD puts two or three of these side by side
+    along x, so the red-brick wing runs to the tile edges along x (neighbours join into one long
+    building) and carries nothing unique: steel flues and the ammonia condensers on the roof instead
+    of a chimney and a name each."""
     def structure():
-        x0, y0, x1, y1 = 1.0, 1.5, 12.5, 14.5
+        x0, y0, x1, y1 = 0.0, 1.5, 16.0, 14.5
         box(x0, y0, 0, x1, y1, 9.0, mat("#8c5444", tex="brick"))
         flat_roof(x0, y0, x1, y1, 9.0, parapet=0.5)
-        windows_on("x", x0, y0, x1, y1, 1.2, 1, 3.0, w=1.6, h=5.0, pitch=2.6, glass="#4c5060")
         windows_on("y", x0, y0, x1, y1, 1.2, 1, 3.0, w=1.6, h=5.0, pitch=2.6, glass="#4c5060")
-        for (u, face) in ((4.0, "x"), (10.0, "x")):
-            pass
-        stack(4.0, 4.5, 28.0, 1.1, 0.7, bands=True, m=mat("#7c4c3c", tex="brick"))
-        roof_letters("ПИЩЕКОМБИНАТ", 11.6, 2.2, 13.8, 9.5, h=1.6)
-        # coal/oil tank and pipe out to the halls
-        limb((13.5, 3.0, 1.6), (13.5, 8.0, 1.6), 1.2, 1.2, mat("#6c7c58", metal=0.3), n=14)
-        for yy in (3.4, 7.6):
-            box(13.0, yy, 0, 14.0, yy + 0.25, 0.8, mat(STEEL_D))
-        pipe((12.5, 11.0, 6.0), (16.4, 11.0, 6.0), 0.3, mat("#9c9c94", metal=0.4))
+        windows_on("x", x0, y0, x1, y1, 1.2, 1, 3.0, w=1.6, h=5.0, pitch=2.6, glass="#4c5060", u0=2.0, u1=13.0)
+        for u in (0.3, 8.0, 15.7):                                       # brick pilasters
+            box(u - 0.35, y1, 0, u + 0.35, y1 + 0.2, 9.0, mat("#7c4a3c", tex="brick"))
+        # two steel flues and the condenser bank on the roof
+        for (fx, fy) in ((4.0, 4.5), (11.0, 4.5)):
+            cyl(fx, fy, 9.0, 13.5, 0.4, mat(STEEL_D, metal=0.5), n=10)
+            cyl(fx, fy, 13.5, 13.8, 0.5, mat("#202020", tex="flat"), n=10)
+        box(6.0, 8.5, 9.1, 14.0, 13.0, 10.6, mat("#8c8c86", rough=0.6, metal=0.4, tex="metal"))
+        for k in range(4):
+            cyl(7.0 + k * 2.0, 10.75, 10.6, 10.9, 0.8, mat("#5c5c58", metal=0.4), n=12)
+        # oil tank and the pipe run along the +Y wall
+        limb((13.5, y1 + 0.9, 1.4), (6.0, y1 + 0.9, 1.4), 0.8, 0.8, mat("#6c7c58", metal=0.3), n=14)
+        pipe((0.0, y1 + 0.35, 6.0), (16.0, y1 + 0.35, 6.0), 0.25, mat("#9c9c94", metal=0.4))
     staged(stage, structure)
 
 

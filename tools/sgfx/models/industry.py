@@ -71,7 +71,50 @@ def bake(objs):
             o.matrix_world = Matrix.Identity(4)
 
 
+# Industries have no owner: OpenTTD would recolour a company-colour mask with the industry's random
+# colour (neon stripes). Only company-owned kinds (HQ, airports, docks, ship depots) keep CC; in all
+# others the magenta parts are repainted in a fixed dull paint after building (decc).
+CC_MODULES = ("models.industry_objects", "models.industry_airport")
+PAINT = {"steel_works": "#944e30", "bf_unit": "#944e30",   # rust brown saturated enough to stay brown in 8bpp
+         "factory": "#4e6676", "site_crane": "#4e6676",
+         "kolkhoz_office": "#5a6a4c", "cow_shed": "#5a6a4c", "arctic_farm": "#5a6a4c"}
+PAINT_DEFAULT = "#55646e"            # faded blue-grey factory paint
+
+
+def _is_cc(m):
+    if not m or not m.use_nodes:
+        return False
+    for n in m.node_tree.nodes:
+        if n.type == "RGB":
+            r, g, b, _ = n.outputs[0].default_value
+            return g < 0.02 and r > 0.3 and b > 0.3
+    return False
+
+
+def decc(before, kind_name, module=None):
+    """Repaint company-colour magenta in the meshes made since `before` unless the kind is company-owned."""
+    if module in CC_MODULES:
+        return
+    paint = PAINT.get(kind_name, PAINT_DEFAULT)
+    for o in bpy.data.objects:
+        if o in before or o.type != "MESH":
+            continue
+        for i, m in enumerate(o.data.materials):
+            if _is_cc(m):
+                bs = m.node_tree.nodes["Principled BSDF"]
+                tex = kit._tex_of.get(m.name, "plain")
+                o.data.materials[i] = mat(paint, rough=round(bs.inputs["Roughness"].default_value, 3),
+                                          metal=round(bs.inputs["Metallic"].default_value, 3),
+                                          tex="metal" if tex == "flat" else tex)
+
+
 def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
+    before = set(bpy.data.objects)
+    _build_kind(kind, stage, part, dx, dy, **kw)
+    decc(before, kw.get("kind_", kind), KINDS[kind].__module__)
+
+
+def _build_kind(kind, stage=3, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
     f = KINDS[kind]
     takes_stage = "stage" in inspect.signature(f).parameters
@@ -107,7 +150,9 @@ def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
 def zclip(objs, z):
     """Cut every mesh at height z, closing the cut; drop what is above. Returns the survivors."""
     keep = []
-    for o in objs:
+    z_all = z
+    for i, o in enumerate(objs):
+        z = z_all + (i % 9) * 0.004          # cut caps of different meshes never coplanar (Cycles shades those black)
         vs = [v.co for v in o.data.vertices]
         if not vs:
             continue
@@ -125,6 +170,7 @@ def zclip(objs, z):
         cut = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
         if cut and not o.name.startswith("shell"):
             bmesh.ops.holes_fill(bm, edges=cut, sides=0)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         bm.to_mesh(o.data)
         bm.free()
         if not o.data.polygons:
@@ -539,3 +585,4 @@ import models.industry_objects       # noqa: E402,F401
 import models.industry_airport       # noqa: E402,F401
 import models.industry_vehicles      # noqa: E402,F401
 import models.industry_pit           # noqa: E402,F401
+import models.industry_steel         # noqa: E402,F401

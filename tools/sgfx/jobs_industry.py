@@ -13,14 +13,20 @@ def add_jobs(add):
                                     ("tdt", 0), ("lvov", 0), ("loader", 0), ("dozer", 0), ("crane", 0), ("lorry", 0),
                                     ("belaz", 90), ("ekg", 90))):
             add(99600 + k, "industry", test=True, args=dict(kind="veh_preview", which=w, heading=h))
+    # industries have no owner (OpenTTD would paint a CC mask in their random colour): only the
+    # company-owned kinds keep company colour, models/industry.py decc repaints the rest
+    COMPANY = {"hq_ground", "hq_building", "apt_ground", "heliport", "terminal_a", "terminal_b", "terminal_c",
+               "control_tower", "concourse", "hangar", "apt_fence", "airfield_building", "small_tower", "windsock",
+               "dock_slope", "dock_flat", "ship_depot", "jetway"}
+
     def b(sid, kind, stage=3, dx=0, dy=0, cc=False, anim=False, **kw):
-        o = dict(cc=True) if cc else {}
+        o = dict(cc=True) if cc and kind in COMPANY else {}
         if anim:
             o["flags"] = "ANIM"
         add(sid, "industry", args=dict(kind=kind, stage=stage, dx=dx, dy=dy, **kw), **o)
 
     def g(sid, kind="ground", cc=False, **kw):
-        add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, **(dict(cc=True) if cc else {}))
+        add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, **(dict(cc=True) if cc and kind in COMPANY else {}))
 
     # ---- coal mine (gfx 0-6)
     b(2011, "coal_headframe", 0, 7, 0)
@@ -102,18 +108,19 @@ def add_jobs(add):
     for sid, st in ((2037, 0), (2038, 1), (2039, 3)):
         b(sid, "ore_bins", st, 2, 1)
 
-    # ---- steel mill: steel shop 2 x 2 (gfx 52-55), blast furnace + stoves 2 x 1 (gfx 56-57)
+    # ---- steel mill (models/industry_steel.py): steel shop 2 x 2 (gfx 52-55: converter shop, rolling
+    # mill, slab yard), blast furnace unit 2 x 1 (gfx 56-57: furnace, stoves).
     # per gfx: stage-0 plate, stage 1-2 ground + building, stage 3 ground + building
-    for part, s0, (g1, b1), (g3, b3), kind_ in (
-            ((0, 0), 2140, (2129, 2130), (2118, 2119), "steel_shop"),
-            ((0, 1), 2141, (2131, 2132), (2120, 2121), "steel_shop"),
-            ((1, 0), 2142, (2133, 2134), (2122, 2123), "steel_shop"),
-            ((1, 1), 2143, (2135, None), (2124, None), "steel_shop"),
-            ((0, 0), 2144, (2136, 2137), (2125, 2126), "blast_furnace"),
-            ((1, 0), 2145, (2138, 2139), (2127, 2128), "blast_furnace")):
+    for part, s0, (g1, b1), (g3, b3), kind_, gv in (
+            ((0, 0), 2140, (2129, 2130), (2118, 2119), "steel_works", "hall"),
+            ((0, 1), 2141, (2131, 2132), (2120, 2121), "steel_works", "hall"),
+            ((1, 0), 2142, (2133, 2134), (2122, 2123), "steel_works", "mill"),
+            ((1, 1), 2143, (2135, None), (2124, None), "steel_works", "yard"),
+            ((0, 0), 2144, (2136, 2137), (2125, 2126), "bf_unit", "bf"),
+            ((1, 0), 2145, (2138, 2139), (2127, 2128), "bf_unit", "stoves")):
         b(s0, "foundation_plate", 3, 0, 0)
         g(g1, kind="steel_ground", v="site", seed=g1)
-        g(g3, kind="steel_ground", v="yard" if b3 is None else "slag", seed=g3)
+        g(g3, kind="steel_ground", v=gv, seed=g3)
         if b1:
             b(b1, kind_, 1, 0, 0, part=part, cc=True)
             b(b3, kind_, 3, 0, 0, part=part, cc=True)
@@ -203,6 +210,8 @@ def add_jobs(add):
     add(2656, "empty")
     b(2657, "hangar", 3, 14, 0, cc=True, small=True)
     add(2658, "empty")
+    for k, (sid, dx, dy) in enumerate(((2659, 7, 11), (2660, 2, 7), (2661, 3, 2), (2662, 0, 8))):
+        b(sid, "jetway", 3, dx, dy, cc=True, n=k + 1)
     b(2663, "apt_fence", 3, 0, 0, cc=True, along="y")
     b(2664, "apt_fence", 3, 0, 0, cc=True, along="x")
     g(2665, kind="airfield_building", v="a", cc=True)

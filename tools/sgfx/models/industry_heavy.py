@@ -5,19 +5,19 @@ from models.industry import (kind, gkind, NOCLIP, G0, G1, beam, pipe, lattice, w
                              panel_wall, stack, slogan, roof_letters, fence, construct, _rand, _speckle, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              RED, WHITE, YELLOW, CC, GLASS)
-from models.industry_coal import heap, gallery
+from models.industry_coal import heap, gallery, stockpile
 from models.monuments import star
 
-RUSTWALL = "#8a6a58"       # rust-streaked corrugated sheet
+RUSTWALL = "#ac5430"       # rust-streaked corrugated sheet (warm enough to stay brown in 8bpp)
 SOOT = "#4c4844"
 
 
 def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
     """A big steel-shop hall: corrugated walls over a brick plinth, ribbon glazing, a roof lantern."""
     box(x0, y0, 0, x1, y1, 3.0, mat("#7c4c3c", tex="brick"))
-    box(x0, y0, 3.0, x1, y1, h, mat(wall, rough=0.7, metal=0.2, tex="metal"))
+    box(x0, y0, 3.0, x1, y1, h, mat(wall, rough=0.85, metal=0.0, tex="metal"))
     # vertical corrugation shading and rust streaks on the visible faces
-    sm = mat("#6c5040", tex="flat")
+    sm = mat("#8c5a40", tex="flat")
     for face, (a, b) in (("x", (y0, y1)), ("y", (x0, x1))):
         k = 0
         u = a + 0.4
@@ -45,59 +45,6 @@ def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
             box(x0 + 0.8, cy - 2.0, h + 2.0, x1 - 0.8, cy + 2.0, h + 2.3, mat(SOOT, tex="roof"))
 
 
-# ---------------------------------------------------------------- steel mill: steel shop (2 x 2)
-
-@kind
-def steel_shop():
-    """Oxygen-converter shop (tiles 0,0 and 0,1: tall hall), rolling mill (1,0: lower hall with a
-    chimney), ingot yard (1,1: ground only). Built with part=(px, py)."""
-    rusty_hall(1.5, 1.5, 14.5, 30.5, 22.0)
-    # gas cleaning: a stack and ducts at the back of the converter hall
-    stack(4.0, 4.0, 34.0, 1.4, 1.0, z0=0.0, m=mat("#8c8478", tex="panel"))
-    beam((7.0, 7.0, 24.0), (4.6, 4.6, 26.0), 1.6, 1.6, mat(RUST_D, metal=0.3, tex="metal"))
-    slogan("СЛАВА ТРУДУ!", "y", 0, 30.5, 2.5, 13.5, 15.0, h=1.8)
-    # rolling mill hall on tile (1, 0), joined to the converter shop
-    rusty_hall(14.5, 2.5, 30.5, 13.5, 13.0, lantern=True)
-    stack(26.5, 5.0, 26.0, 1.1, 0.8, z0=0.0, m=mat("#7c4c3c", tex="brick"))
-    gate("x", 30.5, 13.5, 8.0, 0, 4.0, 5.0)
-    slogan("МЕТАЛЛ — РОДИНЕ!", "x", 30.5, 13.5, 3.2, 12.8, 9.0, h=1.5)
-    # transfer gallery between the converter shop and the rolling mill, over the yard
-    beam((14.5, 20.0, 12.0), (24.0, 20.0, 12.0), 2.0, 2.2, mat(SHIFER, tex="roof"))
-    for xx in (18.0, 22.0):
-        box(xx - 0.3, 19.7, 0, xx + 0.3, 20.3, 12.0, mat(CONC_D, tex="panel"))
-    box(23.0, 18.5, 0, 25.0, 21.5, 14.2, mat(SHIFER, tex="roof"))
-
-
-@gkind
-def steel_ground(v="slag", seed=1):
-    """Steel works grounds: slag-black concrete (slag), the ingot yard with rails and ingot moulds
-    on bogies (yard), a construction site (site)."""
-    from models.industry import ground
-    z = 0.002
-    A, B = -1.0, TILE + 1.0
-    if v == "site":
-        ground(style="dirt", seed=seed)
-        return
-    box(A, A, 0, B, B, z, mat("#5c5854", tex="panel"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 14, ("#3c3834", "#6c5040", "#2c2a28"), seed, z=z + 0.001, s=(0.8, 2.2))
-    if v == "yard":
-        for (a, b) in ((4.0, 5.435), (10.0, 11.435)):           # two standard-gauge tracks along y
-            for k in range(14):
-                yy = -0.5 + k * 1.2
-                box(a - 0.6, yy, z, b + 0.6, yy + 0.28, z + 0.12, mat("#4c3c2c", tex="wood"))
-            for xx in (a, b):
-                box(xx - 0.04, A, z + 0.12, xx + 0.04, B, z + 0.24, mat("#8c8c88", metal=0.7, tex="flat"))
-        # ingot mould bogies on the first track
-        for k in range(3):
-            yy = 2.0 + k * 4.4
-            box(3.6, yy, 0.24, 5.8, yy + 3.6, 0.8, mat(STEEL_D, metal=0.4))
-            for j in range(2):
-                box(3.9 + j * 1.0, yy + 0.4, 0.8, 4.6 + j * 1.0, yy + 3.2, 2.2, mat("#3c3634", metal=0.4))
-        box(12.5, 12.0, z, 15.5, 15.5, z + 0.002, mat("#c8a050", tex="flat"))     # yellow hatched pad
-        for k in range(4):
-            box(12.5 + k * 0.8, 12.0, z + 0.002, 12.8 + k * 0.8, 15.5, z + 0.003, mat("#2c2c2c", tex="flat"))
-
-
 @kind
 def foundation_plate(w=None):
     """A flat foundation slab over a whole tile (stage-0 sprites drawn as building over the ground)."""
@@ -111,115 +58,55 @@ def foundation_plate(w=None):
                 box(x - 0.04, y - 0.04, 0.3, x + 0.04, y + 0.04, 1.4, rm)
 
 
-# ---------------------------------------------------------------- steel mill: blast furnace (2 x 1)
-
-@kind
-def blast_furnace():
-    """Blast furnace (tile 0,0) with downcomer, skip bridge and cast house; three Cowper stoves and a
-    banded chimney (tile 1,0); the hot-blast main between them. Built with part=(0|1, 0)."""
-    fx, fy = 8.0, 7.5
-    sh = mat("#6c5c50", rough=0.6, metal=0.4, tex="metal")
-    rm = mat(RUST, rough=0.65, metal=0.35, tex="metal")
-    # cast house round the base
-    box(2.0, 2.0, 0, 14.0, 13.0, 7.0, mat(RUSTWALL, rough=0.7, metal=0.2, tex="metal"))
-    gable(2.0, 2.0, 14.0, 13.0, 7.0, 1.6, mat(SOOT, tex="roof"), along="y", over=0.3)
-    for u in (4.5, 9.5):                     # glowing tap-hole openings
-        box(14.0, u - 0.9, 0.5, 14.05, u + 0.9, 2.6, mat("#ff7020", emit=4.0, tex="flat"))
-    # furnace shell: stack of tapering cylinders
-    cyl(fx, fy, 7.0, 12.0, 3.6, sh, n=20, r1=4.0)
-    cyl(fx, fy, 12.0, 24.0, 4.0, sh, n=20, r1=3.0)
-    cyl(fx, fy, 24.0, 26.0, 3.0, rm, n=20, r1=2.2)
-    # top: platform, bell housing, four uptakes joining into the downcomer
-    cyl(fx, fy, 26.0, 26.4, 4.2, mat(STEEL_D), n=16)
-    cyl(fx, fy, 26.4, 30.0, 1.6, rm, n=14)
-    for a in (0.6, 2.2, 3.8, 5.4):
-        px, py = fx + 2.2 * math.cos(a), fy + 2.2 * math.sin(a)
-        limb((px, py, 24.5), (fx + 0.8 * math.cos(a), fy + 0.8 * math.sin(a), 34.0), 0.45, 0.45, rm, n=8)
-    limb((fx, fy, 34.0), (fx + 1.0, fy - 4.5, 20.0), 0.7, 0.7, rm, n=10)       # downcomer to the dust catcher
-    cyl(fx + 1.0, fy - 5.0, 8.0, 18.0, 1.6, sh, n=14)
-    cone(fx + 1.0, fy - 5.0, 18.0, 20.0, 1.6, sh, n=14)
-    # bustle main ring
-    for k in range(16):
-        a0, a1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
-        limb((fx + 4.8 * math.cos(a0), fy + 4.8 * math.sin(a0), 13.0), (fx + 4.8 * math.cos(a1), fy + 4.8 * math.sin(a1), 13.0), 0.45, 0.45, rm, n=8, smooth=False)
-    # platforms and stair tower on the +Y side
-    lattice(10.5, 11.5, 12.5, 13.5, 7.0, 26.0, mat(STEEL_D, tex="metal"), t=0.1, step=2.4)
-    for z in (12.0, 18.0, 24.0):
-        cyl(fx, fy, z - 0.15, z, 4.8, mat(STEEL_D, tex="metal"), n=16)
-    # skip bridge: a steel truss from the top down to the stockhouse at +Y
-    p0, p1 = (fx - 1.0, fy + 1.0, 28.0), (fx - 1.0, 16.0, 6.0)
-    beam(p0, p1, 1.8, 1.6, mat("#5c4c40", rough=0.6, metal=0.4, tex="metal"))
-    # hot blast main going to the stoves on the next tile (+X)
-    limb((fx + 4.8, fy, 13.0), (32.0, fy, 13.0), 0.9, 0.9, rm, n=12)
-    # --- tile (1, 0): three Cowper stoves and the chimney
-    for k, (sx, sy) in enumerate(((20.5, 3.8), (20.5, 8.0), (20.5, 12.2))):
-        cyl(sx, sy, 0, 22.0, 1.9, mat("#7c7064", rough=0.6, metal=0.4, tex="metal"), n=18)
-        ball(sx, sy, 22.0, 1.9, mat("#7c7064", rough=0.6, metal=0.4, tex="metal"), sz=0.7, n=16)
-        cyl(sx, sy, 21.0, 21.6, 1.93, mat(CC), n=18)
-        for z in (6.0, 12.0, 18.0):
-            cyl(sx, sy, z, z + 0.15, 1.95, mat(STEEL_D, tex="flat"), n=18)
-        limb((sx - 1.9, sy, 13.0), (sx - 3.0, fy, 13.0), 0.5, 0.5, rm, n=10)
-    stack(27.0, 8.0, 38.0, 1.6, 1.1, m=mat("#8c8478", tex="panel"))
-    limb((20.5, 8.0, 2.0), (27.0, 8.0, 2.0), 0.9, 0.9, mat(RUST_D, metal=0.4), n=12)
-    # slag ladle car on its siding at the front
-    from models.industry_vehicles import put, slag_car
-    for yy in (12.78, 14.22):
-        box(22.5, yy - 0.04, 0.0, 31.5, yy + 0.04, 0.16, mat("#5c5c58", metal=0.6, tex="flat"))
-    put(slag_car, 27.0, 13.5, 0.0, 0.0)
+# steel mill: models/industry_steel.py
 
 
 # ---------------------------------------------------------------- factory (2 x 2)
 
 @kind
 def factory():
-    """Machine-building plant: a long prefab production hall along y over tiles (0,0)-(0,1) with the
-    roof sign, a lower hall along x to (1,0) where the five-storey admin block stands, the boiler
-    chimney at the corner. Tile (1,1) is the yard (ground only). Built with part=(px, py)."""
-    # main hall along y
-    hx0, hy0, hx1, hy1 = 1.5, 1.5, 14.5, 30.5
+    """Machine-building plant, one bay of it: OpenTTD repeats this 2 x 2 unit three times, so it carries
+    nothing unique (no slogans, office tower or chimney). A long prefab production hall along y over
+    tiles (0,0)-(0,1), running to the tile edges so bays placed one after another join into one hall;
+    a lower annexe along x on (1,0) (compressor and tool shop, with roof ventilators and a pipe bridge
+    into the hall). Tile (1,1) is the yard (ground only). Built with part=(px, py)."""
+    hx0, hy0, hx1, hy1 = 1.5, 0.0, 14.5, 32.0
     panel_wall(hx0, hy0, hx1, hy1, 0, 12.0, wall="#a8a69e", ph=1.2, pw=6.0)
     for z in (2.4, 7.2):
-        ribbon_windows("x", hx0, hy0, hx1, hy1, z, 2.8, u0=2.2, u1=29.6)
-    ribbon_windows("y", hx0, hy0, hx1, hy1, 2.4, 7.6, u0=2.6, u1=13.4)
-    box(hx1, hy0, 10.6, hx1 + 0.1, hy1, 11.4, mat(CC, tex="flat"))
-    box(hx0, hy1, 10.6, hx1, hy1 + 0.1, 11.4, mat(CC, tex="flat"))
-    # sawtooth roof (north lights) across the hall
+        ribbon_windows("x", hx0, hy0, hx1, hy1, z, 2.8, u0=1.0, u1=31.0)
+    box(hx1, hy0, 10.6, hx1 + 0.1, hy1, 11.4, mat("#7c7a74", tex="flat"))
+    # pilasters between the bays of glazing
+    for u in (0.4, 8.0, 16.0, 24.0, 31.6):
+        box(hx1, u - 0.35, 0, hx1 + 0.25, u + 0.35, 12.0, mat("#9c9a92", tex="panel"))
+    # sawtooth roof (north lights) across the hall, continuous over the tile edges
     rm = mat(SOOT, tex="roof")
-    gm = mat("#4c5060", rough=0.2, tex="glass")
+    gm = mat("#2c3038", rough=0.7, tex="flat")      # the hidden north lights: matte, so no ridge catches light
     box(hx0, hy0, 12.0, hx1, hy1, 12.2, rm)
-    y = hy0 + 0.4
+    y = hy0 + 0.2
     while y + 3.4 <= hy1:
         mesh([(hx0 + 0.3, y, 12.2), (hx1 - 0.3, y, 12.2), (hx1 - 0.3, y + 3.4, 12.2), (hx0 + 0.3, y + 3.4, 12.2),
               (hx0 + 0.3, y, 14.0), (hx1 - 0.3, y, 14.0)],
              [(0, 1, 5, 4), (4, 5, 2, 3), (0, 4, 3), (1, 2, 5)], rm, "saw")
-        box(hx0 + 0.3, y - 0.05, 12.2, hx1 - 0.3, y + 0.02, 14.0, gm)
-        y += 3.6
-    roof_letters("СЛАВА ТРУДУ!", hx1 - 1.0, 18.0, 29.5, 14.2, h=2.6)
-    gate("x", hx1, hy1, 6.0, 0, 4.0, 5.0)
-    gate("y", hx1, hy1, 8.0, 0, 4.0, 5.0)
-    # lower hall along x towards the admin block
-    lx0, ly0, lx1, ly1 = 14.5, 3.0, 22.0, 13.0
-    panel_wall(lx0, ly0, lx1, ly1, 0, 8.0, wall="#a8a69e", ph=1.2, pw=4.0)
-    ribbon_windows("y", lx0, ly0, lx1, ly1, 3.0, 3.0)
-    flat_roof(lx0, ly0, lx1, ly1, 8.0)
-    # admin block: five storeys of panels with a canteen ground floor
-    ax0, ay0, ax1, ay1 = 22.0, 3.0, 30.5, 13.5
-    box(ax0, ay0, 0, ax1, ay1, 16.0, mat("#b8b4aa", tex="panel"))
-    for k in range(5):
-        z = k * 3.2
-        box(ax1, ay0, z + 3.05, ax1 + 0.05, ay1, z + 3.2, mat("#7c7a74", tex="flat"))
-        box(ax0, ay1, z + 3.05, ax1, ay1 + 0.05, z + 3.2, mat("#7c7a74", tex="flat"))
-    from models.industry import windows_on as wo
-    wo("x", ax0, ay0, ax1, ay1, 4.1, 4, 3.2, w=1.5, h=1.5, pitch=1.9)
-    wo("y", ax0, ay0, ax1, ay1, 4.1, 4, 3.2, w=1.5, h=1.5, pitch=1.9)
-    ribbon_windows("x", ax0, ay0, ax1, ay1, 0.8, 2.0)
-    flat_roof(ax0, ay0, ax1, ay1, 16.0)
-    box(ax1, 6.5, 0, ax1 + 0.06, 9.0, 2.6, mat("#5c3c20"))
-    box(ax1, 6.0, 2.8, ax1 + 1.8, 9.5, 3.05, mat(CC))
-    star(ax1 + 0.06, 11.8, 13.6, 1.2, mat(RED, tex="flat"), face="x")
-    slogan("ПЯТИЛЕТКУ — ДОСРОЧНО!", "y", 0, ay1, ax0 + 0.4, ax1 - 0.4, 16.4, h=1.3)
-    # boiler house chimney at the back corner
-    stack(3.0, 3.0, 30.0, 1.3, 0.9, z0=0.0, m=mat("#8c5444", tex="brick"))
+        box(hx0 + 0.32, y - 0.05, 12.25, hx1 - 0.32, y + 0.02, 13.8, gm)
+        y += 4.0
+    gate("x", hx1, hy1, 20.0, 0, 4.0, 5.0)
+    box(hx1 + 0.25, 17.6, 5.0, hx1 + 1.6, 22.4, 5.25, mat("#6c6c66", metal=0.3))          # canopy over the gate
+    # annexe along x: two-storey brick tool shop / compressor house joined to the hall
+    lx0, ly0, lx1, ly1 = 14.5, 3.0, 30.5, 13.0
+    box(lx0, ly0, 0, lx1, ly1, 7.5, mat("#8c5a48", tex="brick"))
+    windows_on("y", lx0, ly0, lx1, ly1, 1.2, 2, 3.2, w=1.6, h=1.8, pitch=2.4, frame="#5c5c58")
+    windows_on("x", lx0, ly0, lx1, ly1, 1.2, 2, 3.2, w=1.6, h=1.8, pitch=2.4, frame="#5c5c58")
+    flat_roof(lx0, ly0, lx1, ly1, 7.5)
+    gate("y", lx1, ly1, 26.5, 0, 3.6, 4.0)
+    for (vx, vy) in ((19.0, 6.0), (23.0, 9.5), (27.0, 6.0)):                          # roof ventilators
+        cyl(vx, vy, 7.6, 8.8, 0.45, mat("#7c7a74", metal=0.4, tex="metal"), n=10)
+        cone(vx, vy, 8.8, 9.3, 0.65, mat("#5c5c58", metal=0.4, tex="metal"), n=10)
+    box(25.0, 3.6, 7.6, 28.5, 6.2, 9.2, mat("#7c8084", rough=0.6, metal=0.3, tex="metal"))   # cooling unit
+    for z in (9.0, 9.5):                                                             # pipe bridge into the hall
+        limb((14.5, 11.8, z), (24.0, 11.8, z), 0.18, 0.18, mat("#5c6c7c", metal=0.4), n=8)
+    for xx in (18.0, 22.0):
+        box(xx - 0.12, 11.6, 7.5, xx + 0.12, 12.0, 9.6, mat(STEEL_D))
+    box(lx1, 6.0, 0, lx1 + 0.06, 8.4, 2.6, mat("#5c3c20"))                           # side door
 
 
 @gkind
@@ -319,7 +206,7 @@ def ore_crusher():
     # (6, 6), 43 px up; the lip sits on that view ray, at (9.4, 9.4) and 20.3 m
     box(8.6, 8.6, 0, 10.4, 10.2, 3.2, mat("#7c4c3c", tex="brick"))
     stack(9.4, 9.4, 20.0, 1.0, 0.62, bands=False, m=mat("#8a5444", tex="brick"))
-    heap(13.5, 13.5, 2.0, 1.4, mat("#7c4434", tex="roof"), seed=3)
+    stockpile(13.5, 13.5, 2.0, 1.4, "#7c4434", seed=3, lumps=14)
 
 
 @kind
@@ -352,8 +239,8 @@ def ore_bins():
         box(x0 - 0.3, cy - 2.0, 4.0, x1 + 0.3, cy + 2.0, 7.0, mat("#9c9890", tex="panel"))
         gable(x0 - 0.3, cy - 2.0, x1 + 0.3, cy + 2.0, 7.0, 1.2, mat("#7c5c4c", metal=0.3, tex="roof"), along="x", over=0.2)
         cone((x0 + x1) / 2, cy, 3.0, 4.0, 1.2, mat(RUST_D, metal=0.3), n=4)
-    heap(14.5, 4.0, 1.6, 1.4, mat("#7c4434", tex="roof"), seed=5)
-    heap(14.0, 12.0, 1.8, 1.6, mat("#7c4434", tex="roof"), seed=6)
+    stockpile(14.5, 4.0, 1.6, 1.4, "#7c4434", seed=5, lumps=12)
+    stockpile(14.0, 12.0, 1.8, 1.6, "#7c4434", seed=6, lumps=12)
     # red dust
     box(x1, y0, 0, x1 + 0.03, y1, 1.5, mat("#7c4c3c", tex="flat"))
 

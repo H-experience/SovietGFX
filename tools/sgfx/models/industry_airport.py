@@ -2,7 +2,7 @@
 the control tower (KDP), concourse, hangars, radar, windsock and the concrete airfield fence."""
 import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
-from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
+from models.industry import (kind, gkind, NOCLIP, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
                              slogan, _rand, _speckle, TILE, CONC, CONC_D, RAW, SILICATE, STEEL, STEEL_D, ROOF,
                              RED, WHITE, CC, GLASS)
 from models.monuments import star
@@ -431,97 +431,396 @@ def small_tower():
 LEVEL = 3.27         # one OpenTTD height level in model metres (8 px at 1x)
 
 
-def portal_crane(x, y, along="x", boom=0.6):
-    """A Soviet river-port portal crane (the Ganz/KONE kind): a four-legged portal over the quay rails,
-    the turning cab with machinery house and a long luffing jib."""
-    cm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
-    s = 2.2
-    for (lx, ly) in ((x - s, y - s), (x + s, y - s), (x - s, y + s), (x + s, y + s)):
-        limb((lx, ly, 1.2), (x + (lx - x) * 0.3, y + (ly - y) * 0.3, 8.0), 0.18, 0.14, cm, n=6, smooth=False)
-    cyl(x, y, 8.0, 8.8, 1.2, cm, n=12)
-    box(x - 1.6, y - 1.2, 8.8, x + 1.4, y + 1.2, 11.0, mat("#c8c4b8", tex="panel"))       # machinery house
-    box(x + 1.4, y - 0.8, 9.4, x + 1.46, y + 0.8, 10.6, mat("#3c5068", tex="glass"))
-    box(x - 2.6, y - 0.9, 8.8, x - 1.6, y + 0.9, 10.2, mat("#5c5c58", metal=0.4))         # counterweight
-    if along == "x":
-        tip = (x + 9.0, y, 8.8 + 9.0 * boom * 1.6)
-    else:
-        tip = (x, y + 9.0, 8.8 + 9.0 * boom * 1.6)
-    limb((x + 0.6, y, 10.0), tip, 0.2, 0.12, cm, n=6, smooth=False)
-    limb((x - 0.4, y, 11.0), tip, 0.06, 0.06, mat("#3c3c3c", tex="flat"), n=4, smooth=False)
-    rod(tip[0], tip[1], tip[2], tip[0], tip[1], 3.0, 0.025, mat("#202020", tex="flat"))
-    box(tip[0] - 0.3, tip[1] - 0.3, 2.6, tip[0] + 0.3, tip[1] + 0.3, 3.0, mat(STEEL_D))
+# ---------------------------------------------------------------- jetways (2659-2662)
+# OpenTTD draws them as small 3 x 3 boxes at the stands of the big airports, but the sprites reach out to
+# the concourse like OpenGFX's: the arms below follow OpenGFX's sprite outlines (world directions and
+# lengths measured from them), so they meet the buildings where OpenGFX's do. Not clipped to the tile.
+JETWAYS = {
+    # n: (rotunda centre in tile coordinates, [(direction, length m, telescopic?)])
+    1: ((8.5, 12.5), [((1, -1), 2.6, True), ((-1, -1), 4.0, False), ((0, 1), 2.4, False)]),
+    2: ((3.5, 8.5), [((1, -1), 3.0, True), ((-1, 0), 8.0, False)]),
+    3: ((4.5, 3.5), [((-1, 1), 5.0, True), ((0, -1), 5.6, False)]),
+}
 
 
-def _pier(x0, y0, x1, y1, z=1.0):
-    """Concrete deck on piles over the water, with bollards and tyre fenders along the free edges."""
-    pm = mat(CONC_D, tex="panel")
-    box(x0, y0, z - 0.4, x1, y1, z, mat(CONC, tex="panel"))
-    for xx in (x0 + 0.6, (x0 + x1) / 2, x1 - 0.6):
-        for yy in (y0 + 0.6, (y0 + y1) / 2, y1 - 0.6):
-            box(xx - 0.25, yy - 0.25, 0, xx + 0.25, yy + 0.25, z - 0.4, pm)
-    bm = mat("#3c3c3a", metal=0.4)
-    return pm, bm
+def _tube(p0, p1, z0=2.1, h=2.4, w=2.2, tele=False):
+    """A jetway corridor from p0 to p1 (x, y): ribbed light-grey body, a glazed band on both sides,
+    the company-colour stripe, darker telescopic sections."""
+    body = mat("#c4c4bc" if not tele else "#a8a8a0", rough=0.5, metal=0.4, tex="metal")
+    beam((p0[0], p0[1], z0), (p1[0], p1[1], z0), w, h, body)
+    beam((p0[0], p0[1], z0 + h * 0.45), (p1[0], p1[1], z0 + h * 0.45), w + 0.06, h * 0.32,
+         mat("#3c4c5c", rough=0.15, tex="glass"))
+    beam((p0[0], p0[1], z0 + h * 0.2), (p1[0], p1[1], z0 + h * 0.2), w + 0.07, h * 0.12, mat(CC, tex="flat"))
+    L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    n = int(L / 1.3) if tele else 0              # telescopic sections overlap: a joint ring at each
+    for k in range(1, n + 1):
+        t = k / (n + 1)
+        x, y = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+        ux, uy = (p1[0] - p0[0]) / L * 0.06, (p1[1] - p0[1]) / L * 0.06
+        beam((x - ux, y - uy, z0 - 0.02), (x + ux, y + uy, z0 - 0.02), w + 0.05, h + 0.04, mat("#8c8c86", metal=0.4, tex="flat"))
+
+
+@kind
+def jetway(n=1, part=None):
+    """Passenger boarding bridge n (1-3): the rotunda on its column, the fixed corridor to the concourse,
+    the telescopic arm on a wheeled lift leg with the cab and bellows; n = 4: the long passenger tunnel
+    (bbox (0, 8), 14 x 3) along x."""
+    cm = mat("#8c8c86", rough=0.5, metal=0.4, tex="metal")
+    if n == 4:
+        _tube((-0.5, 9.5), (14.5, 9.5), z0=1.4, h=2.6, w=2.6)
+        for xx in (2.0, 7.0, 12.0):
+            box(xx - 0.25, 9.25, 0, xx + 0.25, 9.75, 1.4, cm)
+        return
+    (cx, cy), arms = JETWAYS[n]
+    cyl(cx, cy, 0, 2.1, 0.45, cm, n=10)                                     # column
+    cyl(cx, cy, 2.0, 4.7, 1.35, mat("#c4c4bc", rough=0.5, metal=0.4, tex="metal"), n=16)   # rotunda
+    cyl(cx, cy, 4.7, 4.85, 1.45, mat("#6c6c66", metal=0.4), n=16)
+    cyl(cx, cy, 3.1, 3.9, 1.37, mat("#3c4c5c", rough=0.15, tex="glass"), n=16)
+    for (dx, dy), L, tele in arms:
+        d = math.hypot(dx, dy)
+        ux, uy = dx / d, dy / d
+        p0 = (cx + ux * 1.1, cy + uy * 1.1)
+        p1 = (cx + ux * L, cy + uy * L)
+        _tube(p0, p1, tele=tele)
+        if tele:
+            # lift leg with its wheel bogie under the cab, the cab and the black bellows hood
+            lx, ly = cx + ux * (L - 1.0), cy + uy * (L - 1.0)
+            for s_ in (-1, 1):
+                px, py = lx - uy * 0.7 * s_, ly + ux * 0.7 * s_
+                box(px - 0.12, py - 0.12, 0.5, px + 0.12, py + 0.12, 2.1, cm)
+            box(lx - 0.9, ly - 0.9, 0.1, lx + 0.9, ly + 0.9, 0.55, mat("#3c3c3a", metal=0.4))
+            beam((p1[0] - ux * 0.1, p1[1] - uy * 0.1, 2.0), (p1[0] + ux * 0.35, p1[1] + uy * 0.35, 2.0), 2.4, 2.6,
+                 mat("#3a3a38", rough=0.8))
+        else:
+            for t in (0.5,):                                                 # a support column under the corridor
+                px, py = cx + ux * L * t + ux * 0.5, cy + uy * L * t + uy * 0.5
+                box(px - 0.2, py - 0.2, 0, px + 0.2, py + 0.2, 2.1, cm)
+
+
+NOCLIP.add("jetway")
+
+
+class _AB:
+    """Dock frame: a along the dock's axis, b across it (axis x: a = x, b = y; axis y: a = y, b = x).
+    The b+ side and the a+ end are the visible ones in both cases."""
+    def __init__(self, axis):
+        self.ax = axis
+
+    def p(self, a, b, z=0.0):
+        return (a, b, z) if self.ax == "x" else (b, a, z)
+
+    def box(self, a0, b0, z0, a1, b1, z1, m):
+        if self.ax == "x":
+            return box(a0, b0, z0, a1, b1, z1, m)
+        return box(b0, a0, z0, b1, a1, z1, m)
+
+    def cyl(self, a, b, z0, z1, r, m, n=12, r1=None):
+        x, y, _ = self.p(a, b)
+        return cyl(x, y, z0, z1, r, m, n=n, r1=r1)
+
+    def limb(self, p0, p1, r0, r1, m, n=8, smooth=False):
+        return limb(self.p(*p0), self.p(*p1), r0, r1, m, n=n, smooth=smooth)
+
+    def rod(self, p0, p1, t, m):
+        return rod(*self.p(*p0), *self.p(*p1), t, m)
+
+    def mesh(self, verts, faces, m, name="part"):
+        vs = [self.p(a, b, z) for a, b, z in verts]
+        if self.ax == "y":                         # the swap mirrors: keep faces pointing out
+            faces = [tuple(reversed(f)) for f in faces]
+        return mesh(vs, faces, m, name)
+
+
+CRANE = "#c89a2c"          # port crane yellow
+LAMP_ON = "#ffe0a0"
+
+
+def _lattice_beam(F, p0, p1, w, h, m, step=1.6, t=0.07):
+    """A box-lattice boom from p0 to p1 ((a, b, z) points, roughly along a): four chords and zigzag web."""
+    import numpy as np
+    p0, p1 = np.array(p0, float), np.array(p1, float)
+    d = p1 - p0
+    L = float(np.linalg.norm(d))
+    u = d / L
+    side = np.array([0.0, 1.0, 0.0])
+    up = np.cross(u, side)
+    up /= np.linalg.norm(up)
+    taper = lambda f: 1.0 - 0.55 * f
+    for sb in (-1, 1):
+        for sz in (-1, 1):
+            q0 = p0 + side * sb * w / 2 + up * sz * h / 2
+            q1 = p1 + side * sb * w / 2 * taper(1) + up * sz * h / 2 * taper(1)
+            F.rod(tuple(q0), tuple(q1), t, m)
+    n = max(2, int(L / step))
+    for i in range(n):
+        f0, f1 = i / n, (i + 1) / n
+        for sb in (-1, 1):
+            a0 = p0 + d * f0 + side * sb * w / 2 * taper(f0) + up * h / 2 * taper(f0) * (1 if i % 2 else -1)
+            a1 = p0 + d * f1 + side * sb * w / 2 * taper(f1) + up * h / 2 * taper(f1) * (-1 if i % 2 else 1)
+            F.rod(tuple(a0), tuple(a1), t * 0.6, m)
+        for sz in (-1, 1):
+            a0 = p0 + d * f0 + up * sz * h / 2 * taper(f0) - side * w / 2 * taper(f0)
+            a1 = p0 + d * f0 + up * sz * h / 2 * taper(f0) + side * w / 2 * taper(f0)
+            F.rod(tuple(a0), tuple(a1), t * 0.6, m)
+
+
+def portal_crane(F, a, b0, b1, deck=1.0, slew_to=1, boom=0.62, load=True):
+    """A Soviet port portal crane (the Kirov / Ganz 'Sokol' kind) on the quay rails at b0 and b1: box-
+    girder portal legs on rail bogies, the slewing turntable with machinery house, cab and
+    counterweight, A-frame, the luffing lattice jib with the hinged proboscis, hoist rope, hook block
+    and a sling of crates. Everything stays between b0 and b1 and the jib slews along the axis (slew_to
+    = +1 / -1) so the crane does not leave the dock's bounding box."""
+    cm = mat(CRANE, rough=0.55, metal=0.35, tex="metal")
+    dk = mat("#2c2c2a", rough=0.6, metal=0.5)
+    bc = (b0 + b1) / 2
+    zp = deck + 7.0                              # portal girder top
+    sa = 2.3
+    # rail bogies and the four legs (tapering box sections leaning in to the portal ring)
+    for la in (a - sa, a + sa):
+        for lb in (b0, b1):
+            F.box(la - 0.9, lb - 0.3, deck + 0.15, la + 0.9, lb + 0.3, deck + 0.75, dk)
+            for k in (-0.5, 0.5):
+                F.limb((la + k, lb - 0.3, deck + 0.45), (la + k, lb + 0.3, deck + 0.45), 0.25, 0.25, dk, n=10)
+            top = (a + (la - a) * 0.55, bc + (lb - bc) * 0.62, zp)
+            F.limb((la, lb, deck + 0.75), top, 0.28, 0.2, cm, n=4)
+    for lb in (b0, b1):                                                     # portal girders
+        F.box(a - sa * 0.6, bc + (lb - bc) * 0.66 - 0.25, zp - 0.6, a + sa * 0.6, bc + (lb - bc) * 0.66 + 0.25, zp, cm)
+    for la in (a - sa * 0.55, a + sa * 0.55):
+        F.box(la - 0.25, b0 + 0.6, zp - 0.6, la + 0.25, b1 - 0.6, zp, cm)
+    F.cyl(a, bc, zp, zp + 0.7, 1.35, cm, n=18)                             # slewing ring
+    F.cyl(a, bc, zp + 0.7, zp + 0.85, 1.6, dk, n=18)
+    # turntable: machinery house to the rear, operator's cab at the front, counterweight at the back
+    s = slew_to
+    zt = zp + 0.85
+    hb = min(1.35, (b1 - b0) / 2 - 0.3)
+    rear0, rear1 = sorted((a - s * 3.0, a + s * 0.8))
+    F.box(rear0, bc - hb, zt, rear1, bc + hb, zt + 2.6, mat("#d0ccc0", rough=0.6, metal=0.2, tex="panel"))
+    F.box(rear0 - 0.05, bc - hb - 0.05, zt + 2.6, rear1 + 0.05, bc + hb + 0.05, zt + 2.75, mat("#6c6c66", tex="roof"))
+    for k in range(3):                                                      # windows along the house side
+        u = rear0 + 0.5 + k * (rear1 - rear0 - 1.0) / 2.5
+        F.box(u, bc + hb, zt + 1.4, u + 0.6, bc + hb + 0.03, zt + 2.1, mat("#3c4c5c", rough=0.15, tex="glass"))
+    cw0, cw1 = sorted((a - s * 3.0, a - s * 3.9))
+    F.box(cw0, bc - hb * 0.85, zt + 0.2, cw1, bc + hb * 0.85, zt + 2.2, mat("#4a4a46", metal=0.3, tex="panel"))
+    for k in range(4):                                                      # black-yellow warning stripes
+        F.box(cw0, bc + hb * 0.85, zt + 0.3 + k * 0.5, cw1, bc + hb * 0.85 + 0.02, zt + 0.55 + k * 0.5,
+              mat("#1c1c1c" if k % 2 else "#d8b030", tex="flat"))
+    ca = a + s * 1.4
+    c0, c1 = sorted((ca - 0.7, ca + 0.7))
+    F.box(c0, bc + 0.1, zt + 0.4, c1, bc + hb, zt + 2.3, mat("#d0ccc0", tex="panel"))       # cab
+    F.box(c0, bc + hb, zt + 1.2, c1, bc + hb + 0.03, zt + 2.1, mat("#3c4c5c", rough=0.15, tex="glass"))
+    F.box(c1 if s > 0 else c0 - 0.03, bc + 0.2, zt + 1.2, (c1 + 0.03) if s > 0 else c0, bc + hb - 0.1, zt + 2.1,
+          mat("#3c4c5c", rough=0.15, tex="glass"))
+    # A-frame over the house
+    zA = zt + 6.0
+    for sb in (-1, 1):
+        F.limb((a - s * 2.2, bc + sb * hb * 0.8, zt + 2.6), (a - s * 0.6, bc + sb * 0.5, zA), 0.14, 0.12, cm)
+        F.limb((a + s * 0.6, bc + sb * hb * 0.8, zt + 0.4), (a - s * 0.6, bc + sb * 0.5, zA), 0.14, 0.12, cm)
+    F.box(a - s * 0.6 - 0.25, bc - 0.6, zA - 0.2, a - s * 0.6 + 0.25, bc + 0.6, zA + 0.2, cm)
+    # luffing jib from the foot at the front of the turntable, the proboscis at its head
+    foot = (a + s * 0.8, bc, zt + 0.8)
+    L = 8.6
+    head = (foot[0] + s * L * math.cos(boom * 1.2), bc, foot[2] + L * math.sin(boom * 1.2))
+    _lattice_beam(F, foot, head, 0.9, 0.7, cm, step=1.4, t=0.07)
+    tip = (head[0] + s * 1.8, bc, head[2] - 0.9)
+    F.limb(head, tip, 0.22, 0.14, cm, n=6)                                  # proboscis
+    F.limb((a - s * 0.6, bc, zA), (head[0] - s * 0.6, bc, head[2] + 0.2), 0.08, 0.06, cm, n=5)   # rocker tie
+    F.limb((a - s * 0.6, bc, zA), (a - s * 3.6, bc, zt + 2.3), 0.07, 0.07, dk, n=5)             # back stay
+    # warning paint on the jib head, beacon on the A-frame
+    F.cyl(tip[0], bc, tip[2] - 0.1, tip[2] + 0.1, 0.25, mat(RED, tex="flat"), n=8)
+    F.cyl(a - s * 0.6, bc, zA + 0.2, zA + 0.45, 0.12, mat("#ff3020", emit=2.0, tex="flat"), n=8)
+    # hoist rope, hook block and a sling load of crates
+    zl = deck + 3.2
+    rope = mat("#141414", tex="flat")
+    F.rod((tip[0], bc - 0.08, tip[2]), (tip[0], bc - 0.08, zl + 1.6), 0.025, rope)
+    F.rod((tip[0], bc + 0.08, tip[2]), (tip[0], bc + 0.08, zl + 1.6), 0.025, rope)
+    F.box(tip[0] - 0.3, bc - 0.25, zl + 1.3, tip[0] + 0.3, bc + 0.25, zl + 1.7, mat("#d8b030", tex="flat"))
+    if load:
+        for sb in (-1, 1):
+            F.rod((tip[0], bc, zl + 1.3), (tip[0] + 0.7, bc + sb * 0.6, zl + 0.6), 0.02, rope)
+            F.rod((tip[0], bc, zl + 1.3), (tip[0] - 0.7, bc + sb * 0.6, zl + 0.6), 0.02, rope)
+        F.box(tip[0] - 0.8, bc - 0.7, zl - 0.4, tip[0] + 0.8, bc + 0.7, zl + 0.6, mat("#8c6c44", tex="wood"))
+
+
+def _crate(F, a, b, z, w=1.2, d=1.0, h=0.9, col="#8c6c44"):
+    m = mat(col, tex="wood")
+    F.box(a, b, z, a + w, b + d, z + h, m)
+    for k in (0.15, 0.5, 0.85):
+        F.box(a + w * k - 0.04, b + d, z + 0.02, a + w * k + 0.04, b + d + 0.02, z + h - 0.02, mat("#6c5034", tex="flat"))
+
+
+def _container(F, a, b, z, col="#4c6c84", along=True):
+    """A Soviet 5-ton UUK-5 rail-road container: corrugated steel box, double doors at one end."""
+    L, W, H = 2.6, 2.0, 2.3
+    a1, b1 = (a + L, b + W) if along else (a + W, b + L)
+    m = mat(col, rough=0.6, metal=0.35, tex="metal")
+    F.box(a, b, z, a1, b1, z + H, m)
+    rib = mat("#2c3c4c", tex="flat")
+    n = 6
+    for k in range(1, n):
+        u = a + (a1 - a) * k / n
+        F.box(u - 0.04, b1, z + 0.1, u + 0.04, b1 + 0.03, z + H - 0.1, rib)
+    F.box(a1, b + 0.15, z + 0.15, a1 + 0.03, b1 - 0.15, z + H - 0.15, mat("#3c5468", rough=0.6, metal=0.3))
+    F.box(a1 + 0.03, (b + b1) / 2 - 0.02, z + 0.2, a1 + 0.05, (b + b1) / 2 + 0.02, z + H - 0.2, rib)
+
+
+def _lamp(F, a, b, z0, h=9.0):
+    """A port lighting mast: a tapered steel pole with a cross arm and two flood lamps lit."""
+    pm = mat("#7c7c78", rough=0.5, metal=0.5, tex="metal")
+    F.cyl(a, b, z0, z0 + h, 0.14, pm, n=8, r1=0.08)
+    F.box(a - 0.6, b - 0.05, z0 + h - 0.2, a + 0.6, b + 0.05, z0 + h - 0.1, pm)
+    for k in (-0.5, 0.5):
+        F.box(a + k - 0.18, b - 0.15, z0 + h - 0.55, a + k + 0.18, b + 0.15, z0 + h - 0.2, mat("#3c3c3a", metal=0.4))
+        F.box(a + k - 0.14, b - 0.12, z0 + h - 0.58, a + k + 0.14, b + 0.12, z0 + h - 0.55, mat(LAMP_ON, emit=3.0, tex="flat"))
+
+
+def _bollard(F, a, b, z):
+    bm = mat("#2a2a28", rough=0.5, metal=0.5)
+    F.cyl(a, b, z, z + 0.45, 0.16, bm, n=10)
+    F.cyl(a, b, z + 0.45, z + 0.55, 0.24, bm, n=10)
+
+
+def _fender(F, a, b, z):
+    """A lorry tyre hung on a chain against the quay face (at b, facing +b)."""
+    F.limb((a, b, z), (a, b + 0.32, z), 0.42, 0.42, mat("#1a1a1a", rough=0.8), n=12)
+    F.limb((a, b + 0.33, z), (a, b + 0.34, z), 0.2, 0.2, mat("#0c0c0c", tex="flat"), n=8)
+    F.rod((a, b + 0.16, z + 0.42), (a, b - 0.02, z + 0.95), 0.015, mat("#3c3c3a", metal=0.6, tex="flat"))
+
+
+def _quay_edge(F, a0, a1, b, z, face=1):
+    """The quay coping: a steel-capped concrete kerb with white-black paint along the edge at b."""
+    F.box(a0, b - 0.35 if face > 0 else b, z, a1, b if face > 0 else b + 0.35, z + 0.18, mat(CONC_D, tex="panel"))
+    n = int((a1 - a0) / 1.0)
+    for k in range(n):
+        if k % 2 == 0:
+            u = a0 + k * (a1 - a0) / n
+            bb = b if face > 0 else b - 0.01
+            F.box(u, bb, z, u + (a1 - a0) / n, bb + 0.01, z + 0.18, mat("#e0dcd0", tex="flat"))
 
 
 @kind
 def dock_flat(axis="x"):
-    """The water tile of the dock: a pier with rails and a portal crane. Origin (0, 4) for axis x,
-    (4, 0) for axis y."""
-    if axis == "x":
-        x0, y0, x1, y1 = 0.0, 4.0, 16.0, 12.0
-        pm, bm = _pier(x0, y0, x1, y1)
-        for yy in (5.0, 11.0):
-            box(x0, yy - 0.05, 1.0, x1, yy + 0.05, 1.12, mat("#7c7c78", metal=0.6, tex="flat"))
-        for xx in (3.0, 8.0, 13.0):
-            cyl(xx, y1 - 0.3, 1.0, 1.5, 0.2, bm, n=8)
-            limb((xx, y1 + 0.05, 0.4), (xx + 0.01, y1 + 0.05, 0.4), 0.35, 0.35, mat("#202020"), n=8)
-        portal_crane(8.0, 8.0, along="y", boom=0.5)
-    else:
-        x0, y0, x1, y1 = 4.0, 0.0, 12.0, 16.0
-        pm, bm = _pier(x0, y0, x1, y1)
-        for xx in (5.0, 11.0):
-            box(xx - 0.05, y0, 1.0, xx + 0.05, y1, 1.12, mat("#7c7c78", metal=0.6, tex="flat"))
-        for yy in (3.0, 8.0, 13.0):
-            cyl(x1 - 0.3, yy, 1.0, 1.5, 0.2, bm, n=8)
-        portal_crane(8.0, 8.0, along="x", boom=0.5)
+    """The water tile of the dock: a concrete quay deck on piles, the crane rails, a portal crane with a
+    sling of crates, bollards and tyre fenders on the quay edges, a lighting mast, cargo on the deck.
+    Stays inside the dock's 16 x 8 bounding box (b = 4..12). Origin (0, 4) for axis x, (4, 0) for y."""
+    F = _AB(axis)
+    z = 1.0
+    b0, b1 = 4.0, 12.0
+    pm = mat(CONC_D, tex="panel")
+    F.box(0.0, b0, z - 0.45, 16.0, b1, z, mat(CONC, tex="panel"))                 # deck slab
+    F.box(0.0, b1 - 0.02, z - 0.75, 16.0, b1, z - 0.45, pm)                        # edge beam on the visible side
+    for k in range(7):                                                            # piles
+        aa = 1.2 + k * 2.27
+        for bb in (b0 + 0.5, 8.0, b1 - 0.5):
+            F.box(aa - 0.22, bb - 0.22, 0.0, aa + 0.22, bb + 0.22, z - 0.45, pm)
+    F.box(15.6, b0, 0.0, 16.0, b1, z - 0.45, pm)                                  # pile cap at the outer end
+    for bb in (b0, b1):
+        _quay_edge(F, 0.0, 16.0, bb, z, face=1 if bb == b1 else -1)
+    # crane rails, sunk in the deck
+    for bb in (5.2, 10.8):
+        F.box(0.0, bb - 0.06, z, 16.0, bb + 0.06, z + 0.1, mat("#8c8c88", metal=0.7, tex="flat"))
+    # fenders on the quay faces, bollards on the edges
+    for k in range(6):
+        aa = 1.4 + k * 2.65
+        _fender(F, aa, b1, z - 0.7)
+        _fender(F, aa, b0 - 0.32, z - 0.7)
+    for aa in (1.6, 7.9, 14.4):
+        _bollard(F, aa, b1 - 0.6, z)
+        _bollard(F, aa, b0 + 0.6, z)
+    portal_crane(F, 7.4, 5.2, 10.8, deck=z, slew_to=1, boom=0.68)
+    _lamp(F, 15.3, b1 - 0.5, z)
+    # cargo waiting on the deck: crates on pallets, a cable drum
+    for (aa, bb, hz) in ((1.0, 6.2, 0.0), (1.0, 7.3, 0.0), (1.1, 6.7, 0.9)):
+        _crate(F, aa, bb, z + hz)
+    F.limb((3.4, 6.3, z + 0.7), (3.4, 7.5, z + 0.7), 0.7, 0.7, mat("#7c5c3c", tex="wood"), n=14)
 
 
 @kind
 def dock_slope(slope="ne"):
-    """The shore tile of the dock: a concrete ramp up the slope with a small transit shed on the high
-    side. slope: which corners are raised (ne, se, sw, nw). Origins (0, 4) or (4, 0)."""
-    # ground height across the tile, and the ramp axis
-    if slope in ("ne", "sw"):
-        x0, y0, x1, y1 = 0.0, 4.0, 16.0, 12.0
-        hi_at_low = slope == "ne"                     # NE: high at x = 0; SW: high at x = 16
-        def zg(t):                                    # t = x
-            return LEVEL * (1 - t / 16) if hi_at_low else LEVEL * t / 16
-        n = 8
-        cm = mat(CONC, tex="panel")
-        for k in range(n):
-            a, b = 16 * k / n, 16 * (k + 1) / n
-            top = max(zg(a), zg(b), 1.0)
-            box(a, y0, 0, b, y1, top, cm)
-        # transit shed on the high end
-        sx0, sx1 = (0.5, 7.0) if hi_at_low else (9.0, 15.5)
-        box(sx0, y0 + 0.5, LEVEL, sx1, y1 - 0.5, LEVEL + 4.0, mat("#a8a49c", rough=0.6, metal=0.3, tex="metal"))
-        gable(sx0, y0 + 0.5, sx1, y1 - 0.5, LEVEL + 4.0, 1.2, mat(CC), along="x", over=0.2)
-        gate("y", sx1, y1 - 0.5, (sx0 + sx1) / 2, LEVEL, 3.0, 3.0)
+    """The shore tile of the dock: a concrete ramp with retaining walls up the slope, the road with a rail
+    track set in it, a transit shed (corrugated, gable roof in company colour, loading doors and a
+    canopy) on the high end, containers and crates on the apron, a lighting mast, bollards at the water
+    end. slope: which corners are raised (ne, se, sw, nw). Origins (0, 4) or (4, 0)."""
+    axis = "x" if slope in ("ne", "sw") else "y"
+    F = _AB(axis)
+    hi0 = slope in ("ne", "nw")                       # high end at a = 0 (NE / NW) or a = 16 (SW / SE)
+    b0, b1 = 4.0, 12.0
+    zlo = 1.0
+
+    def zr(a):                                        # ramp surface
+        t = (1 - a / 16) if hi0 else a / 16
+        return zlo + (LEVEL - zlo) * t
+
+    def zg(a):                                        # the ground slope under it
+        return LEVEL * ((1 - a / 16) if hi0 else a / 16)
+    cm, cd = mat(CONC, tex="panel"), mat(CONC_D, tex="panel")
+    n = 8
+    pts = [16 * k / n for k in range(n + 1)]
+    # ramp body: a prism from the ground slope up to the surface, retaining walls on the long sides
+    verts, faces = [], []
+    for i, aa in enumerate(pts):
+        for bb in (b0, b1):
+            verts.append((aa, bb, zg(aa) - 0.4))
+            verts.append((aa, bb, zr(aa)))
+    for i in range(n):
+        q = i * 4
+        a0b0l, a0b0h, a0b1l, a0b1h = q, q + 1, q + 2, q + 3
+        a1b0l, a1b0h, a1b1l, a1b1h = q + 4, q + 5, q + 6, q + 7
+        faces += [(a0b0h, a0b1h, a1b1h, a1b0h),                      # top
+                  (a0b1l, a1b1l, a1b1h, a0b1h),                      # b+ wall
+                  (a0b0l, a0b0h, a1b0h, a1b0l)]                      # b- wall
+    e = n * 4
+    faces += [(0, 2, 3, 1), (e + 0, e + 1, e + 3, e + 2)]
+    F.mesh(verts, faces, cm, "ramp")
+    for aa in pts[1:-1]:                                             # wall panel joints
+        F.box(aa - 0.04, b1, zg(aa) - 0.2, aa + 0.04, b1 + 0.02, zr(aa), mat("#6c6a64", tex="flat"))
+    # coping and kerbs along the walls
+    for bb, s_ in ((b1, 1), (b0, -1)):
+        F.mesh([(0.0, bb - 0.3 * s_ if s_ > 0 else bb, zr(0.0)), (16.0, bb - 0.3 * s_ if s_ > 0 else bb, zr(16.0)),
+                (16.0, bb if s_ > 0 else bb + 0.3, zr(16.0)), (0.0, bb if s_ > 0 else bb + 0.3, zr(0.0)),
+                (0.0, bb - 0.3 * s_ if s_ > 0 else bb, zr(0.0) + 0.2), (16.0, bb - 0.3 * s_ if s_ > 0 else bb, zr(16.0) + 0.2),
+                (16.0, bb if s_ > 0 else bb + 0.3, zr(16.0) + 0.2), (0.0, bb if s_ > 0 else bb + 0.3, zr(0.0) + 0.2)],
+               [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], cd, "coping")
+    # road surface with a rail track set into it, running up the ramp
+    rd = mat("#5c5c58", tex="roof")
+    F.mesh([(0.0, 5.0, zr(0.0) + 0.01), (16.0, 5.0, zr(16.0) + 0.01), (16.0, 11.0, zr(16.0) + 0.01),
+            (0.0, 11.0, zr(0.0) + 0.01)], [(0, 1, 2, 3)], rd, "road")
+    for bb in (7.3, 8.7):
+        F.mesh([(0.0, bb - 0.05, zr(0.0) + 0.02), (16.0, bb - 0.05, zr(16.0) + 0.02), (16.0, bb + 0.05, zr(16.0) + 0.02),
+                (0.0, bb + 0.05, zr(0.0) + 0.02)], [(0, 1, 2, 3)], mat("#9c9c98", metal=0.7, tex="flat"), "rail")
+    # transit shed on the high end
+    s0, s1 = (0.4, 7.4) if hi0 else (8.6, 15.6)
+    zs = LEVEL
+    wall = mat("#a8a49c", rough=0.6, metal=0.3, tex="metal")
+    F.box(s0, b0 + 0.4, zs - 0.4, s1, b1 - 0.4, zs + 4.2, wall)
+    for k in range(13):                                              # corrugation on the visible long side
+        u = s0 + 0.3 + k * (s1 - s0 - 0.6) / 12
+        F.box(u - 0.04, b1 - 0.4, zs, u + 0.04, b1 - 0.38, zs + 4.2, mat("#8c887e", tex="flat"))
+    F.box(s0, b1 - 0.4, zs + 3.2, s1, b1 - 0.37, zs + 3.7, mat("#3c4c5c", rough=0.15, tex="glass"))  # clerestory
+    if axis == "x":
+        gable(s0, b0 + 0.4, s1, b1 - 0.4, zs + 4.2, 1.3, mat(CC), along="x", over=0.25)
     else:
-        x0, y0, x1, y1 = 4.0, 0.0, 12.0, 16.0
-        hi_at_low = slope == "nw"                     # NW: high at y = 0; SE: high at y = 16
-        def zg(t):
-            return LEVEL * (1 - t / 16) if hi_at_low else LEVEL * t / 16
-        n = 8
-        cm = mat(CONC, tex="panel")
-        for k in range(n):
-            a, b = 16 * k / n, 16 * (k + 1) / n
-            top = max(zg(a), zg(b), 1.0)
-            box(x0, a, 0, x1, b, top, cm)
-        sy0, sy1 = (0.5, 7.0) if hi_at_low else (9.0, 15.5)
-        box(x0 + 0.5, sy0, LEVEL, x1 - 0.5, sy1, LEVEL + 4.0, mat("#a8a49c", rough=0.6, metal=0.3, tex="metal"))
-        gable(x0 + 0.5, sy0, x1 - 0.5, sy1, LEVEL + 4.0, 1.2, mat(CC), along="y", over=0.2)
-        gate("x", x1 - 0.5, sy1, (sy0 + sy1) / 2, LEVEL, 3.0, 3.0)
+        gable(b0 + 0.4, s0, b1 - 0.4, s1, zs + 4.2, 1.3, mat(CC), along="y", over=0.25)
+    dm = mat("#5c6058", rough=0.6, metal=0.4, tex="metal")
+    for dc in (s0 + 1.9, s1 - 1.9):                                  # two roller doors on the b+ side
+        F.box(dc - 1.1, b1 - 0.4, zs, dc + 1.1, b1 - 0.34, zs + 2.8, dm)
+        for k in range(1, 6):
+            F.box(dc - 1.1, b1 - 0.34, zs + k * 0.5, dc + 1.1, b1 - 0.33, zs + k * 0.5 + 0.04, mat("#3c3c38", tex="flat"))
+    F.box(s0, b1 - 0.4, zs + 3.0, s1, b1 + 0.0, zs + 3.12, mat("#6c6c66", metal=0.3))   # canopy over the doors
+    end = s1 if hi0 else s0                                          # end wall towards the water: a door
+    F.box(end - (0.0 if hi0 else 0.03), 6.4, zs, end + (0.03 if hi0 else 0.0), 9.6, zs + 3.0, dm)
+    F.box(end - (0.0 if hi0 else 0.03), 6.9, zs + 3.3, end + (0.03 if hi0 else 0.0), 9.1, zs + 3.9,
+          mat("#3c4c5c", rough=0.15, tex="glass"))
+    # apron cargo: two containers and crates between the shed and the water
+    lo0, lo1 = (s1 + 0.5, 15.5) if hi0 else (0.5, s0 - 0.5)
+    _container(F, lo0 + 0.3, b0 + 0.6, zr(lo0 + 1.6), col="#4c6c84")
+    _container(F, lo0 + 0.3, b0 + 0.6, zr(lo0 + 1.6) + 2.3, col="#8c4c34")
+    _crate(F, lo1 - 1.6, b1 - 1.8, zr(lo1 - 1.0))
+    _crate(F, lo1 - 1.6, b1 - 2.9, zr(lo1 - 1.0))
+    _crate(F, lo1 - 1.5, b1 - 2.4, zr(lo1 - 1.0) + 0.9, w=1.0, d=0.9, h=0.7, col="#7c6040")
+    water_end = 15.6 if hi0 else 0.4
+    for bb in (b0 + 0.5, b1 - 0.5):
+        _bollard(F, water_end, bb, zr(water_end))
+    _lamp(F, (s1 + 0.6) if hi0 else (s0 - 0.6), b1 - 0.5, zr((s1 + 0.6) if hi0 else (s0 - 0.6)))
 
 
 # ---------------------------------------------------------------- ship depot (2 tiles along its axis)

@@ -26,7 +26,7 @@ ZPX = PXM * math.sin(math.radians(60))   # 1x pixels per metre of height (2.449)
 
 # where the power station plume starts, relative to its effect vehicle (1x px): the chimney lip of
 # industry_power.main_building at (CHX, CHY, CHZ) seen from the anchor at tile point (15, 14, 59 px up)
-CHX, CHY, CHZ = 3.5, 5.0, 34.3
+CHX, CHY, CHZ = 3.5, 5.0, 54.3         # industry_power.CHIMNEY_H + lip
 CHIMNEY_LIP = (2 * (CHY - CHX) - 2 * (14 - 15), (CHX + CHY - CHZ * ZPX) - (15 + 14 - 59))
 
 
@@ -206,7 +206,7 @@ def chimney(frame):
     """Power station plume: puffs leave the chimney lip, rise and lean away with the wind, grow and
     thin out; 8 frames, seamless loop (the effect vehicle never moves)."""
     lx, ly = CHIMNEY_LIP
-    cv = Canvas(90, 140, 30, 110)
+    cv = Canvas(90, 190, 30, 160)
     N = 18
     for k in reversed(range(N)):
         t = ((k / N) + frame / 8.0) % 1.0          # age along the plume, 0 = at the lip

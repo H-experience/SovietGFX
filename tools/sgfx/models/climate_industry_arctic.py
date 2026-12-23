@@ -17,7 +17,7 @@ from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, ga
 from models.climate_industry_common import (ckind, snowify, snow_sheet, drift, heat_main, piles, stilt_block, stair,
                                             corrugated, shed, hot_stack, steam, staged, construct, truck, flag,
                                             SNOW, SNOW_D, SNOW_DIRT, ALU, PANEL_N, CORR, CORR_D, NOSNOW, G0, G1)
-from models.industry_coal import heap
+from models.industry_coal import heap, stockpile
 
 ROCK = "#4c4640"
 ROCK_L = "#6c665c"
@@ -54,15 +54,43 @@ def _seg_dist(p, a, b):
     return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
 
 
+def gm_dump(x, y, stage):
+    """The waste dump (otval): a tipped spoil heap with a lobed, gullied outline, a steep tipping face and
+    rows of fresh truck-load mounds on its top. Returns (height, fresh-mound weight)."""
+    x0, y0, x1, y1 = GM_DUMP
+    e = min(x - x0, x1 - x, y - y0, y1 - y)
+    e += 0.9 * math.sin(x * 0.83 + 1.3) + 0.55 * math.sin(y * 1.27 + x * 0.41) + 0.3 * math.sin(x * 2.9 + y * 2.3)
+    if e <= 0:
+        return 0.0, 0.0
+    hh = 3.4 if stage == 3 else 1.0
+    base = hh * min(1.0, e / 3.0) ** 0.85
+    if stage < 3 or e < 2.6:
+        return base, 0.0
+    mound = 0.0
+    for j, cy in enumerate((y0 + 4.2, y0 + 7.4)):
+        off = 1.6 if j else 0.0
+        cx = x0 + 3.6 + off
+        while cx < x1 - 3.0:
+            d = math.hypot(x - cx, (y - cy) * 1.15)
+            if d < 1.6:
+                mound = max(mound, (1 - d / 1.6) ** 1.2)
+            cx += 3.2
+    w = min(1.0, (e - 2.6) / 1.0)
+    return base + 1.25 * mound * w, mound * w
+
+
 def gm_height(x, y, stage):
     """Height of the mine ground at industry point (x, y): pit benches, pond, dump."""
     cx, cy, ax, ay = GM_PIT
     u, v = (x - cx) / ax, (y - cy) / ay
-    r = (abs(u) ** 2.6 + abs(v) ** 2.6) ** (1 / 2.6)
+    th = math.atan2(v, u)
+    r = (abs(u) ** 2.2 + abs(v) ** 2.2) ** (1 / 2.2)
+    r *= 1.0 + 0.09 * math.sin(2 * th + 0.7) + 0.06 * math.sin(3 * th + 2.1) + 0.03 * math.sin(7 * th + 0.4)
     z = 0.0
     if stage >= 1 and r < 1.0:
         d = (1.0 - r) * min(ax, ay)
         benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (3, 3.0, 3.4))[stage - 1]
+        band *= 1.0 + 0.55 * math.cos(th - 2.4)        # benches wide on the haul-road side, steep opposite
         k = int(d / band)
         f = d - k * band
         if k >= benches:
@@ -70,11 +98,14 @@ def gm_height(x, y, stage):
         else:
             z = -(k + min(1.0, f / 1.3)) * step_h
     if stage >= 1:
-        x0, y0, x1, y1 = GM_DUMP
-        hh = 2.6 if stage == 3 else 1.0
-        e = min(x - x0, x1 - x, y - y0, y1 - y)
-        if e > 0:
-            z = max(z, hh * min(1.0, e / 2.8))
+        zd = gm_dump(x, y, stage)[0]
+        if zd > 0:
+            # the dump is drawn in ground sprites, which OpenTTD does not sort: nothing may rise above the
+            # tile's diamond, so the heap falls to the ground towards each tile's north-west and north-east
+            # edges (in OpenTTD's projection 1 m of height lifts a point as far as 2 m of ground towards them)
+            lx, ly = x % TILE, y % TILE
+            zd = min(zd, max(0.0, (min(lx, ly) - 0.4) * 0.5))
+            z = max(z, zd)
         px, py, pa, pb = GM_POND
         q = math.hypot((x - px) / pa, (y - py) / pb)
         if q < 1.25:
@@ -117,7 +148,8 @@ def _gm_field(stage):
     rut = np.exp(-((dist - 0.75) / 0.18) ** 2) * road
     px_, py_, pa, pb = GM_POND
     ice = (1 - _sm((np.hypot((X - px_) / pa, (Y - py_) / pb) - 0.96) / 0.06)) * (stage >= 1)
-    M = np.stack([road, rut, np.zeros_like(Z), ice], -1)
+    fresh = np.vectorize(lambda x, y: gm_dump(x, y, stage)[1])(X, Y)
+    M = np.stack([road, rut, np.clip(fresh * 1.6, 0, 1) * (1 - road), ice], -1)
     _GM_CACHE[stage] = (X, Y, faces, Z, M)
     return _GM_CACHE[stage]
 
@@ -146,11 +178,9 @@ def gold_pit(stage=3, part=(1, 0)):
     if stage == 3:
         from models.industry_vehicles import put, dozer, ekg5, belaz540
         floor = -3 * 3.0
-        put(ekg5, 41.0, 21.0, floor + 0.05, 0.0)
-        for (wx, wy, hd) in ((45.5, 26.0, 90.0), (27.5, 42.0, 90.0)):
-            zz = min(gm_height(wx + a, wy + b, stage) for a in (-1.6, 1.6) for b in (-3.4, 3.4))
-            put(belaz540, wx, wy, zz + 0.05, hd, load="ore")
-        put(dozer, 56.7, 55.8, 2.6, 0.0)                # on the dump
+        S = 0.62                     # machines to the set's compressed building scale
+        put(ekg5, 46.0, 16.0, -9.0 + 0.05, 200.0, scale=S)
+        put(belaz540, 50.5, 22.0, -9.0 + 0.05, 120.0, scale=S, load="ore")
     if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
         box(20.5, 50.5, 0, 31.5, 61.5, 0.06, mat("#8c8a84", tex="panel"))
@@ -243,13 +273,13 @@ def gold_yard(stage=3):
     yard_snow(2, dirt=1.0)
     _gm_main()
     if stage == 3:
-        heap(6.5, 8.0, 4.5, 2.6, mat("#5c5850", tex="roof"), seed=3, sx=0.9, sy=1.2)
+        stockpile(6.5, 8.0, 4.5, 2.6, "#5c5850", seed=3, sx=0.9, sy=1.2)
         drift(1.0, 1.0, 4.0, 15.0, h=0.5, seed=4)
         # wheel loader at the ore heap
         from models.industry_vehicles import put, loader
         put(loader, 10.3, 11.8, 0.0, 180.0)
     else:
-        heap(6.5, 8.0, 3.0, 1.2, mat("#5c5850", tex="roof"), seed=3)
+        stockpile(6.5, 8.0, 3.0, 1.2, "#5c5850", seed=3, lumps=16)
 
 
 @ckind(snow=True)
@@ -591,16 +621,22 @@ def arctic_pumpjack(phase=0):
     """Master's SK pumpjack in Western Siberia: snow on the beam and base, a heated instrument box
     (блок-бокс) beside it."""
     _master("pumpjack", phase=phase)
-    box(11.5, 9.0, 0, 14.5, 12.5, 2.6, mat("#c8c4b8", rough=0.6, metal=0.3, tex="metal"))
-    box(14.5, 10.0, 0.2, 14.55, 11.0, 2.1, mat("#5c6070", metal=0.4))
-    box(11.4, 8.9, 2.6, 14.6, 12.6, 2.75, mat(STEEL_D))
-    box(12.0, 12.5, 1.6, 13.4, 12.56, 2.2, mat(RED, tex="flat"))
+    # the heated box stands beside the base frame, clear of the frame, flow line and gate
+    x0, y0, x1, y1 = 10.0, 5.0, 12.8, 8.2
+    box(x0, y0, 0, x1, y1, 2.6, mat("#c8c4b8", rough=0.6, metal=0.3, tex="metal"))
+    box(x1, 6.0, 0.2, x1 + 0.05, 7.0, 2.1, mat("#5c6070", metal=0.4))
+    box(x0 - 0.1, y0 - 0.1, 2.6, x1 + 0.1, y1 + 0.1, 2.75, mat(STEEL_D))
+    box(x0 + 0.5, y1, 1.6, x0 + 1.9, y1 + 0.06, 2.2, mat(RED, tex="flat"))
 
 
 @ckind(ground=True)
 def arctic_well_pad():
-    """The pad round a Siberian well: tundra with old snow, the gravel square, an oil stain."""
+    """The pad round a Siberian well (the temperate pad's layout): tundra with old snow, the gravel
+    square inside the fence, ploughed snow along it, an oil stain by the wellhead, the lorry ruts."""
     box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#6c6a50", tex="roof"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 12, ("#d8dcde", "#c8ccd0"), 11, z=0.003, s=(0.8, 2.6))
-    box(3.0, 3.0, 0, 13.0, 14.0, 0.006, mat("#9c968c", tex="roof"))
-    _speckle(4.0, 8.0, 12.0, 14.0, 5, ("#1c1c1c", "#3c3834"), 3, z=0.008, s=(0.6, 2.0))
+    _speckle(0.5, 0.5, 15.5, 15.5, 26, ("#d8dcde", "#c8ccd0"), 11, z=0.003, s=(0.4, 1.2))
+    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#8c8880", tex="roof"))
+    _speckle(3.0, 2.4, 14.2, 14.4, 16, ("#c8ccd0", "#9c9890", "#6c665c"), 21, z=0.007, s=(0.3, 0.9))
+    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    for xx in (14.9, 16.3):
+        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#5c5850", tex="roof"))
