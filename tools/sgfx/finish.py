@@ -28,7 +28,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-5"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-6"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -68,6 +68,7 @@ PLAB = oklab_lin(PLIN)
 NOISE = 0.3
 LEVELS = 16                   # mix ratios n/16, picked by a 4 x 4 Bayer matrix
 K_NEAR = 8
+WVAR = np.array([1.0, 2.0, 2.0])  # noise weights: a light/dark pattern reads as texture, a hue speckle as noise
 WLAB = np.array([1.0, 2.0, 2.0])  # weights of the L, a, b errors: hue matters more than a little lightness
 CHROMA = 0.7                  # extra weight on chroma above the 32bpp colour's: greyed colours stay grey
 DMAX = 0.09                   # OKLab distance limit between the two mixed colours
@@ -93,9 +94,9 @@ def _solve(keys):
             ml = oklab_lin(mix)                            # (n, R, 3)
             bias = (((ml - L[:, None, :]) ** 2) * WLAB).sum(-1)
             bias += CHROMA * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
-            ab = ((PLAB[a] - PLAB[b]) ** 2).sum(-1)
+            ab = (((PLAB[a] - PLAB[b]) ** 2) * WVAR).sum(-1)
             err = bias + NOISE * (r * (1 - r))[None, :] * ab[:, None]
-            err[ab > DMAX ** 2] = np.inf          # only mix neighbours in the palette: no speckles
+            err[(((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2)] = np.inf          # only mix neighbours in the palette: no speckles
             k = err.argmin(1)
             e = err[np.arange(len(keys)), k]
             better = e < best
