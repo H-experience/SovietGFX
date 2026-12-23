@@ -232,6 +232,8 @@ BUSES = {"zis155": zis155, "liaz677": liaz677, "ikarus260": ikarus260}
 
 def build(kind="zis155", **kw):
     vparts._pane_n[0] = 0                  # same pane colours in every direction
+    from models import trucks
+    trucks.CHUNKY[0] = True
     if kind in BUSES:
         BUSES[kind]()
     else:

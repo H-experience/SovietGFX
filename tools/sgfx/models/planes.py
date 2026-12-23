@@ -20,6 +20,7 @@ WHITE = "#e8e8e2"
 BELLY = "#9a9c98"
 METAL = "#b8bab4"
 RED = "#b01c16"
+NACELLE = "#c4c6c0"     # engines in natural metal / light grey (all-company-colour engines looked toyish)
 
 
 def dark(c="#141414"):
@@ -139,11 +140,12 @@ def fin(x, h, chord, sweep, z, t=0.3, flag=True):
 def jet(x, y, z, L, r, col=METAL, pylon=None, intake_dark=True):
     """Jet engine nacelle (intake towards +X)."""
     body_of_revolution(x - L / 2, x + L / 2, [(0, r * 0.75), (0.15, r), (0.85, r), (1.0, r * 0.95)], z,
-                       m_cc(), n=12, name="nacelle")
+                       mat(NACELLE, 0.4, 0.3, tex="metal"), n=12, name="nacelle")
     acyl("x", (y, z), x + L / 2 - 0.5, x + L / 2 - 0.01, r * 1.01, mat(col, 0.35, 0.5, tex="metal"), n=12)
     acyl("x", (y, z), x + L / 2 - 0.02, x + L / 2 + 0.02, r * 0.82, dark("#0c0c0c"), n=12)
-    if pylon:
-        box(x - L * 0.3, y - 0.08, z, x + L * 0.2, y + 0.08, pylon, mat(col, 0.4, 0.4))
+    if pylon:            # a swept pylon from the top of the nacelle back up into the wing
+        prism("y", [(x - L * 0.45, z + r * 0.6), (x + L * 0.05, z + r * 0.6), (x - L * 0.15, pylon),
+                    (x - L * 0.55, pylon)], y - 0.1, y + 0.1, mat(col, 0.4, 0.4), "pylon")
     # body_of_revolution builds around y = 0: move it
     return None
 
@@ -281,8 +283,11 @@ def il86():
     L, r = 59.5, 3.05
     fuselage(L, r, nose=0.07, tail=0.25)
     wing(4.5, 48.0, 10.0, 35.0, -1.8, thick=0.8, taper=0.3, dihedral=5)
-    for y, xo in ((-8.0, 0.5), (8.0, 0.5), (-15.0, -4.5), (15.0, -4.5)):
-        jet_at(xo + 4.0, y, -2.4 + abs(y) * 0.06, 6.0, 1.2, pylon=-0.9)
+    for y in (-8.0, 8.0, -15.0, 15.0):
+        # on pylons under the wing, intakes ahead of the leading edge, exhausts under it
+        le = 4.5 - math.tan(math.radians(35.0)) * abs(y)
+        zw = -1.8 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.4, y, zw - 1.15, 6.0, 1.15, pylon=zw + 0.2)
     tailplane(-24.0, 20.5, 5.0, 40.0, 0.6)
     fin(-21.5, 9.0, 8.0, 45.0, r * 0.8)
     gear([(-3.0, -4.5, 0.6), (-3.0, 4.5, 0.6), (-3.0, 0, 0.6), (23.0, 0, 0.5)], -2.8, legs=0.7)
@@ -313,30 +318,39 @@ def tu144():
 
 
 def mi8():
-    """Mi-8 helicopter body (the rotor is a separate sprite): pod fuselage, engine hump, tail
-    boom with the tail rotor, fixed tricycle gear, side fuel tanks."""
-    r = 1.2
-    body_of_revolution(-1.0, 7.5, [(0, 1.1), (0.25, 1.25), (0.75, 1.25), (0.9, 1.05), (1.0, 0.5)], 0.0,
-                       mat(WHITE, 0.45, 0.1), sy=1.0, name="cabin")
-    box(-1.5, -1.2, -1.2, 5.0, 1.2, 0.2, m_cc())
-    box(0.5, -0.9, 1.0, 5.5, 0.9, 1.8, mat(METAL, 0.4, 0.3))                    # engine hump
+    """Mi-8 helicopter body (the rotor is a separate sprite): a big pod fuselage (cabin about 60 %
+    of the fuselage), the engine hump with twin intakes, a tapering tail boom with the tail rotor,
+    fixed tricycle gear, side fuel tanks, clamshell doors at the back."""
+    from models.trucks import ecyl_x
+    wm = mat(WHITE, 0.45, 0.1)
+    body_of_revolution(-3.6, 7.6, [(0, 1.0), (0.12, 1.3), (0.7, 1.32), (0.86, 1.15), (0.95, 0.85), (1.0, 0.4)], 0.0,
+                       wm, sy=1.0, name="cabin")
+    body_of_revolution(-3.6, 6.4, [(0, 1.05), (0.12, 1.34), (0.75, 1.36), (1.0, 1.0)], -0.25,
+                       m_cc(), sy=0.98, n=16, name="lower")                       # company-colour lower half
+    body_of_revolution(-0.6, 5.6, [(0, 0.3), (0.15, 0.75), (0.8, 0.8), (1.0, 0.55)], 1.25,
+                       mat(METAL, 0.4, 0.3), sy=1.15, n=14, name="hump")          # engine hump
     for y in (-0.45, 0.45):
-        acyl("x", (y, 1.4), 5.5, 5.8, 0.35, dark("#0c0c0c"), n=8)
-    acyl("z", (2.5, 0), 1.8, 2.3, 0.2, dark("#2a2a2a"), n=8)                    # rotor mast
-    body_of_revolution(-11.0, -1.0, [(0, 0.25), (0.2, 0.35), (1.0, 0.85)], 0.5, mat(WHITE, 0.45, 0.1), n=10,
-                       name="boom")
-    prism("y", [(-10.0, 0.6), (-11.2, 0.6), (-11.8, 2.4), (-11.0, 2.4)], -0.12, 0.12, mat(WHITE, 0.45, 0.1), "tailfin")
-    acyl("y", (-11.2, 2.0), 0.15, 0.2, 1.5, mat("#606060", 0.5, tex="flat"), n=12)   # tail rotor disc
+        acyl("x", (y, 1.35), 5.4, 5.75, 0.33, dark("#0c0c0c"), n=8)               # intakes
+    for s_ in (1, -1):
+        acyl("y", (0.2, 1.25), s_ * 0.85 - 0.12, s_ * 0.85 + 0.12, 0.28, dark("#1a1a1a"), n=8)   # exhausts
+    acyl("z", (2.4, 0), 1.9, 2.4, 0.22, dark("#2a2a2a"), n=8)                    # rotor mast
+    body_of_revolution(-10.8, -3.3, [(0, 0.28), (0.25, 0.36), (1.0, 0.8)], 0.55, wm, n=12, name="boom")
+    prism("y", [(-9.9, 0.7), (-11.0, 0.7), (-11.6, 2.5), (-10.8, 2.5)], -0.12, 0.12, wm, "tailfin")
+    acyl("y", (-11.0, 2.0), 0.15, 0.2, 1.5, mat("#606060", 0.5, tex="flat"), n=12)   # tail rotor disc
+    box(-9.6, -1.2, 0.5, -8.9, 1.2, 0.6, wm)                                        # stabiliser
     for s in (1, -1):
-        sbox(-1.0, 6.0, s, 1.22, 1.27, -0.05, 0.25, dark("#121212"))
-        sbox(-1.0, 6.0, s, 1.25, 1.3, 0.0, 0.2, m_cc())
-        for x in (0.0, 1.2, 2.4, 3.6):
-            acyl("y", (x, 0.55), s * 1.25 - 0.02, s * 1.25 + 0.04, 0.22, m_glass(), n=8)
-        from models.trucks import ecyl_x
-        ecyl_x(s * 1.55, -0.5, 1.0, 4.5, 0.4, 0.45, mat(BELLY, 0.5, 0.2), n=10)     # side tanks
-    box(6.2, -0.9, 0.2, 7.0, 0.9, 1.0, m_glass())
-    box(-11.6, -0.05, 2.0, -11.3, 0.05, 2.6, mat(RED, 0.5))
-    gear([(6.0, 0, 0.3), (0.5, -1.6, 0.4), (0.5, 1.6, 0.4)], -1.2, legs=0.5)
+        sbox(-3.2, 6.6, s, 1.3, 1.36, 0.0, 0.2, dark("#121212"))
+        for x in (-2.4, -1.3, -0.2, 0.9, 2.0):
+            acyl("y", (x, 0.6), s * 1.28 - 0.03, s * 1.28 + 0.05, 0.24, m_glass(), n=10)   # round windows
+        if s < 0:
+            sbox(3.4, 4.6, s, 1.28, 1.34, -0.9, 0.95, dark("#2a2a2a"))                # sliding door
+        ecyl_x(s * 1.6, -0.75, 0.0, 3.6, 0.45, 0.5, mat(BELLY, 0.5, 0.2), n=10)    # side tanks
+    for s in (1, -1):                                                                # cockpit glazing
+        sbox(6.2, 7.3, s, 0.6, 1.05, 0.25, 0.95, m_glass())
+    box(7.2, -0.6, 0.0, 7.5, 0.6, 0.8, m_glass())
+    box(-3.7, -0.9, -0.9, -3.55, 0.9, 0.7, dark("#3a3a38"))                          # clamshell doors seam
+    box(-11.4, -0.05, 1.9, -11.1, 0.05, 2.5, mat(RED, 0.5))
+    gear([(6.2, 0, 0.3), (0.3, -1.9, 0.42), (0.3, 1.9, 0.42)], -1.25, legs=0.45)
 
 
 def mi38():
@@ -470,7 +484,9 @@ def widetwin():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(4.0, 60.0, 9.5, 32.0, -1.6, thick=0.8, taper=0.28, dihedral=5)
     for y in (-9.5, 9.5):
-        jet_at(0.5, y, -2.4, 7.5, 1.6, pylon=-1.0)
+        le = 4.0 - math.tan(math.radians(32.0)) * abs(y)
+        zw = -1.6 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.8, y, zw - 1.6, 7.5, 1.6, pylon=zw + 0.2)
     tailplane(-25.0, 22.0, 5.0, 38.0, 0.8)
     fin(-22.0, 9.5, 8.5, 45.0, r * 0.8)
 
