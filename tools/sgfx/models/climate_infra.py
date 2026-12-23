@@ -31,7 +31,8 @@ GRASS_MAP = {
     "desert": {"#5c6c3c": "#8a8058", "#5c6a3a": "#9a8e60", "#4c6430": "#a28e6a", "#3c5428": "#5a5638"},
 }
 
-SNOW, SNOW_PACKED, SNOW_DIRTY, RUT = "#d2d5d6", "#a8a6a0", "#8e8a82", "#7a766e"
+# packed snow light enough that snow towns do not get the darkest roads on screen (review L5)
+SNOW, SNOW_PACKED, SNOW_DIRTY, RUT = "#d2d5d6", "#c2c1bc", "#a39f97", "#8a867e"
 SAND, SAND_DARK = "#a8946e", "#94805c"
 
 

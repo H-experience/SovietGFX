@@ -18,6 +18,9 @@ from models.infra_rail import SLEEPER, BALLAST, GAUGE, RAIL_SIDE, RAIL_TOP, SLEE
 from models.town import _shift
 from models.infra_shade import shade
 
+# bridge side faces darker than other infra (review L7: long spans still read pale next to OpenGFX)
+BR_SIDE_X, BR_SIDE_Y = 0.42, 0.6
+
 DECK_UP = 3 * LEVEL / 8          # deck top above the middle sprites' origin
 # Middle pieces end (almost) exactly at the tile's edges along the bridge. OpenTTD does not order a
 # bridge's front part against a vehicle on the next bridge tile (they are apart along both axes), so
@@ -292,11 +295,13 @@ def suspension(F, v, tile, front):
     if tower is not None:
         # concrete pylon leg on this side (the cross beams go with the front sprite)
         # tapering concrete pylon leg with a cast saddle on top
-        n = 4
+        # (review L6: the straight legs read as goal posts: a stronger taper, a plinth, a mid beam)
+        n = 6
         for i in range(n):
             z0, z1 = -2.5 + i * 16.7 / n, -2.5 + (i + 1) * 16.7 / n
-            w = 0.7 - 0.08 * i
+            w = 0.95 - 0.1 * i
             F.box(tower - w, v - w, z0, tower + w, v + w, z1, mc)
+        F.box(tower - 1.15, v - 1.15, -2.5, tower + 1.15, v + 1.15, 1.0, mc)        # plinth at deck level
         F.box(tower - 0.55, v - 0.45, 14.2, tower + 0.55, v + 0.45, 14.5, mat("#5c6060", rough=0.5, metal=0.5, tex="metal"))
         if front:
             # one haunched portal beam under the saddles (not a goal post), the star in its middle
@@ -304,6 +309,7 @@ def suspension(F, v, tile, front):
             for va, vb in ((0.6, 2.4), (13.6, 15.4)):
                 F.box(tower - 0.4, va, 11.6, tower + 0.4, vb, 12.6, mc)
             F.box(tower - 0.1, 7.2, 12.85, tower + 0.1, 8.8, 13.45, mat("#c02818", tex="flat"))   # star plate
+            F.box(tower - 0.35, 0.6, 7.4, tower + 0.35, 15.4, 8.2, mc)                 # lower strut
 
 
 @kind
@@ -370,7 +376,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
             for vtx in o.data.vertices:
                 vtx.co.z += DECK_UP
             o.data.update()
-    shade(objs)
+    shade(objs, side_x=BR_SIDE_X, side_y=BR_SIDE_Y)
 
 
 # ---------------------------------------------------------------- heads
@@ -445,7 +451,7 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
             if t < 4.0:
                 vtx.co.z = max(vtx.co.z, gz(max(t, 0.0)) - 0.03)     # (just under the deck top: no flipped faces)
         o.data.update()
-    shade(new_objs(before))
+    shade(new_objs(before), side_x=BR_SIDE_X, side_y=BR_SIDE_Y)
 
 
 def build(kind, **kw):

@@ -204,7 +204,7 @@ def grass_amount():
 def regrowth(frac):
     """Cleared land with frac (0, 1/3, 2/3) of it grown over."""
     ga, gh = grass()
-    sa, sh = soil(calm=0.35)
+    sa, sh = soil(calm=0.5)     # a little more low-frequency colour (review L10); the stronger slope shading still reads
     if frac <= 0:
         # freshly cleared: dark soil, a few surviving tufts and tyre ruts
         amt = grass_amount()
