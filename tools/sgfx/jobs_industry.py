@@ -13,14 +13,20 @@ def add_jobs(add):
                                     ("tdt", 0), ("lvov", 0), ("loader", 0), ("dozer", 0), ("crane", 0), ("lorry", 0),
                                     ("belaz", 90), ("ekg", 90))):
             add(99600 + k, "industry", test=True, args=dict(kind="veh_preview", which=w, heading=h))
+    # industries have no owner (OpenTTD would paint a CC mask in their random colour): only the
+    # company-owned kinds keep company colour, models/industry.py decc repaints the rest
+    COMPANY = {"hq_ground", "hq_building", "apt_ground", "heliport", "terminal_a", "terminal_b", "terminal_c",
+               "control_tower", "concourse", "hangar", "apt_fence", "airfield_building", "small_tower", "windsock",
+               "dock_slope", "dock_flat", "ship_depot", "jetway"}
+
     def b(sid, kind, stage=3, dx=0, dy=0, cc=False, anim=False, **kw):
-        o = dict(cc=True) if cc else {}
+        o = dict(cc=True) if cc and kind in COMPANY else {}
         if anim:
             o["flags"] = "ANIM"
         add(sid, "industry", args=dict(kind=kind, stage=stage, dx=dx, dy=dy, **kw), **o)
 
     def g(sid, kind="ground", cc=False, **kw):
-        add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, **(dict(cc=True) if cc else {}))
+        add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, **(dict(cc=True) if cc and kind in COMPANY else {}))
 
     # ---- coal mine (gfx 0-6)
     b(2011, "coal_headframe", 0, 7, 0)

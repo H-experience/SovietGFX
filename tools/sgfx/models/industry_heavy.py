@@ -65,54 +65,48 @@ def foundation_plate(w=None):
 
 @kind
 def factory():
-    """Machine-building plant: a long prefab production hall along y over tiles (0,0)-(0,1) with the
-    roof sign, a lower hall along x to (1,0) where the five-storey admin block stands, the boiler
-    chimney at the corner. Tile (1,1) is the yard (ground only). Built with part=(px, py)."""
-    # main hall along y
-    hx0, hy0, hx1, hy1 = 1.5, 1.5, 14.5, 30.5
+    """Machine-building plant, one bay of it: OpenTTD repeats this 2 x 2 unit three times, so it carries
+    nothing unique (no slogans, office tower or chimney). A long prefab production hall along y over
+    tiles (0,0)-(0,1), running to the tile edges so bays placed one after another join into one hall;
+    a lower annexe along x on (1,0) (compressor and tool shop, with roof ventilators and a pipe bridge
+    into the hall). Tile (1,1) is the yard (ground only). Built with part=(px, py)."""
+    hx0, hy0, hx1, hy1 = 1.5, 0.0, 14.5, 32.0
     panel_wall(hx0, hy0, hx1, hy1, 0, 12.0, wall="#a8a69e", ph=1.2, pw=6.0)
     for z in (2.4, 7.2):
-        ribbon_windows("x", hx0, hy0, hx1, hy1, z, 2.8, u0=2.2, u1=29.6)
-    ribbon_windows("y", hx0, hy0, hx1, hy1, 2.4, 7.6, u0=2.6, u1=13.4)
-    box(hx1, hy0, 10.6, hx1 + 0.1, hy1, 11.4, mat(CC, tex="flat"))
-    box(hx0, hy1, 10.6, hx1, hy1 + 0.1, 11.4, mat(CC, tex="flat"))
-    # sawtooth roof (north lights) across the hall
+        ribbon_windows("x", hx0, hy0, hx1, hy1, z, 2.8, u0=1.0, u1=31.0)
+    box(hx1, hy0, 10.6, hx1 + 0.1, hy1, 11.4, mat("#7c7a74", tex="flat"))
+    # pilasters between the bays of glazing
+    for u in (0.4, 8.0, 16.0, 24.0, 31.6):
+        box(hx1, u - 0.35, 0, hx1 + 0.25, u + 0.35, 12.0, mat("#9c9a92", tex="panel"))
+    # sawtooth roof (north lights) across the hall, continuous over the tile edges
     rm = mat(SOOT, tex="roof")
     gm = mat("#4c5060", rough=0.2, tex="glass")
     box(hx0, hy0, 12.0, hx1, hy1, 12.2, rm)
-    y = hy0 + 0.4
+    y = hy0 + 0.2
     while y + 3.4 <= hy1:
         mesh([(hx0 + 0.3, y, 12.2), (hx1 - 0.3, y, 12.2), (hx1 - 0.3, y + 3.4, 12.2), (hx0 + 0.3, y + 3.4, 12.2),
               (hx0 + 0.3, y, 14.0), (hx1 - 0.3, y, 14.0)],
              [(0, 1, 5, 4), (4, 5, 2, 3), (0, 4, 3), (1, 2, 5)], rm, "saw")
         box(hx0 + 0.3, y - 0.05, 12.2, hx1 - 0.3, y + 0.02, 14.0, gm)
-        y += 3.6
-    roof_letters("СЛАВА ТРУДУ!", hx1 - 1.0, 18.0, 29.5, 14.2, h=2.6)
-    gate("x", hx1, hy1, 6.0, 0, 4.0, 5.0)
-    gate("y", hx1, hy1, 8.0, 0, 4.0, 5.0)
-    # lower hall along x towards the admin block
-    lx0, ly0, lx1, ly1 = 14.5, 3.0, 22.0, 13.0
-    panel_wall(lx0, ly0, lx1, ly1, 0, 8.0, wall="#a8a69e", ph=1.2, pw=4.0)
-    ribbon_windows("y", lx0, ly0, lx1, ly1, 3.0, 3.0)
-    flat_roof(lx0, ly0, lx1, ly1, 8.0)
-    # admin block: five storeys of panels with a canteen ground floor
-    ax0, ay0, ax1, ay1 = 22.0, 3.0, 30.5, 13.5
-    box(ax0, ay0, 0, ax1, ay1, 16.0, mat("#b8b4aa", tex="panel"))
-    for k in range(5):
-        z = k * 3.2
-        box(ax1, ay0, z + 3.05, ax1 + 0.05, ay1, z + 3.2, mat("#7c7a74", tex="flat"))
-        box(ax0, ay1, z + 3.05, ax1, ay1 + 0.05, z + 3.2, mat("#7c7a74", tex="flat"))
-    from models.industry import windows_on as wo
-    wo("x", ax0, ay0, ax1, ay1, 4.1, 4, 3.2, w=1.5, h=1.5, pitch=1.9)
-    wo("y", ax0, ay0, ax1, ay1, 4.1, 4, 3.2, w=1.5, h=1.5, pitch=1.9)
-    ribbon_windows("x", ax0, ay0, ax1, ay1, 0.8, 2.0)
-    flat_roof(ax0, ay0, ax1, ay1, 16.0)
-    box(ax1, 6.5, 0, ax1 + 0.06, 9.0, 2.6, mat("#5c3c20"))
-    box(ax1, 6.0, 2.8, ax1 + 1.8, 9.5, 3.05, mat(CC))
-    star(ax1 + 0.06, 11.8, 13.6, 1.2, mat(RED, tex="flat"), face="x")
-    slogan("ПЯТИЛЕТКУ — ДОСРОЧНО!", "y", 0, ay1, ax0 + 0.4, ax1 - 0.4, 16.4, h=1.3)
-    # boiler house chimney at the back corner
-    stack(3.0, 3.0, 30.0, 1.3, 0.9, z0=0.0, m=mat("#8c5444", tex="brick"))
+        y += 4.0
+    gate("x", hx1, hy1, 20.0, 0, 4.0, 5.0)
+    box(hx1 + 0.25, 17.6, 5.0, hx1 + 1.6, 22.4, 5.25, mat("#6c6c66", metal=0.3))          # canopy over the gate
+    # annexe along x: two-storey brick tool shop / compressor house joined to the hall
+    lx0, ly0, lx1, ly1 = 14.5, 3.0, 30.5, 13.0
+    box(lx0, ly0, 0, lx1, ly1, 7.5, mat("#8c5a48", tex="brick"))
+    windows_on("y", lx0, ly0, lx1, ly1, 1.2, 2, 3.2, w=1.6, h=1.8, pitch=2.4, frame="#5c5c58")
+    windows_on("x", lx0, ly0, lx1, ly1, 1.2, 2, 3.2, w=1.6, h=1.8, pitch=2.4, frame="#5c5c58")
+    flat_roof(lx0, ly0, lx1, ly1, 7.5)
+    gate("y", lx1, ly1, 26.5, 0, 3.6, 4.0)
+    for (vx, vy) in ((19.0, 6.0), (23.0, 9.5), (27.0, 6.0)):                          # roof ventilators
+        cyl(vx, vy, 7.6, 8.8, 0.45, mat("#7c7a74", metal=0.4, tex="metal"), n=10)
+        cone(vx, vy, 8.8, 9.3, 0.65, mat("#5c5c58", metal=0.4, tex="metal"), n=10)
+    box(25.0, 3.6, 7.6, 28.5, 6.2, 9.2, mat("#7c8084", rough=0.6, metal=0.3, tex="metal"))   # cooling unit
+    for z in (9.0, 9.5):                                                             # pipe bridge into the hall
+        limb((14.5, 11.8, z), (24.0, 11.8, z), 0.18, 0.18, mat("#5c6c7c", metal=0.4), n=8)
+    for xx in (18.0, 22.0):
+        box(xx - 0.12, 11.6, 7.5, xx + 0.12, 12.0, 9.6, mat(STEEL_D))
+    box(lx1, 6.0, 0, lx1 + 0.06, 8.4, 2.6, mat("#5c3c20"))                           # side door
 
 
 @gkind

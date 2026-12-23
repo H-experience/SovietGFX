@@ -58,6 +58,12 @@ def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
     if kind not in CLIMATE:
         return I.build(kind, stage=stage, part=part, dx=dx, dy=dy, **kw)
     before = set(bpy.data.objects)
+    _cbuild(kind, stage, part, dx, dy, **kw)
+    I.decc(before, kw.get("kind_", kind), KINDS[kind].__module__)
+
+
+def _cbuild(kind, stage=3, part=None, dx=0, dy=0, **kw):
+    before = set(bpy.data.objects)
     f = KINDS[kind]
     ps = inspect.signature(f).parameters
     if "stage" in ps:

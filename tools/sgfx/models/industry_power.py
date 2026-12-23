@@ -51,32 +51,37 @@ def cooling_tower():
         ball(cx + 5.0 * math.cos(a), cy + 5.0 * math.sin(a), h + 0.2, 0.2, mat(RED, emit=1.0, tex="flat"), n=6)
 
 
+CHIMNEY_H = 54.0           # GRES stacks tower over the cooling towers (25 m); effects.py starts the plume here
+
+
 @kind
 def main_building():
-    """Turbine hall and boiler house in grey panels, a red-and-white banded chimney behind."""
-    # chimney at the back corner, tall
-    stack(3.5, 5.0, 34.0, 1.9, 1.25)
-    # boiler house: tall block at the back
-    bx0, by0, bx1, by1 = 1.0, 2.5, 9.5, 13.5
-    panel_wall(bx0, by0, bx1, by1, 0, 19.0, wall="#9e9c96", ph=1.5, pw=5.5)
-    ribbon_windows("x", bx0, by0, bx1, by1, 14.0, 3.0, u0=3.2, u1=12.8)
-    ribbon_windows("y", bx0, by0, bx1, by1, 14.0, 3.0, u0=1.6, u1=9.0)
-    flat_roof(bx0, by0, bx1, by1, 19.0)
-    # turbine hall in front (+X): lower, long glazing
-    tx0, tx1 = bx1, 15.6
-    panel_wall(tx0, by0, tx1, by1, 0, 12.5, wall="#a8a6a0", ph=1.25, pw=6.0)
-    for z in (2.0, 6.8):
-        ribbon_windows("x", tx0, by0, tx1, by1, z, 3.4, u0=3.2, u1=12.8)
-    ribbon_windows("y", tx0, by0, tx1, by1, 2.0, 8.2, u0=10.2, u1=15.0)
-    flat_roof(tx0, by0, tx1, by1, 12.5)
-    # flue duct from the boiler to the chimney, roof vents
-    beam((5.0, 7.0, 19.0), (3.6, 5.6, 21.0), 2.2, 2.2, mat(RUST_D, rough=0.7, metal=0.3, tex="metal"))
-    for (vx, vy) in ((12.5, 5.0), (12.5, 9.0)):
-        box(vx - 0.8, vy - 0.8, 12.5, vx + 0.8, vy + 0.8, 13.6, mat(SHIFER, tex="roof"))
-    # slogan along the turbine hall roof edge
-    slogan("ЛЕНИН — ЭЛЕКТРИФИКАЦИЯ", "x", tx1, by1, 3.2, 12.8, 10.6, h=1.3)
-    # pipes along the +Y wall
+    """Boiler house and turbine hall of a GRES unit: big windowless panel halls with high strips of
+    glazing, the flue duct, and the banded chimney, more than twice as tall as the cooling towers."""
+    stack(3.5, 5.0, CHIMNEY_H, 2.3, 1.35)
     pm = mat("#7c7c74", rough=0.5, metal=0.4, tex="metal")
+    # boiler house: the tallest block, at the back
+    bx0, by0, bx1, by1 = 1.0, 2.5, 9.0, 13.5
+    panel_wall(bx0, by0, bx1, by1, 0, 22.0, wall="#9a9892", ph=1.8, pw=5.5)
+    ribbon_windows("x", bx0, by0, bx1, by1, 18.6, 2.2, u0=3.0, u1=13.0)
+    ribbon_windows("y", bx0, by0, bx1, by1, 18.6, 2.2, u0=1.6, u1=8.4)
+    flat_roof(bx0, by0, bx1, by1, 22.0)
+    # turbine hall in front (+X): long and plain, a single high band of glazing under the roof,
+    # pilasters of the crane-girder columns, a big roller gate for the turbine sets
+    tx0, tx1 = bx1, 15.6
+    panel_wall(tx0, by0, tx1, by1, 0, 15.0, wall="#a6a49e", ph=1.5, pw=6.0)
+    ribbon_windows("x", tx0, by0, tx1, by1, 11.6, 2.0, u0=3.0, u1=13.0, pitch=1.2)
+    ribbon_windows("y", tx0, by0, tx1, by1, 11.6, 2.0, u0=9.6, u1=15.0, pitch=1.2)
+    for u in (2.8, 6.4, 10.0, 13.4):
+        box(tx1, u - 0.3, 0, tx1 + 0.22, u + 0.3, 15.0, mat("#96948e", tex="panel"))
+    gate("x", tx1, by1, 8.2, 0, 3.6, 5.6)
+    flat_roof(tx0, by0, tx1, by1, 15.0)
+    for (vx, vy) in ((11.5, 5.0), (11.5, 9.0), (14.0, 7.0)):                 # roof aerators
+        box(vx - 0.7, vy - 0.7, 15.0, vx + 0.7, vy + 0.7, 16.0, mat(SHIFER, tex="roof"))
+    # flue duct from the boiler house roof to the chimney
+    beam((5.0, 7.5, 22.0), (3.8, 5.4, 24.5), 2.4, 2.4, mat(RUST_D, rough=0.7, metal=0.3, tex="metal"))
+    # deaerator tanks on the bay between the halls, pipes along the +Y wall
+    limb((bx1 + 0.6, 4.0, 16.4), (bx1 + 0.6, 12.0, 16.4), 0.9, 0.9, mat("#8c8a84", rough=0.5, metal=0.4, tex="metal"), n=14)
     for k, z in enumerate((3.0, 3.8)):
         pipe((bx0, by1 + 0.4 + k * 0.5, z), (tx1, by1 + 0.4 + k * 0.5, z), 0.22, pm)
 
@@ -99,7 +104,7 @@ def control_block():
     flat_roof(cx0, y0, x1, y1, 7.6)
     box(x1, 10.4, 0, x1 + 0.06, 12.4, 2.6, mat("#5c3c20"))
     box(x1, 10.0, 2.8, x1 + 1.6, 12.8, 3.05, mat(CONC, tex="panel"))
-    slogan("ЭНЕРГИЮ — СТРАНЕ!", "y", 0, y1, 6.8, 13.6, 8.0, h=1.2)
+    slogan("ЭЛЕКТРИФИКАЦИЯ ВСЕЙ СТРАНЫ", "y", 0, y1, 6.4, 14.2, 8.0, h=1.2)
     star(x1 + 0.07, 6.0, 2.6, 0.8, mat(RED, tex="flat"), face="x")
     for (vx, vy) in ((9.0, 4.0), (12.0, 8.0)):
         box(vx - 0.5, vy - 0.5, 7.6, vx + 0.5, vy + 0.5, 8.6, mat(STEEL, metal=0.4))

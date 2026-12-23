@@ -9,8 +9,9 @@ from climate_pnml import ARCTIC, TROPIC
 
 
 def add_jobs(add):
+    # industries have no owner: no company colour (models/industry.py decc repaints the magenta)
     def b(sid, kind, stage=3, cc=False, anim=False, **kw):
-        o = dict(cc=True) if cc else {}
+        o = {}
         if anim:
             o["flags"] = "ANIM"
         if sid >= ARCTIC:
@@ -18,7 +19,7 @@ def add_jobs(add):
         add(sid, "climate_industry", args=dict(kind=kind, stage=stage, **kw), **o)
 
     def g(sid, kind, stage=3, cc=False, **kw):
-        o = dict(cc=True) if cc else {}
+        o = {}
         if sid >= ARCTIC:
             o["test"] = True
         add(sid, "climate_industry", args=dict(kind=kind, stage=stage, **kw), alpha=200, **o)
