@@ -396,7 +396,7 @@ def _cap(acc, a, b, fa, fb, m, w=0.24, hgt=0.11, base=0.06):
 
 def roof(x0, y0, x1, y1, z0, h, cover="slate", shape="gable", along="x", over=0.45, og=None, seed=0, paint="green",
          old=False, gable_m=None, barge=None, carved=False, fascia="#5c5044", gutter=False, ridge=True,
-         core="#3c3a36", fresh=False):
+         core="#3c3a36", fresh=False, pipes=True):
     """A pitched roof over the walls x0..x1, y0..y1 (top at z0). shape "gable" (ridge along `along`) or
     "hip"; over = eave overhang (and the envelope, as kit.gable / kit.hip), og = gable overhang (default
     over). cover: slate | tin | felt | boards; paint (tin): green | red | grey | zinc; old (slate): aged.
@@ -487,7 +487,7 @@ def roof(x0, y0, x1, y1, z0, h, cover="slate", shape="gable", along="x", over=0.
                      fm, out=_add((0, 0, 0), f.w, -1))
     acc.build("fascia")
     if gutter:
-        _gutters(faces, z0, shape)
+        _gutters(faces, z0, shape, pipes)
     return r
 
 
@@ -544,7 +544,7 @@ def _konek(p, along):
         box(x - 0.07, y + 0.35, z + 0.5, x + 0.07, y + 0.65, z + 0.68, m)
 
 
-def _gutters(faces, z0, shape):
+def _gutters(faces, z0, shape, pipes=True):
     m = mat(GUTTER, rough=0.5, metal=0.4, tex="metal")
     for f in faces:
         if not (f.w[0] < -0.5 or f.w[1] < -0.5):
@@ -559,6 +559,8 @@ def _gutters(faces, z0, shape):
         else:
             x0, x1 = pa[0] - 0.08, pa[0] + 0.08
         box(x0, y0, z0 - 0.32, x1, y1, z0 - 0.16, m)
+        if not pipes:
+            continue
         # a downpipe at the far end of the eave (near the visible corner), down the wall
         end = pb if (pb[0] + pb[1]) > (pa[0] + pa[1]) else pa
         ex, ey = end[0] - f.t[0] * 0.35 * (1 if end is pb else -1), end[1] - f.t[1] * 0.35 * (1 if end is pb else -1)
@@ -580,7 +582,7 @@ def stack(x, y, z_roof, h=1.3, w=0.62, d=None, color="#8c4c40", cap="hood", plas
     band = mat(plaster or color, tex="plaster" if plaster else "brick")
     box(x - w / 2 - 0.07, y - d / 2 - 0.07, top - 0.35, x + w / 2 + 0.07, y + d / 2 + 0.07, top - 0.18, band)
     box(x - w / 2 - 0.035, y - d / 2 - 0.035, top - 0.18, x + w / 2 + 0.035, y + d / 2 + 0.035, top,
-        mat("#4a3c34" if not plaster else "#5c5852"))                # soot-blackened head
+        mat("#5a4a40" if not plaster else "#66625a"))                # soot-darkened head
     box(x - w / 2 + 0.1, y - d / 2 + 0.1, top - 0.1, x + w / 2 - 0.1, y + d / 2 - 0.1, top + 0.005, mat(SOOT, tex="flat"))
     sm = mat("#5c5e5c", rough=0.5, metal=0.4, tex="metal")
     if cap == "hood":
@@ -653,3 +655,22 @@ def dormer(r, face, c, cover="tin", paint="green", w=1.1, hgt=0.9, frame="#e8e4d
         sub = roof(c - w / 2, yf - 1.6, c + w / 2, yf, zb + hgt, 0.55, cover=cover, along="y", over=0.12,
                    paint=paint, seed=seed, gable_m=wall, fascia="#6c6a64")
     return sub
+
+
+def railing(r, h=0.6, pitch=1.2, color="#3c3c3a"):
+    """The low steel railing (ограждение кровли) along the visible eaves of a town house over two storeys."""
+    m = mat(color, rough=0.6, metal=0.4, tex="flat")
+    for f in r.faces:
+        if not (f.w[0] < -0.5 or f.w[1] < -0.5):
+            continue
+        v = 0.25
+        a, b = f.lo(v) + 0.2, f.hi(v) - 0.2
+        if b - a < 0.5:
+            continue
+        n = max(1, int((b - a) / pitch))
+        for i in range(n + 1):
+            p = f.p(a + (b - a) * i / n, v)
+            box(p[0] - 0.03, p[1] - 0.03, p[2], p[0] + 0.03, p[1] + 0.03, p[2] + h, m)
+        pa, pb = f.p(a, v), f.p(b, v)
+        kit.rod(pa[0], pa[1], pa[2] + h, pb[0], pb[1], pb[2] + h, 0.03, m)
+        kit.rod(pa[0], pa[1], pa[2] + h * 0.5, pb[0], pb[1], pb[2] + h * 0.5, 0.02, m)
