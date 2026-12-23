@@ -442,6 +442,34 @@ def markings(bits, z):
 
 # ---------------------------------------------------------------- road tiles
 
+def _outward(line, bits, a=A, b=B):
+    """Unit normal of a road edge polyline pointing away from the asphalt."""
+    (x0, y0), (x1, y1) = line[len(line) // 2 - 1], line[len(line) // 2]
+    dx, dy = x1 - x0, y1 - y0
+    d = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / d, dx / d
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    return (nx, ny) if not inside(mx + nx * 0.3, my + ny * 0.3, bits, a, b) else (-nx, -ny)
+
+
+def edge_depth(bits, z_low, z_top):
+    """Edges with depth (Reddit: "no shading on the roads"): the asphalt's broken edge throws a soft
+    shadow onto the shoulder on the sides facing the viewer (+X, +Y), and catches a thin bright rim on
+    the far sides, like a raised layer under the set's light."""
+    dark, rim = gmat("#2e2e2c", "flat"), gmat("#7a7a74", "asphalt")
+    for line in kerb_lines(bits):
+        if len(line) < 2:
+            continue
+        pts = line if len(line) > 2 else [line[0], ((line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2), line[1]]
+        nx, ny = _outward(pts, bits)
+        if nx + ny > 0.3:                  # facing the viewer: shadow on the shoulder
+            off = [(x + nx * 0.22, y + ny * 0.22) for x, y in pts]
+            strip(off, 0.44, z_low, z_low + 0.004, dark, "edgeshadow")
+        elif nx + ny < -0.3:               # far side: lit rim on the asphalt edge
+            off = [(x - nx * 0.1, y - ny * 0.1) for x, y in pts]
+            strip(off, 0.2, z_top, z_top + 0.003, rim, "edgerim")
+
+
 @kind
 def road(bits=5, slope=0, town=False, seed=0):
     """One road ground sprite. town: pavements and kerbs instead of a gravel shoulder."""
@@ -478,6 +506,7 @@ def road(bits=5, slope=0, town=False, seed=0):
             slab(s, z - 0.05, z + 0.06, gmat("#4a4a48"), "asphalt")
         for s in road_shapes(bits, A + 0.4, B - 0.4):
             poly(s, z + 0.061, gmat(ASPHALT), "lanes")
+        edge_depth(bits, z - 0.004, z + 0.062)
         z += 0.062
     wear(bits, rnd, z, cracks=12, patches=4 if bits.bit_count() > 1 else 2, town=town)
     markings(bits, z + 0.002)

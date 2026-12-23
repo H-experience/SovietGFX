@@ -368,7 +368,7 @@ def material(name):
 SUN = np.array([1.0, 0.35, 1.25])
 SUN /= np.linalg.norm(SUN)
 Z_M = 3.27 / 8.0          # metres per screen pixel of height (8 px = one step = 3.27 m in render.py's camera)
-SLOPE_GAIN = 1.6          # slopes need to read: exaggerate their shading over the true geometry
+SLOPE_GAIN = 3.0          # slopes need to read like OpenGFX's (owner): exaggerate their shading over the true geometry
 AMBIENT = 0.5
 
 
@@ -411,7 +411,7 @@ def _shift(a, sx, sy):
 # running down the slope (owner: "freshly landscaped land does not show elevation")
 BARE = {"bare0": 1.0, "bare1": 0.75, "bare2": 0.5, "a_bare1": 0.75, "a_bare2": 0.5,
         "t_bare1": 0.75, "t_bare2": 0.5}
-BARE_GAIN = 1.1           # extra slope gain at full bareness
+BARE_GAIN = 0.6           # extra slope gain at full bareness
 RILL_DEPTH = 0.22
 
 
@@ -437,7 +437,7 @@ FOLD_SOFT = 1.2           # world units either side of a slope's fold over which
 # darker toe, its convex folds a highlight and concave folds a shade. Side edges (no rise across them)
 # get nothing, so equal tiles side by side join without a seam; up a long hill the level steps show
 # as faint terraces, the way OpenTTD builds hills.
-CREST, TOE, CREASE_W = 0.07, 0.08, 1.6
+CREST, TOE, CREASE_W = 0.09, 0.10, 1.6
 FOLD_CREASE = 0.06
 G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per world unit)
 EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
@@ -451,7 +451,7 @@ def _plane_rel(k, x, y):
     n = np.stack([-zx, -zy, np.ones_like(np.asarray(x, float))], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
-    return np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
+    return np.where(rel < 0, 0.6 * rel, rel)         # overcast: slopes facing away stay readable
 
 
 def slope_light(k, x, y, gain=SLOPE_GAIN):

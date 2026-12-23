@@ -228,7 +228,7 @@ def process(job, rdir, odir):
 
 
 SLOPE_KINDS = ("road", "track", "crossing")
-SLOPE_GAIN = 1.3          # the grass's exaggerated slope shading (terrain_gen.SLOPE_GAIN 1.6) less the
+SLOPE_GAIN = 2.7          # the grass's exaggerated slope shading (terrain_gen.SLOPE_GAIN) less the
                           # true shading the render already has
 
 
