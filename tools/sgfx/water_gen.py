@@ -28,7 +28,7 @@ sys.path.insert(0, HERE)
 import terrain_gen as TG
 from terrain_gen import col, mix, sstep, noise, sample, N, T, SS
 
-SOV = os.path.join(ROOT, "sprites", "soviet")
+SOV = os.environ.get("WG_OUT") or os.path.join(ROOT, "sprites", "soviet")    # WG_OUT: a test directory
 WDIR = os.path.join(SOV, "water")
 WATER_IDX = (217, 218, 219, 220, 221)          # OpenGFX's sea: the animated water ramp
 BRIGHT = 128                                   # 32bpp brightness of an unchanged palette colour
@@ -110,8 +110,11 @@ def edge_noise():
 
 # --------------------------------------------------------------------------- shore painting
 # e = surface height in screen pixels above the water + noise: water below W0, then a dark wet
-# waterline, sand and pebbles, reeds along the edge, then the steppe grass.
-W0, MUD1, SAND1, GRASS1 = 0.5, 1.1, 2.0, 3.0
+# waterline, sand and pebbles, reeds along the edge, then the steppe grass. The water between the
+# waterline (e = W0) and the sea plane (z = 0) is the shallow band: W0 = 1 px is 2 world units (1/8
+# tile) on a one-step slope. e is continuous across tile edges (z is, the edge noise is tile-periodic
+# and fades out at z = 0), so the band joins between shore tiles and fades out before the sea tiles.
+W0, MUD1, SAND1, GRASS1 = 1.0, 1.6, 2.5, 3.5
 
 
 def paint_shore(k, aa=3):
@@ -155,9 +158,11 @@ def paint_shore(k, aa=3):
     # water brightness: murky and a little darker towards the waterline
     sxc = (ii + 0.5) / SS + xo - 1.0
     syc = (jj + 0.5) / SS + yo
-    wb = sea_bright((syc - sxc / 2) / 2, (syc + sxc / 2) / 2)     # same as the sea tile, on the water plane
+    xw, yw = (syc - sxc / 2) / 2, (syc + sxc / 2) / 2                 # the water plane under the pixel
+    wb = sea_bright(xw, yw)                                         # same as the sea tile
     alpha = np.kron(m, np.ones((SS, SS)))
-    return rgb, water & (alpha > 0), wb, alpha > 0, xo, yo
+    st = still_layer(xw, yw, sstep(0.0, W0, e) ** 0.6)
+    return rgb, water & (alpha > 0), wb, alpha > 0, xo, yo, None, st
 
 
 def water_index(h, w, xo, yo, z):
@@ -203,7 +208,7 @@ def calm_index(h, w, xo, yo, f):
     return np.array(WATER_IDX)[np.mod(ph, len(WATER_IDX))]
 
 
-SEA_BRIGHT = 112          # 32bpp sea: a bit darker than the palette (128), calmer and moodier
+SEA_BRIGHT = 120          # 32bpp sea: a bit darker than the palette (128), calmer and moodier
 
 
 def sea_bright(x, y):
@@ -211,6 +216,78 @@ def sea_bright(x, y):
     if "swell" not in _lit:
         _lit["swell"] = noise(251, 2.0, 6.0)
     return SEA_BRIGHT + 3.0 * sample(_lit["swell"], x, y)
+
+
+# --------------------------------------------------------------------------- still water pixels
+# OpenTTD's animated water colours (217..221) are a saturated navy ramp, and a masked 32bpp pixel can
+# only scale its palette colour's brightness, not its hue. So the water is a mix: a share of its
+# pixels keeps the animated indices (the old random-phase pattern, water_index), the others are
+# "still" pixels: plain colours without a mask (8bpp: the nearest non-animated palette colour). Up
+# close the mix reads as one grey steel blue that still shimmers; the still share and colour carry
+# the look:
+# * deep water: P_DEEP still pixels in STEEL, a cool grey as bright as the animated ramp, so the mix
+#   is grey-blue, not a noise of light and dark pixels;
+# * swell: sparse, long and faint streaks (STEEL_SWELL, more still pixels), not uniform noise;
+# * shallow band along shores and river banks: more still pixels, mixed towards SHALLOW (grey-brown,
+#   lighter) up to the waterline.
+# Which pixels are still is a hash of the absolute pixel position at each zoom level (like
+# water_index), so the mix joins across tiles; overlays (river banks) use the same hash, so their band
+# pixels on top of the flat river water line up with the shore tiles' bands.
+STEEL = col("#42464a")          # a cool grey as bright as the animated ramp at SEA_BRIGHT
+STEEL_SWELL = col("#53585c")
+SHALLOW = col("#766e5d")
+P_DEEP, P_SWELL, P_SHALLOW = 0.65, 0.82, 0.95
+
+
+def still_rand(h, w, xo, yo, z, layer=0):
+    """0..1 per pixel at zoom z = 4, 2, 1 (xo, yo = offsets at that zoom), fixed to the screen lattice.
+    4x: 2 x 1 pixel cells (as water_index), so still pixels are short level dashes. layer 1: the
+    overlays' own hash (independent of the water's still pixels beneath them)."""
+    jj, ii = np.mgrid[0:h, 0:w]
+    cw = 2 if z == 4 else 1
+    px = ((ii + xo) // cw).astype(np.int64) + 4096
+    py = (jj + yo).astype(np.int64) + 4096
+    hsh = (px * 2654435761) ^ (py * 40503) ^ (z * 2246822519) ^ (layer * 668265263)
+    hsh = ((hsh ^ (hsh >> 15)) * 2246822519) & 0x7FFFFFFF
+    hsh = ((hsh ^ (hsh >> 13)) * 3266489917) & 0x7FFFFFFF
+    hsh ^= hsh >> 16
+    return (hsh % 65536) / 65536.0
+
+
+def swell(x, y):
+    """0..1: sparse, long swell crests on the water plane (world coords), running along the screen
+    horizontal (world (1, -1)) and slightly bent."""
+    if "crest" not in _lit:
+        a = noise(281, 3.5, 9.0, aniso=7.0, along=(1, -1))
+        b = noise(282, 1.0, 3.0)
+        _lit["crest"] = a * (0.75 + 0.35 * b)
+    return sstep(1.4, 2.3, sample(_lit["crest"], x, y))
+
+
+def still_layer(x, y, shallow, wb=None):
+    """Still-pixel share p (0..1) and colour c per 4x pixel for water at world (x, y) on the water
+    plane; shallow = 0 (deep) .. 1 (at the waterline). wb: 32bpp water brightness (slope light on
+    rapids) scales the colour like the animated pixels'."""
+    sw = swell(x, y) * (1 - shallow)
+    if "patch" not in _lit:
+        _lit["patch"] = noise(283, 1.0, 2.5)
+    pt = sample(_lit["patch"], x, y)
+    p = np.clip(P_DEEP + 0.05 * pt + (P_SWELL - P_DEEP) * sw, 0, 1)
+    p = p + (P_SHALLOW - p) * shallow
+    c = STEEL * (1 + 0.035 * pt)[..., None]
+    c = mix(c, STEEL_SWELL, sw * 0.8)
+    c = TG.lin2srgb(mix(c, SHALLOW, sstep(0.0, 1.0, shallow) ** 0.8))
+    if wb is not None:
+        c = c * (wb / SEA_BRIGHT)[..., None]
+    return {"p": p, "c": c}
+
+
+def still_at(still, z, h, w, xo, yo, f, layer=0):
+    """Still-pixel mask and colour at zoom z (f = SS // z 4x pixels per pixel; xo, yo at that zoom)."""
+    pz = _rs(still["p"], f)
+    cz = _rs(still["c"] * still["p"][..., None], f) / np.maximum(pz, 1e-6)[..., None]
+    on = still_rand(h, w, xo, yo, z, layer) < pz
+    return on, cz
 
 
 def paint_slopewater(k, foam):
@@ -230,7 +307,8 @@ def paint_slopewater(k, foam):
         along = (1, 0) if k in (3, 12) else (0, 1)    # fall line: x for NE / SW slopes, y for SE / NW
         st = noise(271 + k, 6.0, 30.0, aniso=7.0, along=along)
         fm = sample(st, x, y) > 1.1
-    return np.zeros((h4, w4, 3)), opq, wb, opq.astype(float), xo, yo, fm
+    still = still_layer(x, y, np.zeros(x.shape), wb)
+    return np.zeros((h4, w4, 3)), opq, wb, opq.astype(float), xo, yo, fm, still
 
 
 def paint_sea():
@@ -241,7 +319,8 @@ def paint_sea():
     sy = (jj + 0.5) / SS + yo
     x, y = (sy - sx / 2) / 2, (sy + sx / 2) / 2
     opq = np.kron(m, np.ones((SS, SS))) > 0
-    return np.zeros((h4, w4, 3)), opq, sea_bright(x, y), opq.astype(float), xo, yo
+    still = still_layer(x, y, np.zeros(x.shape))
+    return np.zeros((h4, w4, 3)), opq, sea_bright(x, y), opq.astype(float), xo, yo, None, still
 
 
 # --------------------------------------------------------------------------- output
@@ -256,8 +335,10 @@ def _rs(a, f):
     return a.reshape(h, f, w, f, *a.shape[2:]).mean(axis=(1, 3))
 
 
-def write_zooms(name, outdir, rgb4, water4, wb4, cover4, xo, yo, foam4=None):
+def write_zooms(name, outdir, rgb4, water4, wb4, cover4, xo, yo, foam4=None, still=None):
     """32bpp z4/z2/z1 (+ water masks if there is water). cover4 = opacity 0..1 (soft edges allowed).
+    still: still-pixel layer (still_layer): on water, its pixels become plain colours (no mask); on an
+    overlay without water (river banks), opaque pixels where the overlay is otherwise transparent.
     Returns {z: [w, h, xoff, yoff, has_mask]}."""
     P = _pal()
     info = {}
@@ -278,15 +359,20 @@ def write_zooms(name, outdir, rgb4, water4, wb4, cover4, xo, yo, foam4=None):
         wat &= out[..., 3] > 0
         out[wat, :3] = np.round(wb[wat]).clip(0, 255)[:, None].astype(np.uint8)
         out[wat, 3] = 255
+        fz = _rs(foam4.astype(float), f) >= 0.5 if foam4 is not None else np.zeros((h, w), bool)
+        sm = np.zeros((h, w), bool)
+        if still is not None:
+            sm, sc = still_at(still, z, h, w, xo * z, yo * z, f, 0 if has_water else 1)
+            sm &= (wat & ~fz) if has_water else (out[..., 3] == 0)
+            out[sm, :3] = np.round(sc[sm]).clip(0, 255).astype(np.uint8)
+            out[sm, 3] = 255
         d = os.path.join(outdir, "z%d" % z)
         os.makedirs(d, exist_ok=True)
         Image.fromarray(out, "RGBA").save(os.path.join(d, "%s.png" % name))
         if has_water:
             idx = water_index(h, w, xo * z, yo * z, z)
-            if foam4 is not None:
-                fz = _rs(foam4.astype(float), f) >= 0.5
-                idx = np.where(fz, np.where(idx % 2 == 0, 222, 223), idx)
-            mask = np.where(wat, idx, 0).astype(np.uint8)
+            idx = np.where(fz, np.where(idx % 2 == 0, 222, 223), idx)
+            mask = np.where(wat & ~sm, idx, 0).astype(np.uint8)
             mi = Image.fromarray(mask, "P")
             mi.putpalette(P.PAL)
             mi.save(os.path.join(d, "%s_m.png" % name), transparency=0)
@@ -294,7 +380,7 @@ def write_zooms(name, outdir, rgb4, water4, wb4, cover4, xo, yo, foam4=None):
     return info
 
 
-def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chroma=None, foam4=None):
+def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chroma=None, foam4=None, still=None):
     P = _pal()
     mc = max_chroma or TG.MAX_CHROMA
     allowed = [i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC
@@ -306,6 +392,12 @@ def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chr
     h, w = cov.shape
     wat = _rs(water4.astype(float), SS) >= 0.5
     opq = cov >= 0.5
+    fz = _rs(foam4.astype(float), SS) >= 0.5 if foam4 is not None else np.zeros((h, w), bool)
+    sm = np.zeros((h, w), bool)
+    if still is not None:
+        sm, sc = still_at(still, 1, h, w, xo, yo, SS, 0 if water4.any() else 1)
+        sm &= (wat & ~fz) if water4.any() else ~opq
+        rgb = np.where(sm[..., None], sc, rgb)
     jj, ii = np.mgrid[0:h, 0:w]
     d = TG.BAYER[(jj + yo) % 4, (ii + xo) % 4]
     rgbd = np.clip(rgb + d[..., None] * strength, 0, 255)
@@ -313,10 +405,9 @@ def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chr
     dist = ((lab[:, None, :] - plab[None, :, :]) ** 2).sum(-1)
     idx = np.array(allowed)[dist.argmin(1)].reshape(h, w)
     widx = water_index(h, w, xo, yo, 1)
-    if foam4 is not None:
-        widx = np.where(_rs(foam4.astype(float), SS) >= 0.5, np.where(widx % 2 == 0, 222, 223), widx)
-    idx = np.where(wat, widx, idx)
-    idx[~(opq | wat)] = 0
+    widx = np.where(fz, np.where(widx % 2 == 0, 222, 223), widx)
+    idx = np.where(wat & ~sm, widx, idx)
+    idx[~(opq | wat | sm)] = 0
     if not idx.any():                      # NML needs at least one pixel
         idx[h // 2, w // 2] = 0
     out = Image.fromarray(idx.astype(np.uint8), "P")
@@ -332,9 +423,9 @@ def make_shore(k):
 
 
 def write_base(sid, k):
-    rgb, wat, wb, opq, xo, yo = make_shore(k)
-    base = write_8bpp(str(sid), SOV, rgb, wat, opq, xo, yo)
-    zi = write_zooms(str(sid), SOV, rgb, wat, wb, opq, xo, yo)
+    rgb, wat, wb, opq, xo, yo, foam, still = make_shore(k)
+    base = write_8bpp(str(sid), SOV, rgb, wat, opq, xo, yo, still=still)
+    zi = write_zooms(str(sid), SOV, rgb, wat, wb, opq, xo, yo, still=still)
     m = {"base": base + ["ANIM"]}
     for z, v in zi.items():
         m["z%d" % z] = v
@@ -348,8 +439,9 @@ def write_base(sid, k):
 def write_named(name, painted):
     rgb, wat, wb, cov, xo, yo = painted[:6]
     foam = painted[6] if len(painted) > 6 else None
-    base = write_8bpp(name, WDIR, rgb, wat, cov, xo, yo, foam4=foam)
-    zi = write_zooms(name, WDIR, rgb, wat, wb, cov, xo, yo, foam4=foam)
+    still = painted[7] if len(painted) > 7 else None
+    base = write_8bpp(name, WDIR, rgb, wat, cov, xo, yo, foam4=foam, still=still)
+    zi = write_zooms(name, WDIR, rgb, wat, wb, cov, xo, yo, foam4=foam, still=still)
     import water_zoomout
     zi["base"] = base
     water_zoomout.make(WDIR, name, zi)                       # out 2x / 4x / 8x with the calm pattern (if water)
@@ -463,6 +555,7 @@ def paint_edge(style, k, piece, aa=3):
     jj, ii = np.mgrid[0:h4, 0:w4].astype(float)
     acc = np.zeros((h4, w4, 3))
     cov = np.zeros((h4, w4))
+    band = np.zeros((h4, w4))          # shallow band in front of the bank: 1 at the waterline .. 0
     for a_ in range(aa):
         for b_ in range(aa):
             sx = (ii + (a_ + 0.5) / aa) / SS + xo - 1.0
@@ -491,6 +584,7 @@ def paint_edge(style, k, piece, aa=3):
                     inside &= dep < B + 2.0
                 acc += np.where(inside[..., None], land * light, 0)
                 cov += inside
+                band += np.where(inside, 0.0, sstep(-BAND, 0.0, f))
             else:
                 f = B - dep
                 top = f > 0
@@ -512,13 +606,27 @@ def paint_edge(style, k, piece, aa=3):
                 inside = top | wall
                 acc += np.where(inside[..., None], c, 0)
                 cov += inside
+                band += np.where(inside, 0.0, sstep(-CBAND, 0.0, B - bank_depth(piece, xw, yw)))
     cov /= aa * aa
     rgb = TG.lin2srgb(acc / np.maximum(cov * aa * aa, 1e-6)[..., None])
     cov *= np.kron(m, np.ones((SS, SS)))
     if style == "canal":     # the wall may hang below the tile outline only inside the diamond
         pass
     zero = np.zeros(cov.shape, bool)
-    return rgb, zero, np.zeros(cov.shape), cov, xo, yo
+    band = band / (aa * aa) * np.kron(m, np.ones((SS, SS)))
+    if style == "river":
+        # the flat river water beneath has P_DEEP still pixels already: this many more on top give
+        # the shore tiles' share, browner, as their colour is mixed with the steel ones beneath
+        q = (P_SHALLOW - P_DEEP) / (1 - P_DEEP) * band
+        c = TG.lin2srgb(mix(np.broadcast_to(STEEL, band.shape + (3,)), SHALLOW, np.sqrt(band)))
+    else:
+        # canal: no beach, a dark wet shadow strip at the foot of the dike wall
+        q = 0.75 * band
+        c = TG.lin2srgb(np.broadcast_to(STEEL * 0.55, band.shape + (3,)))
+    return rgb, zero, np.zeros(cov.shape), cov, xo, yo, None, {"p": q, "c": c}
+
+
+BAND, CBAND = 2.0, 0.9            # shallow band in front of river banks / canal dikes, world units
 
 
 def write_edges(style):
@@ -775,8 +883,11 @@ def main():
     os.makedirs(WDIR, exist_ok=True)
     json.dump(sets, open(SETS, "w"))
     write_extra_pnml(sets)
+    for d in ("png", "z1", "z2", "z4", "meta"):
+        os.makedirs(os.path.join(SOV, d), exist_ok=True)
     export_extra(sets)
-    write_soviet_pnml()
+    if not os.environ.get("WG_OUT"):
+        write_soviet_pnml()
 
 
 if __name__ == "__main__":

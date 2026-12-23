@@ -26,8 +26,9 @@ whose vectors (32, 16) / (-32, 16) are multiples of 8) joins seamlessly across t
 * Colour: box average over the footprint of the 4x level (32bpp) or of the 8bpp 1x level (then mapped
   back to the palette colours that sprite already uses, with the same Bayer dither as water_gen), so
   land parts (grass, sand, concrete) are downscaled properly, not point-sampled.
-* Water: an out pixel is water if most of its covered footprint is water (foam: most of that water is
-  foam); it gets the old detailed pattern point-sampled: the animated index of the 1x pixel at its
+* Water: an out pixel is water if the 1x pixel at its top-left corner holds an animated water index
+  (water_gen mixes animated and still, unmasked water pixels; a still one gives a plain out pixel with
+  the footprint's plain colour; soft sprites: most of the covered footprint is water); it gets the old detailed pattern point-sampled: the animated index of the 1x pixel at its
   top-left corner (what OpenTTD's own subsampling shows; calm_index only where that pixel is not water)
   and the mean water brightness at 32bpp. Out 2x keeps it animated; out 4x / 8x are FROZEN (the owner:
   "stop it from moving after 4 clicks of zoom out"): 32bpp RGB = the colour of that index in OpenTTD's
@@ -235,6 +236,10 @@ def out32(base, name, f, A4, M4, X4, Y4, A1, M1, X1, Y1, solid, CL, RT, CR, RB, 
         alpha = np.where(alpha < 24, 0, np.where(alpha > 230, 255, alpha))
         on = alpha > 0
     water = on & (ww + wf > 0.5 * at) & (ww + wf >= wc)
+    if solid:
+        # water_gen mixes animated and still (plain, unmasked) water pixels: the out pixel takes the
+        # kind of the 1x pixel at its top-left corner, as OpenTTD's own point-sampling would
+        water = on & _in(m1, (WATER[0], FOAM[1])) & (ww + wf > 0)
     ccm = on & ~water & (wc > 0.5 * at)
     out = np.zeros((H, W, 4), np.float64)
 
@@ -295,7 +300,7 @@ def out8(base, name, f, P1, XP, YP, pal):
     plain = nz & ~(isw | isf | isc)
     nw, nf, nc, npl = isw.sum(-1), isf.sum(-1), isc.sum(-1), plain.sum(-1)
     n = nz.sum(-1)
-    water = on & (nw + nf > 0.5 * n) & (nw + nf >= nc)
+    water = on & _in(Bp[..., 0], (WATER[0], FOAM[1]))     # the 1x pixel's kind (animated or still water)
     ccm = on & ~water & (nc > 0.5 * n)
     out = np.zeros((H, W), np.int64)
     calm = _calm(H, W, CL, RT, f)
