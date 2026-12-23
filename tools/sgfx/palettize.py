@@ -45,14 +45,24 @@ def lab(rgb):
 PLAB = [lab(PAL[3 * i:3 * i + 3]) for i in range(256)]
 
 
-def nearest_factory(allowed):
+PCHROMA = [(p[1] ** 2 + p[2] ** 2) ** 0.5 for p in PLAB]
+# The DOS palette is short of greyed colours, so the plain nearest Lab colour is often a more saturated
+# one: the 8bpp sprites came out visibly greener and pinker than the graded 32bpp ones. Penalise extra
+# chroma (CHROMA_PENALTY x the excess squared) so 8bpp keeps the 32bpp grade (qa: colourfulness of town
+# sprites 8bpp 23.8 -> 16.3 against 32bpp 16.4, mean colour error unchanged).
+CHROMA_PENALTY = 3.0
+
+
+def nearest_factory(allowed, chroma_penalty=CHROMA_PENALTY):
     cache = {}
 
     def nearest(rgb):
         key = (rgb[0] >> 2, rgb[1] >> 2, rgb[2] >> 2)
         if key not in cache:
             L = lab(rgb)
-            cache[key] = min(allowed, key=lambda i: (PLAB[i][0] - L[0]) ** 2 + (PLAB[i][1] - L[1]) ** 2 + (PLAB[i][2] - L[2]) ** 2)
+            cs = (L[1] ** 2 + L[2] ** 2) ** 0.5
+            cache[key] = min(allowed, key=lambda i: (PLAB[i][0] - L[0]) ** 2 + (PLAB[i][1] - L[1]) ** 2 + (PLAB[i][2] - L[2]) ** 2
+                             + chroma_penalty * max(0.0, PCHROMA[i] - cs) ** 2)
         return cache[key]
     return nearest
 
