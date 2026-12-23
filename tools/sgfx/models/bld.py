@@ -126,23 +126,19 @@ LEAVES = ("#3c5c20", "#46682a", "#35521c", "#507030")
 
 
 def bush(x, y, r=0.8, seed=0, h=None):
-    """A shrub (lilac, acacia, clipped privet): a few overlapping leafy blobs."""
-    import random
-    rnd = random.Random(seed * 13 + int(x * 31 + y * 17))
-    h = h or r * 1.4
-    for k in range(3):
-        dx, dy = (rnd.random() - 0.5) * r * 0.9, (rnd.random() - 0.5) * r * 0.9
-        rr = r * (0.55 + rnd.random() * 0.25)
-        ball(x + dx, y + dy, h * (0.45 + 0.15 * k), rr, mat(LEAVES[rnd.randrange(len(LEAVES))], tex="roof"),
-             sz=0.85, n=8)
+    """A shrub (lilac, acacia, clipped privet) in the landscape trees' leaf-card style (treeplace.shrub)."""
+    from models import treeplace
+    treeplace.shrub(x, y, 0.0, r, seed=seed, h=h)
 
 
 def hedge(x0, y0, x1, y1, h=0.9, seed=0):
-    """A clipped hedge, slightly lumpy."""
-    import random
-    rnd = random.Random(seed + int(x0 * 3 + y0 * 5))
-    box(x0, y0, 0, x1, y1, h, mat(LEAVES[1], tex="roof"))
-    n = int(max(x1 - x0, y1 - y0) / 0.9)
+    """A clipped hedge: a dark leafy core with leaf-card lobes along it (no smooth box, no balls)."""
+    from models import treeplace, terrain_trees
+    w = min(x1 - x0, y1 - y0)
+    box(x0 + w * 0.15, y0 + w * 0.15, 0, x1 - w * 0.15, y1 - w * 0.15, h * 0.75,
+        terrain_trees.leafmat(terrain_trees._shade(treeplace.SHRUB[1], 0.7)))
+    L = max(x1 - x0, y1 - y0)
+    n = max(1, int(L / 0.7))
     for i in range(n):
         u = (i + 0.5) / n
         cx, cy = x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
@@ -150,8 +146,7 @@ def hedge(x0, y0, x1, y1, h=0.9, seed=0):
             cy = (y0 + y1) / 2
         else:
             cx = (x0 + x1) / 2
-        ball(cx, cy, h - 0.05, 0.45 + rnd.random() * 0.15, mat(LEAVES[rnd.randrange(len(LEAVES))], tex="roof"),
-             sz=0.5, n=8)
+        treeplace.shrub(cx, cy, 0.0, max(0.55, w * 0.75), seed=seed + i, h=h)
 
 
 def yard(foot, paths=(), trees=(), bushes=(), hedges=(), seed=1, edge=0.35, strip=0.8, lawn=True, area=None):

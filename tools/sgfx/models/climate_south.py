@@ -11,7 +11,7 @@ import math
 import random
 import bpy
 import kit
-from models import roofs
+from models import roofs, treeplace
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, ball
 
 
@@ -137,7 +137,7 @@ def trellis(x0, y0, x1, y1, h=2.4):
         box(xx - 0.04, y0, h, xx + 0.04, y1, h + 0.06, m)
     for i in range(14):
         xx, yy = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-        ball(xx, yy, h + 0.15, rnd.uniform(0.4, 0.7), mat("#5c7c3c", tex="roof"), sz=0.35, n=8)
+        treeplace.shrub(xx, yy, h - 0.05, rnd.uniform(0.5, 0.8), seed=i + int(x0), h=0.45)     # vine leaves
 
 
 def grille(face, x0, y0, x1, y1, u0, u1, z0, z1, d=0.0, color=WHITE, cell=0.45):

@@ -102,8 +102,9 @@ def north_green(g, snow, seed=1):
             sp = "spruce"
         treeplace.place(x, y, sp, h=h, seed=seed * 7 + i, snow=snow)
     for i, b in enumerate(g.get("bushes", ())):
-        if snow:
-            kit.ball(b[0], b[1], 0.0, b[2] * 1.2, mat(SNOW, rough=0.95, tex="plaster"), sx=1.3, sz=0.6, n=10)
+        if snow:                              # bare winter shrub in a drift of snow
+            treeplace.shrub(b[0], b[1], 0.0, b[2], seed=seed + i, cols=treeplace.SHRUB_DRY)
+            kit.ball(b[0], b[1], 0.0, b[2] * 1.1, mat(SNOW, rough=0.95, tex="plaster"), sx=1.3, sz=0.35, n=10)
         else:
             bush(b[0], b[1], b[2], seed=seed + i)
     return [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
