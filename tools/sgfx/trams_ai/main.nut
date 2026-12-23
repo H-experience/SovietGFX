@@ -81,6 +81,7 @@ function TramTest::Start()
 	foreach (x in [15, 16, 17]) chk(AIMarine.BuildCanal(T(x, 15)), "canal low");
 	chk(AIMarine.BuildLock(T(11, 17)), "lock y");
 	foreach (y in [19, 20]) chk(AIMarine.BuildCanal(T(11, y)), "canal low y");
+	chk(AIMarine.BuildBuoy(T(16, 15)), "buoy");
 	// locks in the other two directions: SW (rising to +x) and SE (rising to +y)
 	chk(AIMarine.BuildLock(T(8, 13)), "lock sw");
 	chk(AIMarine.BuildCanal(T(6, 13)), "canal sw");
