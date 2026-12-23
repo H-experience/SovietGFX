@@ -9,7 +9,7 @@ as a render-like SS x canvas (origin as in render.py), so palettize.py takes it 
 Jobs: model "extra_found" in jobs_extra.py (do NOT run render.py on them, it would draw nothing).
 """
 import os, random, sys
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -45,8 +45,16 @@ def make(src, seed):
         if i == 0:
             px[k % w, k // w] = (0, 0, 0, 0)
     big = rgba.resize((w * SS, h * SS), Image.NEAREST)
-    # a smoother outline at 4x than nearest-neighbour stairs: bilinear alpha, thresholded
-    alpha = rgba.getchannel("A").resize((w * SS, h * SS), Image.BILINEAR).point(lambda a: 255 if a >= 128 else 0)
+    # a straight outline at 4x instead of OpenGFX's 1x stairs (critic #6: jagged seawalls at 4x): the
+    # nearest-neighbour mask blurred over about a 1x pixel and cut at half, which turns the 2:1 stairs
+    # of the isometric edges into straight lines; kept inside the original outline, so the sprite never
+    # paints where OpenTTD does not expect it and the tile's own ground (drawn over it) closes the top
+    hard = rgba.getchannel("A").point(lambda a: 255 if a else 0).resize((w * SS, h * SS), Image.NEAREST)
+    soft = hard.filter(ImageFilter.GaussianBlur(1.1 * SS)).point(lambda a: 255 if a >= 128 else 0)
+    # thin parts (the 1-pixel rims along the top edges) would vanish in the blur: they stay as they are
+    body = hard.filter(ImageFilter.MinFilter(2 * SS + 1)).filter(ImageFilter.MaxFilter(2 * SS + 1))
+    thin = ImageChops.subtract(hard, body.filter(ImageFilter.MaxFilter(2 * SS + 1)))
+    alpha = ImageChops.lighter(ImageChops.multiply(soft, hard), thin)
     lum = big.convert("L")
     # face shading: blur the luminance inside the mask (normalised convolution)
     r = 6 * SS
