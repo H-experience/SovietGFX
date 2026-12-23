@@ -30,8 +30,8 @@ SLATE = ((6, "#7e7e78"), (3, "#787a72"), (2, "#86847c"), (2, "#74786c"), (1, "#9
 SLATE_OLD = ((5, "#70726a"), (3, "#6a6c62"), (2, "#787a72"), (2, "#666e5c"), (1, "#5c5e56"), (1, "#8a887e"))
 LICHEN = ("#a08c58", "#8c8c60", "#5c6648")             # orange-yellow lichen, grey-green lichen, moss
 TIN = {
-    "green": ((10, "#4c5a40"), (4, "#4f5d43"), (3, "#49573d"), (1, "#56644a"), (0.6, "#5e5040")),
-    "red": ((10, "#6c4a3e"), (4, "#704d40"), (3, "#68473b"), (1, "#765446"), (0.6, "#5c4232")),
+    "green": ((10, "#4a6236"), (4, "#4d653a"), (3, "#475e33"), (1, "#546a40"), (0.6, "#5e5040")),
+    "red": ((10, "#86402e"), (4, "#884331"), (3, "#823e2c"), (1, "#8c4836"), (0.6, "#6a4232")),
     "grey": ((10, "#6a6c6a"), (4, "#676967"), (3, "#6e706e"), (1, "#747674"), (0.6, "#6a5a4c")),
     "zinc": ((10, "#7a7e7e"), (4, "#767a7a"), (3, "#808484"), (1, "#6e706e"), (0.6, "#76645a")),
 }
@@ -288,7 +288,7 @@ def _cover_tin(acc, f, rnd, paint="green", pitch=0.7, sheet=1.4, seam_h=0.11, se
     nrow = max(1, int(math.ceil(f.R * f.k / sheet)))
     dv = f.R / nrow
     b = kit.hexrgb(pal[0][1])
-    seam = mat(tuple(min(1.0, c * 1.35) for c in b), rough=0.45, metal=metal, tex="metal")   # the seams catch the light
+    seam = mat(tuple(min(1.0, c * 1.2) for c in b), rough=0.45, metal=metal, tex="metal")   # the seams catch the light
     for i in range(n):
         ua, ub = i * p, (i + 1) * p
         cuts = [r * dv for r in range(nrow)] + [f.R]

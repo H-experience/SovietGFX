@@ -980,9 +980,9 @@ base_graphics sov1462(1462, "sprites/soviet/png/1462.png") { [0, 0, 43, 64, -22,
 alternative_sprites(sov1462, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1462.png") { [0, 0, 173, 257, -90, -167] }
 alternative_sprites(sov1462, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1462.png") { [0, 0, 87, 129, -45, -84] }
 alternative_sprites(sov1462, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1462.png") { [0, 0, 44, 65, -23, -42] }
-base_graphics sov1463(1463, "sprites/soviet/png/1463.png") { [0, 0, 60, 72, -33, -45] }
-alternative_sprites(sov1463, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1463.png") { [0, 0, 246, 292, -135, -182] }
-alternative_sprites(sov1463, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1463.png") { [0, 0, 124, 146, -68, -91] }
+base_graphics sov1463(1463, "sprites/soviet/png/1463.png") { [0, 0, 60, 73, -33, -46] }
+alternative_sprites(sov1463, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1463.png") { [0, 0, 246, 295, -135, -185] }
+alternative_sprites(sov1463, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1463.png") { [0, 0, 124, 147, -68, -92] }
 alternative_sprites(sov1463, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1463.png") { [0, 0, 62, 74, -34, -46] }
 base_graphics sov1464(1464, "sprites/soviet/png/1464.png") { [0, 0, 48, 33, -20, -9] }
 alternative_sprites(sov1464, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1464.png") { [0, 0, 190, 135, -79, -38] }
@@ -1276,10 +1276,10 @@ base_graphics sov1538(1538, "sprites/soviet/png/1538.png") { [0, 0, 64, 31, -31,
 alternative_sprites(sov1538, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1538.png") { [0, 0, 256, 124, -124, 0] }
 alternative_sprites(sov1538, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1538.png") { [0, 0, 128, 62, -62, 0] }
 alternative_sprites(sov1538, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1538.png") { [0, 0, 64, 31, -31, 0] }
-base_graphics sov1539(1539, "sprites/soviet/png/1539.png") { [0, 0, 60, 66, -29, -35] }
-alternative_sprites(sov1539, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1539.png") { [0, 0, 246, 267, -119, -141] }
-alternative_sprites(sov1539, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1539.png") { [0, 0, 124, 134, -60, -71] }
-alternative_sprites(sov1539, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1539.png") { [0, 0, 62, 67, -30, -35] }
+base_graphics sov1539(1539, "sprites/soviet/png/1539.png") { [0, 0, 60, 67, -29, -36] }
+alternative_sprites(sov1539, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1539.png") { [0, 0, 246, 269, -119, -143] }
+alternative_sprites(sov1539, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1539.png") { [0, 0, 124, 135, -60, -72] }
+alternative_sprites(sov1539, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1539.png") { [0, 0, 62, 68, -30, -36] }
 base_graphics sov1540(1540, "sprites/soviet/png/1540.png") { [0, 0, 64, 31, -31, 0] }
 alternative_sprites(sov1540, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1540.png") { [0, 0, 256, 124, -124, 0] }
 alternative_sprites(sov1540, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1540.png") { [0, 0, 128, 62, -62, 0] }

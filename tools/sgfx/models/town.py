@@ -956,6 +956,10 @@ def constructivist(stage=3, v="grey"):
         shopfront("y", x0, y0, x1, y1, x0 + 0.5, x1 - 5.0, 0.2, fh + 0.4, "#2c7848", sign_h=0.6, label="ОВОЩИ")
     parapet_roof(x0, y0, x1, y1, top, mat(wall, tex="plaster"), h=0.9)
     box(x0 + 1.0, y0 + 1.0, top, x0 + 4.5, y0 + 5.0, top + 2.6, mat(wall, tex="plaster"))     # roof pavilion
+    tar_roof(x0 + 0.9, y0 + 0.9, x0 + 4.6, y0 + 5.1, top + 2.6, seed=23, t=0.15)
+    put("x", x0 + 1.0, y0 + 1.0, x0 + 4.5, y0 + 5.0, y0 + 2.4, y0 + 3.3, top + 0.15, top + 2.2, 0, 0.05,
+        mat("#4c5048", rough=0.6, metal=0.3))                                           # steel door
+    ribbon("y", x0 + 1.0, y0 + 1.0, x0 + 4.5, y0 + 5.0, top + 1.3, 0.8, glz(GLASS), u0=x0 + 1.4, u1=x0 + 4.1)
     m = mat("#3c3c3c", tex="flat")
     box(x0 + 4.5, y0 + 1.0, top + 1.6, x1 - 1.0, y0 + 1.06, top + 1.66, m)
     roof_bits(x0, y0, x1, y1, top + 0.15, seed=21, vents=2, ants=2)
