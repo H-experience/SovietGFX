@@ -125,6 +125,25 @@ def overlay(rdir, piece, blk=SS):
     return out
 
 
+BACK_COVER = 0.3     # a 1x pixel keeps an overlay pixel when the sleepers/rails cover this much of it
+
+
+def ballast_backed(rdir, im, piece):
+    """The 1x / 8bpp overlay: whole 1x pixels of sleeper or rail blended with the ballast under them,
+    as the straight track's are (critic H8: the overlays were downscaled on transparency, so every
+    fringe pixel came out as pure sleeper grey or rail white and junctions read brighter and crisper
+    than plain track). Pixels the overlay covers less than BACK_COVER are dropped."""
+    a = im.getchannel("A")
+    cover = a.resize((a.width // SS, a.height // SS), Image.BOX)
+    keep = cover.point(lambda v: 255 if v >= 255 * BACK_COVER else 0).resize(a.size, Image.NEAREST)
+    back = Image.open(os.path.join(rdir, "1022.png")).convert("RGBA")    # the all-pieces junction ballast
+    # no ballast over the earlier pieces' rails (the notch): there only this piece's own rails, as before
+    back.putalpha(ImageChops.multiply(ImageChops.multiply(back.getchannel("A"), keep),
+                                      ImageChops.invert(notch(rdir, piece, SS))))
+    back.alpha_composite(im)
+    return back
+
+
 CORE = 150     # a block counts as hidden under a rail when the rail covers this much of it (of 255)
 
 
@@ -217,6 +236,8 @@ def process(job, rdir, odir):
         for blk in (SS,) + tuple(b for _, b in ZOOM_BLK):
             if ta[0] == "overlay":
                 im = overlay(rdir, ta[1][0], blk)
+                if blk == SS:
+                    im = ballast_backed(rdir, im, ta[1][0])
             else:
                 im = Image.open(src).convert("RGBA")
                 c = cutouts(rdir, ta[1], blk)
