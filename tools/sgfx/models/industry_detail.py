@@ -762,3 +762,86 @@ def swap_xy(before):
         bm.to_mesh(o.data)
         bm.free()
         o.data.update()
+
+
+def tank_detail(x, y, r, h, z0=0.0, courses=6, foam=True):
+    """Fittings for a vertical storage tank already built with industry.tank(): shell plate courses,
+    a wind girder with a walkway ring, a roof handrail, breather valves and a gauge hatch on the roof,
+    foam chambers at the top of the shell, a flanged manhole and a valved nozzle at the foot,
+    earthing lugs."""
+    dk = m_dark()
+    sm = mat("#6c6c68", tex="flat")
+    for k in range(1, courses):                                         # plate seams
+        zz = z0 + h * k / courses
+        cyl(x, y, zz - 0.03, zz + 0.03, r + 0.015, sm, n=32)
+    zg = z0 + h - 0.9                                                   # wind girder / walkway
+    cyl(x, y, zg - 0.08, zg, r + 0.55, dk, n=32)
+    n = 28
+    for k in range(n):
+        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        rr = r + 0.5
+        rod(x + rr * math.cos(a0), y + rr * math.sin(a0), zg + 0.9, x + rr * math.cos(a1), y + rr * math.sin(a1), zg + 0.9, 0.025, m_rail())
+        if k % 2 == 0:
+            rod(x + rr * math.cos(a0), y + rr * math.sin(a0), zg, x + rr * math.cos(a0), y + rr * math.sin(a0), zg + 0.9, 0.02, m_rail())
+    zr = z0 + h + r * 0.09                                              # roof handrail round the gauging point
+    for a in (0.3, 0.9):
+        px, py = x + r * 0.55 * math.cos(a), y + r * 0.55 * math.sin(a)
+        cyl(px, py, zr - 0.1, zr + 0.5, 0.18, mat("#8c8c86", metal=0.4, tex="metal"), n=8)       # breather valve
+        cyl(px, py, zr + 0.5, zr + 0.65, 0.3, dk, n=8)
+    box(x - 0.5, y - 0.5, z0 + h + r * 0.17, x + 0.5, y + 0.5, z0 + h + r * 0.17 + 0.35, m_paint("#7c7e78"))   # gauge hatch
+    rr = r * 0.85
+    for k in range(10):
+        a0, a1 = 0.2 + 1.2 * k / 10, 0.2 + 1.2 * (k + 1) / 10
+        rod(x + rr * math.cos(a0), y + rr * math.sin(a0), zr + 1.0, x + rr * math.cos(a1), y + rr * math.sin(a1), zr + 1.0, 0.025, m_rail())
+    if foam:
+        for a in (0.45, 1.15):                                          # foam chambers
+            px, py = x + (r + 0.25) * math.cos(a), y + (r + 0.25) * math.sin(a)
+            cyl(px, py, z0 + h - 1.6, z0 + h - 0.3, 0.25, mat("#b03028", tex="flat"), n=10)
+            cyl(px, py, z0 + 0.3, z0 + h - 1.6, 0.07, mat("#b03028", tex="flat"), n=6)
+    a = 0.75                                                            # manhole and nozzle
+    px, py = x + r * math.cos(a), y + r * math.sin(a)
+    limb((px, py, z0 + 1.0), (px + 0.25 * math.cos(a), py + 0.25 * math.sin(a), z0 + 1.0), 0.45, 0.45, dk, n=14)
+    a = 0.15
+    px, py = x + r * math.cos(a), y + r * math.sin(a)
+    limb((px, py, z0 + 0.6), (px + 1.2 * math.cos(a), py + 1.2 * math.sin(a), z0 + 0.6), 0.2, 0.2, dk, n=10)
+    cyl(px + 0.8 * math.cos(a), py + 0.8 * math.sin(a), z0 + 0.6, z0 + 1.3, 0.06, dk, n=6)        # valve stem
+    limb((px + 0.8 * math.cos(a), py + 0.8 * math.sin(a) - 0.25, z0 + 1.3), (px + 0.8 * math.cos(a), py + 0.8 * math.sin(a) + 0.25, z0 + 1.3),
+         0.03, 0.03, mat("#b03028", tex="flat"), n=6)                 # hand wheel
+
+
+def horizontal_tank(x, y, half, r, z=0.0, colour="#a8a8a0", axis="x"):
+    """A lying fuel tank (axis along x or y) on concrete saddles: dished heads, girth seams, a manhole
+    dome with a vent pipe and flame arrester, a level gauge, a ladder and an outlet with a valve."""
+    m = mat(colour, rough=0.5, metal=0.4, tex="metal")
+    dk = m_dark()
+    cz = z + r + 0.5
+    if axis == "x":
+        a, b = (x - half, y, cz), (x + half, y, cz)
+    else:
+        a, b = (x, y - half, cz), (x, y + half, cz)
+    limb(a, b, r, r, m, n=18)
+    from kit import ball
+    for p_ in (a, b):
+        ball(p_[0], p_[1], p_[2], r, m, sx=0.4 if axis == "x" else 1.0, sy=0.4 if axis == "y" else 1.0, n=14)
+    for t in (-0.5, 0.0, 0.5):                                         # girth seams and saddles
+        if axis == "x":
+            px, py = x + half * t, y
+            limb((px - 0.04, py, cz), (px + 0.04, py, cz), r + 0.02, r + 0.02, mat("#6c6c68", tex="flat"), n=18, smooth=False)
+            if t:
+                box(px - 0.2, py - r * 0.8, z, px + 0.2, py + r * 0.8, cz - r * 0.6, mat(CONC_PL, tex="panel"))
+        else:
+            px, py = x, y + half * t
+            limb((px, py - 0.04, cz), (px, py + 0.04, cz), r + 0.02, r + 0.02, mat("#6c6c68", tex="flat"), n=18, smooth=False)
+            if t:
+                box(px - r * 0.8, py - 0.2, z, px + r * 0.8, py + 0.2, cz - r * 0.6, mat(CONC_PL, tex="panel"))
+    cyl(x, y, cz + r - 0.1, cz + r + 0.3, 0.35, m, n=12)              # manhole dome
+    cyl(x, y, cz + r + 0.3, cz + r + 0.36, 0.42, dk, n=12)
+    vx, vy = (x + half * 0.6, y) if axis == "x" else (x, y + half * 0.6)
+    cyl(vx, vy, cz + r - 0.1, cz + r + 1.1, 0.05, dk, n=6)             # vent pipe
+    cyl(vx, vy, cz + r + 1.1, cz + r + 1.3, 0.12, dk, n=8)
+    if axis == "x":
+        cat_ladder("y", y + r, x - half * 0.3, z, cz + r, cage=False, m=dk, w=0.4)
+        limb((x + half + r * 0.4, y, z + 0.6), (x + half + r * 0.4 + 0.6, y, z + 0.6), 0.08, 0.08, dk, n=8)
+    else:
+        cat_ladder("x", x + r, y - half * 0.3, z, cz + r, cage=False, m=dk, w=0.4)
+        limb((x, y + half + r * 0.4, z + 0.6), (x, y + half + r * 0.4 + 0.6, z + 0.6), 0.08, 0.08, dk, n=8)

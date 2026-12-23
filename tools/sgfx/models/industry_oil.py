@@ -36,7 +36,14 @@ def ref_tank():
     for (a0, b0, a1, b1) in ((1.2, 1.2, 14.8, 1.5), (1.2, 14.5, 14.8, 14.8), (1.2, 1.2, 1.5, 14.8), (14.5, 1.2, 14.8, 14.8)):
         box(a0, b0, 0, a1, b1, 1.2, mat(CONC, tex="panel"))               # bund wall
     tank(8.0, 8.0, 6.0, 9.5, m=m_silver(), stripe=CC, z0=0.5)
+    from models.industry_detail import tank_detail, pipe_rack_x, cat_ladder
+    tank_detail(8.0, 8.0, 6.0, 9.5, z0=0.5)
     pipe((14.8, 4.0, 1.0), (10.0, 4.0, 1.0), 0.25, mat(PIPE, metal=0.4))
+    for xx in (11.0, 13.5):
+        box(xx - 0.08, 3.7, 0.5, xx + 0.08, 4.3, 0.75, mat(STEEL_D))
+    # step-over stile on the bund wall
+    for (a, b_) in ((14.2, 9.0), (15.2, 9.0)):
+        box(a - 0.05, b_ - 0.5, 0, a + 0.05, b_ + 0.5, 1.6, mat(STEEL_D))
 
 
 @kind
@@ -118,9 +125,24 @@ def ref_furnace():
     box(x0 + 0.3, y0 + 0.3, 11.0, x1 - 0.3, y1 - 0.3, 12.6, mat(RUST_D, tex="metal"))
     for yy in (4.5, 10.5):
         stack(5.0, yy, 12.0, 0.7, 0.55, bands=False, z0=12.6, m=mat("#6c6c64", metal=0.4))
-    for zz in (4.0, 8.0):                              # peep windows glowing
+    for zz in (4.0, 8.0):                              # peep doors glowing
         for u in (3.5, 7.5, 11.5):
             box(x1 - 0.5, u - 0.25, zz, x1 - 0.45, u + 0.25, zz + 0.4, mat("#ff8030", emit=3.0, tex="flat"))
+            box(x1 - 0.45, u - 0.35, zz - 0.1, x1 - 0.4, u + 0.35, zz - 0.04, mat(STEEL_D))
+    from models.industry_detail import railing, cat_ladder, m_dark, flange_z
+    # burner level: the fuel-gas header and burner pipes along the floor, a platform with handrails at
+    # each row of peep doors, a caged ladder, the convection section's header boxes on top
+    pipe((x1 - 0.2, y0 + 1.0, 1.4), (x1 - 0.2, y1 - 1.0, 1.4), 0.15, mat("#9a8c40", metal=0.3, tex="metal"))
+    for u in (2.5, 4.5, 6.5, 8.5, 10.5, 12.5):
+        limb((x1 - 0.2, u, 1.4), (x1 - 0.55, u, 1.0), 0.07, 0.07, m_dark(), n=6)
+    for zz in (3.6, 7.6):
+        box(x1 - 0.5, y0 + 0.5, zz - 0.15, x1 + 0.6, y1 - 0.5, zz - 0.05, mat("#4a4a46", metal=0.5, tex="metal"))
+        railing((x1 + 0.55, y0 + 0.5), (x1 + 0.55, y1 - 0.5), zz - 0.05)
+    cat_ladder("x", x1 + 0.6, y0 + 0.9, 1.0, 7.6, cage=True)
+    for u in (y0 + 1.3, y1 - 1.3):                                     # header boxes (return bends)
+        box(x0 + 0.6, u - 0.6, 11.0, x1 - 0.6, u + 0.6, 12.9, mat("#6c645c", rough=0.6, metal=0.4, tex="metal"))
+    for yy in (4.5, 10.5):
+        flange_z(5.0, yy, 12.7, 0.95, m_dark())
     # gas sphere (Horton sphere) on legs, in front
     sx, sy = 12.5, 11.5
     for k in range(6):
@@ -363,11 +385,28 @@ def oil_rig(stage=3):
         windows_on("y", qx0, qy0, qx1, qy1, z + 1.0, 1, 3, w=0.9, h=1.0, pitch=1.6)
         box(qx1, qy0, z + 2.85, qx1 + 0.06, qy1, z + 3.0, mat("#8c8c84", tex="flat"))
     flat_roof(qx0, qy0, qx1, qy1, deck_z + 10.3)
-    box(5.0, 20.0, deck_z + 10.4, 9.0, 24.0, deck_z + 12.4, mat("#d0ccc0", tex="panel"))       # bridge
-    box(9.0, 20.0, deck_z + 11.0, 9.06, 24.0, deck_z + 12.0, mat(GLASS, tex="glass"))
+    from models.industry_detail import (glazing, vent_unit, mushroom_vent, railing, cat_ladder, door as sdoor,
+                                        crane_cab, m_dark)
+    # radio room / control bridge on the roof: glazed all round, a door to the roof, HVAC beside it
+    crane_cab(5.0, 20.0, 9.0, 24.0, deck_z + 10.42, h=2.2, colour="#d0ccc0")
+    vent_unit(4.0, 26.6, 7.0, 29.0, deck_z + 10.42, h=1.0)
+    mushroom_vent(10.6, 19.0, deck_z + 10.42, r=0.4)
+    railing((qx1, qy0), (qx1, qy1), deck_z + 10.8, h=0.9, m=m_dark())
+    # external stair towers with landings on the +X face, doors per storey
+    for k in range(3):
+        z = deck_z + 1.3 + k * 3.0
+        sdoor("x", qx1, 29.3, z=z, w=0.8, h=2.0, colour="#8c8478", canopy=False, lamp=True)
+        box(qx1, 28.7, z - 0.1, qx1 + 1.2, 29.95, z, m_dark())
+        railing((qx1 + 1.2, 28.7), (qx1 + 1.2, 29.95), z, h=0.9, m=m_dark())
+    cat_ladder("x", qx1 + 1.2, 29.0, deck_z + 1.3, deck_z + 10.3, cage=False, m=m_dark())
     for y in (19.0, 24.5):                                                     # orange lifeboats
         limb((qx1 + 1.0, y, deck_z + 3.5), (qx1 + 1.0, y + 4.0, deck_z + 3.5), 0.9, 0.9, mat("#e07020"), n=12)
-        box(qx1 + 0.2, y + 0.5, deck_z + 1.3, qx1 + 1.6, y + 0.7, deck_z + 5.0, mat(STEEL_D))
+        ball(qx1 + 1.0, y, deck_z + 3.5, 0.9, mat("#e07020"), sy=0.5, n=12)
+        ball(qx1 + 1.0, y + 4.0, deck_z + 3.5, 0.9, mat("#e07020"), sy=0.5, n=12)
+        box(qx1 + 0.45, y + 1.0, deck_z + 4.25, qx1 + 1.55, y + 3.0, deck_z + 4.55, mat(WHITE, tex="flat"))   # canopy hatch
+        for yy in (y + 0.5, y + 3.5):                                          # davits
+            box(qx1 + 0.2, yy - 0.1, deck_z + 1.3, qx1 + 0.4, yy + 0.1, deck_z + 5.2, mat(STEEL_D))
+            rod(qx1 + 0.3, yy, deck_z + 5.2, qx1 + 1.0, yy, deck_z + 4.4, 0.06, mat(STEEL_D))
     slogan("КАСПИЙ", "x", qx1, qy1, 18.0, 29.0, deck_z + 8.3, h=1.2)
     # radio mast on the quarters
     lattice(8.0, 26.0, 9.0, 27.0, deck_z + 10.3, deck_z + 18.0, mat("#c0c0b8", metal=0.4, tex="flat"), t=0.05, step=1.5)

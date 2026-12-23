@@ -200,7 +200,7 @@ def stilt_block(x0, y0, x1, y1, floors, h0=1.6, fh=3.0, wall=PANEL_N, joint="#7c
     piles(x0, y0, x1, y1, h0)
     top = h0 + floors * fh
     box(x0, y0, h0, x1, y1, top, mat(wall, tex="panel"))
-    kit.windows(x0, y0, x1, y1, h0, floors, fh, mat("#3c4458", rough=0.1, tex="glass"), w=1.4, h=1.4, sill=0.8, pitch=3.0)
+    kit.windows(x0, y0, x1, y1, h0, floors, fh, mat("#3c4458", rough=0.12, metal=0.35, tex="metal"), w=1.4, h=1.4, sill=0.8, pitch=3.0)
     kit.bands(x0, y0, x1, y1, h0, floors - 1, fh, mat(joint), t=0.16, out=0.04)
     if stripe:
         for face in ("x", "y"):

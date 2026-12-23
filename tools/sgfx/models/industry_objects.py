@@ -36,7 +36,17 @@ def transmitter():
     # equipment hut
     box(10.5, 2.0, 0, 14.5, 6.0, 3.0, mat(SILICATE, tex="brick"))
     flat_roof(10.5, 2.0, 14.5, 6.0, 3.0, parapet=0.3)
-    box(14.5, 3.4, 0, 14.56, 4.6, 2.2, mat("#5c6058", metal=0.4))
+    from models.industry_detail import door as sdoor, louvre, window_row, mushroom_vent, m_dark
+    sdoor("x", 14.5, 4.6, w=1.0, h=2.1, colour="#5c6058")
+    louvre("x", 14.5, 2.5, 3.6, 1.4, 2.4)
+    louvre("y", 6.0, 11.2, 12.4, 1.4, 2.4)
+    window_row("y", 14.5, 6.0, 1.2, 12.6, 14.2, 1, w=0.9, h=1.0)
+    mushroom_vent(12.0, 3.4, 3.1, r=0.3)
+    # cable bridge from the hut to the mast foot, and the feeder cables up the mast
+    box(9.0, 3.8, 2.2, 10.5, 4.2, 2.3, m_dark())
+    for xx in (9.3, 10.2):
+        box(xx - 0.05, 3.95, 0, xx + 0.05, 4.05, 2.2, m_dark())
+    rod(cx + 0.3, cy - 0.3, 0.5, cx + 0.3, cy - 0.3, 29.0, 0.06, mat("#1c1c1c", tex="flat"))
 
 
 @kind
@@ -65,6 +75,10 @@ def lighthouse():
     box(10.0, 9.5, 0, 14.5, 13.5, 2.8, mat(WHITE, tex="plaster"))
     gable(10.0, 9.5, 14.5, 13.5, 2.8, 1.4, mat("#6c6c64", tex="roof"), along="x", over=0.3)
     windows_on("x", 10.0, 9.5, 14.5, 13.5, 1.0, 1, 3, w=0.9, h=1.1, pitch=2.0)
+    from models.industry_detail import door as sdoor, window_row
+    sdoor("y", 13.5, 13.4, w=0.9, h=2.0, colour="#5c4c38", canopy=False)
+    window_row("y", 14.5, 13.5, 1.0, 10.4, 12.2, 1, w=0.9, h=1.1)
+    cyl(11.0, 11.5, 3.4, 4.6, 0.25, mat("#8c4c3c", tex="brick"), n=8)
 
 
 # ---------------------------------------------------------------- company headquarters
@@ -113,7 +127,7 @@ def _volga(x, y):
     """A black GAZ-24 Volga, parked along x."""
     m = mat("#1c1c1c", rough=0.3, metal=0.5, tex="metal")
     box(x - 2.4, y - 0.9, 0.3, x + 2.4, y + 0.9, 1.0, m)
-    box(x - 1.0, y - 0.8, 1.0, x + 0.9, y + 0.8, 1.45, mat("#3c4050", rough=0.1, tex="glass"))
+    box(x - 1.0, y - 0.8, 1.0, x + 0.9, y + 0.8, 1.45, mat("#3c4050", rough=0.12, metal=0.35, tex="metal"))
     for (wx, wy) in ((x - 1.5, y - 0.9), (x + 1.5, y - 0.9), (x - 1.5, y + 0.9), (x + 1.5, y + 0.9)):
         limb((wx, wy - 0.1, 0.32), (wx, wy + 0.1, 0.32), 0.32, 0.32, mat("#101010"), n=8)
 
@@ -173,8 +187,20 @@ def _ministry(size):
         box(tx0 + 1.5, ty0 + 1.5, t2 + 0.6, tx1 - 1.5, ty1 - 1.5, t2 + 5.0, stone)
         cone((tx0 + tx1) / 2, (ty0 + ty1) / 2, t2 + 5.0, t2 + 13.0, 2.0, mat("#a08030", rough=0.3, metal=0.7, tex="flat"), n=8)
         star((tx0 + tx1) / 2, (ty0 + ty1) / 2, t2 + 13.8, 0.9, mat(RED, emit=0.6, tex="flat"))
-    elif size == 3:
-        box(5.0, 5.0, top + 0.8, 10.0, 10.0, top + 3.2, stone)                 # lift machine room
+    from models.industry_detail import lift_room, vent_unit, mushroom_vent, roof_hatch, door as sdoor
+    if size == 3:
+        lift_room(5.0, 5.0, 10.0, 10.0, top + 0.8, h=2.6, wall="#b8b4aa")       # lift machine room
+    # roof plant on the wings: air handling units, extractors, hatches
+    vent_unit(4.0, 18.0, 8.0, 21.0, top + 0.8, h=1.2)
+    vent_unit(18.0, 4.0, 21.0, 8.0, top + 0.8, h=1.2)
+    for (vx, vy) in ((10.0, 24.0), (24.0, 10.5), (11.0, 13.0)):
+        mushroom_vent(vx, vy, top + 0.8, r=0.4)
+    roof_hatch(5.5, 26.0, top + 0.8)
+    roof_hatch(26.0, 5.5, top + 0.8)
+    # entrance doors in the inner corner under the portico
+    for u in (9.4, 11.6):
+        sdoor("x", 14.0, u, z=0.8, w=1.2, h=3.0, colour="#4c3c2c", canopy=False, lamp=False)
+        sdoor("y", 14.0, u, z=0.8, w=1.2, h=3.0, colour="#4c3c2c", canopy=False, lamp=False)
     for (ax, ay) in ((8.0, 24.0), (24.0, 8.0)):
         box(ax - 0.05, ay - 0.05, top + 0.8, ax + 0.05, ay + 0.05, top + 3.5, mat(STEEL, metal=0.5))
 

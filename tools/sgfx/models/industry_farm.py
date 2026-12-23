@@ -96,7 +96,7 @@ def cow_shed():
     # small windows and the big doors with dirt below
     for k in range(6):
         yy = y0 + 1.4 + k * 2.3
-        box(x1, yy - 0.45, 1.8, x1 + 0.05, yy + 0.45, 2.6, mat("#3c4050", tex="glass"))
+        box(x1, yy - 0.45, 1.8, x1 + 0.05, yy + 0.45, 2.6, mat("#3c4050", rough=0.12, metal=0.35, tex="metal"))
     box(3.6, y1, 0, 6.4, y1 + 0.08, 2.8, mat(CC))
     box(x1, 7.2, 0, x1 + 0.08, 8.8, 2.6, mat("#6c5438", tex="wood"))
     # stained plaster at the bottom
@@ -154,21 +154,41 @@ def silage_towers():
 def grain_dryer():
     """Grain drying and cleaning complex (ZAV): a tall dryer tower, bucket elevator, hoppers over a
     drive-through, a tarpaulin-covered grain heap."""
+    from models.industry_detail import (louvre, cat_ladder, hopper_bunker, centrifugal_fan, railing, m_dark,
+                                        flange_x, round_duct)
     tm = mat("#9c9c94", rough=0.5, metal=0.4, tex="metal")
-    box(2.0, 2.0, 0, 6.0, 6.0, 12.0, tm)                                      # dryer tower
-    box(1.8, 1.8, 12.0, 6.2, 6.2, 12.4, mat(STEEL_D))
+    dk = m_dark()
+    # column dryer: a steel tower whose visible walls are louvred grain columns, a hot-air plenum and the
+    # furnace/fan unit at the foot, a roof cap with a walkway, a caged ladder
+    box(2.0, 2.0, 0, 6.0, 6.0, 0.4, mat("#8c8a84", tex="panel"))
+    box(2.0, 2.0, 0.4, 6.0, 6.0, 12.0, tm)
     for z in range(2, 12, 2):
-        box(6.0, 2.0, z, 6.05, 6.0, z + 0.1, mat("#6c6c64", tex="flat"))
-    lattice(7.0, 2.5, 8.2, 3.7, 0, 15.0, mat(RUST_D, metal=0.3, tex="metal"), t=0.08, step=2.5)   # elevator
-    box(7.0, 2.5, 15.0, 8.2, 3.7, 16.0, tm)
-    pipe((7.6, 3.1, 15.5), (4.0, 4.0, 12.4), 0.2, tm)
-    pipe((7.6, 3.1, 15.5), (11.0, 10.0, 8.0), 0.2, tm)
-    # hoppers on legs over a drive-through
-    for (hx, hy) in ((10.0, 9.5), (13.0, 9.5)):
-        for (lx, ly) in ((hx - 1.0, hy - 1.0), (hx + 1.0, hy - 1.0), (hx - 1.0, hy + 1.0), (hx + 1.0, hy + 1.0)):
-            box(lx - 0.1, ly - 0.1, 0, lx + 0.1, ly + 0.1, 4.5, mat(STEEL_D))
-        box(hx - 1.2, hy - 1.2, 5.5, hx + 1.2, hy + 1.2, 8.0, tm)
-        cyl(hx, hy, 4.5, 5.5, 0.3, tm, n=4, r1=1.6)
+        louvre("x", 6.0, 2.3, 5.7, z - 0.2 + 0.25, z + 1.5, pitch=0.25, depth=0.12)
+        louvre("y", 6.0, 2.3, 5.7, z - 0.2 + 0.25, z + 1.5, pitch=0.25, depth=0.12)
+    for k in (2.0, 6.0):                                                     # corner angles
+        box(6.0 - 0.12, k - 0.12, 0.4, 6.0 + 0.12, k + 0.12, 12.0, dk)
+        box(k - 0.12, 6.0 - 0.12, 0.4, k + 0.12, 6.0 + 0.12, 12.0, dk)
+    box(1.8, 1.8, 12.0, 6.2, 6.2, 12.3, dk)
+    gable(2.0, 2.0, 6.0, 6.0, 12.3, 1.0, mat(STEEL_D, metal=0.4, tex="metal"), along="x", over=0.15)
+    railing((6.2, 1.8), (6.2, 6.2), 12.3)
+    cat_ladder("y", 6.0, 3.0, 0.4, 12.3, cage=True)
+    # furnace and fan at the foot, blowing into the plenum
+    box(0.4, 6.4, 0, 3.8, 9.0, 2.6, mat("#7c5444", tex="brick"))
+    cyl(1.2, 8.2, 2.6, 6.0, 0.25, dk, n=10)
+    round_duct((3.8, 7.6, 1.6), (4.6, 6.0, 1.6), 0.45, tm, rib=0.6)
+    # bucket elevator: a lattice leg with the boot at the bottom, the head housing on top, spouts
+    lattice(7.0, 2.5, 8.2, 3.7, 0, 15.0, mat(RUST_D, metal=0.3, tex="metal"), t=0.08, step=2.5)
+    box(7.25, 2.75, 0, 7.95, 3.45, 15.0, tm)                                 # the casing inside the leg
+    box(6.9, 2.4, 0, 8.3, 3.8, 1.2, tm)                                      # boot
+    box(7.0, 2.4, 15.0, 8.3, 3.8, 16.2, tm)                                  # head
+    gable(7.0, 2.4, 8.3, 3.8, 16.2, 0.5, mat(STEEL_D, metal=0.4, tex="metal"), along="y", over=0.1)
+    from models.industry_detail import motor
+    motor(7.6, 4.2, 15.0, axis="y", L=0.7, r=0.2)
+    round_duct((7.6, 3.1, 15.3), (4.2, 4.0, 12.6), 0.18, tm, rib=0.9)
+    round_duct((7.6, 3.4, 15.3), (11.5, 8.6, 9.0), 0.18, tm, rib=0.9)
+    # two holding bins over the drive-through for the lorries
+    hopper_bunker(9.0, 8.3, 11.4, 10.7, 5.6, 2.2, colour="#8c8c86")
+    hopper_bunker(12.0, 8.3, 14.4, 10.7, 5.6, 2.2, colour="#8c8c86")
     # grain heap under tarpaulin
     from models.industry_coal import heap
     heap(4.0, 12.0, 3.0, 1.8, mat("#4c5c4c", tex="roof"), seed=9, sx=1.0, sy=0.9)
@@ -202,7 +222,13 @@ def gosbank():
     text("ГОСУДАРСТВЕННЫЙ  БАНК  СССР", x1 - 1.5, y1 + 0.02, 10.05, 0.65, mat("#a08030", metal=0.6, tex="flat"), face="y", depth=0.06, width=x1 - x0 - 3.0)
     ball(16.0, y1 - 0.2, 12.2, 1.1, mat("#a08030", metal=0.6, tex="flat"), sy=0.2, n=14)
     star(16.0, y1 + 0.05, 13.5, 0.45, mat(RED, tex="flat"), face="y")
-    box(15.0, y0 + 2.0, 10.8, 17.0, y1 - 1.0, 11.3, stone)
+    # skylight lantern over the banking hall, the emblem's pedestal at the front, roof hatches and vents
+    from models.industry_detail import skylight_strip, roof_hatch, mushroom_vent
+    skylight_strip(12.5, y0 + 2.0, 19.5, y1 - 3.2, 11.0, along="x", h=0.9)
+    box(15.2, y1 - 1.6, 10.8, 16.8, y1 - 0.2, 11.4, stone)
+    roof_hatch(x0 + 3.0, y0 + 2.5, 11.0)
+    for xx in (x0 + 6.0, x1 - 6.0):
+        mushroom_vent(xx, y0 + 2.5, 11.0, r=0.35)
     # flagpoles at the corners
     for xx in (x0 + 1.0, x1 - 1.0):
         box(xx, y1 + 2.0, 0, xx + 0.1, y1 + 2.1, 8.0, mat(STEEL, metal=0.5))

@@ -445,7 +445,7 @@ def site_hut(x, y):
     prism_roof = mat("#6c6c66", 0.6, 0.4, tex="roof")
     box(x0 - 0.1, y0 - 0.1, 2.75, x1 + 0.1, y1 + 0.1, 2.95, prism_roof)
     for yy in (y0 + 0.8, y0 + 3.4):
-        box(x1, yy, 1.3, x1 + 0.05, yy + 1.0, 2.2, mat("#3c4050", tex="glass"))
+        box(x1, yy, 1.3, x1 + 0.05, yy + 1.0, 2.2, mat("#3c4050", rough=0.12, metal=0.35, tex="metal"))
         box(x1 + 0.02, yy - 0.05, 1.25, x1 + 0.07, yy + 1.05, 1.3, mat("#d8d4c8", tex="flat"))
     box(x1, y1 - 1.6, 0.3, x1 + 0.05, y1 - 0.75, 2.3, mat("#3c4c4c", tex="flat"))
     for k in range(3):

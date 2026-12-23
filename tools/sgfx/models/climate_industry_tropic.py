@@ -125,7 +125,7 @@ def dm_office(stage=3):
     def structure():
         top = ca_block(2.0, 2.0, 12.0, 14.0, 7.2)
         box(12.0, 6.0, 0, 13.2, 10.0, 8.4, mat(TILE_B, rough=0.25, tex="flat"))       # tiled portal (peshtak)
-        box(13.2, 6.6, 0, 13.25, 9.4, 6.2, mat("#3c4458", rough=0.1, tex="glass"))
+        box(13.2, 6.6, 0, 13.25, 9.4, 6.2, mat("#3c4458", rough=0.12, metal=0.35, tex="metal"))
         box(13.2, 6.0, 7.0, 13.3, 10.0, 7.6, mat(TILE_W, tex="flat"))
         flag(10.0, 4.0, top, h=4.0)
         text("АЛМАЗЫ", 13.3, 6.3, 7.05, 0.5, mat(TILE_B, tex="flat"), face="x", depth=0.03, width=3.4)

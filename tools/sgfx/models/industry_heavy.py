@@ -37,11 +37,11 @@ def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
         along_y = (y1 - y0) >= (x1 - x0)
         if along_y:
             cx = (x0 + x1) / 2
-            box(cx - 1.6, y0 + 1.0, h + 0.3, cx + 1.6, y1 - 1.0, h + 2.0, mat("#4c5060", rough=0.2, tex="glass"))
+            box(cx - 1.6, y0 + 1.0, h + 0.3, cx + 1.6, y1 - 1.0, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
             box(cx - 2.0, y0 + 0.8, h + 2.0, cx + 2.0, y1 - 0.8, h + 2.3, mat(SOOT, tex="roof"))
         else:
             cy = (y0 + y1) / 2
-            box(x0 + 1.0, cy - 1.6, h + 0.3, x1 - 1.0, cy + 1.6, h + 2.0, mat("#4c5060", rough=0.2, tex="glass"))
+            box(x0 + 1.0, cy - 1.6, h + 0.3, x1 - 1.0, cy + 1.6, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
             box(x0 + 0.8, cy - 2.0, h + 2.0, x1 - 0.8, cy + 2.0, h + 2.3, mat(SOOT, tex="roof"))
 
 
@@ -98,15 +98,18 @@ def factory():
     windows_on("x", lx0, ly0, lx1, ly1, 1.2, 2, 3.2, w=1.6, h=1.8, pitch=2.4, frame="#5c5c58")
     flat_roof(lx0, ly0, lx1, ly1, 7.5)
     gate("y", lx1, ly1, 26.5, 0, 3.6, 4.0)
-    for (vx, vy) in ((19.0, 6.0), (23.0, 9.5), (27.0, 6.0)):                          # roof ventilators
-        cyl(vx, vy, 7.6, 8.8, 0.45, mat("#7c7a74", metal=0.4, tex="metal"), n=10)
-        cone(vx, vy, 8.8, 9.3, 0.65, mat("#5c5c58", metal=0.4, tex="metal"), n=10)
-    box(25.0, 3.6, 7.6, 28.5, 6.2, 9.2, mat("#7c8084", rough=0.6, metal=0.3, tex="metal"))   # cooling unit
+    from models.industry_detail import mushroom_vent, vent_unit, roof_hatch, door as sdoor, downpipe
+    for (vx, vy) in ((19.0, 6.0), (23.0, 9.5)):                                      # roof ventilators
+        mushroom_vent(vx, vy, 7.62, r=0.45)
+    vent_unit(25.0, 3.6, 28.5, 6.6, 7.62, h=1.3)                                     # compressor cooling unit
+    roof_hatch(17.0, 10.0, 7.62)
+    downpipe("y", ly1, 16.0, 0.0, 7.5)
+    downpipe("x", lx1, ly0 + 0.4, 0.0, 7.5)
     for z in (9.0, 9.5):                                                             # pipe bridge into the hall
         limb((14.5, 11.8, z), (24.0, 11.8, z), 0.18, 0.18, mat("#5c6c7c", metal=0.4), n=8)
     for xx in (18.0, 22.0):
         box(xx - 0.12, 11.6, 7.5, xx + 0.12, 12.0, 9.6, mat(STEEL_D))
-    box(lx1, 6.0, 0, lx1 + 0.06, 8.4, 2.6, mat("#5c3c20"))                           # side door
+    sdoor("x", lx1, 7.2, w=1.2, h=2.3, colour="#5c4a38")                              # side door
 
 
 @gkind
@@ -157,7 +160,7 @@ def ore_tower(frame=0):
     x0, y0, x1, y1 = 3.5, 2.5, 10.5, 9.5
     box(x0, y0, 0, x1, y1, 22.0, mat("#a09c94", tex="panel"))
     # vertical window strip (stairs) and horizontal bands
-    box(x1, 5.2, 2.0, x1 + 0.06, 6.8, 20.0, mat("#4c5060", rough=0.2, tex="glass"))
+    box(x1, 5.2, 2.0, x1 + 0.06, 6.8, 20.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
     for z in range(3, 22, 3):
         box(x1, 5.1, z, x1 + 0.1, 6.9, z + 0.2, mat("#8c8a84", tex="flat"))
     # winder room, wider, glazed
