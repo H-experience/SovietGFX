@@ -102,7 +102,7 @@ def hq_ground(size=0):
     # lawns along the outer edges
     gm = mat("#4c6c2c", tex="roof")
     box(29.0, 1.0, 0, 31.5, 31.0, z + 0.001, gm)
-    box(1.0, 29.0, 0, 31.0, 31.5, z + 0.001, gm)
+    box(1.0, 29.0, 0, 29.0, 31.5, z + 0.001, gm)          # stops at the other lawn: coplanar overlap shades black
     for u in (3.0, 7.0, 11.0, 20.0, 24.0, 28.0):
         ball(30.2, u, 0.6, 0.7, mat("#3c5c24", tex="roof"), sz=0.8, n=8)
         ball(u, 30.2, 0.6, 0.7, mat("#3c5c24", tex="roof"), sz=0.8, n=8)
