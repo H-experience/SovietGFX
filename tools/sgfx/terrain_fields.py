@@ -90,7 +90,10 @@ def field(name):
 # grid and well inside the tile so the diamond outline never cuts them: centre x, y, radius,
 # height, elongation along x, and a lean of the top
 # (two per tile: every field tile shows the same sprite, so a third only made the lattice denser)
-STACKS = ((4.8, 8.8, 1.8, 3.4, 1.0, 0.25), (11.0, 9.8, 1.4, 2.5, 1.9, 0.0))
+# Review M4: OpenTTD draws one sprite per field type on every tile of a field (no per-tile variants a
+# base set could use), so any stack stood at the same spot on every tile and a big field showed a
+# regular lattice of stacks. No stacks; the straw lies in windrows along the rows instead.
+STACKS = ()
 HAY, HAY_OLD, HAY_DARK = G.col("#958658"), G.col("#7a7160"), G.col("#5e5444")
 
 
@@ -100,6 +103,12 @@ def _straw_and_stacks(X, Y, a, h, fine):
     loose = G.sstep(1.2, 2.2, wisp) * G._interior(X, Y, 1.0)
     a = G.mix(a, G.col("#a09468"), loose * 0.7)
     h = h + 0.05 * loose
+    # windrows: raked straw lines along x, 4 per tile, broken up (continuous across tiles)
+    row = np.clip(1 - np.abs(((Y + 1.0) % 4.0) - 2.0) / 0.7, 0, 1)
+    brk = G.sstep(-0.3, 0.8, G.noise(81, 6.0, 14.0, aniso=3.0, along=(1, 0)))
+    wr = row * brk
+    a = G.mix(a, G.col("#a29567"), wr * 0.75)
+    h = h + 0.12 * wr
     tall = np.zeros_like(h)
     for cx, cy, r, ht, el, lean in STACKS:
         dx, dy = (X - cx) / el, (Y - cy) * 1.05

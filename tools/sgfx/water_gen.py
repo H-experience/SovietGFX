@@ -160,6 +160,8 @@ def paint_shore(k, aa=3):
     syc = (jj + 0.5) / SS + yo
     xw, yw = (syc - sxc / 2) / 2, (syc + sxc / 2) / 2                 # the water plane under the pixel
     wb = sea_bright(xw, yw)                                         # same as the sea tile
+    if not STILL_WATER:                                             # soft shallow band: lighter water
+        wb = wb * (1 + SHALLOW_LIFT * sstep(0.0, W0, e) ** 0.6)
     alpha = np.kron(m, np.ones((SS, SS)))
     st = still_layer(xw, yw, sstep(0.0, W0, e) ** 0.6)
     return rgb, water & (alpha > 0), wb, alpha > 0, xo, yo, None, st
@@ -208,7 +210,7 @@ def calm_index(h, w, xo, yo, f):
     return np.array(WATER_IDX)[np.mod(ph, len(WATER_IDX))]
 
 
-SEA_BRIGHT = 120          # 32bpp sea: a bit darker than the palette (128), calmer and moodier
+SEA_BRIGHT = 112          # 32bpp sea: a bit darker than the palette (128), calmer and moodier
 
 
 def sea_bright(x, y):
@@ -237,6 +239,12 @@ STEEL = col("#42464a")          # a cool grey as bright as the animated ramp at 
 STEEL_SWELL = col("#53585c")
 SHALLOW = col("#766e5d")
 P_DEEP, P_SWELL, P_SHALLOW = 0.65, 0.82, 0.95
+# Review M2 / owner ("old water is better zoomed in"): the still pixels read as grey/blue denim noise at
+# 4x and in canals, and the shallow band as blue dots on brown. Off: every water pixel animates again
+# (the old pattern at full strength); the shallow band is a soft 32bpp brightness lift instead
+# (SHALLOW_LIFT). The still-pixel code stays for experiments (STILL_WATER=1).
+STILL_WATER = bool(os.environ.get("STILL_WATER"))
+SHALLOW_LIFT = 0.35
 
 
 def still_rand(h, w, xo, yo, z, layer=0):
@@ -274,6 +282,8 @@ def still_layer(x, y, shallow, wb=None):
     pt = sample(_lit["patch"], x, y)
     p = np.clip(P_DEEP + 0.05 * pt + (P_SWELL - P_DEEP) * sw, 0, 1)
     p = p + (P_SHALLOW - p) * shallow
+    if not STILL_WATER:
+        p = np.zeros_like(p)
     c = STEEL * (1 + 0.035 * pt)[..., None]
     c = mix(c, STEEL_SWELL, sw * 0.8)
     c = TG.lin2srgb(mix(c, SHALLOW, sstep(0.0, 1.0, shallow) ** 0.8))
@@ -645,6 +655,8 @@ def paint_edge(style, k, piece, aa=3):
         # canal: no beach, a dark wet shadow strip at the foot of the dike wall
         q = 0.75 * band
         c = TG.lin2srgb(np.broadcast_to(STEEL * 0.55, band.shape + (3,)))
+    if not STILL_WATER:
+        q = np.zeros_like(q)
     return rgb, zero, np.zeros(cov.shape), cov, xo, yo, None, {"p": q, "c": c}
 
 

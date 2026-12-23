@@ -158,7 +158,7 @@ def sstep(e0, e1, x):
 # Each returns (albedo[N, N, 3] linear, height[N, N] in world units); textures are periodic.
 
 GRASS_A, GRASS_B, GRASS_DRY, GRASS_DARK = col("#556540"), col("#5c6a44"), col("#727056"), col("#424e36")
-SOIL, SOIL_DRY, SOIL_DARK = col("#5f5142"), col("#766a58"), col("#483d32")
+SOIL, SOIL_DRY, SOIL_DARK = col("#654f39"), col("#7d6a4f"), col("#4c3b2b")   # warm enough (OKLab chroma > 0.04) that 8bpp keeps it brown (review M1)
 
 
 def grass():
@@ -171,7 +171,7 @@ def grass():
     a = mix(GRASS_A, GRASS_B, 0.5 + 0.25 * g2)
     a = mix(a, GRASS_DRY, sstep(0.2, 2.2, 0.5 * g2 + 0.8 * g3) * 0.45)
     a = mix(a, GRASS_DARK, sstep(0.0, 2.0, -0.4 * g2 - 0.7 * g3) * 0.6)
-    tone = 1.0 + 0.11 * blades + 0.05 * fine
+    tone = (1.0 + 0.11 * blades + 0.05 * fine) * 1.14   # a little lighter (review H1): room for the slope shading to read
     a = a * tone[..., None]
     h = 0.07 * g3 + 0.02 * blades + 0.005 * fine
     return a, h
@@ -368,7 +368,8 @@ def material(name):
 SUN = np.array([1.0, 0.35, 1.25])
 SUN /= np.linalg.norm(SUN)
 Z_M = 3.27 / 8.0          # metres per screen pixel of height (8 px = one step = 3.27 m in render.py's camera)
-SLOPE_GAIN = 3.0          # slopes need to read like OpenGFX's (owner): exaggerate their shading over the true geometry
+SLOPE_GAIN = 4.4          # slopes need to read like OpenGFX's (owner, review H1): exaggerate their shading a lot
+LIT_BOOST = 1.5           # ... the sunlit side more (its true light gain is small next to the shade's loss)
 AMBIENT = 0.5
 
 
@@ -471,6 +472,7 @@ def slope_light(k, x, y, gain=SLOPE_GAIN):
         d = (y - x) / math.sqrt(2)
     t = sstep(-FOLD_SOFT, FOLD_SOFT, d)
     rel = ra * (1 - t) + rb * t
+    rel = np.where(rel > 0, LIT_BOOST * rel, rel)   # sunlit slopes gain as much as shaded ones lose (OpenGFX-like)
     out = 1.0 + gain * rel
     if not k:
         return out
