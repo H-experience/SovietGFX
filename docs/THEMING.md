@@ -22,7 +22,8 @@ scripts/nmlc_override.py   ← wraps NML's compiler (Makefile.config: NML := pyt
    • the GRADE:    every OpenGFX image still used is remapped through a 256-colour LUT (GRADE_* constants)
    • the FINISH:   tools/sgfx/finish.py, applied to every image NML opens under sprites/soviet/ (committed files
                    never change): the 8bpp sprite is re-coloured from the 32bpp 1x sprite (OKLab, light ordered
-                   dither, so both blitters show the same colours), and ground tiles get smooth 2x/4x outlines
+                   dither, so both blitters show the same colours), ground tiles get smooth 2x/4x outlines,
+                   and company-colour sprites lose the lavender fringe round CC panels at 1x/2x
    • climate grfs: sgfxc_arctic.pnml / sgfxh_tropical.pnml end with #include sprites/soviet/{arctic,tropic}.pnml
         │
         ▼
@@ -186,7 +187,8 @@ E
   or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py.
 - **8bpp = 32bpp:** what a player sees in 8bpp is finish.py's quantisation of the z1 sprite, not palettize's png/
   (sheets show the raw file; `finish.py OUTDIR IDS` writes the finished ones). Measure with `depth_compare.py`
-  on the same view in both blitters (regional OKLab |dL|, |dChroma|, hue). `SGFX_NO_FINISH=1` builds without it.
+  on the same view in both blitters (regional OKLab |dL|, |dChroma|, hue) and `depth_table.py` on the sprite
+  files (chroma and hue per group and climate). `SGFX_NO_FINISH=1` builds without it.
 - **Ground outlines at 4x:** ground tiles copy OpenGFX's 1x outline, which blown up is an 8 x 4 px staircase
   wherever two different grounds meet. finish.py fills the stair notches at 2x/4x (outline only grows, so no
   gaps). Unreplaced OpenGFX grounds that are copies of one we replaced (the paved plot of the palace, cinema,
@@ -233,7 +235,8 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   move when the parent is cropped differently: palettize `unify=True` / `child_of=`.
 - Test: `tools/sgfx/flicker_ingame.sh` takes `screenshot viewport` (built from partial redraws) and
   `screenshot normal` (full render) in the same tick, with trains, buses and planes moving.
-  `flicker_diff.py` must report 0 differing pixels, as OpenGFX does.
+  `flicker_diff.py` must report 0 differing pixels, as OpenGFX does. ZOOM 0 / 1 really zooms the view
+  (`zoomto`) and compares it with `screenshot big`.
 - Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
 - Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
   worse than OpenGFX in the same scene.
