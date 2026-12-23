@@ -161,7 +161,7 @@ def paint_shore(k, aa=3):
     xw, yw = (syc - sxc / 2) / 2, (syc + sxc / 2) / 2                 # the water plane under the pixel
     wb = sea_bright(xw, yw)                                         # same as the sea tile
     alpha = np.kron(m, np.ones((SS, SS)))
-    st = still_layer(xw, yw, sstep(0.0, W0, e))
+    st = still_layer(xw, yw, sstep(0.0, W0, e) ** 0.6)
     return rgb, water & (alpha > 0), wb, alpha > 0, xo, yo, None, st
 
 
@@ -234,9 +234,9 @@ def sea_bright(x, y):
 # water_index), so the mix joins across tiles; overlays (river banks) use the same hash, so their band
 # pixels on top of the flat river water line up with the shore tiles' bands.
 STEEL = col("#42464a")          # a cool grey as bright as the animated ramp at SEA_BRIGHT
-STEEL_SWELL = col("#5a5e62")
-SHALLOW = col("#6a6455")
-P_DEEP, P_SWELL, P_SHALLOW = 0.65, 0.9, 0.95
+STEEL_SWELL = col("#53585c")
+SHALLOW = col("#766e5d")
+P_DEEP, P_SWELL, P_SHALLOW = 0.65, 0.82, 0.95
 
 
 def still_rand(h, w, xo, yo, z, layer=0):
