@@ -26,7 +26,10 @@ def add_jobs(add):
         for piece in range(6):
             add(4090 + 6 * t + piece, "terrain_fences", args=dict(kind=kind, piece=piece, seed=t + 1))
     for k in range(9):                      # farmland: ploughed .. ripe .. stubble with ricks
-        ground_set(add, 4126 + 19 * k, "field%d" % k)
+        # painted like the climate ground (climate_terrain.py: pattern dither keeps the browns brown at
+        # 8bpp; terrain_gen.dither8 turned the flat ploughed field grey and the sloped tiles brown)
+        for s in range(19):
+            add(4126 + 19 * k + s, "climate_ground", args=dict(mat="field%d" % k, slope=s), alpha=128)
 
     # temperate trees: tree_land.h draws temperate tree types 0..11 from all 19 sets 1576..1702
     # (7 sprites each: growing 0..2, grown 3, thinning 4, dying 5, dead 6). A Russian forest:

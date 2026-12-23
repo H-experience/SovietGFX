@@ -182,7 +182,34 @@ def _lowpass(fc):
 
 
 def snow_amount():
-    return patch_field(71)
+    """Where snow lies first. Fewer, larger drifts than patch_field (critic L8: the old field was a
+    50/50 olive and white camouflage of small blobs): energy at 2..5 cycles per tile (any lower and
+    every tile shows the same big blob, a lattice across the map), soft edges, evened out over the
+    tile so no corner is much barer than another."""
+    rng = np.random.default_rng(171)
+    X, Y = grid()
+    f = 0.8 * noise(174, 2.0, 4.0) + 0.4 * noise(175, 4.0, 8.0) + 0.15 * noise(176, 12.0, 24.0)
+    for _ in range(6):                                   # a few long wind drifts, random directions
+        cx, cy = rng.uniform(0, T, 2)
+        r = rng.uniform(1.0, 1.8)
+        ang, el = rng.uniform(0, math.pi), rng.uniform(1.6, 2.6)
+        dx = np.abs(X - cx)
+        dx = np.minimum(dx, T - dx) * np.sign(X - cx)
+        dy = np.abs(Y - cy)
+        dy = np.minimum(dy, T - dy) * np.sign(Y - cy)
+        u = (dx * math.cos(ang) + dy * math.sin(ang)) / el
+        v = -dx * math.sin(ang) + dy * math.cos(ang)
+        f = f + rng.uniform(0.4, 0.7) * np.exp(-(u * u + v * v) / (r * r))
+    lo = np.real(np.fft.ifft2(np.fft.fft2(f) * _lowpass(1.6)))
+    f = f - lo
+    return f / f.std()
+
+
+# snow cover of the four densities: mostly white from the first snowy tile on, the ground showing in
+# fewer and fewer bare drifts (OpenTTD's densities 1/4..3/4 are a gradient, not a measured fraction)
+SNOW_COVER = {0.25: 0.62, 0.5: 0.78, 0.75: 0.9}
+SNOW_EDGE = 0.6                     # soft, wide patch edges: thin snow where the ground shows through
+WINTER_GROUND = col("#878070")       # dead sedge under the snow: frost-greyed, grey-brown
 
 
 def snow_cover(frac):
@@ -191,8 +218,8 @@ def snow_cover(frac):
     if frac >= 1:
         t = np.ones((N, N))
     else:
-        q = np.quantile(amt, 1 - frac)
-        t = sstep(q - 0.07, q + 0.07, amt)
+        q = np.quantile(amt, 1 - SNOW_COVER.get(frac, frac))
+        t = sstep(q - SNOW_EDGE, q + SNOW_EDGE, amt)
     drift = noise(74, 5.0, 14.0, aniso=3.0, along=(1, -1))           # wind-packed drifts
     ripple = noise(75, 30.0, 70.0, aniso=4.0, along=(1, -1))         # sastrugi
     fine = noise(76, 90.0, 220.0)
@@ -207,16 +234,16 @@ def snow(frac):
     ga, gh = tundra()
     sa, sh, t = snow_cover(frac)
     if frac < 1:
-        # thin snow at the patch edges: the tundra's tips poke through
+        # thin snow at the patch edges: the sedge tips poke through, in streaks
         blades = noise(114, 40.0, 120.0, aniso=3.0)
-        thin = (t > 0.05) & (t < 0.9) & (blades > 0.9)
-        t = np.where(thin, t * 0.4, t)
-        # hoar frost on the tundra: a halo round the patches, and all over it on the denser tiles
-        # (the 1/4 tile stays clean along its edges: it joins the arctic grass below the snow line)
-        amt = snow_amount()
-        q = np.quantile(amt, 1 - frac)
-        frost = 0.4 * sstep(q - 0.3, q, amt) + max(0.0, frac - 0.3) * 0.6
-        ga = mix(ga, FROST, np.clip(frost, 0, 0.6))
+        thin = (t > 0.05) & (t < 0.95)
+        t = np.where(thin, t * (1 - 0.5 * sstep(0.3, 1.4, blades)), t)
+        # the bare ground is winter tundra: frosted grey-brown, not summer olive (low contrast to
+        # the snow); a little less so on the 1/4 tile, which borders the snow-free tundra
+        ga = mix(ga, WINTER_GROUND, np.full(t.shape, 0.6 + 0.25 * frac))
+        ga = mix(ga, FROST, sstep(0.0, 0.5, t) * 0.5)               # hoar frost round the patches
+        # a dusting of snow in the sedge even on the bare drifts
+        t = np.maximum(t, 0.22 + 0.18 * sstep(-0.5, 1.5, noise(178, 20.0, 60.0)))
     a = mix(ga, sa, t)
     h = gh * (1 - t) + np.maximum(gh, sh) * t
     return a, h
@@ -403,15 +430,19 @@ def _lab(rgb):
     return np.stack([116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)], -1)
 
 
-def dither_pattern(sid, rgba, xo, yo, mult=0.5, max_chroma=40, min_chroma=0):
+def dither_pattern(sid, rgba, xo, yo, mult=0.5, max_chroma=40, min_chroma=0, hues=None):
     """8bpp sprite by Knoll pattern dithering on the screen-aligned 4x4 Bayer matrix: each pixel
     picks from a mix of palette colours whose average is its colour, so an olive that the DOS
     palette lacks comes out as olive (green + khaki + brown) instead of the nearest brown. Ordered
-    and aligned to the screen like terrain_gen.dither8, so neighbouring tiles continue the pattern."""
+    and aligned to the screen like terrain_gen.dither8, so neighbouring tiles continue the pattern.
+    hues=(lo, hi): only palette colours of that Lab hue angle (degrees), so a dark
+    shaded brown is not mixed from orange and teal (fields)."""
     import palettize as P
     from PIL import Image
     allowed = np.array([i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC
-                        and min_chroma <= math.hypot(P.PLAB[i][1], P.PLAB[i][2]) < max_chroma])
+                        and min_chroma <= math.hypot(P.PLAB[i][1], P.PLAB[i][2]) < max_chroma
+                        and (hues is None
+                             or hues[0] <= math.degrees(math.atan2(P.PLAB[i][2], P.PLAB[i][1])) % 360 <= hues[1])])
     pal = np.array(P.PAL, dtype=float).reshape(256, 3)[allowed]
     plab = _lab(pal)
     plum = pal @ np.array([0.299, 0.587, 0.114])
@@ -462,7 +493,11 @@ def main():
         m = json.load(open(os.path.join(ROOT, "sprites", "soviet", "meta", "%d.json" % j["id"])))
         # dust and loess: no neutral greys (shaded sand would turn blue-grey)
         tropic = j["args"]["mat"].startswith(("t_", "desert"))
-        w, h = dither_pattern(j["id"], rgba, xo, yo, min_chroma=10 if tropic else 0)
+        if j["args"]["mat"].startswith("field"):     # farmland: browns and khaki, greens for the crop
+            green = j["args"]["mat"] in ("field1", "field2", "field3", "field4")
+            w, h = dither_pattern(j["id"], rgba, xo, yo, mult=0.35, hues=(40, 135 if green else 95), min_chroma=10)
+        else:
+            w, h = dither_pattern(j["id"], rgba, xo, yo, min_chroma=10 if tropic else 0)
         assert tuple(m["base"][:4]) == (w, h, xo, yo), (j["id"], m["base"], (w, h, xo, yo))
     subprocess.run([py, os.path.join(HERE, "climate_pnml.py")], check=True)
     print("done", len(done))
