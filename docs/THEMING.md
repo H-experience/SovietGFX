@@ -46,8 +46,10 @@ scripts/nmlc_override.py   ← wraps NML's compiler (Makefile.config: NML := pyt
    • extra grf:    replaces the n-th real sprite of a sprites/extra/*.pnml file (jobs with extra=(file, n))
    • the GRADE:    every OpenGFX image still used is remapped through a 256-colour LUT (GRADE_* constants)
    • the FINISH:   tools/sgfx/finish.py, applied to every image NML opens under sprites/soviet/ (committed files
-                   never change): the 8bpp sprite is re-coloured from the 32bpp 1x sprite (OKLab, light ordered
-                   dither, so both blitters show the same colours), ground tiles get smooth 2x/4x outlines,
+                   never change): the 8bpp sprite is re-coloured from the 32bpp 1x sprite (OKLab nearest colour,
+                   so both blitters show the same colours; buildings, vehicles and trees stay flat with no dither,
+                   near-greys take a neutral entry, only painted ground and water get a same-hue light/dark
+                   dither), ground tiles get smooth 2x/4x outlines,
                    and company-colour sprites lose the lavender fringe round CC panels at 1x/2x
    • climate grfs: sgfxc_arctic.pnml / sgfxh_tropical.pnml end with #include sprites/soviet/{arctic,tropic}.pnml
         │
