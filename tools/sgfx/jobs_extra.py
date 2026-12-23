@@ -94,5 +94,7 @@ def add_jobs(add):
         add(sid, "extra_found", flags="NOCROP", rect=(64, 40, -31, -9))
     # NOCROP + OpenGFX's rect: the track/road on a foundation is the foundation's child sprite and is culled
     # with the foundation's rectangle; cropped, partial redraws dropped it (flickering junctions on slopes)
+    # the buoy (SPR_IMG_BUOY, map and waterways toolbar), painted by extra_found.py too
+    add(693, "extra_found", args=dict(kind="buoy"), flags="NOCROP", rect=(20, 20, 0, 0))
     for n in range(90):
         add(92000 + n, "extra_found", extra=("extra-foundations.pnml", n), flags="NOCROP", rect=(64, 40, -31, -9))

@@ -158,7 +158,7 @@ def sstep(e0, e1, x):
 # Each returns (albedo[N, N, 3] linear, height[N, N] in world units); textures are periodic.
 
 GRASS_A, GRASS_B, GRASS_DRY, GRASS_DARK = col("#556540"), col("#5c6a44"), col("#727056"), col("#424e36")
-SOIL, SOIL_DRY, SOIL_DARK = col("#5f5142"), col("#766a58"), col("#483d32")
+SOIL, SOIL_DRY, SOIL_DARK = col("#654f39"), col("#7d6a4f"), col("#4c3b2b")   # warm enough (OKLab chroma > 0.04) that 8bpp keeps it brown (review M1)
 
 
 def grass():
@@ -171,19 +171,23 @@ def grass():
     a = mix(GRASS_A, GRASS_B, 0.5 + 0.25 * g2)
     a = mix(a, GRASS_DRY, sstep(0.2, 2.2, 0.5 * g2 + 0.8 * g3) * 0.45)
     a = mix(a, GRASS_DARK, sstep(0.0, 2.0, -0.4 * g2 - 0.7 * g3) * 0.6)
-    tone = 1.0 + 0.11 * blades + 0.05 * fine
+    tone = (1.0 + 0.11 * blades + 0.05 * fine) * 1.14   # a little lighter (review H1): room for the slope shading to read
     a = a * tone[..., None]
     h = 0.07 * g3 + 0.02 * blades + 0.005 * fine
     return a, h
 
 
-def soil(wet=0.0):
+def soil(wet=0.0, calm=1.0):
+    """calm < 1 weakens the tile-sized blotches: they repeat on every tile and hide the slope
+    shading of cleared land (the owner could not see hills on fresh dirt)."""
     s1 = noise(21, 2.0)
     s2 = noise(22, 6.0, 16.0)
     s3 = noise(23, 30.0, 90.0)
     grit = noise(24, 120.0, 250.0)
-    a = mix(SOIL, SOIL_DRY, 0.45 + 0.3 * s1 + 0.15 * s2)
-    a = mix(a, SOIL_DARK, sstep(0.4, 1.6, -s2 + wet))
+    a = mix(SOIL, SOIL_DRY, 0.45 + calm * (0.3 * s1 + 0.15 * s2))
+    a = mix(a, SOIL_DARK, sstep(0.4, 1.6, -s2 + wet) * calm)
+    if calm < 1:                 # keep the dark fresh-earth tone the blotches gave on average
+        a = mix(a, SOIL_DARK, np.full(s1.shape, 0.6 * (1 - calm)))
     a = a * (1.0 + 0.10 * s3 + 0.07 * grit)[..., None]
     rng = np.random.default_rng(25)
     pebble = rng.random((N, N)) > 0.997
@@ -200,7 +204,7 @@ def grass_amount():
 def regrowth(frac):
     """Cleared land with frac (0, 1/3, 2/3) of it grown over."""
     ga, gh = grass()
-    sa, sh = soil()
+    sa, sh = soil(calm=0.35)
     if frac <= 0:
         # freshly cleared: dark soil, a few surviving tufts and tyre ruts
         amt = grass_amount()
@@ -364,7 +368,8 @@ def material(name):
 SUN = np.array([1.0, 0.35, 1.25])
 SUN /= np.linalg.norm(SUN)
 Z_M = 3.27 / 8.0          # metres per screen pixel of height (8 px = one step = 3.27 m in render.py's camera)
-SLOPE_GAIN = 1.6          # slopes need to read: exaggerate their shading over the true geometry
+SLOPE_GAIN = 4.4          # slopes need to read like OpenGFX's (owner, review H1): exaggerate their shading a lot
+LIT_BOOST = 1.5           # ... the sunlit side more (its true light gain is small next to the shade's loss)
 AMBIENT = 0.5
 
 
@@ -402,17 +407,91 @@ def _shift(a, sx, sy):
     return a00 * (1 - fx) * (1 - fy) + a10 * fx * (1 - fy) + a01 * (1 - fx) * fy + a11 * fx * fy
 
 
-def slope_light(k, x, y):
-    """Shading of the slope's plane at (x, y) relative to flat ground."""
+# bare dirt: dark brown takes a multiplied shade less visibly than grass, and fresh earth has no
+# grass pattern that bends over the hill, so it gets a stronger slope gain and erosion rills
+# running down the slope (owner: "freshly landscaped land does not show elevation")
+BARE = {"bare0": 1.0, "bare1": 0.75, "bare2": 0.5, "a_bare1": 0.75, "a_bare2": 0.5,
+        "t_bare1": 0.75, "t_bare2": 0.5}
+BARE_GAIN = 0.6           # extra slope gain at full bareness
+RILL_DEPTH = 0.22
+
+
+def _rills():
+    """Two periodic streak fields: thin dark rills stretched along world x and along world y."""
+    rx = noise(71, 10.0, 40.0, aniso=7.0, along=(1, 0))
+    ry = noise(72, 10.0, 40.0, aniso=7.0, along=(0, 1))
+    f = lambda r: sstep(0.5, 1.6, -r)          # thin dark lines
+    return f(rx), f(ry)
+
+
+def slope_grad(k, x, y):
     e = 0.05
     z0 = height_z(k, x, y) * Z_M
     zx = (height_z(k, x + e, y) * Z_M - z0) / e
     zy = (height_z(k, x, y + e) * Z_M - z0) / e
-    n = np.stack([-zx, -zy, np.ones_like(x)], -1)
+    return zx, zy
+
+
+FOLD_SOFT = 1.2           # world units either side of a slope's fold over which its two planes blend
+# creases (owner: height differences must read across tile edges): a tile only knows its own slope, so
+# its top edges (the surface rises towards them) get a soft crest highlight and its bottom edges a
+# darker toe, its convex folds a highlight and concave folds a shade. Side edges (no rise across them)
+# get nothing, so equal tiles side by side join without a seam; up a long hill the level steps show
+# as faint terraces, the way OpenTTD builds hills.
+CREST, TOE, CREASE_W = 0.09, 0.10, 1.6
+FOLD_CREASE = 0.06
+G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per world unit)
+EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
+
+
+def _plane_rel(k, x, y):
+    e = 0.05
+    z0 = height_z(k, x, y) * Z_M
+    zx = (height_z(k, x + e, y) * Z_M - z0) / e
+    zy = (height_z(k, x, y + e) * Z_M - z0) / e
+    n = np.stack([-zx, -zy, np.ones_like(np.asarray(x, float))], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
-    rel = np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
-    return 1.0 + SLOPE_GAIN * rel
+    return np.where(rel < 0, 0.6 * rel, rel)         # overcast: slopes facing away stay readable
+
+
+def slope_light(k, x, y, gain=SLOPE_GAIN):
+    """Shading of the slope's planes at (x, y) relative to flat ground. A slope sprite is two
+    triangles; shading each one flat drew hard-edged dark triangles that read as cast shadows (art
+    critic: "slope shading draws hard-edged dark bands"), so the two planes blend softly across the
+    fold. Tile edges keep their values (the fold meets them only at the corners)."""
+    hn, hw, he, hs = (8.0 * c for c in SLOPES[k])
+    we = hw == he and (hn != hs or hw < hn)
+    if we:                                   # fold along x + y = 16: side a has x + y < 16
+        ra = _plane_rel(k, np.array(4.0), np.array(4.0))
+        rb = _plane_rel(k, np.array(12.0), np.array(12.0))
+        d = (x + y - T) / math.sqrt(2)
+    else:                                    # fold along x = y: side a has x > y
+        ra = _plane_rel(k, np.array(12.0), np.array(4.0))
+        rb = _plane_rel(k, np.array(4.0), np.array(12.0))
+        d = (y - x) / math.sqrt(2)
+    t = sstep(-FOLD_SOFT, FOLD_SOFT, d)
+    rel = ra * (1 - t) + rb * t
+    rel = np.where(rel > 0, LIT_BOOST * rel, rel)   # sunlit slopes gain as much as shaded ones lose (OpenGFX-like)
+    out = 1.0 + gain * rel
+    if not k:
+        return out
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    zx, zy = slope_grad(k, x, y)
+    for dist, (ox, oy) in EDGES:
+        rise = (zx * ox + zy * oy) / G_ONE          # +1: one level up towards this edge
+        band = 1 - sstep(0.0, CREASE_W, dist(x, y))
+        amt = np.where(rise > 0, CREST * rise, TOE * rise)
+        out = out * (1 + np.clip(amt, -0.2, 0.2) * band)
+    # convex (ridge) or concave (valley) fold
+    if we:
+        c = (hw + he) / 2 - (hn + hs) / 2
+    else:
+        c = (hn + hs) / 2 - (hw + he) / 2
+    c = np.clip(c / 8.0, -1, 1)
+    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))))
+    return out
 
 
 def sample(tex, x, y):
@@ -468,7 +547,18 @@ def paint(name, k, aa=3):
                     x = np.where(hit, xt, x)
                     y = np.where(hit, yt, y)
                     found |= hit
-            acc += sample(lit, x, y) * slope_light(k, x, y)[..., None]
+            bare = BARE.get(name, 0.0)
+            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare)
+            if bare and k:
+                rx, ry = _rills()
+                zx, zy = slope_grad(k, x, y)
+                gx, gy = np.abs(zx), np.abs(zy)
+                tot = gx + gy + 1e-9
+                # rills run downhill: along x where the slope falls along x, and so on
+                rill = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / tot
+                steep = np.clip(tot / 0.2, 0, 1)
+                shade = shade * (1 - RILL_DEPTH * bare * steep * rill)
+            acc += sample(lit, x, y) * shade[..., None]
     rgb = lin2srgb(acc / (aa * aa))
     alpha = np.kron(m, np.ones((SS, SS))) * 255
     return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8), xo, yo

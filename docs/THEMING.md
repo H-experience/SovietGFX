@@ -171,6 +171,15 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   (32bpp + mask and 8bpp) with a smooth, lattice-periodic phase ramp (water_zoomout.py, `calm_index`; meta
   keys `o2/o4/o8`, `p2/p4/p8`). Sprites without water get none. palettize.py writes a meta without them:
   after re-palettizing an aqueduct, run trams_water.py (it restores the water and the out levels).
+- **Water pixels all animate (the colour of the water):** an animated pixel can only change the brightness of
+  OpenTTD's navy palette colour, never its hue. 1.2 tried making ~65% of the water pixels *still* steel-grey
+  pixels (no mask) to get a grey steel blue; the review found it read as grey/blue "denim" noise at 4x and in
+  canals, the shallow band as blue dots on brown, and an 8bpp dither lattice. The owner's rule stands: the old
+  pattern at full animation strength up close, frozen from out 4x. So every water pixel animates again
+  (`water_index`, the old random-phase pattern); the shore's shallow band is a soft 32bpp brightness lift of
+  the animated pixels (`SHALLOW_LIFT`), never a density of other-coloured pixels. The still-pixel code stays
+  behind `STILL_WATER=1` for experiments. Aqueducts (trams_water.py) are all-animated as before; do not run
+  `water_restyle.py` on them.
 - **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
 
 ## 5. Checking your work
@@ -317,6 +326,7 @@ sparkles there. Give water sprites explicit out-2x/4x/8x levels (palettize `OUT_
 with the detailed pattern point-sampled from 1x: animated at out 2x, frozen at out 4x / 8x (palette
 animation frame 0 baked into RGB, no mask; 8bpp: nearest non-animated colour), so the far view does not move. Only sprites that contain water get
 out levels; giving them to land overlays (banks, dikes, rocks) produced a dotted blue line along river banks.
+Water pixels all animate up close (section 4). When shore `_m.png` files appear or disappear, also delete the stale `sgfx*.grf` / `sgfx*.nml`, or make keeps the old grfs.
 After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files.
 
 **Review.** Have a second, independent agent review risky changes (code + in-game) before merging. It caught

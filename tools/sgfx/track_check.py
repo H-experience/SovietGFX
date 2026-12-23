@@ -70,7 +70,7 @@ def main():
         absent = [p for p in GROUND_PIECES[gid] if p not in present]
         ph = Image.new("L", F.size, 0)
         for p in absent:
-            ph = ImageChops.lighter(ph, ImageChops.multiply(L[p][0].getchannel("A"), P.notch(rdir, p, blk)))
+            ph = ImageChops.lighter(ph, ImageChops.multiply(L[p][0].getchannel("A"), P.core_mask(rdir, p, GROUND_PIECES[gid], blk)))
         cover = Image.new("L", F.size, 0)
         for sid, _ in spr[1:]:
             cover = ImageChops.lighter(cover, comp[sid].getchannel("A").point(lambda v: 255 if v > 128 else 0))

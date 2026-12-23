@@ -1,11 +1,13 @@
 """Trees of the sub-arctic (Siberian taiga / forest-tundra) and sub-tropical (Soviet Central Asia) climates.
 
-build(species, stage, seed, snow=False): stage 0..2 growing, 3 grown, 4 thinning, 5 dying, 6 dead,
-as in terrain_trees.py (whose helpers and Russian birch this reuses). snow=True gives the winter
-version that OpenTTD shows on snowy ground: snow caps on conifer branches; birch and larch (which
-drops its needles) bare, with snow along the boughs.
+build(species, stage, seed, snow=False, street=False, autumn=False): stage 0..2 growing, 3 grown,
+4 thinning, 5 dying, 6 dead, as in terrain_trees.py, whose crown helpers (leaf cards on noise-displaced
+lobes, conifer fronds, bare-crown haze) and Russian birch this reuses. snow=True gives the winter version
+that OpenTTD shows on snowy ground: snow on the upper side of conifer fronds; birch and larch (which
+drops its needles) bare, with thick boughs carrying the snow and a soft grey-brown haze of twigs (a
+scribble of thin black twigs and white snow turned to pixel noise at 1x, especially in 8bpp).
 
-Sub-arctic: sib_spruce (narrow, dark, drooping), larch (open, light green; bare in winter),
+Sub-arctic: sib_spruce (narrow, dark, drooping), larch (open, light yellow-green; bare in winter),
 sib_pine (Siberian "cedar": dense, dark, several leaders), birch.
 Sub-tropical: poplar_pyr (Uzbek pyramidal poplar, whitish bark), turanga (tugai poplar), mulberry
 (pollarded), chinar (plane tree), apricot (orchard, whitewashed trunk), walnut, karagach (elm),
@@ -13,76 +15,45 @@ willow, juniper (archa), pistachio, and the desert shrubs saxaul, tamarisk, came
 """
 import math, random
 from models import terrain_trees as TT
-from kit import mat, limb, ball
+from models.terrain_trees import Leaves, leafmat, leafmats, barkmat, lobe, crown, conifer_body, branches, twigs
+from kit import mat, limb
 
 SCALE = TT.SCALE
-SNOW = "#eceff2"
+SNOW = "#e8ebee"
+TROPIC_MUTE = 0.45          # the southern colours below were picked for kit.grade(): mute them like it
 
 
-class _SnowBall:
-    """Stand-in for kit.ball while a snowy tree is built: puts a snow cap on top of foliage."""
-
-    def __init__(self, rnd, amount, snowm):
-        self.rnd, self.amount, self.snowm = rnd, amount, snowm
-        import kit
-        self.ball = kit.ball
-
-    def __call__(self, x, y, z, r, m, sx=1.0, sy=1.0, sz=1.0, n=12):
-        self.ball(x, y, z, r, m, sx, sy, sz, n)
-        if m is not self.snowm and self.rnd.random() < self.amount:
-            self.ball(x, y, z + 0.55 * r * sz, r * 0.92, self.snowm, sx, sy, sz * 0.5, n)
-
-
-def _with_snow(fn, rnd, amount):
-    snowm = mat(SNOW, rough=0.6, tex="flat")
-    g = globals()
-    old_tt, old_me = TT.ball, g["ball"]
-    sb = _SnowBall(rnd, amount, snowm)
-    TT.ball = g["ball"] = sb
-    try:
-        fn()
-    finally:
-        TT.ball, g["ball"] = old_tt, old_me
-
-
-def _mats(cols):
-    return [mat(c, rough=0.85, tex="roof") for c in cols]
+def _snowm():
+    return mat(SNOW, rough=0.6, tex="flat")
 
 
 AUTUMN = ("#b8961c", "#a87c18", "#c4a424", "#8c7420")
 
 
-def _leaf(stage, cols, autumn=AUTUMN):
+def _cols(stage, cols, autumn=AUTUMN):
     if stage == 6:
-        return []
-    if stage == 5:
-        return _mats(list(autumn) + [cols[0]])
-    return _mats(cols)
+        return None
+    if stage == 5:                         # sparse, just starting to turn (see terrain_trees._leafcols)
+        return list(cols)[:3] + list(autumn)[:1]
+    return list(cols)
 
 
 def _keep(stage):
     return {4: 0.75, 5: 0.5}.get(stage, 1.0)
 
 
-def _twigs(rnd, tips, m, n=3, L=0.9, r=0.05):
-    """Fine twigs off branch tips (winter / dead crowns read as a haze, not a few sticks)."""
-    out = []
-    for t in tips:
-        for _ in range(n):
-            a = rnd.uniform(0, 2 * math.pi)
-            e = (t[0] + L * math.cos(a), t[1] + L * math.sin(a), t[2] + L * rnd.uniform(0.1, 0.8))
-            limb(t, e, r, r * 0.5, m, n=4)
-            out.append(e)
-    return out
+def _core(cols, mute):
+    return leafmat(TT._shade(cols[0], 0.85), mute=mute)
 
 
 # --------------------------------------------------------------------------- conifers
 
-def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leaders=1, flat=False):
-    """Tiered conifer: drooping branches with needle clumps along them (Siberian spruce, pine, archa)."""
+def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leaders=1, flat=False, mute=0.12,
+            snow=False, snow_amount=0.5):
+    """Tiered conifer: a dark core under drooping fronds of needle cards (Siberian spruce, pine, archa)."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.92, 1.06), R * s * rnd.uniform(0.9, 1.1)
-    bark = mat(TT.DEAD if stage == 6 else bark_col, rough=0.9, tex="roof")
+    bark = barkmat(TT.DEAD if stage == 6 else bark_col)
     tr = 0.1 + 0.018 * H
     limb((0, 0, 0), (0, 0, H), tr, 0.04, bark, n=8)
     if stage == 6:
@@ -90,147 +61,145 @@ def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leade
             z = H * (0.15 + 0.8 * k / (H / 1.3))
             a = rnd.uniform(0, 2 * math.pi)
             L = R * (1 - z / H) * 0.8 + 0.3
-            limb((0, 0, z), (L * math.cos(a), L * math.sin(a), z - 0.35 * L), 0.08, 0.03, bark, n=4)
+            limb((0, 0, z), (L * math.cos(a), L * math.sin(a), z - 0.35 * L), 0.1, 0.04, bark, n=4)
         return
-    mats = _leaf(stage, cols, TT.NEEDLES_DYING)
+    cols = _cols(stage, cols, TT.NEEDLES_DYING)
+    mats, core = leafmats(cols, mute), _core(cols, mute)
+    snowm = _snowm() if snow else None
     keep = _keep(stage)
-    tops = [(0.0, 0.0)]
-    for _ in range(leaders - 1):
-        tops.append((rnd.uniform(-0.25, 0.25) * R, rnd.uniform(-0.25, 0.25) * R))
-    for li, (ox, oy) in enumerate(tops):
-        hh = H * (1 if li == 0 else rnd.uniform(0.8, 0.92))
-        z0 = 0.06 if li == 0 else 0.45
-        if li:
+    Lv = Leaves()
+    for li in range(leaders):
+        if li == 0:
+            ox = oy = 0.0
+            hh, rr, z0 = H, R, 0.06
+        else:
+            ox, oy = rnd.uniform(-0.25, 0.25) * R, rnd.uniform(-0.25, 0.25) * R
+            hh, rr, z0 = H * rnd.uniform(0.8, 0.92), R * 0.7, 0.45
             limb((0, 0, hh * 0.4), (ox, oy, hh), tr * 0.6, 0.04, bark, n=6)
-        tiers = max(5, int(hh * tiers_per_m))
-        for k in range(tiers):
-            f = k / tiers
-            if f < z0 - 0.06:
-                continue
-            z = hh * (0.06 + 0.9 * f)
-            prof = (1 - f) ** (0.6 if flat else 0.95)
-            r = R * prof * (1 if li == 0 else 0.7) + 0.2
-            nb = max(5, int(11 * r))
-            for j in range(nb):
-                if rnd.random() > keep:
-                    continue
-                a = 2 * math.pi * (j + rnd.random() * 0.6) / nb + k
-                L = r * rnd.uniform(0.7, 1.05)
-                for t in (0.3, 0.55, 0.8, 1.0):
-                    ball(ox * f + L * t * math.cos(a) + rnd.uniform(-0.1, 0.1),
-                         oy * f + L * t * math.sin(a) + rnd.uniform(-0.1, 0.1),
-                         z - droop * t * t * r + 0.15, 0.34 * s ** 0.5 * (1.15 - 0.4 * t),
-                         rnd.choice(mats), sz=0.55, n=6)
+        conifer_body(Lv, rnd, hh, rr, mats, core, s, keep, droop=droop, tiers_per_m=tiers_per_m * 0.85, z0=z0,
+                     flat=flat, ox=ox, oy=oy, snow=snowm, snow_amount=snow_amount)
+    Lv.flush()
 
 
-def larch(rnd, stage, H, R, winter=False):
-    """Dahurian larch: thin crooked trunk, sparse level branches with tufts; bare in winter."""
+LARCH = ("#8a9a34", "#96a43e", "#7e8e2e", "#a0ac48")
+LARCH_GOLD = ("#c8a42c", "#d0ac30", "#b8902a", "#c09a34")
+HAZE_LARCH = ("#8a7866", "#968472", "#7e6e5e", "#a08e7a")
+
+
+def larch(rnd, stage, H, R, winter=False, autumn=False):
+    """Dahurian larch: crooked trunk, sparse level branches with tufts of soft needles (golden in
+    autumn); bare in winter: thick level boughs with snow on top and a brown haze of twigs."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.9, 1.06), R * s * rnd.uniform(0.85, 1.1)
-    bark = mat(TT.DEAD if stage == 6 else "#6a4a34", rough=0.9, tex="roof")
-    twig = mat("#7a5232" if stage != 6 else TT.DEAD, rough=0.9, tex="roof")
+    bark = barkmat(TT.DEAD if stage == 6 else "#6a4a34")
+    twig = barkmat("#7a5a40" if stage != 6 else TT.DEAD)
     lean = (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5))
-    tr = 0.1 + 0.016 * H
-    limb((0, 0, 0), (lean[0], lean[1], H), tr, 0.04, bark, n=8)
-    mats = [] if winter else _leaf(stage, ("#6c9826", "#78a230", "#5c8820"), ("#c8a42c", "#d0ac30", "#b8902a"))
+    tr = (0.13 if winter else 0.1) + 0.018 * H
+    limb((0, 0, 0), (lean[0], lean[1], H), tr, 0.05, bark, n=8)
+    cols = None if winter else _cols(stage, LARCH_GOLD if autumn else LARCH, LARCH_GOLD)
+    mats = leafmats(cols, 0.3) if cols else []
+    snowm = _snowm()
     keep = _keep(stage)
-    tiers = max(4, int(H * 0.7))
+    Lv = Leaves()
+    tiers = max(3, int(H * (0.42 if winter else 0.6)))
     tips = []
     for k in range(tiers):
-        f = k / tiers
+        f = (k + 0.5) / tiers
         if f < 0.12:
             continue
-        z = H * (0.05 + 0.92 * f)
-        r = R * (1 - f) ** 0.8 + 0.2
-        nb = max(3, int(5 * r))
+        z = H * (0.08 + 0.88 * f)
+        r = R * (1 - f) ** 0.8 + 0.3
+        nb = max(2, int(4 * r ** 0.7))
         for j in range(nb):
             if rnd.random() > keep and stage >= 4:
                 continue
             a = 2 * math.pi * (j + rnd.random() * 0.8) / nb + 1.7 * k
-            L = r * rnd.uniform(0.6, 1.05)
+            L = r * rnd.uniform(0.65, 1.05)
             cx, cy = lean[0] * f, lean[1] * f
-            tip = (cx + L * math.cos(a), cy + L * math.sin(a), z + L * rnd.uniform(-0.05, 0.25))
-            limb((cx, cy, z), tip, 0.06 + 0.02 * s, 0.03, twig, n=4)
+            tip = (cx + L * math.cos(a), cy + L * math.sin(a), z + L * rnd.uniform(-0.05, 0.2))
+            r0 = (0.11 if winter else 0.07) + 0.02 * s
+            limb((cx, cy, z), tip, r0, r0 * 0.4, twig, n=5)
             tips.append(tip)
-            for t in (0.45, 0.75, 1.0):
-                p = (cx + (tip[0] - cx) * t, cy + (tip[1] - cy) * t, z + (tip[2] - z) * t)
-                if mats:
-                    ball(p[0], p[1], p[2] + 0.1, 0.42 * s ** 0.5, rnd.choice(mats), sz=0.6, n=6)
-                elif winter and stage != 6:
-                    ball(p[0], p[1], p[2], 0.25 * s ** 0.5, twig, sz=0.5, n=6)
+            if winter and stage != 6:              # snow lying on the inner, thick part of the bough
+                limb((cx, cy, z + r0 * 0.9), (cx + (tip[0] - cx) * 0.7, cy + (tip[1] - cy) * 0.7,
+                                              z + (tip[2] - z) * 0.7 + r0 * 0.5), r0 * 0.8, r0 * 0.3, snowm, n=5)
+            if mats:
+                for t in (0.5, 0.85):
+                    p = (cx + (tip[0] - cx) * t, cy + (tip[1] - cy) * t, z + (tip[2] - z) * t + 0.1)
+                    lobe(Lv, rnd, p, (0.55 + 0.3 * t) * max(0.6, s) ** 0.5, mats, None, 0.4 * max(0.6, s) ** 0.5,
+                         1.2 * keep, sz=0.6)
     if winter and stage != 6:
-        _twigs(rnd, tips, twig, 2, 0.6 * s ** 0.5, 0.03)
+        TT.bare_crown(Lv, rnd, tips, R * 1.1, s, HAZE_LARCH, density=0.4, card=0.3)
+    Lv.flush()
+
+
+HAZE_BIRCH = ("#8e786c", "#9a8476", "#806c64", "#a49082")
+HAZE_STREET = ("#a08c80", "#ac988a", "#948276", "#b8a496")     # lighter: over grey pavement in 8bpp
 
 
 def winter_birch(rnd, stage, seed, street=False):
-    """Birch in winter: white trunk, bare purple-brown boughs with snow lying along them, a haze of twigs.
-    street: the town roadside tree, a full grown one with a denser, rounder crown of twigs (it stands in
-    for a tree in leaf, so it must not read as a dead stick)."""
+    """Birch in winter: white trunk, a few thick purple-brown boughs with snow lying on top, and a soft
+    grey-brown haze of fine twigs around them (mass at 1x, no black-and-white scribble).
+    street: the town roadside tree, a full grown one with a rounder, denser crown (it stands in for a
+    tree in leaf, also on bare pavement, so it must not read as a dead stick)."""
     s = SCALE[stage]
     H, R = TT.SIZE["birch"][0] * s * rnd.uniform(0.9, 1.04), TT.SIZE["birch"][1] * s * rnd.uniform(0.9, 1.08)
     if street:
-        H, R = H * 0.95, R * 1.35
-    bark = mat("#d8d4cc" if stage != 6 else TT.DEAD, rough=0.9, tex="roof")
-    twig = mat("#5a4038" if stage != 6 else TT.DEAD, rough=0.9, tex="roof")
-    snowm = mat(SNOW, rough=0.6, tex="flat")
-    twig_st = mat("#4e4440", rough=0.9, tex="roof")      # street tree haze: greyer, not autumn leaves
-    tr = 0.12 + 0.02 * H
+        H, R = H * 0.95, R * 1.2
+    bark = barkmat("#d4d0c8" if stage != 6 else TT.DEAD)
+    bough = barkmat("#6a5650" if stage != 6 else TT.DEAD)
+    snowm = _snowm()
+    tr = 0.16 + 0.022 * H
     lean = (rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4))
-    top = (lean[0], lean[1], H * (0.92 if stage != 6 else 0.65))
-    limb((0, 0, 0), top, tr, tr * 0.3, bark, n=8)
-    dark = mat("#2c2a28", tex="flat")
-    for k in range(int(H / 1.6)):
-        z = 0.6 + k * 1.4 + rnd.uniform(0, 0.5)
-        if z > H * 0.6:
-            break
-        f = z / top[2]
-        ball(lean[0] * f + tr * 0.6, lean[1] * f + tr * 0.4, z, tr * 0.7, dark, sz=0.25, n=6)
-    nb = (11 if stage >= 2 else 5) + (7 if street else 0)
+    top = (lean[0], lean[1], H * (0.8 if stage != 6 else 0.62))
+    limb((0, 0, 0), top, tr, tr * 0.35, bark, n=8)
+    TT.bark_dots(lean, top, H, tr, rnd)
+    nb = (6 if stage >= 2 else 3) + (2 if street else 0)
     tips = []
+    Lv = Leaves()
     for i in range(nb):
-        f = 0.4 + 0.6 * (i + rnd.random() * 0.8) / nb
+        f = 0.42 + 0.55 * (i + rnd.random() * 0.8) / nb
         z = top[2] * f
-        a = rnd.uniform(0, 2 * math.pi)
-        L = R * 0.95 * rnd.uniform(0.7, 1.1) * (1.15 - 0.5 * f)
+        a = 2 * math.pi * (i * 0.618 + rnd.uniform(-0.08, 0.08))
+        L = R * rnd.uniform(0.75, 1.05) * (1.15 - 0.45 * f)
         b0 = (lean[0] * f, lean[1] * f, z)
-        tip = (b0[0] + L * math.cos(a), b0[1] + L * math.sin(a), z + L * 0.55 * rnd.uniform(0.6, 1.2))
-        r0 = max(tr * 0.3, 0.07)
-        limb(b0, tip, r0, r0 * 0.4, twig, n=6)
-        if stage != 6:
-            d = r0 * 0.9
-            limb((b0[0], b0[1], b0[2] + d), (tip[0], tip[1], tip[2] + d * 0.5), r0 * 0.8, r0 * 0.25, snowm, n=5)
+        tip = (b0[0] + L * math.cos(a), b0[1] + L * math.sin(a), z + L * 0.75 * rnd.uniform(0.7, 1.2))
+        r0 = max(tr * 0.42, 0.13)
+        limb(b0, tip, r0, r0 * 0.35, bough, n=6)
+        if stage != 6:                     # snow on top of the main boughs only
+            d = r0 * 0.85
+            limb((b0[0], b0[1], b0[2] + d), (b0[0] + (tip[0] - b0[0]) * 0.75, b0[1] + (tip[1] - b0[1]) * 0.75,
+                                            b0[2] + (tip[2] - b0[2]) * 0.75 + d * 0.5), r0 * 0.75, r0 * 0.3, snowm, n=5)
         tips.append(tip)
-        tips.append(tuple(b0[k] + (tip[k] - b0[k]) * 0.6 for k in range(3)))
+        mid = tuple(b0[k] + (tip[k] - b0[k]) * 0.6 for k in range(3))
+        tips.append(mid)
+        # one or two secondary branches, still thick enough to show as 1 px at 1x
+        for _ in range(1 if not street else 2):
+            a2 = a + rnd.uniform(-0.9, 0.9)
+            L2 = L * rnd.uniform(0.35, 0.55)
+            e = (mid[0] + L2 * math.cos(a2), mid[1] + L2 * math.sin(a2), mid[2] + L2 * rnd.uniform(0.4, 0.9))
+            limb(mid, e, r0 * 0.5, r0 * 0.25, bough, n=5)
+            tips.append(e)
     if stage == 6:
         return
-    if street:
-        # a fuller crown made of branching, not of blobs: two more orders of ever finer twigs off
-        # every bough (purple-brown haze at 1x), snow lying only along the stronger branches
-        sub = []
-        for t in tips:
-            for _ in range(3):
-                a = rnd.uniform(0, 2 * math.pi)
-                L = rnd.uniform(0.9, 1.5) * s ** 0.5
-                e = (t[0] + L * math.cos(a), t[1] + L * math.sin(a), t[2] + L * rnd.uniform(0.2, 0.9))
-                limb(t, e, 0.06, 0.035, twig_st, n=5)
-                if rnd.random() < 0.35:
-                    limb((t[0], t[1], t[2] + 0.05), (e[0], e[1], e[2] + 0.04), 0.05, 0.02, snowm, n=4)
-                sub.append(e)
-        _twigs(rnd, sub, twig_st, 6, 0.8 * s ** 0.5, 0.04)
-        return
-    tw = _twigs(rnd, tips, twig, 4, 0.9 * s ** 0.5 + 0.2, 0.04)
-    for p in tw:                          # twig haze: small, dark, here and there frosted
-        ball(p[0], p[1], p[2] - 0.15, 0.3 * s ** 0.5, twig if rnd.random() < 0.8 else snowm, sz=0.7, n=6)
+    TT.bare_crown(Lv, rnd, tips, R * (1.05 if street else 0.95), s, HAZE_STREET if street else HAZE_BIRCH,
+                  density=0.26 if street else 0.34, card=0.32)
+    # a light haze lobe round the top so the crown is one rounded mass
+    lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_BIRCH), None, 0.32 * max(0.7, s) ** 0.5,
+         0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
+    Lv.flush()
 
 
 # --------------------------------------------------------------------------- broadleaves
 
 def broadleaf(rnd, stage, H, R, cols, bark_col, trunk_h=0.6, crown_z=0.6, crown_rz=0.35, nbr=7, rise=0.6,
               density=160, size=0.55, stems=1, whitewash=False, droop=0.0, autumn=AUTUMN, lean=0.0):
+    """A broadleaf tree with an irregular leaf-card crown. density (the old clump count) sets the
+    number of lobes; size their leaf card size."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.92, 1.06), R * s * rnd.uniform(0.9, 1.1)
-    bark = mat(TT.DEAD if stage == 6 else bark_col, rough=0.9, tex="roof")
-    mats = _leaf(stage, cols, autumn)
+    bark = barkmat(TT.DEAD if stage == 6 else bark_col)
+    cols = _cols(stage, cols, autumn)
     keep = _keep(stage)
     tr = (0.12 + 0.022 * H) / math.sqrt(stems)
     tips = []
@@ -241,41 +210,45 @@ def broadleaf(rnd, stage, H, R, cols, bark_col, trunk_h=0.6, crown_z=0.6, crown_
         base = (off * math.cos(a) * 0.3, off * math.sin(a) * 0.3, 0)
         top = (base[0] + off * math.cos(a) + lx, base[1] + off * math.sin(a) + ly, H * trunk_h)
         limb(base, top, tr, tr * 0.45, bark, n=8)
-        tips += TT._branches(rnd, (top[0] * 0.5, top[1] * 0.5, 0), H * trunk_h * 1.1, R * 0.85,
-                             max(3, nbr // stems + 1), rise, tr * 0.4, bark, 0.35)
+        tips += branches(rnd, (top[0] * 0.5, top[1] * 0.5, 0), H * trunk_h * 1.1, R * 0.85,
+                         max(3, nbr // stems + 1), rise, tr * 0.4, bark, 0.35, r_min=0.1)
     if whitewash and stage != 6:          # Soviet orchards: lime-washed trunk base
         limb((0, 0, 0), (0, 0, 1.1 * min(1, s * 1.4)), tr * 1.12, tr * 1.06, mat("#e4e2da", tex="plaster"), n=8)
-    if not mats:
-        _twigs(rnd, tips, bark, 2, 0.6 * s ** 0.5 + 0.2, 0.04)
+    if not cols:
+        twigs(rnd, tips, bark, 2, 0.6 * s ** 0.5 + 0.2, 0.05)
         return
-    size = size * max(0.6, s)
-    TT._clumps(rnd, (0, 0, H * crown_z), R, R, H * crown_rz, int(density * s + 15), size, mats, keep, droop=droop)
-    for t in tips:
-        TT._clumps(rnd, t, R * 0.35, R * 0.35, R * 0.3, int(10 * s + 3), size, mats, keep, droop=droop)
+    Lv = Leaves()
+    mats, core = leafmats(cols, TROPIC_MUTE), _core(cols, TROPIC_MUTE)
+    nl = max(3, int(round(density / 28)))
+    crown(Lv, rnd, (0, 0, H * crown_z), R, H * crown_rz, nl, mats, core, size * max(0.6, s), keep,
+          [(t[0], t[1], t[2] - droop * R * 0.3) for t in tips], tip_r=0.32, droop=droop * 1.2,
+          sz=1.0 + droop * 0.4)
+    Lv.flush()
 
 
 def poplar_pyr(rnd, stage):
     """Uzbek pyramidal poplar (Populus bolleana): narrow column, whitish bark, silvery leaves."""
     s = SCALE[stage]
     H, R = 22.0 * s * rnd.uniform(0.92, 1.06), 1.8 * s * rnd.uniform(0.9, 1.1)
-    bark = mat(TT.DEAD if stage == 6 else "#c4c0b4", rough=0.9, tex="roof")
+    bark = barkmat(TT.DEAD if stage == 6 else "#c4c0b4")
     tr = 0.12 + 0.02 * H
-    limb((0, 0, 0), (0, 0, H * 0.97), tr, tr * 0.3, bark, n=8)
-    tips = TT._branches(rnd, (0, 0, 0), H * 0.85, R * 0.55, 12, 2.0, tr * 0.25, bark, 0.12)
-    mats = _leaf(stage, ("#5a8c1c", "#729638", "#849c50"), ("#c4ac2c", "#b89c28", "#cbb440"))
-    if not mats:
+    limb((0, 0, 0), (0, 0, H * 0.84), tr, tr * 0.3, bark, n=8)   # (inside the top lobes: no white tip)
+    branches(rnd, (0, 0, 0), H * 0.85, R * 0.55, 12, 2.0, tr * 0.25, bark, 0.12, r_min=0.08)
+    cols = _cols(stage, ("#5a8c1c", "#729638", "#849c50"), ("#c4ac2c", "#b89c28", "#cbb440"))
+    if not cols:
         return
     keep = _keep(stage)
-    n = int(170 * s + 20)
-    for _ in range(int(n * 2.4)):
-        if rnd.random() > keep:
-            continue
-        w = rnd.uniform(0, 1)
-        z = H * (0.12 + 0.86 * w)
-        rr = R * (1.0 - 0.75 * w ** 2) * math.sqrt(rnd.random()) * (0.55 + 0.45 * math.sin(math.pi * min(1, w * 1.6 + 0.2)))
+    mats, core = leafmats(cols, TROPIC_MUTE), _core(cols, TROPIC_MUTE)
+    Lv = Leaves()
+    n = max(4, int(9 * keep))
+    for i in range(n):                     # a column of lobes, widest a third of the way up
+        w = (i + rnd.uniform(0.2, 0.8)) / n
+        z = H * (0.16 + 0.8 * w)
+        rr = R * (1.0 - 0.7 * w ** 2) * (0.7 + 0.3 * math.sin(math.pi * min(1, w * 1.6 + 0.2)))
         a = rnd.uniform(0, 2 * math.pi)
-        ball(rr * math.cos(a), rr * math.sin(a), z, 0.4 * max(0.6, s) * rnd.uniform(0.8, 1.2), rnd.choice(mats),
-             sz=rnd.uniform(0.8, 1.2), n=6)
+        lobe(Lv, rnd, (rr * 0.3 * math.cos(a), rr * 0.3 * math.sin(a), z), max(0.5, rr * 0.95), mats,
+             core if rnd.random() < keep else None, 0.42 * max(0.6, s), keep, sz=1.6)
+    Lv.flush()
 
 
 def shrub(rnd, stage, H, R, cols, bark_col, stems=5, twisted=0.0, sparse=1.0, size=0.35, bloom=None, domes=1,
@@ -283,10 +256,13 @@ def shrub(rnd, stage, H, R, cols, bark_col, stems=5, twisted=0.0, sparse=1.0, si
     """Multi-stem desert / tugai shrubs: saxaul, tamarisk, oleaster, camel thorn."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.9, 1.1), R * s * rnd.uniform(0.9, 1.1)
-    bark = mat(TT.DEAD if stage == 6 else bark_col, rough=0.9, tex="roof")
+    bark = barkmat(TT.DEAD if stage == 6 else bark_col)
     cols = list(cols) + ([bloom] if bloom and stage in (2, 3) else [])
-    mats = _leaf(stage, cols, autumn)
+    cols = _cols(stage, cols, autumn)
     keep = _keep(stage) * sparse
+    Lv = Leaves()
+    mats = leafmats(cols, TROPIC_MUTE) if cols else []
+    core = _core(cols, TROPIC_MUTE) if cols else None
     for d in range(domes):
         dx, dy = (0, 0) if d == 0 else (rnd.uniform(-1, 1) * R * 0.8, rnd.uniform(-1, 1) * R * 0.8)
         hh = H * (1 if d == 0 else rnd.uniform(0.5, 0.8))
@@ -297,38 +273,41 @@ def shrub(rnd, stage, H, R, cols, bark_col, stems=5, twisted=0.0, sparse=1.0, si
             mid = (dx + L * 0.35 * math.cos(a) + twisted * rnd.uniform(-0.6, 0.6) * s,
                    dy + L * 0.35 * math.sin(a) + twisted * rnd.uniform(-0.6, 0.6) * s, hh * rnd.uniform(0.35, 0.55))
             tip = (dx + L * math.cos(a), dy + L * math.sin(a), hh * rnd.uniform(0.75, 1.0))
-            r0 = (0.05 + 0.03 * H) * (1.6 if twisted else 1.0)
+            r0 = (0.06 + 0.03 * H) * (1.6 if twisted else 1.0)
             limb((dx, dy, 0), mid, r0, r0 * 0.7, bark, n=5)
             limb(mid, tip, r0 * 0.7, r0 * 0.3, bark, n=5)
             tips.append(tip)
-            tips.append(mid)
         if not mats:
-            _twigs(rnd, tips, bark, 2, 0.4 * s ** 0.5 + 0.1, 0.025)
+            twigs(rnd, tips, bark, 2, 0.4 * s ** 0.5 + 0.1, 0.035)
             continue
+        cs = size * max(0.6, s)
         for t in tips:
-            TT._clumps(rnd, (t[0], t[1], t[2] - 0.1 * hh), R * 0.4, R * 0.4, hh * 0.22, int(14 * s + 4),
-                       size * max(0.6, s), mats, keep)
-        TT._clumps(rnd, (dx, dy, hh * 0.6), R * 0.7, R * 0.7, hh * 0.3, int(30 * s + 6), size * max(0.6, s), mats, keep)
+            if rnd.random() < max(0.35, keep):
+                lobe(Lv, rnd, (t[0], t[1], t[2] - 0.1 * hh), R * 0.36, mats,
+                     core if sparse >= 0.8 else None, cs, keep, sz=0.7)
+        lobe(Lv, rnd, (dx, dy, hh * 0.6), R * 0.55, mats, core if sparse >= 0.8 else None, cs, keep, sz=0.6)
+    Lv.flush()
 
 
 # --------------------------------------------------------------------------- species
 
-def _build(species, stage, rnd, seed, snow, street=False):
+def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
     if species == "sib_spruce":
-        conifer(rnd, stage, 17.0, 2.4, ("#245a1a", "#2a621e", "#1e4e16"), "#463a2e", droop=0.55, tiers_per_m=1.0)
+        conifer(rnd, stage, 17.0, 2.4, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.55,
+                tiers_per_m=1.0, snow=snow)
     elif species == "sib_pine":
-        conifer(rnd, stage, 17.0, 3.6, ("#2a5a1a", "#30641e", "#244e16"), "#5a4434", droop=0.2, tiers_per_m=0.75,
-                leaders=3, flat=True)
+        conifer(rnd, stage, 17.0, 3.6, ("#2e4c2a", "#34542e", "#284424", "#3c5a34"), "#5a4434", droop=0.2,
+                tiers_per_m=0.75, leaders=3, flat=True, mute=0.15, snow=snow)
     elif species == "larch":
-        larch(rnd, stage, 15.0, 3.0, winter=snow)
+        larch(rnd, stage, 15.0, 3.0, winter=snow, autumn=autumn)
     elif species == "birch":
         if snow:
             winter_birch(rnd, stage, seed, street=street)
         else:
-            TT.build("birch", stage, seed)
+            TT.build("birch", stage, seed, autumn=autumn)
     elif species == "juniper":
         conifer(rnd, stage, 8.0, 2.4, ("#2c6a1c", "#347420", "#245c18"), "#6a5444", droop=0.15, tiers_per_m=1.6,
-                leaders=2, flat=True)
+                leaders=2, flat=True, mute=TROPIC_MUTE)
     elif species == "poplar_pyr":
         poplar_pyr(rnd, stage)
     elif species == "turanga":
@@ -371,13 +350,6 @@ def _build(species, stage, rnd, seed, snow, street=False):
         raise ValueError(species)
 
 
-def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False):
+def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False, autumn=False):
     rnd = random.Random(seed * 37 + stage)
-    if snow and stage != 6:
-        amount = {"birch": 0.0, "larch": 0.35}.get(species, 0.5)
-        if species == "birch":
-            _build(species, stage, rnd, seed, snow, street)
-        else:
-            _with_snow(lambda: _build(species, stage, rnd, seed, snow), random.Random(seed), amount)
-    else:
-        _build(species, stage, rnd, seed, snow)
+    _build(species, stage, rnd, seed, snow, street, autumn)

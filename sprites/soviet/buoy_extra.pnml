@@ -1,0 +1,12 @@
+// SovietGFX buoy on the map (OpenGFX draws it from the extra grf, FEAT_CANALS WF_BUOY, not from base
+// sprite 693). Same picture as base 693 (painted by tools/sgfx/extra_found.py, job 693). Toyland keeps
+// OpenGFX's (buoy_toyland, extra-plus-rivers.pnml).
+spriteset(sov_buoy, "sprites/soviet/png/693.png") { [0, 0, 20, 20, 0, 0, "sprites/soviet/png/693.png"] }
+alternative_sprites(sov_buoy, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP) { [0, 0, 80, 80, 0, 0, "sprites/soviet/z4/693.png"] }
+alternative_sprites(sov_buoy, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP) { [0, 0, 40, 40, 0, 0, "sprites/soviet/z2/693.png"] }
+alternative_sprites(sov_buoy, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP) { [0, 0, 20, 20, 0, 0, "sprites/soviet/z1/693.png"] }
+switch(FEAT_CANALS, SELF, sov_buoy_climate, climate) {
+	CLIMATE_TOYLAND: buoy_toyland;
+	sov_buoy;
+}
+item(FEAT_CANALS, sov_buoy_item, WF_BUOY) { graphics { default: sov_buoy_climate; } }

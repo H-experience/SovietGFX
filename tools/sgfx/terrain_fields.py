@@ -1,9 +1,13 @@
 """Kolkhoz fields for terrain_gen.py: field0..field8 = OpenTTD's farmland states.
 
 0 ploughed, 1 harrowed and sown, 2 young shoots, 3 green crop, 4 turning, 5 ripe grain,
-6 being harvested (cut strips), 7 stubble, 8 stubble with straw windrows and ricks.
+6 being harvested (cut strips), 7 stubble, 8 stubble with loose straw and haystacks (стога).
 All rows run along world x on every field tile, so neighbouring field tiles make one big field;
 the tractor tramlines (two wheel tracks, one pair per tile) do too. Periodic per tile.
+
+The same sprite stands on every field tile, so any variation at the tile's own scale (1..3 cycles
+per tile) repeats as a lattice of blotches that the 8bpp palette turns into hard-edged patches
+cut at the tile edges (critic L7). Keep the variation at 5+ cycles per tile and weak.
 """
 import math
 import numpy as np
@@ -32,7 +36,7 @@ def _soil(ridge, rough=1.0):
     grit = G.noise(72, 90.0, 200.0)
     clod = G.noise(73, 20.0, 50.0)
     s = G.mix(SOIL * 0.82, SOIL_LIGHT, ridge * 0.8 + 0.12 * clod * rough)
-    s = s * (1 + 0.08 * grit + 0.06 * G.noise(74, 3.0))[..., None]
+    s = s * (1 + 0.08 * grit + 0.03 * G.noise(74, 6.0, 12.0))[..., None]
     h = 0.12 * ridge * rough + 0.03 * clod * rough + 0.01 * grit
     return s, h
 
@@ -41,7 +45,7 @@ def field(name):
     k = int(name[5:])
     X, Y, ridge = _rows()
     tram = _tramlines(Y)
-    wave = G.noise(75, 3.0, 7.0)                          # wind / uneven growth
+    wave = 0.6 * G.noise(75, 6.0, 12.0)                   # wind / uneven growth (small scale only)
     fine = G.noise(76, 60.0, 160.0, aniso=2.0, along=(1, 0))
     if k == 0:                                           # fresh ploughed furrows
         a, h = _soil(ridge, 1.6)
@@ -68,8 +72,8 @@ def field(name):
     straw = G.col("#8e8360")
     stub = G.col("#7e7458")
     s, sh = _soil(ridge, 0.4)
-    band = (np.floor(Y / 4.0) % 2)
-    a = G.mix(stub, straw, 0.35 + 0.3 * band + 0.25 * fine)
+    band = 0.5 + 0.5 * np.cos(2 * math.pi * Y / 8.0)          # soft-edged combine passes
+    a = G.mix(stub, straw, 0.4 + 0.18 * band + 0.25 * fine)
     a = G.mix(a, s, 0.25 * (1 - ridge) + 0.2 * tram)
     h = 0.03 * fine + 0.02 * ridge
     if k == 6:                                           # half harvested: the ripe crop still stands
@@ -77,15 +81,49 @@ def field(name):
         crop = G.mix(G.col("#958a5a"), G.col("#a39460"), 0.5 + 0.3 * wave + 0.25 * fine)
         a = G.mix(a, crop, ripe)
         h = h + ripe * 0.3
-    if k == 8:                                           # straw windrows and a few ricks
-        row = np.clip(1 - np.abs(((Y + 2.0) % 4.0) - 2.0) / 0.45, 0, 1) * G._interior(X, Y, 1.0)
-        row = row * (0.75 + 0.25 * G.noise(78, 4.0, 10.0))
-        a = G.mix(a, G.col("#a09468"), row * 0.9)
-        h = h + 0.25 * row
-        for cx, cy in ((4.5, 5.0), (10.5, 11.0), (11.5, 4.0)):
-            d = np.hypot(X - cx, (Y - cy) * 1.15)
-            m = np.clip(1 - (d / 1.3) ** 2, 0, 1)
-            rick = m > 0
-            a[rick] = G.mix(G.col("#a39264"), G.col("#8a7b55"), np.clip(0.5 + 0.4 * fine, 0, 1))[rick]
-            h = np.where(rick, np.maximum(h, 1.4 * m ** 0.5), h)
+    if k == 8:                                           # loose straw and two haystacks
+        a, h = _straw_and_stacks(X, Y, a, h, fine)
+    return a, h
+
+
+# haystacks (стог: a tall rounded heap raked down the sides; скирда: a long loaf), placed off any
+# grid and well inside the tile so the diamond outline never cuts them: centre x, y, radius,
+# height, elongation along x, and a lean of the top
+# (two per tile: every field tile shows the same sprite, so a third only made the lattice denser)
+# Review M4: OpenTTD draws one sprite per field type on every tile of a field (no per-tile variants a
+# base set could use), so any stack stood at the same spot on every tile and a big field showed a
+# regular lattice of stacks. No stacks; the straw lies in windrows along the rows instead.
+STACKS = ()
+HAY, HAY_OLD, HAY_DARK = G.col("#958658"), G.col("#7a7160"), G.col("#5e5444")
+
+
+def _straw_and_stacks(X, Y, a, h, fine):
+    # loose straw left by the baler-less harvest: short irregular wisps, not rows
+    wisp = G.noise(79, 20.0, 50.0, aniso=4.0, along=(1, 0))
+    loose = G.sstep(1.2, 2.2, wisp) * G._interior(X, Y, 1.0)
+    a = G.mix(a, G.col("#a09468"), loose * 0.7)
+    h = h + 0.05 * loose
+    # windrows: raked straw lines along x, 4 per tile, broken up (continuous across tiles)
+    row = np.clip(1 - np.abs(((Y + 1.0) % 4.0) - 2.0) / 0.7, 0, 1)
+    brk = G.sstep(-0.3, 0.8, G.noise(81, 6.0, 14.0, aniso=3.0, along=(1, 0)))
+    wr = row * brk
+    a = G.mix(a, G.col("#a29567"), wr * 0.75)
+    h = h + 0.12 * wr
+    tall = np.zeros_like(h)
+    for cx, cy, r, ht, el, lean in STACKS:
+        dx, dy = (X - cx) / el, (Y - cy) * 1.05
+        d = np.hypot(dx, dy) / r
+        inside = d < 1
+        prof = np.sqrt(np.clip(1 - d * d, 0, 1)) * (1 - 0.3 * d)     # dome, a little pointed
+        # the top leans and settles; a darker trampled ring of spilt hay round the foot
+        ring = np.clip(1 - np.abs(d - 1.15) / 0.25, 0, 1)
+        a = G.mix(a, HAY_DARK, ring * 0.5)
+        ang = np.arctan2(dy, dx)
+        rake = 0.5 + 0.5 * np.sin(ang * 23 + 3 * G.noise(80, 10.0, 25.0))   # raked streaks down the sides
+        hh = ht * prof * (1 + 0.04 * rake) + lean * dx * prof
+        c = G.mix(HAY, HAY_OLD, np.clip(0.35 + 0.5 * prof + 0.25 * fine, 0, 1))    # rain greys the top
+        c = G.mix(c, HAY_DARK, (1 - prof) ** 4 * 0.6 + 0.18 * rake)                  # damp foot, streaks
+        a = np.where(inside[..., None], c, a)
+        tall = np.maximum(tall, np.where(inside, hh, 0))
+    h = np.maximum(h, tall)
     return a, h

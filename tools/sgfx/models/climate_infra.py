@@ -166,7 +166,7 @@ def track_cover(cover, tracks, parts, seed):
         m = I.gmat(SNOW, "concrete")
         made = []
         before = set(bpy.data.objects)
-        if len(tracks) > 2 or parts in ("ballast", "ground"):
+        if R.hull_fill(tracks, parts):
             R.junction_fill(tracks, m)
         for i, t in enumerate(tracks):
             R.ballast(R.TRACKS[t], 0.012 + i * 0.004, m)
@@ -183,8 +183,9 @@ def track_cover(cover, tracks, parts, seed):
                 nx, ny = -uy, ux
                 zz = R.BH + 0.012 + i * 0.004 + 0.002   # (0.004: the next piece's snow plane, black)
                 q = R.Mesh(md, "soot")
-                q.quad((a[0] - nx * 0.7, a[1] - ny * 0.7, zz), (b[0] - nx * 0.7, b[1] - ny * 0.7, zz),
-                       (b[0] + nx * 0.7, b[1] + ny * 0.7, zz), (a[0] + nx * 0.7, a[1] + ny * 0.7, zz))
+                # (narrow: between the rails only, so at 1x the dark rails still read against white snow)
+                q.quad((a[0] - nx * 0.45, a[1] - ny * 0.45, zz), (b[0] - nx * 0.45, b[1] - ny * 0.45, zz),
+                       (b[0] + nx * 0.45, b[1] + ny * 0.45, zz), (a[0] + nx * 0.45, a[1] + ny * 0.45, zz))
                 q.done()
     elif cover == "desert":
         m = I.gmat(SAND, "concrete")

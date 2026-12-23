@@ -125,15 +125,63 @@ def overlay(rdir, piece, blk=SS):
     return out
 
 
+BACK_COVER = 0.3     # a 1x pixel keeps an overlay pixel when the sleepers/rails cover this much of it
+
+
+def ballast_backed(rdir, im, piece):
+    """The 1x / 8bpp overlay: whole 1x pixels of sleeper or rail blended with the ballast under them,
+    as the straight track's are (critic H8: the overlays were downscaled on transparency, so every
+    fringe pixel came out as pure sleeper grey or rail white and junctions read brighter and crisper
+    than plain track). Pixels the overlay covers less than BACK_COVER are dropped."""
+    a = im.getchannel("A")
+    cover = a.resize((a.width // SS, a.height // SS), Image.BOX)
+    keep = cover.point(lambda v: 255 if v >= 255 * BACK_COVER else 0).resize(a.size, Image.NEAREST)
+    back = Image.open(os.path.join(rdir, "1022.png")).convert("RGBA")    # the all-pieces junction ballast
+    # no ballast over the earlier pieces' rails (the notch): there only this piece's own rails, as before
+    back.putalpha(ImageChops.multiply(ImageChops.multiply(back.getchannel("A"), keep),
+                                      ImageChops.invert(notch(rdir, piece, SS))))
+    back.alpha_composite(im)
+    return back
+
+
+CORE = 150     # a block counts as hidden under a rail when the rail covers this much of it (of 255)
+
+
+def core_mask(rdir, piece, tracks, blk=SS):
+    """The pixels of `piece` that the rails of the earlier pieces *of this junction ground* hide
+    (mostly): only those cut-out sleeper bits go into the ground. Bits under the rails of a piece that
+    never shares this ground with `piece` would show as stray specks when it is absent (owner:
+    "stray sleeper bits"), and the notch margin beside a rail would show as a speck next to it; there
+    the overlay's sleeper simply has a ballast gap beside the rail instead."""
+    key = (piece, tuple(sorted(tracks)), blk, "core")
+    if key in _notch:
+        return _notch[key]
+    L = layers(rdir)
+    k = PIECES.index(piece)
+    rails = Image.new("L", L[piece][0].size, 0)
+    for q in PIECES[:k]:
+        if q in tracks:
+            rails = ImageChops.lighter(rails, L[q][1].getchannel("A"))
+    if blk > 1:
+        small = rails.resize((rails.width // blk, rails.height // blk), Image.BOX)
+        out = small.point(lambda v: 255 if v >= CORE else 0).resize(rails.size, Image.NEAREST)
+    else:
+        out = rails.point(lambda v: 255 if v >= CORE else 0)
+    out = ImageChops.multiply(out, notch(rdir, piece, blk))
+    _notch[key] = out
+    return out
+
+
 def cutouts(rdir, tracks, blk=SS):
-    """What the overlays of these pieces lost to the notch: drawn into their junction ground."""
+    """What the overlays of these pieces lost to the notch under the rails of the ground's other
+    pieces: drawn into their junction ground."""
     out = None
     for p in PIECES:
         if p not in tracks:
             continue
         S = layers(rdir)[p][0]
         bit = S.copy()
-        bit.putalpha(ImageChops.multiply(S.getchannel("A"), notch(rdir, p, blk)))
+        bit.putalpha(ImageChops.multiply(S.getchannel("A"), core_mask(rdir, p, tracks, blk)))
         if out is None:
             out = bit
         else:
@@ -188,6 +236,8 @@ def process(job, rdir, odir):
         for blk in (SS,) + tuple(b for _, b in ZOOM_BLK):
             if ta[0] == "overlay":
                 im = overlay(rdir, ta[1][0], blk)
+                if blk == SS:
+                    im = ballast_backed(rdir, im, ta[1][0])
             else:
                 im = Image.open(src).convert("RGBA")
                 c = cutouts(rdir, ta[1], blk)
@@ -198,8 +248,43 @@ def process(job, rdir, odir):
     finish(job, Image.open(src).convert("RGBA"), dst)
 
 
+SLOPE_KINDS = ("road", "track", "crossing")
+SLOPE_GAIN = 4.1          # the grass's exaggerated slope shading (terrain_gen.SLOPE_GAIN) less the
+                          # true shading the render already has
+
+
+def slope_shade(job, im):
+    """Shade a render lying on a sloped tile like the grass under it (terrain_gen.slope_light): the
+    renders only get the true light of a 1-in-2 slope, which is too little to see, so sloped roads and
+    track looked flat on hills that the grass showed clearly."""
+    a = job.get("args", {})
+    k = a.get("slope", 0)
+    kind = a.get("kind")
+    tram = (job["model"] == "trams" or a.get("model") == "trams") and kind in ("overlay", "ground")
+    if not k or (kind not in SLOPE_KINDS and not tram):
+        return im
+    import numpy as np
+    import terrain_gen as TG
+    sp = {1: 1, 2: 2, 3: 3, 4: 4, 6: 6, 7: 7, 8: 8, 9: 9, 11: 11, 12: 12, 13: 13, 14: 14}.get(k)
+    if sp is None:
+        return im
+    key = ("slope", k)
+    if key not in _cache:
+        jj, ii = np.mgrid[0:im.height, 0:im.width].astype(float)
+        sx = (ii + 0.5) / SS - W // 2
+        sy = (jj + 0.5) / SS - H // 2
+        x, y = TG.screen_to_world(sp, sx, sy)
+        _cache[key] = TG.slope_light(sp, x, y, SLOPE_GAIN)
+    f = _cache[key]
+    arr = np.asarray(im).astype(float)
+    lin = TG.srgb2lin(arr[..., :3]) * f[..., None]
+    arr[..., :3] = TG.lin2srgb(lin)
+    return Image.fromarray(arr.round().clip(0, 255).astype("uint8"), "RGBA")
+
+
 def finish(job, im, dst):
     g, m = job.get("ground"), job.get("mask")
+    im = slope_shade(job, im)
     layer = ground_layer(g if g is not None else m)
     if g is not None:
         out = layer.copy()

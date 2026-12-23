@@ -165,6 +165,28 @@ def poly(pts, z, m, name="poly"):
     return ob
 
 
+def slab(pts, z0, z1, m, name="slab"):
+    """A flat polygon extruded from z0 up to z1 (a raised asphalt layer with visible edges)."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, z0)) for x, y in pts]
+    f = bm.faces.new(vs)
+    if f.normal.z > 0:
+        f.normal_flip()
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in r["geom"]:
+        if isinstance(v, bmesh.types.BMVert):
+            v.co.z = z1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bmesh.ops.triangulate(bm, faces=[q for q in bm.faces if len(q.verts) > 4])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 def strip(pts, w, z0, z1, m, name="strip"):
     """A band of width w along a polyline, from z0 to z1 (kerbs, markings, cracks)."""
     if len(pts) < 2:
@@ -420,6 +442,34 @@ def markings(bits, z):
 
 # ---------------------------------------------------------------- road tiles
 
+def _outward(line, bits, a=A, b=B):
+    """Unit normal of a road edge polyline pointing away from the asphalt."""
+    (x0, y0), (x1, y1) = line[len(line) // 2 - 1], line[len(line) // 2]
+    dx, dy = x1 - x0, y1 - y0
+    d = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / d, dx / d
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    return (nx, ny) if not inside(mx + nx * 0.3, my + ny * 0.3, bits, a, b) else (-nx, -ny)
+
+
+def edge_depth(bits, z_low, z_top):
+    """Edges with depth (Reddit: "no shading on the roads"): the asphalt's broken edge throws a soft
+    shadow onto the shoulder on the sides facing the viewer (+X, +Y), and catches a thin bright rim on
+    the far sides, like a raised layer under the set's light."""
+    dark, rim = gmat("#2e2e2c", "flat"), gmat("#7a7a74", "asphalt")
+    for line in kerb_lines(bits):
+        if len(line) < 2:
+            continue
+        pts = line if len(line) > 2 else [line[0], ((line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2), line[1]]
+        nx, ny = _outward(pts, bits)
+        if nx + ny > 0.3:                  # facing the viewer: shadow on the shoulder
+            off = [(x + nx * 0.22, y + ny * 0.22) for x, y in pts]
+            strip(off, 0.44, z_low, z_low + 0.004, dark, "edgeshadow")
+        elif nx + ny < -0.3:               # far side: lit rim on the asphalt edge
+            off = [(x - nx * 0.1, y - ny * 0.1) for x, y in pts]
+            strip(off, 0.2, z_top, z_top + 0.003, rim, "edgerim")
+
+
 @kind
 def road(bits=5, slope=0, town=False, seed=0):
     """One road ground sprite. town: pavements and kerbs instead of a gravel shoulder."""
@@ -443,8 +493,21 @@ def road(bits=5, slope=0, town=False, seed=0):
     else:
         for s in road_shapes(bits, A - 0.7, B + 0.7):
             poly(s, z - 0.006, gmat(GRAVEL, "gravel"), "shoulder")
-    for s in road_shapes(bits):
-        poly(s, z, gmat(ASPHALT), "asphalt")
+    if town:
+        for s in road_shapes(bits):
+            poly(s, z, gmat(ASPHALT), "asphalt")
+        # gutters: grime and wet dirt along the kerbs, the cleaner lanes in the middle
+        for s in road_shapes(bits, A + 0.45, B - 0.45):
+            poly(s, z + 0.001, gmat("#5c5c5a"), "lanes")
+    else:
+        # the asphalt is a raised layer (its broken edge drops to the gravel shoulder, shaded as a side
+        # face by infra_shade), darker where the dirt washes onto its edges
+        for s in road_shapes(bits):
+            slab(s, z - 0.05, z + 0.06, gmat("#4a4a48"), "asphalt")
+        for s in road_shapes(bits, A + 0.4, B - 0.4):
+            poly(s, z + 0.061, gmat(ASPHALT), "lanes")
+        edge_depth(bits, z - 0.004, z + 0.062)
+        z += 0.062
     wear(bits, rnd, z, cracks=12, patches=4 if bits.bit_count() > 1 else 2, town=town)
     markings(bits, z + 0.002)
     if town:
@@ -466,7 +529,10 @@ def road(bits=5, slope=0, town=False, seed=0):
                        for q in [i * math.pi / 3 for i in range(6)]]
                 nweed += 1
                 poly(pts, z + 0.008 + nweed * 0.0007, mg, "weed")
-    drape(new_objs(before), slope)
+    objs = new_objs(before)
+    drape(objs, slope)
+    from models.infra_shade import shade
+    shade(objs)
 
 
 @kind

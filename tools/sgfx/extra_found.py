@@ -45,8 +45,27 @@ def make(src, seed):
         if i == 0:
             px[k % w, k // w] = (0, 0, 0, 0)
     big = rgba.resize((w * SS, h * SS), Image.NEAREST)
-    # a smoother outline at 4x than nearest-neighbour stairs: bilinear alpha, thresholded
-    alpha = rgba.getchannel("A").resize((w * SS, h * SS), Image.BILINEAR).point(lambda a: 255 if a >= 128 else 0)
+    # a straight lower outline at 4x instead of OpenGFX's 1x stairs (critic #6: jagged seawalls at 4x):
+    # the nearest-neighbour mask blurred over about a 1x pixel and cut at half turns the 2:1 stairs into
+    # straight lines. Pixels are only ever ADDED, and only just below the foot of the walls (the stair
+    # notches under the lowest run of each column, inside the sprite rectangle): taking pixels away made
+    # partial redraws differ from full ones (flicker), filling the notches does not.
+    import numpy as np
+    hard = rgba.getchannel("A").point(lambda a: 255 if a else 0).resize((w * SS, h * SS), Image.NEAREST)
+    soft = np.asarray(hard.filter(ImageFilter.GaussianBlur(1.1 * SS))) >= 128
+    hm = np.asarray(hard) > 0
+    fill = np.zeros(hm.shape, bool)
+    for xx in range(hm.shape[1]):
+        ys = np.nonzero(hm[:, xx])[0]
+        if not len(ys):
+            continue
+        y1 = ys[-1]
+        y0 = y1
+        while y0 - 1 >= 0 and hm[y0 - 1, xx]:
+            y0 -= 1
+        if y1 - y0 + 1 > 3 * SS:                         # a wall, not a thin rim
+            fill[y1 + 1:min(hm.shape[0], y1 + 1 + SS), xx] = True
+    alpha = Image.fromarray(((hm | (fill & soft)) * 255).astype("uint8"), "L")
     lum = big.convert("L")
     # face shading: blur the luminance inside the mask (normalised convolution)
     r = 6 * SS
@@ -90,6 +109,49 @@ def make(src, seed):
     return canvas
 
 
+def buoy():
+    """SPR_IMG_BUOY (693, also the waterways toolbar icon): a Soviet red channel buoy (a steel cone
+    float with a white band, a lattice mast and a red cone top mark) in a ring of disturbed water, in
+    the steel-grey water of the set instead of OpenGFX's navy. 20 x 20 at the origin, painted at 4x."""
+    import numpy as np
+    n = 20 * SS
+    yy, xx = np.mgrid[0:n, 0:n].astype(float) + 0.5
+    rgb = np.zeros((n, n, 3)); a = np.zeros((n, n))
+    def put(mask, col, alpha=1.0):
+        m = mask.astype(float) * alpha
+        rgb[:] = rgb * (1 - m[..., None]) + np.array(col, float) * m[..., None]
+        a[:] = np.maximum(a, m)
+    cx = n / 2
+    # ripple ring: an ellipse of lighter, broken water round the float
+    e = ((xx - cx) / (8.6 * SS)) ** 2 + ((yy - 16.4 * SS) / (3.2 * SS)) ** 2
+    put(e <= 1.0, (74, 86, 100))
+    put((e > 0.55) & (e <= 0.8), (132, 142, 150), 0.8)
+    # float: a cone frustum, lit from the left
+    top, base = 7.5 * SS, 15.8 * SS
+    t = np.clip((yy - top) / (base - top), 0, 1)
+    half = (2.2 + 4.0 * t) * SS
+    body = (yy >= top) & (yy <= base) & (np.abs(xx - cx) <= half)
+    lx = (xx - cx) / np.maximum(half, 1)
+    light = 1.05 - 0.45 * (lx + 1) / 2
+    red = np.stack([196 * light, 40 * light, 34 * light], -1)
+    band = (yy > 10.8 * SS) & (yy < 12.4 * SS)
+    white = np.stack([222 * light, 222 * light, 214 * light], -1)
+    col = np.where(band[..., None], white, red)
+    m = body.astype(float)
+    rgb[:] = rgb * (1 - m[..., None]) + col * m[..., None]; a[:] = np.maximum(a, m)
+    # base rim (the float's elliptic bottom, dark wet steel)
+    rim = (((xx - cx) / (6.2 * SS)) ** 2 + ((yy - base) / (1.3 * SS)) ** 2 <= 1) & (yy >= base - 0.2 * SS)
+    put(rim, (70, 32, 30))
+    # mast and top mark
+    put((np.abs(xx - cx) <= 0.45 * SS) & (yy >= 2.6 * SS) & (yy < top), (58, 58, 60))
+    tm = (yy >= 1.0 * SS) & (yy <= 3.2 * SS) & (np.abs(xx - cx) <= (yy - 0.6 * SS) / (2.6 * SS) * 1.3 * SS)
+    put(tm, (204, 44, 36))
+    img = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype("uint8"), "RGBA")
+    canvas = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
+    canvas.alpha_composite(img, (SS * (W // 2 - 1), SS * (H // 2)))
+    return canvas
+
+
 def main():
     outdir = sys.argv[1]
     only = set(sys.argv[2:])
@@ -97,6 +159,10 @@ def main():
     allx, base = extra_sprites.extra_sprites(), infra_sprites.sprites()
     for job in jobs.JOBS:
         if job["model"] != "extra_found" or (only and str(job["id"]) not in only):
+            continue
+        if job.get("args", {}).get("kind") == "buoy":
+            buoy().save(os.path.join(outdir, "%d.png" % job["id"]))
+            print("made", job["id"])
             continue
         make(source(job, allx, base), job["id"] % 97).save(os.path.join(outdir, "%d.png" % job["id"]))
         print("made", job["id"])

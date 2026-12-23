@@ -46,3 +46,4 @@ if (climate == CLIMATE_TOYLAND) {
 // SovietGFX water sprites in the extra grf (tools/sgfx/water_gen.py). Must stay LAST.
 #include "sprites/soviet/water/water_extra.pnml"
 #include "sprites/soviet/climate_extra.pnml"
+#include "sprites/soviet/buoy_extra.pnml"
