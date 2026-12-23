@@ -18,9 +18,9 @@ from models.vparts import LAMP, TAIL, acyl, m_cc, m_glass, prism, sbox
 
 WHITE = "#e8e8e2"
 BELLY = "#9a9c98"
-METAL = "#b8bab4"
+METAL = "#a4a6a0"        # wings a shade darker than the white fuselage, so the shape reads at 1x
 RED = "#b01c16"
-NACELLE = "#c4c6c0"     # engines in natural metal / light grey (all-company-colour engines looked toyish)
+NACELLE = "#74766f"     # engines in natural metal / light grey (all-company-colour engines looked toyish)
 
 
 def dark(c="#141414"):
@@ -52,6 +52,7 @@ def fuselage(L, r, nose=0.12, tail=0.25, cz=0.0, glazed_nose=False, upturn=0.0, 
     """White fuselage with grey belly, the cheat line, window row and cockpit glazing.
     Returns the x of nose and tail."""
     x0, x1 = -L / 2, L / 2
+    r *= 1.1                     # a little fatter than real: a 1x airliner is only a few pixels thick
     prof = [(0.0, r * 0.15), (tail * 0.4, r * 0.55), (tail, r * 0.95), (tail + 0.05, r)] + \
            [(1 - nose - 0.02, r), (1 - nose * 0.6, r * 0.85), (1 - nose * 0.25, r * 0.55), (1.0, r * 0.1)]
     body_of_revolution(x0, x1, prof, cz, mat(WHITE, 0.45, 0.1), sy=wide)
@@ -75,8 +76,8 @@ def fuselage(L, r, nose=0.12, tail=0.25, cz=0.0, glazed_nose=False, upturn=0.0, 
     zc = cz + r * 0.18
     for s in (1, -1):
         y = r * wide * 0.985
-        sbox(xa, xb, s, y, y + 0.03, zc - r * 0.3, zc + r * 0.3, dark("#121212"))
-        sbox(xa, xb, s, y + 0.005, y + 0.05, zc - r * 0.26, zc + r * 0.26, m_cc())
+        sbox(xa, xb, s, y, y + 0.03, zc - r * 0.36, zc + r * 0.36, dark("#121212"))
+        sbox(xa, xb, s, y + 0.005, y + 0.05, zc - r * 0.32, zc + r * 0.32, m_cc())
         nw = int((x1 - L * nose - 0.5 - (xa + 0.5)) / 0.9)
         for i in range(max(0, nw)):
             x = xa + 0.6 + i * 0.9
@@ -119,8 +120,10 @@ def tailplane(x, span, chord, sweep, z, col=METAL):
     wing(x, span, chord, sweep, z, thick=0.2, taper=0.5, dihedral=0.0, col=col)
 
 
-def fin(x, h, chord, sweep, z, t=0.3, flag=True):
-    """Vertical fin with the company-colour band and the red flag near the top."""
+def fin(x, h, chord, sweep, z, t=None, flag=True):
+    """Vertical fin with the company-colour band and the red flag near the top. Thicker than the
+    real thing (about a tenth of its chord) so a T-tail stays joined to its fin at 1x."""
+    t = t or max(0.55, chord * 0.12)
     xt = x - math.tan(math.radians(sweep)) * h
     pts = [(x, z), (x - chord, z), (xt - chord * 0.55, z + h), (xt, z + h)]
     prism("y", pts, -t / 2, t / 2, m_cc(), "fin")
@@ -150,12 +153,18 @@ def jet(x, y, z, L, r, col=METAL, pylon=None, intake_dark=True):
     return None
 
 
-def jet_at(x, y, z, L, r, **kw):
+def jet_at(x, y, z, L, r, stub=False, **kw):
+    """Engine at side offset y. stub: a short horizontal pylon from the fuselage centre line out
+    to the nacelle (rear-mounted engines on the Tu-134, Tu-154, Il-62, Yak-40), so the pod stands
+    clear of the fuselage in the top-down views."""
     before = set(bpy.data.objects)
     jet(x, 0, z, L, r, **kw)
     for o in bpy.data.objects:
         if o not in before and o.type == "MESH":
             o.matrix_world = Matrix.Translation((0, y, 0)) @ o.matrix_world
+    if stub:
+        y0, y1 = sorted((0.0, y))
+        box(x - L * 0.35, y0, z - r * 0.22, x + L * 0.15, y1, z + r * 0.22, mat(METAL, 0.4, 0.4))
 
 
 def prop_engine(x, y, z, L, r, blades=4, prop_r=1.7, col=METAL, radial=False):
@@ -226,7 +235,7 @@ def yak40():
     fuselage(L, r, nose=0.1, tail=0.3)
     wing(2.3, 25.0, 3.6, 2.0, -0.85, thick=0.45, taper=0.45, dihedral=4)
     for y in (-1.65, 1.65):
-        jet_at(-5.5, y, 0.5, 3.4, 0.55, pylon=None)
+        jet_at(-5.5, y * 1.15, 0.5, 3.6, 0.62, stub=True)
     jet(-6.5, 0, r + 0.2, 3.0, 0.5)
     xt, zt = fin(-7.0, 4.3, 3.6, 45.0, r * 0.9)
     tailplane(xt + 0.2, 7.5, 1.8, 20.0, zt - 0.2)
@@ -238,8 +247,8 @@ def tu134():
     L, r = 37.0, 1.45
     fuselage(L, r, nose=0.08, tail=0.25, glazed_nose=True)
     wing(3.5, 29.0, 5.5, 35.0, -0.95, thick=0.5, taper=0.35, dihedral=-1.5)
-    for y in (-2.0, 2.0):
-        jet_at(-10.5, y, 0.75, 5.5, 0.75)
+    for y in (-2.55, 2.55):
+        jet_at(-10.5, y, 0.75, 5.8, 0.85, stub=True)
     xt, zt = fin(-13.0, 5.5, 5.0, 45.0, r * 0.9)
     tailplane(xt + 0.2, 11.0, 2.3, 38.0, zt - 0.25)
     # main gear pods trailing the wing
@@ -255,7 +264,7 @@ def tu154():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(4.5, 37.5, 7.0, 35.0, -1.3, thick=0.6, taper=0.3, dihedral=0)
     for y in (-2.6, 2.6):
-        jet_at(-17.5, y, 0.8, 6.5, 0.85)
+        jet_at(-17.5, y * 1.25, 0.8, 6.8, 0.95, stub=True)
     jet(-17.0, 0, r + 0.35, 7.0, 0.8)
     xt, zt = fin(-15.8, 6.5, 6.0, 45.0, r + 0.6)
     tailplane(xt + 0.3, 13.4, 3.0, 40.0, zt - 0.3)
@@ -270,8 +279,8 @@ def il62():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(1.0, 43.0, 7.5, 35.0, -1.2, thick=0.6, taper=0.3, dihedral=1)
     for y in (-2.4, 2.4):
-        jet_at(-17.0, y, 1.0, 6.5, 0.8)
-        jet_at(-17.0, y * 1.75, 0.6, 6.5, 0.8)
+        jet_at(-17.0, y * 1.22, 1.0, 6.8, 0.85, stub=True)
+        jet_at(-17.0, y * 1.98, 1.0, 6.8, 0.85)
     xt, zt = fin(-18.0, 7.0, 6.5, 40.0, r * 0.9)
     tailplane(xt + 0.3, 12.0, 3.0, 40.0, zt - 0.3)
     gear([(-6.0, -3.3, 0.55), (-6.0, 3.3, 0.55), (21.0, 0, 0.45)], -1.6, legs=0.8)
@@ -495,7 +504,7 @@ def tu334():
     fuselage(L, r, nose=0.09, tail=0.26)
     wing(3.0, 29.8, 5.2, 24.0, -1.1, thick=0.5, taper=0.35, dihedral=3)
     for y in (-2.5, 2.5):
-        jet_at(-9.0, y, 0.9, 5.0, 0.85)
+        jet_at(-9.0, y * 1.15, 0.9, 5.2, 0.9, stub=True)
     xt, zt = fin(-10.5, 5.2, 4.8, 45.0, r * 0.9)
     tailplane(xt + 0.2, 12.0, 2.3, 35.0, zt - 0.25)
 
