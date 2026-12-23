@@ -48,7 +48,7 @@ def add_jobs(add):
     ground(4438, style="yard", foot=(3.0, 3.0, 13.0, 13.0), seed=6)
     stages((4439, 4440, 4441), "polar_tower")
     one(4575, "polar_tower", snow=True)
-    # 0x36/0x37 tall office 1974 (0x36 also sub-tropical): hotel tower
+    # 0x36/0x37 tall office 1974 (0x36 also sub-tropical): 12-storey residential tower on a shop podium (no hotel sign)
     ground(4442, style="yard", foot=(1.5, 1.5, 14.0, 14.5), pipes=False, seed=7)
     stages((4443, 4444, 4445), "hotel_tower")
     one(4576, "hotel_tower", snow=True)

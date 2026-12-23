@@ -337,18 +337,24 @@ def limb(*a, **kw):
     return bake(kit.limb(*a, **kw))
 
 
+def canopy(face, x0, y0, x1, y1, c, z, col, w=2.4, d=1.4):
+    """A painted entrance canopy (thin slab with a coloured fascia) on the +X or +Y face at c along it."""
+    put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, z, z + 0.3, 0, d, mat(col, tex="panel"))
+
+
 @kind
 def north_flats(stage=3):
-    """5-storey panel block on piles (Norilsk, 1960s-70s): sand panels, blue loggias, glazed porch."""
+    """5-storey panel block on piles (Norilsk, 1960s-70s): ochre-painted panels, blue loggia fronts, a
+    terracotta cold vestibule at the entrance."""
     x0, y0, x1, y1, hp = 2.5, 1.5, 13.5, 14.5, 1.5
 
     def body():
-        slab_block(x0, y0, x1, y1, 5, FH, "#c8b48c", "#887c68", stage=stage, balconies=(("y", 5.0), ("y", 10.5)),
-                   balc="#4c74a4", machine=False, roof="#5c5c5c", crane_at=(1.2, 1.2))
+        slab_block(x0, y0, x1, y1, 5, FH, "#d6a24c", "#8c6c3c", stage=stage, balconies=(("y", 5.0), ("y", 10.5)),
+                   balc="#3c68a8", machine=False, roof="#5c5c5c", crane_at=(1.2, 1.2))
     on_piles(x0, y0, x1, y1, hp, body)
     if stage == 3:
         # cold vestibule at the entrance, steps up from the ground
-        box(x1, 6.4, hp, x1 + 1.8, 9.0, hp + 2.8, mat("#d8d0c0", tex="plaster"))
+        box(x1, 6.4, hp, x1 + 1.8, 9.0, hp + 2.8, mat("#b4583c", tex="plaster"))
         box(x1 + 1.8, 7.0, hp, x1 + 1.85, 8.4, hp + 2.2, mat(DOOR, tex="wood"))
         for k in range(4):
             box(x1 + 1.8 + k * 0.35, 6.8, 0, x1 + 2.2 + k * 0.35, 8.6, hp - k * 0.38, mat("#9c9c98", tex="panel"))
@@ -361,13 +367,13 @@ def polar_tower(stage=3):
 
     def body():
         slab_block(x0, y0, x1, y1, n, fh, "#d8d8d4", "#8c8c88", stage=stage, balconies=(("y", 5.5), ("x", 10.0)),
-                   balc="#c8a040", crane_at=(1.2, 1.2))
+                   balc="#e0b030", crane_at=(1.2, 1.2))
         if stage == 3:
             top = 0.9 + n * fh
-            for face, cs, col in (("y", (8.4,), "#c04c3c"), ("x", (5.6,), "#c04c3c"), ("y", (11.6,), "#e0b848"),
-                                  ("x", (12.2,), "#e0b848")):
-                for c in cs:
-                    put(face, x0, y0, x1, y1, c - 0.55, c + 0.55, 0.9, top, 0.02, 0.07, mat(col, tex="panel"))
+            for face, c, w, col in (("y", 8.4, 1.6, "#c0402c"), ("x", 5.6, 1.6, "#c0402c"),
+                                    ("y", 11.9, 1.4, "#e8b428"), ("x", 12.3, 1.2, "#e8b428"),
+                                    ("y", 3.6, 1.0, "#2c6c9c")):
+                put(face, x0, y0, x1, y1, c - w / 2, c + w / 2, 0.9, top, 0.02, 0.07, mat(col, tex="panel"))
             text("СЛАВА ТРУДУ", x1 + 0.1, y0 + 0.8, top - 2.2, 1.1, mat("#c04c3c", tex="flat"), face="x", width=8.4)
     on_piles(x0, y0, x1, y1, hp, body)
 
@@ -378,13 +384,14 @@ def color_tower(stage=3):
     x0, y0, x1, y1, hp, fh, n = 3.5, 3.0, 13.0, 12.5, 1.5, FH, 12
 
     def body():
-        slab_block(x0, y0, x1, y1, n, fh, "#a8b4c4", "#68788c", stage=stage,
-                   balconies=(("y", 5.5), ("y", 10.0), ("x", 6.0)), balc="#e0e0dc", crane_at=(1.2, 1.2))
+        slab_block(x0, y0, x1, y1, n, fh, "#86a2cc", "#56688c", stage=stage,
+                   balconies=(("y", 5.5), ("y", 10.0), ("x", 6.0)), balc="#ecece6", crane_at=(1.2, 1.2))
         if stage == 3:
             top = 0.9 + n * fh
             for c in (7.8,):
-                put("y", x0, y0, x1, y1, c - 0.7, c + 0.7, 0.9, top, 0.02, 0.08, mat("#3c5888", tex="panel"))
-                put("x", x0, y0, x1, y1, c + 1.0, c + 2.4, 0.9, top, 0.02, 0.08, mat("#3c5888", tex="panel"))
+                put("y", x0, y0, x1, y1, c - 0.7, c + 0.7, 0.9, top, 0.02, 0.08, mat("#24447c", tex="panel"))
+                put("x", x0, y0, x1, y1, c + 1.0, c + 2.4, 0.9, top, 0.02, 0.08, mat("#24447c", tex="panel"))
+            canopy("x", x0, y0, x1, y1, 9.6, 3.2, "#3c845c")
     on_piles(x0, y0, x1, y1, hp, body)
 
 
@@ -394,13 +401,16 @@ def long_slab(stage=3):
     x0, y0, x1, y1, hp, fh, n = 1.5, 3.0, 30.5, 13.0, 1.5, FH, 9
 
     def body():
-        slab_block(x0, y0, x1, y1, n, fh, "#d0c8b4", "#8c8474", stage=stage,
-                   balconies=(("y", 4.0), ("y", 9.5), ("y", 15.0), ("y", 20.5), ("y", 26.0)), balc="#8c5c4c",
+        slab_block(x0, y0, x1, y1, n, fh, "#c2704c", "#7c4430", stage=stage,
+                   balconies=(("y", 4.0), ("y", 9.5), ("y", 15.0), ("y", 20.5), ("y", 26.0)), balc="#ece6d8",
                    machine=False, crane_at=(16.0, 1.0))
         if stage == 3:
             top = 0.9 + n * fh
             for c in (2.5, 28.5):          # painted gable-end bands
-                put("y", x0, y0, x1, y1, c - 1.0, c + 1.0, 0.9, top, 0.02, 0.07, mat("#4c80a8", tex="panel"))
+                put("y", x0, y0, x1, y1, c - 1.2, c + 1.2, 0.9, top, 0.02, 0.07, mat("#3c7c58", tex="panel"))
+            put("x", x0, y0, x1, y1, y0 + 1.0, y1 - 1.0, 0.9, top, 0.02, 0.07, mat("#3c7c58", tex="panel"))
+            for c in (6.8, 17.8, 23.3):
+                canopy("y", x0, y0, x1, y1, c, 3.0, "#d8a440")
             for mx in (8.0, 23.0):
                 box(mx - 1.6, 6.0, top, mx + 1.6, 10.0, top + 2.4, mat("#d0c8b4", tex="panel"))
                 tar_roof(mx - 1.7, 5.9, mx + 1.7, 10.1, top + 2.4, seed=int(mx), t=0.15)
@@ -443,8 +453,8 @@ def admin9(stage=3):
 
 @kind
 def hotel_tower(stage=3):
-    """1974 tower (also in the south): 12 storeys of buff tiled concrete with white loggia stacks on a
-    two-storey glass podium; the hotel's name on the roof."""
+    """1974 residential tower (also in the south): 12 storeys of buff tiled concrete with green-fronted
+    loggia stacks on a two-storey shop podium. No sign: a town's one hotel is hotel_north."""
     x0, y0, x1, y1, fh, n, z0 = 4.0, 2.5, 12.0, 13.5, FH_PUBLIC, 12, 0.8
     built = n if stage >= 2 else 4
     # podium
@@ -469,13 +479,12 @@ def hotel_tower(stage=3):
         z = zt + fl * fh
         for c in (5.5, 10.5):
             put("y", x0, y0, x1, y1, c - 1.1, c + 1.1, z - 0.1, z + 0.05, 0, 1.0, mat("#e8e4dc"))
-            put("y", x0, y0, x1, y1, c - 1.1, c + 1.1, z, z + 1.0, 0.9, 1.05, mat("#e8e4dc"))
+            put("y", x0, y0, x1, y1, c - 1.1, c + 1.1, z, z + 1.0, 0.9, 1.05, mat("#4c8458"))
         put("x", x0, y0, x1, y1, 7.0, 9.4, z - 0.1, z + 0.05, 0, 1.0, mat("#e8e4dc"))
-        put("x", x0, y0, x1, y1, 7.0, 9.4, z, z + 1.0, 0.9, 1.05, mat("#e8e4dc"))
+        put("x", x0, y0, x1, y1, 7.0, 9.4, z, z + 1.0, 0.9, 1.05, mat("#4c8458"))
     parapet(x0, y0, x1, y1, top, mat("#e8e4dc"))
     box(6.0, 6.0, top, 10.0, 10.0, top + 2.6, mat("#c8b494", tex="panel"))
     tar_roof(5.9, 5.9, 10.1, 10.1, top + 2.6, seed=34, t=0.15)
-    text("ГОСТИНИЦА", x1 - 0.3, y0 + 0.6, top + 0.5, 1.4, mat("#d84838", emit=0.6, tex="flat"), face="x", width=9.8)
 
 
 # ---------------------------------------------------------------- older town
