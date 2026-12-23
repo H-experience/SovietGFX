@@ -208,7 +208,7 @@ def snow_amount():
 # snow cover of the four densities: mostly white from the first snowy tile on, the ground showing in
 # fewer and fewer bare drifts (OpenTTD's densities 1/4..3/4 are a gradient, not a measured fraction)
 SNOW_COVER = {0.25: 0.62, 0.5: 0.78, 0.75: 0.9}
-SNOW_EDGE = 0.6                     # soft, wide patch edges: thin snow where the ground shows through
+SNOW_EDGE = 1.2                     # soft, wide patch edges: thin snow where the ground shows through
 WINTER_GROUND = col("#878070")       # dead sedge under the snow: frost-greyed, grey-brown
 
 
@@ -243,7 +243,7 @@ def snow(frac):
         ga = mix(ga, WINTER_GROUND, np.full(t.shape, 0.6 + 0.25 * frac))
         ga = mix(ga, FROST, sstep(0.0, 0.5, t) * 0.5)               # hoar frost round the patches
         # a dusting of snow in the sedge even on the bare drifts
-        t = np.maximum(t, 0.22 + 0.18 * sstep(-0.5, 1.5, noise(178, 20.0, 60.0)))
+        t = np.maximum(t, 0.48 + 0.18 * sstep(-0.5, 1.5, noise(178, 20.0, 60.0)))
     a = mix(ga, sa, t)
     h = gh * (1 - t) + np.maximum(gh, sh) * t
     return a, h
