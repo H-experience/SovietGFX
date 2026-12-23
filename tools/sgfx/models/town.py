@@ -64,6 +64,9 @@ def _clip(objs, x0, y0, x1, y1):
             continue
         if lo_x >= x0 - eps and hi_x <= x1 + eps and lo_y >= y0 - eps and hi_y <= y1 + eps:
             continue
+        # foliage (terrain_trees leaf cards and cores, also joined into one tree object) is cut but never
+        # capped: capping the cut cards and lobe cores made big dark n-gons (black patches in trees)
+        open_cut = bool(o.get("open_cut")) or any(m is not None and m.get("open_cut") for m in o.data.materials)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         for co, no, lo, hi in (((x0, 0, 0), (-1, 0, 0), lo_x, x0), ((x1, 0, 0), (1, 0, 0), x1, hi_x),
@@ -73,7 +76,7 @@ def _clip(objs, x0, y0, x1, y1):
             geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
             res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
             cut = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-            if cut:
+            if cut and not open_cut:                 # foliage (leaf cards): cut, never capped
                 bmesh.ops.holes_fill(bm, edges=cut, sides=0)
         bm.to_mesh(o.data)
         bm.free()

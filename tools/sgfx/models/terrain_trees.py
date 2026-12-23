@@ -74,6 +74,7 @@ def leafmat(c, spec=0.12, mute=None):
     b = m.node_tree.nodes.get("Principled BSDF")
     if b is not None:
         b.inputs["Specular IOR Level"].default_value = spec
+    m["open_cut"] = True                  # town._clip: foliage is never capped where a tile edge cuts it
     _leaf_cache[key] = m
     return m
 
@@ -137,7 +138,9 @@ class Leaves:
     def flush(self):
         for m, (v, f) in self.buf.items():
             if f:
-                mesh(v, f, m, "leaves")
+                # open_cut: town._clip must not cap foliage cut at a tile edge (capping the cut cards
+                # and cores made big dark n-gons: black patches in trees of multi-tile buildings)
+                mesh(v, f, m, "leaves")["open_cut"] = True
         self.buf = {}
 
 

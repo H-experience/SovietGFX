@@ -212,18 +212,19 @@ def t34(x, y, z, facing=0.0, green="#4c5c30"):
     for fy in (-0.6, 0.6):
         box_l((-3.05, fy - 0.17, 0.62), (-2.85, fy + 0.17, 0.82), dark)
     limb(P(-2.85, 0, 0.75), P(-3.0, 0, 0.75), 0.36, 0.36, paint2, n=14)
-    # external fuel tanks on the sponsons (three a side, lying along the hull)
+    # external fuel tanks on the rear half of the sponsons (T-34-85: three a side, all behind the turret)
     for sd in (-1, 1):
-        for fx0, fx1 in ((-2.6, -1.75), (-1.55, -0.7), (0.2, 1.05)):
+        for fx0, fx1 in ((-2.75, -2.05), (-1.95, -1.25), (-1.15, -0.45)):
             limb(P(fx0, sd * 1.38, 1.22), P(fx1, sd * 1.38, 1.22), 0.19, 0.19, paint, n=10)
             for fx in (fx0 + 0.15, fx1 - 0.15):                         # straps
                 limb(P(fx, sd * 1.38, 1.22), P(fx + 0.05, sd * 1.38, 1.22), 0.2, 0.2, dark, n=10)
     # running gear: five big road wheels a side (rubber tyre, dished disc, hub), rear drive sprocket with its
     # rollers, front idler; the track as a loop of links
+    # road wheels from the rear: the T-34's tell-tale wider gap between the 2nd and 3rd wheel from the front
+    WHEELS = (-2.05, -1.134, -0.216, 1.154, 2.07)
     for sd in (-1, 1):
         o0, o1 = sd * 1.0, sd * 1.5
-        for k in range(5):
-            fx = -2.05 + k * 1.03
+        for fx in WHEELS:
             wheel(fx, sd * 1.04, sd * 1.46, 0.41, 0.41, rubber)
             wheel(fx, sd * 1.46, sd * 1.5, 0.41, 0.33, paint)
             wheel(fx, sd * 1.5, sd * 1.56, 0.41, 0.12, paint2, n=8)
@@ -238,9 +239,9 @@ def t34(x, y, z, facing=0.0, green="#4c5c30"):
         for i in range(9):                                       # front: round the idler
             a = -math.pi / 2 + math.pi * i / 8
             loop.append((2.8 + 0.4 * math.cos(a), 0.52 + 0.47 * math.sin(a)))
-        for k in range(4, -1, -1):
-            loop.append((-2.05 + k * 1.03 + 0.4, 0.86))
-            loop.append((-2.05 + k * 1.03, 0.84))
+        for fx in reversed(WHEELS):
+            loop.append((fx + 0.4, 0.86))
+            loop.append((fx, 0.84))
         for i in range(9):                                       # rear: round the sprocket
             a = math.pi / 2 + math.pi * i / 8
             loop.append((-2.78 + 0.42 * math.cos(a), 0.56 + 0.52 * math.sin(a)))

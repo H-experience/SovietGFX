@@ -31,7 +31,9 @@ SLATE_OLD = ((5, "#70726a"), (3, "#6a6c62"), (2, "#787a72"), (2, "#666e5c"), (1,
 LICHEN = ("#a08c58", "#8c8c60", "#5c6648")             # orange-yellow lichen, grey-green lichen, moss
 TIN = {
     "green": ((10, "#4a6236"), (4, "#4d653a"), (3, "#475e33"), (1, "#546a40"), (0.6, "#5e5040")),
-    "red": ((10, "#86402e"), (4, "#884331"), (3, "#823e2c"), (1, "#8c4836"), (0.6, "#6a4232")),
+    # red-brown (сурик): picked so the rendered 1x colour sits on the DOS palette's dull brick reds (124/125)
+    # in 8bpp, with little tonal spread (a wider spread dithered into orange / olive speckle and stripes)
+    "red": ((10, "#9c3830"), (4, "#9a3a31"), (3, "#96362e"), (1, "#a03c32"), (0.6, "#8a3c30")),
     "grey": ((10, "#6a6c6a"), (4, "#676967"), (3, "#6e706e"), (1, "#747674"), (0.6, "#6a5a4c")),
     "zinc": ((10, "#7a7e7e"), (4, "#767a7a"), (3, "#808484"), (1, "#6e706e"), (0.6, "#76645a")),
 }
@@ -40,7 +42,7 @@ BOARDS = ((4, "#7c766a"), (3, "#706a5e"), (2, "#878072"), (2, "#645e52"), (1, "#
 BOARDS_NEW = ((4, "#b09c78"), (3, "#a8946c"), (2, "#bca884"), (1, "#9c8860"))     # fresh sheathing (construction)
 BATTEN = "#5c5448"
 GUTTER = "#7c7e7c"
-SOOT = "#2c2a28"
+SOOT = "#6a645c"          # dark grey-brown soot: pure black read as a black hole on every chimney at 4x
 ANT = "#9c9c98"
 
 
@@ -288,7 +290,8 @@ def _cover_tin(acc, f, rnd, paint="green", pitch=0.7, sheet=1.4, seam_h=0.11, se
     nrow = max(1, int(math.ceil(f.R * f.k / sheet)))
     dv = f.R / nrow
     b = kit.hexrgb(pal[0][1])
-    seam = mat(tuple(min(1.0, c * 1.2) for c in b), rough=0.45, metal=metal, tex="metal")   # the seams catch the light
+    seam_k = 1.06 if paint == "red" else 1.2      # red seams: soft, or 8bpp picks orange for every seam
+    seam = mat(tuple(min(1.0, c * seam_k) for c in b), rough=0.45, metal=metal, tex="metal")   # the seams catch the light
     for i in range(n):
         ua, ub = i * p, (i + 1) * p
         cuts = [r * dv for r in range(nrow)] + [f.R]
