@@ -317,10 +317,14 @@ def bark_dots(lean, top, H, tr, rnd):
 def _leafcols(species, stage, autumn):
     if stage == 6:
         return None
+    # dying (stage 5, a seventh of all trees on a new map) is a sparse crown just starting to turn: the
+    # forest's autumn colour comes from the two autumn sets (~10 %), not from every dying tree
     if species in ("spruce", "pine"):
-        return NEEDLES_DYING + LEAF[species][:1] if stage == 5 else LEAF[species]
-    if stage == 5 or autumn:
+        return LEAF[species][:3] + NEEDLES_DYING[:2] if stage == 5 else LEAF[species]
+    if autumn:
         return AUTUMN_OF.get(species, AUTUMN)
+    if stage == 5:
+        return LEAF[species][:3] + AUTUMN_OF.get(species, AUTUMN)[:1]
     return LEAF[species]
 
 

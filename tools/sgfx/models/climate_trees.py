@@ -33,8 +33,8 @@ AUTUMN = ("#b8961c", "#a87c18", "#c4a424", "#8c7420")
 def _cols(stage, cols, autumn=AUTUMN):
     if stage == 6:
         return None
-    if stage == 5:
-        return list(autumn) + [cols[0]]
+    if stage == 5:                         # sparse, just starting to turn (see terrain_trees._leafcols)
+        return list(cols)[:3] + list(autumn)[:1]
     return list(cols)
 
 
@@ -134,6 +134,7 @@ def larch(rnd, stage, H, R, winter=False, autumn=False):
 
 
 HAZE_BIRCH = ("#8e786c", "#9a8476", "#806c64", "#a49082")
+HAZE_STREET = ("#a08c80", "#ac988a", "#948276", "#b8a496")     # lighter: over grey pavement in 8bpp
 
 
 def winter_birch(rnd, stage, seed, street=False):
@@ -144,7 +145,7 @@ def winter_birch(rnd, stage, seed, street=False):
     s = SCALE[stage]
     H, R = TT.SIZE["birch"][0] * s * rnd.uniform(0.9, 1.04), TT.SIZE["birch"][1] * s * rnd.uniform(0.9, 1.08)
     if street:
-        H, R = H * 0.95, R * 1.3
+        H, R = H * 0.95, R * 1.2
     bark = barkmat("#d4d0c8" if stage != 6 else TT.DEAD)
     bough = barkmat("#6a5650" if stage != 6 else TT.DEAD)
     snowm = _snowm()
@@ -181,11 +182,11 @@ def winter_birch(rnd, stage, seed, street=False):
             tips.append(e)
     if stage == 6:
         return
-    TT.bare_crown(Lv, rnd, tips, R * (1.05 if street else 0.95), s, HAZE_BIRCH,
-                  density=0.4 if street else 0.34, card=0.32)
+    TT.bare_crown(Lv, rnd, tips, R * (1.05 if street else 0.95), s, HAZE_STREET if street else HAZE_BIRCH,
+                  density=0.26 if street else 0.34, card=0.32)
     # a light haze lobe round the top so the crown is one rounded mass
     lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_BIRCH), None, 0.32 * max(0.7, s) ** 0.5,
-         0.25 if not street else 0.35, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
+         0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
     Lv.flush()
 
 
