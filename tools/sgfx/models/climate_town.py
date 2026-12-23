@@ -10,7 +10,7 @@ import random
 import bpy
 import kit
 from kit import box, cyl, gable, hip, mat, windows, bands, text, rod
-from models import town, bld
+from models import town, bld, roofs
 from models.town import (kind, gkind, put, door, shopfront, loggia, pilasters, faces_box, cornice, parapet_roof,
                          antenna, chimney, scaffold, block, raw_top, wins, ribbon, roof_bits, stage_crane, TRIM,
                          DARK, ROOF, DOOR, GRASS, PAVE, DIRT, ASPHALT)
@@ -516,11 +516,15 @@ def wooden_barrack(stage=3, v="log"):
     # porch with a lean-to roof
     box(x1, 6.5, 0, x1 + 1.8, 9.5, 2.8, mat(wall, tex=tex))
     box(x1 + 1.8, 7.4, 0.3, x1 + 1.85, 8.6, 2.3, mat(DOOR, tex="wood"))
-    gable(x1, 6.5, x1 + 1.8, 9.5, 2.8, 0.8, mat("#7c7c78", tex="roof"), along="x", over=0.2)
-    gable(x0, y0, x1, y1, top, 3.0, mat("#6c6c68", tex="roof"), along="y", over=0.5)
-    chimney(7.6, 5.0, top + 1.0, h=2.4, color="#8c5444")
-    chimney(7.6, 11.0, top + 1.0, h=2.4, color="#8c5444")
-    antenna(7.8, 8.0, top + 3.0, 2.0)
+    # log barrack: aged grey slate; plank barrack: roofing felt on battens (qa/ROOF_RESEARCH.md)
+    cover = "slate" if v == "log" else "felt"
+    roofs.roof(x1, 6.5, x1 + 1.8, 9.5, 2.8, 0.8, cover=cover, old=True, along="x", over=0.2, seed=2,
+               gable_m=mat(wall, tex=tex), fascia="#4c3c2c")
+    r = roofs.roof(x0, y0, x1, y1, top, 3.0, cover=cover, old=True, along="y", over=0.5, seed=1 if v == "log" else 3,
+                   gable_m=mat(wall, tex=tex), fascia="#4c3c2c", barge="#e8e4d8" if v == "log" else "#4c6448")
+    for k, c in enumerate((5.0, 11.0)):
+        roofs.stack(7.6, c, r.z_at(7.6, c), h=1.3, w=0.65, color="#8c5444", cap=("hood", "slab")[k], seed=k)
+    antenna(9.2, 8.0, r.z_at(9.2, 8.0), 2.2)
 
 
 @kind
@@ -549,11 +553,13 @@ def brick_duplex(stage=3):
     for c in (5.2, 10.8):
         box(x1, c - 1.0, 0, x1 + 1.4, c + 1.0, 2.6, mat(wall, tex="brick"))
         box(x1 + 1.4, c - 0.5, 0.3, x1 + 1.45, c + 0.5, 2.3, mat(DOOR, tex="wood"))
-        gable(x1, c - 1.0, x1 + 1.4, c + 1.0, 2.6, 0.7, mat("#5c6c58", tex="metal"), along="x", over=0.15)
-    hip(x0, y0, x1, y1, top + 0.35, 3.0, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.4)
-    chimney(6.0, 6.0, top + 1.4, h=2.4)
-    chimney(9.6, 10.0, top + 1.4, h=2.4)
-    antenna(7.8, 8.0, top + 2.8, 2.0)
+        roofs.roof(x1, c - 1.0, x1 + 1.4, c + 1.0, 2.6, 0.7, cover="tin", paint="green", along="x", over=0.15,
+                   seed=int(c), gable_m=mat(wall, tex="brick"), fascia="#e0dcd0")
+    r = roofs.roof(x0, y0, x1, y1, top + 0.35, 3.0, cover="tin", paint="green", shape="hip", over=0.4, seed=5,
+                   fascia="#e0dcd0", gutter=True)
+    roofs.stack(6.0, 6.0, r.z_at(6.0, 6.0), h=1.3, w=0.65, color="#9c5444", cap="hood", seed=1)
+    roofs.stack(9.6, 10.0, r.z_at(9.6, 10.0), h=1.3, w=0.65, color="#9c5444", cap="slab", seed=2)
+    antenna(7.8, 8.0, r.z_at(7.8, 8.0), 2.2)
 
 
 @kind
@@ -573,12 +579,14 @@ def finnish_house(stage=3):
     wins("x", x0, y0, x1, y1, z0, 1, 3.0, g, w=1.0, h=1.3, sill=0.9, pitch=2.6, frame=fr)
     wins("y", x0, y0, x1, y1, z0, 1, 3.0, g, w=1.0, h=1.3, sill=0.9, pitch=2.6, frame=fr)
     if stage == 2:
-        gable(x0, y0, x1, y1, top, 4.2, mat("#a08c6c", tex="wood"), along="x", over=0.3)
+        roofs.roof(x0, y0, x1, y1, top, 4.2, cover="boards", fresh=True, along="x", over=0.3, seed=6,
+                   gable_m=mat("#a08c6c", tex="wood"), fascia="#a08c6c", ridge=False)        # sheathing
         return
     for k in range(12):
         z = z0 + k * 0.25
         faces_box(x0, y0, x1, y1, z, z + 0.03, mat("#6c5c44", tex="flat"), out=0.03)
-    gable(x0, y0, x1, y1, top, 4.2, mat(TIN_RED, rough=0.7, tex="metal"), along="x", over=0.45)
+    r = roofs.roof(x0, y0, x1, y1, top, 4.2, cover="tin", paint="red", along="x", over=0.45, seed=7,
+                   gable_m=mat(wall, tex="wood"), barge="#e8e4d8", fascia="#6c5c44")
     # gable end towards +X: window in the attic
     put("x", x0, y0, x1, y1, 7.4, 8.6, top + 0.6, top + 1.8, 0, 0.1, g)
     put("x", x0, y0, x1, y1, 7.2, 8.8, top + 0.45, top + 2.0, 0, 0.06, fr)
@@ -586,8 +594,10 @@ def finnish_house(stage=3):
     box(6.0, y1, 0, 10.0, y1 + 2.0, z0, mat("#5c5c58", tex="panel"))
     box(6.0, y1, z0, 10.0, y1 + 2.0, z0 + 0.9, mat("#e8e4d8", tex="wood"))
     put("y", x0, y0, x1, y1, 6.0, 10.0, z0 + 0.9, z0 + 2.4, 1.9, 2.0, glz(GLASS2))
-    gable(6.0, y1, 10.0, y1 + 2.0, z0 + 2.4, 0.6, mat(TIN_RED, tex="metal"), along="x", over=0.15)
-    chimney(7.75, 6.5, top + 2.2, h=2.2)
+    roofs.roof(6.0, y1, 10.0, y1 + 2.0, z0 + 2.4, 0.6, cover="tin", paint="red", shape="shed", along="x", over=0.15,
+               seed=8, fascia="#e8e4d8")
+    roofs.stack(7.75, 6.5, r.z_at(7.75, 6.5), h=1.2, w=0.6, color="#8c4c40", cap="hood", seed=3)
+    antenna(6.0, 8.0, r.z_at(6.0, 8.0), 2.0)
 
 
 @kind
@@ -612,7 +622,8 @@ def izba_north(stage=3, v="log"):
         box(x0, y0, z0, x1 - 0.1, y1 - 0.1, z0 + h, m)
         top = z0 + h
         if stage == 2:
-            gable(x0, y0, x1, y1, top, 2.6, mat("#8c7454", tex="wood"), along="y", over=0.3)
+            roofs.roof(x0, y0, x1, y1, top, 2.6, cover="boards", fresh=True, along="y", over=0.3, seed=9,
+                       gable_m=mat("#8c7454", tex="wood"), fascia="#8c7454", ridge=False)
             return
         blue, white = mat("#4c6c9c", tex="flat"), mat("#e8e4d8", tex="flat")
         for face, cs in (("x", (6.0, 10.0)), ("y", (6.5, 9.5))):
@@ -623,9 +634,10 @@ def izba_north(stage=3, v="log"):
                 for s in (-1, 1):                 # open shutters
                     put(face, x0, y0, x1, y1, c + s * 0.8 - 0.25, c + s * 0.8 + 0.25, z0 + 0.85, z0 + 2.3,
                         0.2, 0.26, blue)
-        gable(x0, y0, x1, y1, top, 2.6, mat("#808080", tex="roof"), along="y", over=0.5)
-        put("x", x0, y0, x1, y1, y0 - 0.3, y1 + 0.3, top - 0.25, top, 0.3, 0.6, white)   # carved eaves board
-        chimney(8.0, 6.0, top + 1.0, h=2.0, color="#a8a8a0")
+        r = roofs.roof(x0, y0, x1, y1, top, 2.6, cover="slate", old=True, along="y", over=0.5, seed=10,
+                       gable_m=mat("#6c5844", tex="wood"), barge="#e8e4d8", carved=True, fascia="#e8e4d8")
+        roofs.stack(8.0, 6.0, r.z_at(8.0, 6.0), h=1.1, w=0.6, color="#a8a8a0", plaster="#c8c4b8", cap="pipe", seed=4)
+        antenna(9.0, 9.5, r.z_at(9.0, 9.5), 2.4)
         return
     x0, y0, x1, y1, z0, h = 3.5, 3.0, 12.0, 13.0, 0.6, FH_VILLAGE
     wall = "#c0b49c"
@@ -636,17 +648,21 @@ def izba_north(stage=3, v="log"):
     top = block(x0, y0, x1, y1, 1, h, wall, stage, plinth="#5c5c58", plinth_h=z0, win_w=1.1, win_h=1.4,
                 pitch=2.4, frame="#7c5c44")
     if stage == 2:
-        gable(x0, y0, x1, y1, top, 2.2, mat("#8c7454", tex="wood"), along="y", over=0.3)
+        roofs.roof(x0, y0, x1, y1, top, 2.2, cover="boards", fresh=True, along="y", over=0.3, seed=11,
+                   gable_m=mat("#8c7454", tex="wood"), fascia="#8c7454", ridge=False)
         return
     box(x1, y0 + 1.0, 0, x1 + 1.8, y1 - 1.0, z0, mat("#6c5844", tex="wood"))
     for c in (y0 + 1.2, (y0 + y1) / 2, y1 - 1.2):
         box(x1 + 1.6, c - 0.1, z0, x1 + 1.8, c + 0.1, z0 + 2.4, mat("#6c5844", tex="wood"))
-    box(x1, y0 + 1.0, z0 + 2.4, x1 + 1.9, y1 - 1.0, z0 + 2.55, mat("#7c7c78", tex="roof"))
+    roofs.roof(x1, y0 + 1.0, x1 + 1.8, y1 - 1.0, z0 + 2.4, 0.4, cover="felt", shape="shed", along="y", over=0.1,
+               seed=12, fascia="#6c5844")
     door("x", x0, y0, x1, y1, 6.0, z0, w=1.0, h=2.0, canopy=False)
     door("x", x0, y0, x1, y1, 10.0, z0, w=1.0, h=2.0, canopy=False)
-    gable(x0, y0, x1, y1, top, 2.2, mat("#7c7c78", tex="roof"), along="y", over=0.45)
-    for c in (5.0, 8.0, 11.0):
-        chimney(7.75, c, top + 1.0, h=1.6, color="#a8a8a0")
+    r = roofs.roof(x0, y0, x1, y1, top, 2.2, cover="felt", along="y", over=0.45, seed=13,
+                   gable_m=mat(wall, tex="plaster"), fascia="#7c5c44")
+    for k, c in enumerate((5.0, 8.0, 11.0)):
+        roofs.stack(7.75, c, r.z_at(7.75, c), h=1.0, w=0.55, color="#a8a8a0", plaster="#c0b49c",
+                    cap=("pipe", "hood", "none")[k], seed=k)
 
 
 @kind
@@ -669,10 +685,12 @@ def shlak_house(stage=3):
     cornice(x0, y0, x1, y1, top, trim, out=0.35, h=0.4)
     door("x", x0, y0, x1, y1, 5.5, z0 - 0.3)
     door("x", x0, y0, x1, y1, 10.5, z0 - 0.3)
-    hip(x0, y0, x1, y1, top + 0.4, 2.8, mat("#6c6c68", rough=0.7, tex="roof"), over=0.4)
-    for c in (5.0, 11.0):
-        chimney(7.75, c, top + 1.4, h=2.0, color="#d0b078")
-    antenna(7.75, 8.0, top + 2.6, 2.2)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.4, 2.8, cover="slate", shape="hip", over=0.4, seed=14, fascia=TRIM,
+                   gutter=True)
+    for k, c in enumerate((5.0, 11.0)):
+        roofs.stack(7.75, c, r.z_at(7.75, c), h=1.2, w=0.65, color="#d0b078", plaster="#d0b078",
+                    cap=("slab", "hood")[k], seed=k)
+    antenna(7.75, 8.0, r.z_at(7.75, 8.0), 2.2)
 
 
 @kind
@@ -701,13 +719,15 @@ def stalin_north(stage=3, v="yellow"):
         loggia("y", x0, y0, x1, y1, (x0 + x1) / 2, z0 + fl * fh, w=3.0, depth=0.8, rail=TRIM, slab=TRIM)
     cornice(x0, y0, x1, y1, top, trim, out=0.6, h=0.7)
     box(x0 + 0.4, y0 + 0.4, top + 0.7, x1 - 0.4, y1 - 0.4, top + 1.3, mat(wall, tex="plaster"))
-    hip(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, top + 1.3, 2.0, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.2)
+    roofs.roof(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, top + 1.3, 2.0, cover="tin", paint="green", shape="hip",
+               over=0.2, seed=15)
     # corner tower with a little dome-like roof over the +X/+Y corner
     box(x1 - 3.0, y1 - 3.0, top + 0.7, x1, y1, top + 3.6, mat(wall, tex="plaster"))
     wins("x", x1 - 3.0, y1 - 3.0, x1, y1, top + 0.7, 1, 2.9, g, w=0.9, h=1.6, sill=0.6, pitch=1.5, frame=trim)
     wins("y", x1 - 3.0, y1 - 3.0, x1, y1, top + 0.7, 1, 2.9, g, w=0.9, h=1.6, sill=0.6, pitch=1.5, frame=trim)
     cornice(x1 - 3.0, y1 - 3.0, x1, y1, top + 3.6, trim, out=0.2, h=0.3)
-    hip(x1 - 3.0, y1 - 3.0, x1, y1, top + 3.9, 1.8, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.1)
+    roofs.roof(x1 - 3.0, y1 - 3.0, x1, y1, top + 3.9, 1.8, cover="tin", paint="green", shape="hip", over=0.1,
+               seed=16)
     for (cx, cy) in ((4.0, 4.0), (11.0, 4.5)):
         chimney(cx, cy, top + 2.0, h=2.0, color=wall)
 
@@ -768,13 +788,14 @@ def dk(stage=3):
     for k in range(6):
         cyl(x1 + 2.6, c - w / 2 + 0.5 + k * (w - 1.0) / 5, z0, top, 0.36, trim, n=12)
     box(x1, c - w / 2 - 0.3, top, x1 + 3.3, c + w / 2 + 0.3, top + 0.8, trim)
-    gable(x1, c - w / 2 - 0.3, x1 + 3.3, c + w / 2 + 0.3, top + 0.8, 2.0, mat(TIN_GREY, tex="metal"), along="x", over=0.0)
+    roofs.roof(x1, c - w / 2 - 0.3, x1 + 3.3, c + w / 2 + 0.3, top + 0.8, 2.0, cover="tin", paint="zinc", along="x",
+               over=0.05, og=0.1, seed=17, gable_m=trim, fascia=TRIM)
     put("x", x0, y0, x1, y1, c - 1.0, c + 1.0, top + 1.0, top + 2.3, 3.32, 3.38, mat("#c8a040", tex="flat"))   # emblem
     for k in range(3):
         put("x", x0, y0, x1, y1, c - 3.5 + k * 2.5, c - 2.3 + k * 2.5, z0, z0 + 3.0, 0, 0.1, mat(DOOR, tex="wood"))
     text("ДВОРЕЦ КУЛЬТУРЫ", x1 + 0.02, c - w / 2 + 0.3, top - 1.1, 0.9, mat("#3c3c3c", tex="flat"), face="x", width=w - 0.6)
     cornice(x0, y0, x1, y1, top, trim, out=0.5, h=0.7)
-    box(x0 + 0.4, y0 + 0.4, top + 0.7, x1 - 0.4, y1 - 0.4, top + 0.9, mat(ROOF, tex="roof"))
+    tar_roof(x0 + 0.4, y0 + 0.4, x1 - 0.4, y1 - 0.4, top + 0.7, seed=37, t=0.2)
     # stage house (fly tower) behind
     box(x0 + 0.5, 4.0, top, x0 + 5.0, 11.0, top + 4.0, mat(wall, tex="plaster"))
     cornice(x0 + 0.5, 4.0, x0 + 5.0, 11.0, top + 4.0, trim, out=0.2, h=0.4)

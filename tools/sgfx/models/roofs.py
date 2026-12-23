@@ -674,3 +674,51 @@ def railing(r, h=0.6, pitch=1.2, color="#3c3c3a"):
         pa, pb = f.p(a, v), f.p(b, v)
         kit.rod(pa[0], pa[1], pa[2] + h, pb[0], pb[1], pb[2] + h, 0.03, m)
         kit.rod(pa[0], pa[1], pa[2] + h * 0.5, pb[0], pb[1], pb[2] + h * 0.5, 0.02, m)
+
+
+# ---------------------------------------------------------------- flat-roof details (bitumen roofs)
+
+def vent_stack(x, y, z, h=0.9, w=0.7, color="#8c5c4c", brick=True):
+    """A ventilation shaft on a flat roof: brick (or concrete) with a concrete cap on four short piers,
+    the dark gap under the cap shows it is open."""
+    m = mat(color, tex="brick") if brick else mat("#8c8c88", tex="panel")
+    box(x - w / 2, y - w / 2, z, x + w / 2, y + w / 2, z + h, m)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(x + sx * (w / 2 - 0.08) - 0.07, y + sy * (w / 2 - 0.08) - 0.07, z + h,
+                x + sx * (w / 2 - 0.08) + 0.07, y + sy * (w / 2 - 0.08) + 0.07, z + h + 0.22, m)
+    box(x - w / 2 + 0.1, y - w / 2 + 0.1, z + h - 0.02, x + w / 2 - 0.1, y + w / 2 - 0.1, z + h + 0.22,
+        mat("#1c1c1a", tex="flat"))
+    box(x - w / 2 - 0.1, y - w / 2 - 0.1, z + h + 0.22, x + w / 2 + 0.1, y + w / 2 + 0.1, z + h + 0.32,
+        mat("#7c7c78", tex="panel"))
+
+
+def roof_hatch(x, y, z):
+    """The roof exit: a low box with a sheet-metal lid and a steel door on its +X side."""
+    box(x - 0.7, y - 0.6, z, x + 0.7, y + 0.6, z + 0.9, mat("#8c8a84", tex="panel"))
+    kit.gable(x - 0.75, y - 0.65, x + 0.75, y + 0.65, z + 0.9, 0.25, mat("#5c5e5c", rough=0.5, metal=0.4, tex="metal"),
+              along="y", over=0.05)
+    box(x + 0.7, y - 0.35, z + 0.05, x + 0.74, y + 0.35, z + 0.85, mat("#4c5048", rough=0.6, metal=0.3))
+
+
+def drain(x, y, z):
+    """An internal roof drain: a dark funnel grating in a lighter patch."""
+    cyl(x, y, z, z + 0.015, 0.45, mat("#4a443c", rough=0.95), n=12)
+    cyl(x, y, z + 0.015, z + 0.03, 0.14, mat("#1c1c1a", tex="flat"), n=10)
+
+
+def machine_room(x0, y0, x1, y1, z, h, wall_m, seed=0):
+    """The lift machine room on a block's roof: walls, a steel door and a louvre on the visible faces,
+    bitumen roof with a vent."""
+    from models.bld import tar_roof
+    box(x0, y0, z, x1, y1, z + h, wall_m)
+    cy = (y0 + y1) / 2
+    box(x1, cy - 0.45, z + 0.05, x1 + 0.05, cy + 0.45, z + 2.0, mat("#4c5048", rough=0.6, metal=0.3))
+    cx = (x0 + x1) / 2
+    box(cx - 0.6, y1, z + h - 1.2, cx + 0.6, y1 + 0.04, z + h - 0.5, mat("#2c2c2a", tex="flat"))
+    for k in range(4):
+        zz = z + h - 1.15 + k * 0.17
+        box(cx - 0.6, y1, zz, cx + 0.6, y1 + 0.09, zz + 0.05, mat("#6c6c68"))
+    top = tar_roof(x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, z + h, seed=seed + 1, t=0.2)
+    vent_stack(x0 + 0.8, y0 + 0.8, top, h=0.5, w=0.5, brick=False)
+    return top

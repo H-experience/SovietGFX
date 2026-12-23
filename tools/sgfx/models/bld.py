@@ -222,8 +222,19 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
         flat_roof(x0, y0, x1, y1, top, m_wall=w, h=0.5, seed=floors)
         if machine:
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            box(mx - 1.6, my - 2.0, top, mx + 1.6, my + 2.0, top + 2.4, mat(wall, tex="panel"))
-            tar_roof(mx - 1.7, my - 2.1, mx + 1.7, my + 2.1, top + 2.4, seed=floors + 1, t=0.2)
+            roofs.machine_room(mx - 1.6, my - 2.0, mx + 1.6, my + 2.0, top + 0.12, 2.3, mat(wall, tex="panel"),
+                               seed=floors)
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        rt = top + 0.13
+        rnd = random.Random(floors)
+        for k in range(2 + int((x1 - x0) * (y1 - y0) / 60)):             # vent stacks, a drain, aerials
+            vx, vy = x0 + 1.2 + rnd.random() * (x1 - x0 - 2.4), y0 + 1.2 + rnd.random() * (y1 - y0 - 2.4)
+            if not machine or abs(vx - mx) > 2.3 or abs(vy - my) > 2.7:
+                roofs.vent_stack(vx, vy, rt, h=0.6 + rnd.random() * 0.4)
+        if not machine:
+            roofs.roof_hatch(mx, my, rt)
+        roofs.drain(x0 + (x1 - x0) * 0.25, y0 + (y1 - y0) * 0.75, rt)
+        roofs.tv_mast(x0 + 1.5, my + 3.5, rt, h=2.8, along="x", seed=floors)
         # entrance canopies on the +X side
         n = max(1, int((y1 - y0) / 7))
         for i in range(n):
@@ -496,12 +507,16 @@ def house_of_soviets(stage=3, ox=-1.0):
     box(x0 - 0.35, y0 - 0.35, top, x1 + 0.35, y1 + 0.35, top + 0.5, mat(trim))      # cornice
     cap(x0, y0, x1, y1, top + 0.5, h=0.9, m_wall=mat(cream, tex="plaster"))         # attic with a balustrade look
     tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, top + 0.5, seed=21)
+    from models.town import roof_bits
+    roof_bits(x0 + 0.5, y0 + 0.5, x1 - 0.8, 5.0, top + 0.63, seed=21, vents=2, ants=1)
+    roof_bits(x0 + 0.5, 11.0, x1 - 0.8, y1 - 0.5, top + 0.63, seed=22, vents=2, ants=0)
     # portico of six columns on the +X front
     for i in range(6):
         c = 4.0 + i * 1.6
         cyl(x1 + 1.2, c, 1.2, top - 0.2, 0.3, mat(trim), n=10)
     box(x1, 3.4, top - 0.4, x1 + 1.7, 12.6, top + 0.5, mat(trim))
-    gable(x1, 3.4, x1 + 1.7, 12.6, top + 0.5, 1.8, mat(trim), along="x", over=0.0)
+    roofs.roof(x1, 3.4, x1 + 1.7, 12.6, top + 0.5, 1.8, cover="tin", paint="zinc", along="x", over=0.05, og=0.1,
+               seed=82, gable_m=mat(trim), fascia=trim)
     for k in range(4):                                                    # steps up to the portico
         box(x1, 3.6 + k * 0.1, 0, x1 + 2.6 - k * 0.35, 12.4 - k * 0.1, 0.3 * (k + 1), mat("#9c9890"))
     text("ДОМ СОВЕТОВ", x1 + 1.75, 4.6, top - 0.25, 0.55, mat("#c8a040", rough=0.4, metal=0.5, tex="flat"),
@@ -738,12 +753,16 @@ def palace(stage=3):
         c = y0 + 2.5 + i * (y1 - y0 - 5.0) / 5
         cyl(x1 + 2.0, c, 1.0, top - 0.8, 0.42, mat(trim), n=10)
     box(x1, y0 + 1.8, top - 0.8, x1 + 2.6, y1 - 1.8, top, mat(trim))
-    gable(x1, y0 + 1.8, x1 + 2.6, y1 - 1.8, top, 2.6, mat(TIN_GREY, tex="metal"), along="x", over=0.0)
+    roofs.roof(x1, y0 + 1.8, x1 + 2.6, y1 - 1.8, top, 2.6, cover="tin", paint="zinc", along="x", over=0.05, og=0.1,
+               seed=81, gable_m=mat(trim), fascia=trim)
     box(x1 + 2.6, y0 + 1.8, top, x1 + 2.7, y1 - 1.8, top + 0.3, mat(trim))
     cap(x0, y0, x1, y1, top, h=0.6, m_wall=mat(trim))
     tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, top, seed=5)
     box(4.0, 6.0, top, 7.0, 10.0, top + 3.2, mat(cream, tex="plaster"))      # stage tower
     tar_roof(4.0, 6.0, 7.0, 10.0, top + 3.2, seed=6, t=0.15)
+    from models.town import roof_bits
+    roof_bits(x0 + 0.5, y0 + 0.5, 3.8, y1 - 0.5, top + 0.13, seed=5, vents=3, ants=1)
+    roofs.vent_stack(5.5, 7.0, top + 3.35, h=0.5, w=0.5, brick=False)
     box(5.5, 8.0, top + 3.35, 5.65, 8.15, top + 7.4, mat("#d8d8d8"))         # flag pole
     box(5.5, 8.15, top + 6.0, 5.6, 10.4, top + 7.4, mat("#c40000", tex="flat"))   # red flag
     text("ДВОРЕЦ КУЛЬТУРЫ", x1 + 2.72, y0 + 2.4, top + 0.6, 0.6, mat("#c8a040", rough=0.4, metal=0.5, tex="flat"),

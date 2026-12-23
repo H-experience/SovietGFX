@@ -515,12 +515,15 @@ def ribbon(face, x0, y0, x1, y1, z, h, m, u0=None, u1=None, mull_pitch=1.5, mull
 
 
 def roof_bits(x0, y0, x1, y1, z, seed=0, vents=3, ants=2):
+    """Things on a flat bitumen roof: brick vent stacks with caps, a roof exit hatch, drains, TV aerials."""
     rnd = random.Random(seed)
     for i in range(vents):
         x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
         y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
-        box(x - 0.35, y - 0.35, z, x + 0.35, y + 0.35, z + 0.9, mat("#7c7c7c"))
-        box(x - 0.45, y - 0.45, z + 0.9, x + 0.45, y + 0.45, z + 1.0, mat(DARK))
+        roofs.vent_stack(x, y, z, h=0.7 + rnd.random() * 0.4, brick=rnd.random() < 0.6)
+    if vents and (x1 - x0) > 4 and (y1 - y0) > 4:
+        roofs.roof_hatch(x0 + 1.4 + rnd.random() * (x1 - x0 - 2.8), y0 + 1.3 + rnd.random() * (y1 - y0 - 2.6), z)
+        roofs.drain(x0 + (x1 - x0) * 0.7, y0 + (y1 - y0) * 0.3, z)
     for i in range(ants):
         x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
         y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
