@@ -371,8 +371,8 @@ def desert(frac):
 
 TG.MATERIALS.update({
     "a_grass": tundra,
-    "a_bare1": lambda: regrow(1 / 3, tundra, TG.soil, col("#77744a")),
-    "a_bare2": lambda: regrow(2 / 3, tundra, TG.soil, col("#77744a")),
+    "a_bare1": lambda: regrow(1 / 3, tundra, lambda: TG.soil(calm=0.35), col("#77744a")),
+    "a_bare2": lambda: regrow(2 / 3, tundra, lambda: TG.soil(calm=0.35), col("#77744a")),
     "a_rocks": rocks_tundra,
     "t_grass": steppe,
     "t_bare1": lambda: regrow(1 / 3, steppe, loess, col("#8a8458"), seed=231),

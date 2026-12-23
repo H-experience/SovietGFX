@@ -177,13 +177,17 @@ def grass():
     return a, h
 
 
-def soil(wet=0.0):
+def soil(wet=0.0, calm=1.0):
+    """calm < 1 weakens the tile-sized blotches: they repeat on every tile and hide the slope
+    shading of cleared land (the owner could not see hills on fresh dirt)."""
     s1 = noise(21, 2.0)
     s2 = noise(22, 6.0, 16.0)
     s3 = noise(23, 30.0, 90.0)
     grit = noise(24, 120.0, 250.0)
-    a = mix(SOIL, SOIL_DRY, 0.45 + 0.3 * s1 + 0.15 * s2)
-    a = mix(a, SOIL_DARK, sstep(0.4, 1.6, -s2 + wet))
+    a = mix(SOIL, SOIL_DRY, 0.45 + calm * (0.3 * s1 + 0.15 * s2))
+    a = mix(a, SOIL_DARK, sstep(0.4, 1.6, -s2 + wet) * calm)
+    if calm < 1:                 # keep the dark fresh-earth tone the blotches gave on average
+        a = mix(a, SOIL_DARK, np.full(s1.shape, 0.6 * (1 - calm)))
     a = a * (1.0 + 0.10 * s3 + 0.07 * grit)[..., None]
     rng = np.random.default_rng(25)
     pebble = rng.random((N, N)) > 0.997
@@ -200,7 +204,7 @@ def grass_amount():
 def regrowth(frac):
     """Cleared land with frac (0, 1/3, 2/3) of it grown over."""
     ga, gh = grass()
-    sa, sh = soil()
+    sa, sh = soil(calm=0.35)
     if frac <= 0:
         # freshly cleared: dark soil, a few surviving tufts and tyre ruts
         amt = grass_amount()
@@ -402,7 +406,32 @@ def _shift(a, sx, sy):
     return a00 * (1 - fx) * (1 - fy) + a10 * fx * (1 - fy) + a01 * (1 - fx) * fy + a11 * fx * fy
 
 
-def slope_light(k, x, y):
+# bare dirt: dark brown takes a multiplied shade less visibly than grass, and fresh earth has no
+# grass pattern that bends over the hill, so it gets a stronger slope gain and erosion rills
+# running down the slope (owner: "freshly landscaped land does not show elevation")
+BARE = {"bare0": 1.0, "bare1": 0.75, "bare2": 0.5, "a_bare1": 0.75, "a_bare2": 0.5,
+        "t_bare1": 0.75, "t_bare2": 0.5}
+BARE_GAIN = 1.1           # extra slope gain at full bareness
+RILL_DEPTH = 0.22
+
+
+def _rills():
+    """Two periodic streak fields: thin dark rills stretched along world x and along world y."""
+    rx = noise(71, 10.0, 40.0, aniso=7.0, along=(1, 0))
+    ry = noise(72, 10.0, 40.0, aniso=7.0, along=(0, 1))
+    f = lambda r: sstep(0.5, 1.6, -r)          # thin dark lines
+    return f(rx), f(ry)
+
+
+def slope_grad(k, x, y):
+    e = 0.05
+    z0 = height_z(k, x, y) * Z_M
+    zx = (height_z(k, x + e, y) * Z_M - z0) / e
+    zy = (height_z(k, x, y + e) * Z_M - z0) / e
+    return zx, zy
+
+
+def slope_light(k, x, y, gain=SLOPE_GAIN):
     """Shading of the slope's plane at (x, y) relative to flat ground."""
     e = 0.05
     z0 = height_z(k, x, y) * Z_M
@@ -412,7 +441,7 @@ def slope_light(k, x, y):
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
     rel = np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
-    return 1.0 + SLOPE_GAIN * rel
+    return 1.0 + gain * rel
 
 
 def sample(tex, x, y):
@@ -468,7 +497,18 @@ def paint(name, k, aa=3):
                     x = np.where(hit, xt, x)
                     y = np.where(hit, yt, y)
                     found |= hit
-            acc += sample(lit, x, y) * slope_light(k, x, y)[..., None]
+            bare = BARE.get(name, 0.0)
+            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare)
+            if bare and k:
+                rx, ry = _rills()
+                zx, zy = slope_grad(k, x, y)
+                gx, gy = np.abs(zx), np.abs(zy)
+                tot = gx + gy + 1e-9
+                # rills run downhill: along x where the slope falls along x, and so on
+                rill = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / tot
+                steep = np.clip(tot / 0.2, 0, 1)
+                shade = shade * (1 - RILL_DEPTH * bare * steep * rill)
+            acc += sample(lit, x, y) * shade[..., None]
     rgb = lin2srgb(acc / (aa * aa))
     alpha = np.kron(m, np.ones((SS, SS))) * 255
     return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8), xo, yo
