@@ -8,6 +8,17 @@ versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork 
 [OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
 to match.
 
+![A Soviet city at full zoom](docs/screenshots/07-city-4x-detail.jpg)
+
+| | |
+|---|---|
+| ![City overview](docs/screenshots/01-city-overview.jpg) | ![Dense city](docs/screenshots/02-city-dense.jpg) |
+| ![Stations and power station](docs/screenshots/03-stations-power.jpg) | ![Town on the railway](docs/screenshots/04-town-railway.jpg) |
+| ![Junctions](docs/screenshots/05-junctions.jpg) | ![Kolkhoz fields and refinery](docs/screenshots/06-fields-refinery.jpg) |
+| ![Station at full zoom](docs/screenshots/08-stations-4x-detail.jpg) | |
+
+Screenshots from real games on our servers and a single-player map, with SovietGFX 1.1 (32bpp, 4x zoom on the close-ups).
+
 It is its own base set (shortname `SOVG`, files `sovietgfx.obg` and `sgfx*.grf`),
 so it installs next to OpenGFX without replacing it.
 
