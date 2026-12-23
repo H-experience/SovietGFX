@@ -42,8 +42,8 @@ def add_jobs(add):
             if autumn:
                 args["autumn"] = True
             add(first + stage, "terrain_trees", args=args)
-    # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a grown lime
-    add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77))
+    # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a grown avenue lime
+    add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77, street=True))
 
 
 TREES = (("birch", 0), ("spruce", 0), ("pine", 0), ("spruce", 0), ("oak", 0), ("spruce", 0), ("birch", 0),
