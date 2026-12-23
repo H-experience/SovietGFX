@@ -7,3 +7,6 @@
   https://files.catbox.moe/8h5wif.png (good).
 - **Junctions** need more work: https://files.catbox.moe/a85hkn.png
 - Everything in docs/THEMING.md section 9 (not verified in game, known small flaws).
+- **Wall mosaics** (cinema / Dom Byta / shops, models/town.py): currently random coloured squares that read as noise
+  (https://files.catbox.moe/ft6lb0.png). Make real Soviet mosaic motifs (cosmonaut and rocket, workers, sun with
+  wheat ears, a dove) in tile colours. The plain red sign boards over the canopy should carry lettering (КИНО, ДОМ БЫТА, ...).
