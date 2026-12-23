@@ -359,11 +359,12 @@ def hopper(load=False):
     running_gear(hl, 2.65, 1.7, 0.42)
 
 
-def tankcar():
-    """Black 4-axle oil tank (cistern) on a short frame: dome, walkway with rails, ladders."""
+def tankcar(col="#1c1c1c", word=None):
+    """Black 4-axle oil tank (cistern) on a short frame: dome, walkway with rails, ladders.
+    col / word: other liquids (water: light grey with ВОДА, latex: brown)."""
     hl, b = HL, B
     from models.trucks import ecyl_x
-    blk = mat("#1c1c1c", 0.45, tex="metal")
+    blk = mat(col, 0.45, tex="metal")
     r = 1.38
     cz = ZF + r - 0.05
     # frame: only the centre sill and end platforms, company-colour end beams
@@ -393,6 +394,9 @@ def tankcar():
                 sbox(-0.25, 0.25, s, r + 0.02, r + 0.05, z, z + 0.04, rail)
         sbox(1.6, 3.0, s, r * 0.98, r * 1.0, cz + 0.15, cz + 0.45, dark("#c8c8bc"))
         sbox(1.65, 2.95, s, r * 1.0, r * 1.01, cz + 0.22, cz + 0.38, dark("#2a2a2a"))
+    if word:
+        from models.trucks import side_text
+        side_text(word, -1.6, cz - 0.2, r + 0.0, 0.42, dark("#2a4a7a"))
     # bottom drain valve
     acyl("z", (0, 0), ZF - 0.45, ZF + 0.2, 0.12, dark("#2a2a28"), n=8)
     coupler(hl)

@@ -4,8 +4,8 @@ Sprite ids: sprites/base/base-2733-rail-vehicles-wagons.pnml, base-2905-rail-veh
 base-3668-ships.pnml, base-3741-aircraft.pnml. Which engine uses which set: OpenTTD's
 src/table/engines.h (image_index) and src/table/train_sprites.h (_engine_sprite_base, _and: 4 or 8
 views; _wagon_full_adder: the loaded variants). 4-view sets serve directions 4..7 with 0..3, so their
-models must look the same from both ends. Only temperate sets are replaced (plus the monorail and
-maglev ones, which temperate uses); arctic/tropic/toyland stock keeps OpenGFX's.
+models must look the same from both ends. Only temperate sets are replaced here (plus the monorail and
+maglev ones, which temperate uses); arctic/tropic stock is the climate-vehicle area's.
 """
 
 # wagons: (first sprite, kind, loaded) -- all 4-view
@@ -145,7 +145,7 @@ AIRCRAFT = [
     (3869, "spaceplane", 60.0, 22.0), # Kelling K7 -> Tu-2000 aerospace plane
     (3877, "widetwin", 63.0, 60.0),   # Darwin 700 -> widebody twin
     (3821, "sst_small", 36.0, 17.0),  # FFP Hyperdart 2 -> supersonic business jet
-    (3829, "bwb", 36.0, 68.0),        # Dinger 200 -> blended-wing giant
+    (3829, "il96", 55.3, 57.7),       # Dinger 200 -> Il-96-300 (the blended-wing fantasy read as a toy)
     (3837, "tu244", 88.0, 45.0),      # Dinger 1000 -> Tu-244 SST
 ]
 ROTOR = (3901, 4)                    # helicopter rotor: stopped + 3 turning frames

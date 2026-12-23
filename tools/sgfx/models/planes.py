@@ -293,6 +293,28 @@ def il86():
     gear([(-3.0, -4.5, 0.6), (-3.0, 4.5, 0.6), (-3.0, 0, 0.6), (23.0, 0, 0.5)], -2.8, legs=0.7)
 
 
+def il96():
+    """Il-96-300 (1988): the last Soviet widebody: long fuselage, a big swept wing with tall
+    winglets, four high-bypass engines on pylons under the wing, conventional tail."""
+    L, r = 55.3, 3.0
+    fuselage(L, r, nose=0.07, tail=0.25)
+    span, sweep, xr = 57.7, 30.0, 4.0
+    wing(xr, span, 10.5, sweep, -1.7, thick=0.8, taper=0.28, dihedral=5)
+    for sgn in (1, -1):                                       # winglets
+        half = span / 2
+        xt = xr - math.tan(math.radians(sweep)) * half
+        zt = -1.7 + math.tan(math.radians(5.0)) * half
+        pts = [(xt, zt), (xt - 2.9, zt), (xt - 3.6, zt + 3.0), (xt - 2.4, zt + 3.0)]
+        prism("y", pts, sgn * half - 0.1, sgn * half + 0.1, m_cc(), "winglet")
+    for y in (-7.5, 7.5, -14.5, 14.5):
+        le = xr - math.tan(math.radians(sweep)) * abs(y)
+        zw = -1.7 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.6, y, zw - 1.25, 6.2, 1.25, pylon=zw + 0.2)
+    tailplane(-22.5, 20.0, 5.0, 38.0, 0.7)
+    fin(-20.5, 9.0, 8.0, 45.0, r * 0.8)
+    gear([(-3.0, -4.5, 0.6), (-3.0, 4.5, 0.6), (-3.0, 0, 0.6), (22.0, 0, 0.5)], -2.8, legs=0.7)
+
+
 def tu144():
     """Tu-144: slender fuselage on a big ogival delta wing, four engines in two boxes under the
     wing, drooped nose and canards."""
@@ -545,7 +567,7 @@ def sst_small():
 
 PLANES = {"li2": li2, "il14": il14, "an24": an24, "yak40": yak40, "tu134": tu134, "tu154": tu154,
           "il62": il62, "il86": il86, "tu144": tu144, "mi8": mi8, "mi38": mi38, "tu244": tu244,
-          "bwb": flying_wing, "propfan": propfan, "il114": il114, "tu334": tu334, "widetwin": widetwin,
+          "bwb": flying_wing, "il96": il96, "propfan": propfan, "il114": il114, "tu334": tu334, "widetwin": widetwin,
           "spaceplane": spaceplane, "an38": an38, "sst_small": sst_small}
 
 

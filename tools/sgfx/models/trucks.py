@@ -350,7 +350,7 @@ def tipper(x0, x1, b, z0, h=0.9, load=None, col=None, ribs=4, canopy=True):
 
 
 LOADS = {"coal": ("#0c0c0c", 0.35), "ore": ("#6a3a26", 0.8), "grain": ("#c8a048", 0.9),
-         "gravel": ("#8a8478", 0.9)}
+         "gravel": ("#8a8478", 0.9), "copper": ("#4e5a48", 0.8)}
 
 
 # vehicles (veh.py, rail.py) set this: loose loads get a crust of separate lumps instead of a smooth
@@ -358,7 +358,8 @@ LOADS = {"coal": ("#0c0c0c", 0.35), "ore": ("#6a3a26", 0.8), "grain": ("#c8a048"
 CHUNKY = [False]
 LUMP_COLS = {"coal": (("#141414", 0.25), ("#262628", 0.3), ("#0a0a0a", 0.4), ("#3a3a3e", 0.2)),
              "ore": (("#6a3a26", 0.8), ("#8a4e30", 0.75), ("#4a2a1a", 0.85), ("#9a6040", 0.7), ("#3e3430", 0.8)),
-             "gravel": (("#8a8478", 0.9), ("#a09a8c", 0.9), ("#6e6a60", 0.9))}
+             "gravel": (("#8a8478", 0.9), ("#a09a8c", 0.9), ("#6e6a60", 0.9)),
+             "copper": (("#4e5a48", 0.8), ("#6a7a5a", 0.75), ("#3a3a34", 0.85), ("#5e8068", 0.7), ("#6a5240", 0.8))}
 
 
 def _rng(seed):
@@ -709,6 +710,20 @@ def tarp(x0, x1, b, z0, h=1.55, col="#6a6e52"):
             xx = x0 + i * (x1 - x0) / 4
             sbox(xx - 0.04, xx + 0.04, s, b + 0.03, b + 0.04, z0 + 0.6, z1 - 0.12, mat("#5a5e44", 0.95))
     box(x0 - 0.07, -b + 0.1, z0 + 0.5, x0 - 0.05, b - 0.1, z1 - 0.15, mat("#5a5e44", 0.95))
+
+
+# ---------------------------------------------------------------- lettering
+
+def side_text(s_, xc, zc, b, size, m, width=None, depth=0.03):
+    """The same lettering on both sides of a body centred on x = 0 (readable on both: the -Y copy is
+    the +Y one turned round the Z axis)."""
+    import bpy
+    from mathutils import Matrix
+    w = width or len(s_) * size * 0.62
+    o1 = kit.text(s_, xc + w / 2, b, zc, size, m, face="y", depth=depth, width=w)
+    o2 = kit.text(s_, -xc + w / 2, b, zc, size, m, face="y", depth=depth, width=w)
+    o2.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o2.matrix_world
+    return o1, o2
 
 
 # ---------------------------------------------------------------- the lorries
