@@ -96,7 +96,7 @@ def cow_shed():
     # small windows and the big doors with dirt below
     for k in range(6):
         yy = y0 + 1.4 + k * 2.3
-        box(x1, yy - 0.45, 1.8, x1 + 0.05, yy + 0.45, 2.6, mat("#3c4050", rough=0.12, metal=0.35, tex="metal"))
+        box(x1, yy - 0.45, 1.8, x1 + 0.05, yy + 0.45, 2.6, mat("#3c4050", rough=0.12, metal=0.35, tex="flat"))
     box(3.6, y1, 0, 6.4, y1 + 0.08, 2.8, mat(CC))
     box(x1, 7.2, 0, x1 + 0.08, 8.8, 2.6, mat("#6c5438", tex="wood"))
     # stained plaster at the bottom

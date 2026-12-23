@@ -1,0 +1,1 @@
+PLAN <- [ ["air", 4, 4, ["Darwin 300", "Tricario Helicopter", "Guru X2 Helicopter", "Yate Aerospace YAe46", "Darwin 300", "Tricario Helicopter", "Guru X2 Helicopter", "Yate Aerospace YAe46", "Darwin 300", "Tricario Helicopter"]] ];

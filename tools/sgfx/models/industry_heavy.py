@@ -37,11 +37,11 @@ def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
         along_y = (y1 - y0) >= (x1 - x0)
         if along_y:
             cx = (x0 + x1) / 2
-            box(cx - 1.6, y0 + 1.0, h + 0.3, cx + 1.6, y1 - 1.0, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
+            box(cx - 1.6, y0 + 1.0, h + 0.3, cx + 1.6, y1 - 1.0, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="flat"))
             box(cx - 2.0, y0 + 0.8, h + 2.0, cx + 2.0, y1 - 0.8, h + 2.3, mat(SOOT, tex="roof"))
         else:
             cy = (y0 + y1) / 2
-            box(x0 + 1.0, cy - 1.6, h + 0.3, x1 - 1.0, cy + 1.6, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
+            box(x0 + 1.0, cy - 1.6, h + 0.3, x1 - 1.0, cy + 1.6, h + 2.0, mat("#4c5060", rough=0.12, metal=0.35, tex="flat"))
             box(x0 + 0.8, cy - 2.0, h + 2.0, x1 - 0.8, cy + 2.0, h + 2.3, mat(SOOT, tex="roof"))
 
 
@@ -160,7 +160,7 @@ def ore_tower(frame=0):
     x0, y0, x1, y1 = 3.5, 2.5, 10.5, 9.5
     box(x0, y0, 0, x1, y1, 22.0, mat("#a09c94", tex="panel"))
     # vertical window strip (stairs) and horizontal bands
-    box(x1, 5.2, 2.0, x1 + 0.06, 6.8, 20.0, mat("#4c5060", rough=0.12, metal=0.35, tex="metal"))
+    box(x1, 5.2, 2.0, x1 + 0.06, 6.8, 20.0, mat("#4c5060", rough=0.12, metal=0.35, tex="flat"))
     for z in range(3, 22, 3):
         box(x1, 5.1, z, x1 + 0.1, 6.9, z + 0.2, mat("#8c8a84", tex="flat"))
     # winder room, wider, glazed

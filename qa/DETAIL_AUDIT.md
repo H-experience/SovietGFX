@@ -46,9 +46,28 @@ Shared fixes (models/industry.py, models/industry_detail.py = the new detail kit
 | extra airport 0-14 (94000-94014) | new airports: tarmac, NS runway x4, runway end, hangars S/W/N/E, helistation pad, half-grass edges | OpenGFX 1x art upscaled (pixelated at 4x) | our concrete slabs; NS runways with centreline, edge lights; piano keys; four hangars from the new hangar model (doors facing +Y, +X, and closed rear gables with personnel door, windows, louvre); the helistation pad; half-grass overlays with kerb stones (rear-wall children empty: the hangar is one sprite) |
 | OpenTTD gui sprite 86 (94015) | helipad of the commuter / international / intercontinental / district airports | OpenGFX 1x art upscaled | modelled pad: sealed concrete disc with joints, dashed edge line, touchdown ring, H, edge lights on housings, tie-down rings |
 
-Not changed (already at the benchmark or owner approved): steel mill, iron-ore pit, cooling towers,
-switchyard, pumpjacks, oil-well pad, refinery columns/units/flares, forest, plank yard, radar, windsock, jetways,
-fences; arctic / tropic industries (owner happy with them; they only get the uniform glass).
+Changed only through the shared window code (no model edits of their own): every model that uses
+`windows_on` / `ribbon_windows` / the old `tex="glass"` panes now has the uniform glass with mullion, transom and
+sill. That includes the steel mill (2119/2121/2134 and its stages, 3-6 % of pixels: the random beige/blue panes
+became uniform glazing), the iron-ore pit offices, the plank yard, the forest hut and every arctic / tropic industry
+with windows. The arctic / tropic Norilsk-style blocks (`stilt_block`: printing works 2169, gold-mine office 2250
+and others) first lost their window frames (flat dark squares, found by the review) and now have the white
+double-window cross with a concrete surround; their curtain-glass boxes (printing-works stair tower 2165-2169,
+sawtooth north lights, bank ground floor, tropic portal glass) are plain glass with a mullion grid, so the
+construction-stage tower no longer reads as a brown slab. Re-rendered with noise-level changes only (< 0.3 % of
+pixels, or 0): cooling towers, iron-ore pit, forest, arctic forest.
+
+Not changed in look: switchyard, pumpjacks, oil-well pad, refinery columns/units/flares, radar, windsock, jetways,
+fences.
+
+Review fixes (2026-12-24):
+- 94013/94014 half-grass overlays are now cut from the landscape grass tile 3981 itself (tools/sgfx/grass_half.py,
+  run after rendering; rebuild_all.sh runs it in its post steps), so they match the neighbouring grass with no seam.
+- 2655/2657 hangars (intercontinental, international, small) open to the SE (+Y face) like OpenGFX, not the SW.
+- Airport repair patches and runway rubber marks are fewer and close to the slab colour (no dark spots at 4x).
+- Test harnesses: ind_aptgame.sh (all nine airport types that really build, ind_aptai/apt.nut + aptplan.nut, ABS=1
+  for absolute shot tiles) and ind_flicker.sh (zoomto, so ZOOM 0 is really 4x; default POS clear of loop A's tracks)
+  are the reviewer's working versions.
 
 Limits:
 - Coal mine twins: OpenTTD layouts 1 and 3 place the same gfx (headframe 0, plant 2, fan 3) twice, so the twins are

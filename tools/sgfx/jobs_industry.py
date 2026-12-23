@@ -206,9 +206,9 @@ def add_jobs(add):
     b(2652, "concourse", 3, 0, 1, cc=True)
     b(2653, "terminal_b", 3, 3, 3, cc=True)
     b(2654, "terminal_c", 3, 0, 3, cc=True)
-    b(2655, "hangar", 3, 14, 0, cc=True)
+    b(2655, "hangar", 3, 14, 0, cc=True, door="y")      # door on the SE face, as OpenGFX
     add(2656, "empty")
-    b(2657, "hangar", 3, 14, 0, cc=True, small=True)
+    b(2657, "hangar", 3, 14, 0, cc=True, small=True, door="y")
     add(2658, "empty")
     for k, (sid, dx, dy) in enumerate(((2659, 7, 11), (2660, 2, 7), (2661, 3, 2), (2662, 0, 8))):
         b(sid, "jetway", 3, dx, dy, cc=True, n=k + 1)
@@ -250,6 +250,7 @@ def add_jobs(add):
     ax(94010, 10, "hangar", dx=14, dy=0, door="back_x")
     ax(94011, 11, "hangar", dx=14, dy=0, door="back_y")
     add(94012, "industry", args=dict(kind="helipad", stage=3, dx=0, dy=1, cx=8.0, cy=8.0, d=12.4, z=-0.82), extra=(AX, 12))
+    # 94013/94014 are then replaced by grass_half.py: the landscape grass tile 3981 cut in half (no seam)
     add(94013, "industry", args=dict(kind="apt_ground", v="grass_right", seed=13), extra=(AX, 13))
     add(94014, "industry", args=dict(kind="apt_ground", v="grass_left", seed=14), extra=(AX, 14))
     add(94015, "industry", args=dict(kind="helipad", stage=3, dx=10, dy=6, cx=7.4, cy=8.6, d=13.0),

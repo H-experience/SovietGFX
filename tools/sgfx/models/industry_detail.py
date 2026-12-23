@@ -23,7 +23,7 @@ CONC_PL = "#8c8a84"
 
 def m_glass(tone=0):
     """Industrial glazing: one dirty blue-grey glass for the whole band (no per-pane house colours)."""
-    return mat(("#3e4452", "#454a52", "#3a3e48")[tone % 3], rough=0.12, metal=0.35, tex="metal")
+    return mat(("#3e4452", "#454a52", "#3a3e48")[tone % 3], rough=0.12, metal=0.35, tex="flat")
 
 
 def m_paint(c=PAINT_GREY):
@@ -845,3 +845,24 @@ def horizontal_tank(x, y, half, r, z=0.0, colour="#a8a8a0", axis="x"):
     else:
         cat_ladder("x", x + r, y - half * 0.3, z, cz + r, cage=False, m=dk, w=0.4)
         limb((x, y + half + r * 0.4, z + 0.6), (x, y + half + r * 0.4 + 0.6, z + 0.6), 0.08, 0.08, dk, n=8)
+
+
+def curtain(x0, y0, x1, y1, z0, z1, colour="#3e4652", pitch=1.2, row=1.5, frame="#5c5e5c"):
+    """A glazed curtain wall block (stair tower, shop front): plain glass, not metallic (metallic glass
+    picks up the brown ground and reads as a slab), with a mullion and transom grid on the visible
+    +X and +Y faces."""
+    box(x0, y0, z0, x1, y1, z1, mat(colour, rough=0.1, tex="flat"))
+    fm = mat(frame, rough=0.5, metal=0.4, tex="flat")
+    nx = max(1, int((x1 - x0) / pitch + 0.5))
+    ny = max(1, int((y1 - y0) / pitch + 0.5))
+    for i in range(ny + 1):                                   # mullions on +X
+        u = y0 + (y1 - y0) * i / ny
+        box(x1, u - 0.05, z0, x1 + 0.05, u + 0.05, z1, fm)
+    for i in range(nx + 1):                                   # mullions on +Y
+        u = x0 + (x1 - x0) * i / nx
+        box(u - 0.05, y1, z0, u + 0.05, y1 + 0.05, z1, fm)
+    nz = max(1, int((z1 - z0) / row + 0.5))
+    for k in range(nz + 1):                                   # transoms
+        zz = z0 + (z1 - z0) * k / nz
+        box(x1, y0, zz - 0.04, x1 + 0.06, y1 + 0.06, zz + 0.04, fm)
+        box(x0, y1, zz - 0.04, x1 + 0.06, y1 + 0.06, zz + 0.04, fm)

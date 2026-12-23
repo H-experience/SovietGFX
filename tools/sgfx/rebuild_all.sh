@@ -49,6 +49,7 @@ ids=$($PLAN water "${FILTER[@]}");  [ -n "$ids" ] && { step "aqueduct water"; $P
 ids=$($PLAN defringe "${FILTER[@]}"); [ -n "$ids" ] && { step "vehicle company-colour fringes"; $PY tools/sgfx/veh_defringe.py $ids; }
 ids=$($PLAN remap "${FILTER[@]}");  [ -n "$ids" ] && { step "tree/fence 8bpp colours"; $PY tools/sgfx/terrain_gen.py --remap $ids; }
 ids=$($PLAN remap8 "${FILTER[@]}"); [ -n "$ids" ] && { step "climate house 8bpp colours"; $PY tools/sgfx/climate_remap8.py $ids; }
+step "airport half-grass overlays from the landscape grass"; $PY tools/sgfx/grass_half.py
 
 # 5. sprite lists and build
 step "sprite lists"

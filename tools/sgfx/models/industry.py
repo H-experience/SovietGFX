@@ -152,7 +152,7 @@ def zclip(objs, z):
     keep = []
     z_all = z
     for i, o in enumerate(objs):
-        z = z_all + (i % 9) * 0.004          # cut caps of different meshes never coplanar (Cycles shades those black)
+        z = z_all + (i % 31) * 0.004         # cut caps of different meshes never coplanar (Cycles shades those black)
         vs = [v.co for v in o.data.vertices]
         if not vs:
             continue
@@ -386,7 +386,7 @@ def wheel(c, r, m, plane="y", angle=0.0, spokes=6, t=0.18):
 def ribbon_windows(face, x0, y0, x1, y1, z, h, u0=None, u1=None, pitch=1.6, frame="#5c5c58"):
     """A band of factory glazing (steel frames, dirty glass) on a visible face. One uniform industrial
     glass per band (no per-pane house colours: random beige/blue panes read as noise on plant)."""
-    g = mat("#40464e", rough=0.12, metal=0.35, tex="metal")
+    g = mat("#40464e", rough=0.12, metal=0.35, tex="flat")
     fm = mat(frame, tex="flat")
     if face == "x":
         a, b = (u0 if u0 is not None else y0 + 0.5), (u1 if u1 is not None else y1 - 0.5)
@@ -411,7 +411,7 @@ def ribbon_windows(face, x0, y0, x1, y1, z, h, u0=None, u1=None, pitch=1.6, fram
 def windows_on(face, x0, y0, x1, y1, z, rows, fh, w=1.2, h=1.4, pitch=3.0, u0=None, u1=None, glass=GLASS, frame=None):
     """Single windows in rows: uniform glass (no random house-pane colours), a mullion and transom,
     a concrete sill."""
-    g = mat(glass, rough=0.12, metal=0.35, tex="metal")
+    g = mat(glass, rough=0.12, metal=0.35, tex="flat")
     mu = mat("#c8c4b8", tex="flat")
     sl = mat("#8a8882", tex="panel")
     for r in range(rows):

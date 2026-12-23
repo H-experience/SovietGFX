@@ -127,7 +127,7 @@ def _volga(x, y):
     """A black GAZ-24 Volga, parked along x."""
     m = mat("#1c1c1c", rough=0.3, metal=0.5, tex="metal")
     box(x - 2.4, y - 0.9, 0.3, x + 2.4, y + 0.9, 1.0, m)
-    box(x - 1.0, y - 0.8, 1.0, x + 0.9, y + 0.8, 1.45, mat("#3c4050", rough=0.12, metal=0.35, tex="metal"))
+    box(x - 1.0, y - 0.8, 1.0, x + 0.9, y + 0.8, 1.45, mat("#3c4050", rough=0.12, metal=0.35, tex="flat"))
     for (wx, wy) in ((x - 1.5, y - 0.9), (x + 1.5, y - 0.9), (x - 1.5, y + 0.9), (x + 1.5, y + 0.9)):
         limb((wx, wy - 0.1, 0.32), (wx, wy + 0.1, 0.32), 0.32, 0.32, mat("#101010"), n=8)
 
