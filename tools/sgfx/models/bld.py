@@ -6,6 +6,7 @@ close to DOS palette entries so they survive the conversion to 8 bit.
 import random
 
 import kit
+from models import roofs
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
 CONCRETE, RAW, HOLE = "#a8a8a8", "#949494", "#242424"
@@ -541,19 +542,30 @@ def stalin_house(stage=3):
     for c in (y0 + 0.2, y1 - 0.2):
         box(x1, c - 0.25, 0.8, x1 + 0.15, c + 0.25, top, mat("#f4ecd8"))
     box(x0 - 0.2, y0 - 0.2, top, x1 + 0.2, y1 + 0.2, top + 0.4, mat("#e4d8c0"))
-    hip(x0, y0, x1, y1, top + 0.4, 3.2, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.3)
+    # roof iron painted green, standing seams, gutters and downpipes, attic dormers (слуховые окна)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.4, 3.2, cover="tin", paint="green", shape="hip", over=0.3, seed=71,
+                   fascia="#e4d8c0", gutter=True)
+    roofs.dormer(r, "x", 10.4, cover="tin", paint="green", frame="#e4d8c0", seed=72)
+    roofs.dormer(r, "y", 5.6, cover="tin", paint="green", frame="#e4d8c0", seed=73)
     # porch: steps, two columns, a little pediment over the door
     for k in range(3):
         box(x1, 7.0, 0, x1 + 1.8 - k * 0.4, 9.0, 0.8 - k * 0.25, mat("#9c9890"))
     for c in (7.2, 8.8):
         cyl(x1 + 1.3, c, 0.8, 3.6, 0.14, mat("#f4ecd8"), n=8)
     box(x1, 6.9, 3.6, x1 + 1.6, 9.1, 3.85, mat("#f4ecd8"))
-    gable(x1, 6.9, x1 + 1.6, 9.1, 3.85, 0.7, mat(TIN_GREEN, tex="metal"), along="x", over=0.05)
+    roofs.roof(x1, 6.9, x1 + 1.6, 9.1, 3.85, 0.7, cover="tin", paint="green", along="x", over=0.05, og=0.05,
+               seed=74, gable_m=mat("#f4ecd8"), fascia="#f4ecd8")
     box(x1, 7.4, 0.8, x1 + 0.1, 8.6, 3.0, mat("#5c3c20", tex="wood"))
-    for (cx, cy) in ((5.5, 5.5), (10.0, 6.0)):
-        box(cx - 0.3, cy - 0.3, top + 1.6, cx + 0.3, cy + 0.3, top + 3.6, mat("#8c4c40", tex="brick"))
+    for k, (cx, cy) in enumerate(((5.5, 5.5), (10.0, 6.0))):
+        roofs.stack(cx, cy, r.z_at(cx, cy), h=1.2, w=0.7, d=0.6, color="#8c4c40", cap="slab" if k else "hood",
+                    plaster="#d8c8a0", seed=k)
+    roofs.tv_mast(6.2, 9.4, r.z_at(6.2, 9.4), h=2.6, along="x", seed=11)
 
 
+# izba roofs (qa/ROOF_RESEARCH.md): painted roof iron (red-brown сурик, green), grey asbestos slate (new and
+# lichen-aged) and the old plank roof (тёс); chimney cap; TV aerial
+IZBA_ROOF = {"a": ("tin", "red", "hood", True), "b": ("tin", "green", "none", False), "c": ("slate", "", "pipe", True),
+             "d": ("boards", "", "none", False), "e": ("slate", "", "slab", True)}
 IZBA = {  # roof (muted tin or slate), trim, wall
     "a": ("#74483c", "#f4ecd8", "#74581c"),
     "b": (TIN_GREEN, "#5890e8", "#684018"),
@@ -563,7 +575,8 @@ IZBA = {  # roof (muted tin or slate), trim, wall
 }
 
 
-def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True, fence=True, stage=3, green=False):
+def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True, fence=True, stage=3, green=False,
+         mezz=False):
     roof, trim, wall = IZBA[v]
     if green and stage == 3:                       # lilacs along the street fence, a birch at the back
         yard(None, lawn=False, seed=ord(v), bushes=((14.4, 2.2, 0.8), (14.4, 13.8, 0.9), (13.0, 15.0, 0.6)),
@@ -588,13 +601,26 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True,
             box(c - 0.75, y1, 1.3, c + 0.75, y1 + 0.12, 3.0, mat(trim))
             box(c - 0.5, y1, 1.5, c + 0.5, y1 + 0.2, 2.8, glz(GLASS2 if stage == 3 else HOLE))
     if stage == 3:
-        gable(x0, y0, x1, y1, top, 3.0, mat(roof, tex="roof"), along="x", over=0.5)
-        # gable board and attic window
-        box(x1 + 0.4, (y0 + y1) / 2 - 0.4, top + 0.6, x1 + 0.55, (y0 + y1) / 2 + 0.4, top + 1.6, mat(trim))
-        box(x0 + 1.5, y0 + 1.5, top + 1.5, x0 + 2.2, y0 + 2.2, top + 4.0, mat("#a85c4c"))   # chimney
+        cover, paint, cap_, ant = IZBA_ROOF[v]
+        r = roofs.roof(x0, y0, x1, y1, top, 3.0, cover=cover, paint=paint, old=v == "e", along="x", over=0.5,
+                       og=0.45, seed=ord(v), gable_m=mat(wall, rough=0.9, tex="wood"), fascia=trim if v in "bd" else "#5c4c3c",
+                       barge=trim, carved=True)
+        # attic window in the street gable, in a carved frame
+        ym = (y0 + y1) / 2
+        box(x1, ym - 0.5, top + 0.55, x1 + 0.1, ym + 0.5, top + 1.75, mat(trim))
+        box(x1, ym - 0.32, top + 0.7, x1 + 0.16, ym + 0.32, top + 1.55, glz(GLASS2))
+        box(x1, ym - 0.04, top + 0.7, x1 + 0.19, ym + 0.04, top + 1.55, mat(trim))
+        cx, cy = x0 + 2.4, y0 + 2.2
+        roofs.stack(cx, cy, r.z_at(cx, cy), h=1.1, w=0.6, color="#a85c4c", cap=cap_, seed=ord(v),
+                    plaster="#d8d4c8" if v in "ce" else None)
+        if ant and not mezz:
+            ax = x0 + 4.6
+            roofs.tv_mast(ax, (y0 + y1) / 2, r.z_at(ax, (y0 + y1) / 2), h=2.6, along="y", seed=ord(v))
         if porch:
             box(x1 - 3.5, y1, 0.3, x1 - 1.0, y1 + 1.8, 0.6, mat("#7c542c"))
-            box(x1 - 3.5, y1, 2.7, x1 - 1.0, y1 + 1.9, 2.9, mat(roof))
+            pc, pp = ("tin", paint) if cover == "tin" else ("felt", "")
+            roofs.roof(x1 - 3.5, y1, x1 - 1.0, y1 + 1.8, 2.7, 0.45, cover=pc, paint=pp, shape="shed", along="x",
+                       over=0.12, seed=ord(v) + 1, fascia="#5c4c3c")
             for c in (x1 - 3.4, x1 - 1.1):
                 box(c - 0.1, y1 + 1.6, 0.6, c + 0.1, y1 + 1.8, 2.9, mat("#7c542c"))
         if fence:
@@ -642,21 +668,31 @@ def village(k="long", stage=3):
                 box(c - 0.7, y1, 1.3, c + 0.7, y1 + 0.12, 3.0, mat("#e8e0cc"))
                 box(c - 0.45, y1, 1.5, c + 0.45, y1 + 0.2, 2.8, g)
         if stage == 3:
-            gable(x0, y0, x1, y1, 0.5 + FH_VILLAGE, 2.6, mat(TIN_RED, rough=0.7, tex="metal"), along="y", over=0.5)
+            # roof iron painted with red-brown сурик, carved bargeboards on the yard gable
+            r = roofs.roof(x0, y0, x1, y1, 0.5 + FH_VILLAGE, 2.6, cover="tin", paint="red", along="y", over=0.5,
+                           seed=31, gable_m=mat("#6c4c28", rough=0.9, tex="wood"), barge="#e8e0cc", carved=True,
+                           fascia="#5c4c3c")
+            xm = (x0 + x1) / 2
+            box(xm - 0.5, y1, 4.15, xm + 0.5, y1 + 0.1, 5.25, mat("#e8e0cc"))                  # attic window
+            box(xm - 0.32, y1, 4.3, xm + 0.32, y1 + 0.16, 5.1, glz(GLASS2))
             box(x1, 7.2, 0.3, x1 + 1.6, 8.8, 0.6, mat("#7c542c", tex="wood"))          # porch
-            gable(x1, 7.0, x1 + 1.8, 9.0, 2.7, 0.5, mat(TIN_RED, tex="metal"), along="x", over=0.1)
-            box(7.0, 4.0, 4.5, 7.6, 4.6, 7.0, mat("#a85c4c", tex="brick"))
+            roofs.roof(x1, 7.0, x1 + 1.8, 9.0, 2.7, 0.5, cover="tin", paint="red", along="x", over=0.1, seed=32,
+                       gable_m=mat("#7c542c", tex="wood"), fascia="#5c4c3c")
+            roofs.stack(7.3, 4.3, r.z_at(7.3, 4.3), h=1.2, w=0.6, color="#a85c4c", cap="hood", seed=3)
+            roofs.tv_mast(8.5, 11.0, r.z_at(8.5, 11.0), h=2.4, along="x", seed=5)
             for i in range(13):                                                        # picket fence
                 c = 0.8 + i * 1.15
                 box(15.3, c, 0, 15.5, c + 0.6, 1.3, mat("#7c6848", tex="wood"))
             box(15.3, 0.5, 0.6, 15.45, 15.6, 0.75, mat("#68502c", tex="wood"))
     elif kind == "twostorey":     # wooden two-storey house with a mezzanine
-        izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=FH_VILLAGE, fence=True, stage=stage, porch=False)
+        izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=FH_VILLAGE, fence=True, stage=stage, porch=False, mezz=True)
         if stage == 3:
-            box(6.0, 6.0, 5.5, 10.5, 10.0, 8.2, mat("#7c542c"))
+            box(6.0, 6.0, 5.5, 10.5, 10.0, 8.2, mat("#7c542c", tex="wood"))
             box(10.5, 7.2, 6.3, 10.62, 8.8, 7.6, glz(GLASS2))
             box(10.5, 7.0, 6.1, 10.6, 9.0, 6.3, mat("#f4ecd8"))
-            gable(6.0, 6.0, 10.5, 10.0, 8.2, 1.8, mat(TIN_GREY, tex="roof"), along="x", over=0.3)
+            r = roofs.roof(6.0, 6.0, 10.5, 10.0, 8.2, 1.8, cover="slate", along="x", over=0.3, seed=41,
+                           gable_m=mat("#7c542c", tex="wood"), barge="#f4ecd8", fascia="#5c4c3c")
+            roofs.tv_mast(7.0, 8.0, r.z_at(7.0, 8.0), h=2.2, along="y", seed=7)
     elif kind == "veranda":       # izba with a glazed green veranda
         izba("b", x0=4.0, y0=3.0, x1=11.0, y1=10.5, stage=stage, porch=False, fence=False)
         if stage == 3:
@@ -665,7 +701,9 @@ def village(k="long", stage=3):
             box(4.6, 10.6, 1.4, 10.4, 13.9, 3.0, mat("#80a8c8", rough=0.3))
             for c in (4.6, 6.6, 8.6, 10.4):
                 box(c - 0.1, 13.8, 1.4, c + 0.1, 14.0, 3.0, mat("#5c9c34"))
-            box(4.4, 10.4, 3.0, 10.6, 14.2, 3.3, mat(TIN_GREEN, tex="metal"))
+            box(4.5, 10.5, 3.0, 10.5, 14.0, 3.15, mat("#5c9c34"))
+            roofs.roof(4.5, 10.5, 10.5, 14.0, 3.15, 0.7, cover="tin", paint="green", shape="shed", along="x", over=0.2,
+                       seed=51, fascia="#5c9c34")
     elif kind == "redbrick":      # village house of red brick with a rusty roof
         x0, y0, x1, y1 = 4.0, 4.0, 12.0, 12.5
         h = FH_VILLAGE if stage >= 2 else 1.0
@@ -675,8 +713,11 @@ def village(k="long", stage=3):
             windows(x0, y0, x1, y1, 0.6, 1, FH_VILLAGE, glz(GLASS if stage == 3 else HOLE), w=1.1, h=1.6, sill=1.0, pitch=2.8,
                     frame=mat("#f4ecd8") if stage == 3 else None)
         if stage == 3:
-            hip(x0, y0, x1, y1, 0.6 + FH_VILLAGE, 2.6, mat(TIN_RED, tex="roof"), over=0.45)
-            box(9.5, 6.0, 5.0, 10.1, 6.6, 7.4, mat("#a85c4c"))
+            # 1960s brick village house: hipped roof of grey asbestos slate (шифер)
+            r = roofs.roof(x0, y0, x1, y1, 0.6 + FH_VILLAGE, 2.6, cover="slate", shape="hip", over=0.45, seed=61,
+                           fascia="#6c5c4c")
+            roofs.stack(9.8, 6.3, r.z_at(9.8, 6.3), h=1.1, w=0.6, color="#a85c4c", cap="slab", seed=6)
+            roofs.tv_mast(7.0, 8.25, r.z_at(7.0, 8.25), h=2.4, along="y", seed=8)
             for i in range(12):
                 c = 1.0 + i * 1.2
                 box(15.3, c, 0, 15.5, c + 0.7, 1.2, mat("#5c9c34"))
