@@ -273,7 +273,8 @@ Bridge heads continue the track past the tile edge.
 
 **Water and zoom levels.** OpenTTD makes zoomed-out views by point-sampling the 1x sprite, so per-pixel detail
 sparkles there. Give water sprites explicit out-2x/4x/8x levels (palettize `OUT_ZOOMS`, `water_zoomout.py`)
-with a calm pattern, and keep the detailed pattern for 1x and zoom-in. Only sprites that contain water get
+with the detailed pattern point-sampled from 1x: animated at out 2x, frozen at out 4x / 8x (palette
+animation frame 0 baked into RGB, no mask; 8bpp: nearest non-animated colour), so the far view does not move. Only sprites that contain water get
 out levels; giving them to land overlays (banks, dikes, rocks) produced a dotted blue line along river banks.
 After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files.
 

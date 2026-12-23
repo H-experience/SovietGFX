@@ -7,7 +7,7 @@ the 1x level (spritecache.cpp ResizeSpriteOut: every 2nd pixel of the previous l
 close, but subsampled it turns into ever larger blinking patches: the sea sparkles zoomed out. A
 smooth phase ramp (water_gen.calm_index) is calm zoomed out but flat up close. So the 4x / 2x / 1x
 levels keep the detailed pattern and every sprite that holds water (animated indices 217..223 in its
-8bpp image or a 32bpp mask) gets explicit out levels with the calm one. Sprites without water (river
+8bpp image or a 32bpp mask) gets explicit out levels with it (out 2x animated, 4x / 8x frozen). Sprites without water (river
 banks, canal dikes, rocks) get none: OpenTTD point-samples them as before.
 OpenTTD 16 loads explicit out levels for 32bpp and 8bpp alike (spriteloader/grf.cpp LoadSpriteV2 maps
 zoom bytes 3, 4, 5 to Out2x / Out4x / Out8x; NML: ZOOM_LEVEL_OUT_2X / _4X / _8X, BIT_DEPTH_8BPP too).
@@ -27,8 +27,11 @@ whose vectors (32, 16) / (-32, 16) are multiples of 8) joins seamlessly across t
   back to the palette colours that sprite already uses, with the same Bayer dither as water_gen), so
   land parts (grass, sand, concrete) are downscaled properly, not point-sampled.
 * Water: an out pixel is water if most of its covered footprint is water (foam: most of that water is
-  foam); it gets calm_index (foam: 222 / 223 by its parity, as water_gen does) and the mean water
-  brightness at 32bpp (alpha: 255 on solid sprites, the covered fraction on soft ones). Company colour mask pixels (198..205) stay company colour the same way.
+  foam); it gets the old detailed pattern point-sampled: the animated index of the 1x pixel at its
+  top-left corner (what OpenTTD's own subsampling shows; calm_index only where that pixel is not water)
+  and the mean water brightness at 32bpp. Out 2x keeps it animated; out 4x / 8x are FROZEN (the owner:
+  "stop it from moving after 4 clicks of zoom out"): 32bpp RGB = the colour of that index in OpenTTD's
+  palette animation frame 0 (FRAME0) at that brightness, no mask; 8bpp: the nearest non-animated colour (alpha: 255 on solid sprites, the covered fraction on soft ones). Company colour mask pixels (198..205) stay company colour the same way.
 * Rect: an out level never reaches left of / above the leftmost / topmost content of the other levels
   (soft sprites are clipped to it). OpenTTD's PadSprites pads every level to the union of all levels
   (scaled to 4x units), so a level reaching further left or up would move the sprite's top-left
@@ -58,6 +61,30 @@ FOAM = (222, 224)             # 222, 223: foam (lighter animated colours)
 CCR = (198, 206)              # company colour
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 - 0.47   # terrain_gen.BAYER
 DITHER = 7.0                  # water_gen.write_8bpp's strength
+FROZEN = (4, 8)               # out levels whose water does not move (no animated indices)
+# OpenTTD's water palette animation at counter 0 (palette.cpp DoPaletteAnimations, table/palettes.h):
+# our 217..221 become DOS 245..249 = dark_water[0..4], 222 / 223 become 250 / 251 = glitter_water[0 / 3]
+FRAME0 = {217: (32, 68, 112), 218: (36, 72, 116), 219: (40, 76, 120), 220: (44, 80, 124),
+          221: (48, 84, 128), 222: (216, 244, 252), 223: (100, 132, 168)}
+
+
+def _adjust(c, b):
+    """OpenTTD's AdjustBrightness (palette_func.h): palette colour c (r, g, b) at 32bpp brightness b."""
+    if b == 128:
+        return c
+    v = [x * b // 128 for x in c]
+    ob = sum(max(0, x - 255) for x in v)
+    if ob == 0:
+        return v
+    return [255 if x >= 255 else min(x + ob * (255 - x) // 256, 255) for x in v]
+
+
+def _frozen8(pal):
+    """animated index -> nearest non-animated palette index of its frame-0 colour (8bpp frozen levels)."""
+    import palettize as P
+    cand = [i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC]
+    plab = np.array([P.PLAB[i] for i in cand])
+    return {k: cand[int(((plab - np.array(P.lab(v))) ** 2).sum(-1).argmin())] for k, v in FRAME0.items()}
 
 
 def _cdiv(a, b):
@@ -148,6 +175,8 @@ def make(base, name, info):
     X4, Y4 = z4[2], z4[3]
     A1 = np.asarray(Image.open(os.path.join(base, "z1", name + ".png")).convert("RGBA"))[..., 3].astype(np.int64)
     X1, Y1 = z1[2], z1[3]
+    m1p = os.path.join(base, "z1", name + "_m.png")
+    M1 = _load_p(m1p)[0] if z1[4] and os.path.exists(m1p) else np.zeros(A1.shape, np.int64)
     A2 = np.asarray(Image.open(os.path.join(base, "z2", name + ".png")).convert("RGBA"))[..., 3]
     X2, Y2 = z2[2], z2[3]
     solid = bool(np.isin(A1, (0, 255)).all() and np.isin(A4[..., 3], (0, 255)).all())
@@ -167,7 +196,7 @@ def make(base, name, info):
         CR = _cdiv(max(e[2] for e in ext), s)
         RB = _cdiv(max(e[3] for e in ext), s)
         CR, RB = max(CR, CL + 1), max(RB, RT + 1)         # content narrower than one out pixel: 1 empty pixel
-        info["o%d" % f] = out32(base, name, f, A4, M4, X4, Y4, A1, X1, Y1, solid, CL, RT, CR, RB, pal)
+        info["o%d" % f] = out32(base, name, f, A4, M4, X4, Y4, A1, M1, X1, Y1, solid, CL, RT, CR, RB, pal)
         info["p%d" % f] = out8(base, name, f, P1, XP, YP, pal)
     return info
 
@@ -177,7 +206,7 @@ def _class_weights(wts, masks):
     return [np.where(m, wts, 0).sum(-1) for m in masks]
 
 
-def out32(base, name, f, A4, M4, X4, Y4, A1, X1, Y1, solid, CL, RT, CR, RB, pal):
+def out32(base, name, f, A4, M4, X4, Y4, A1, M1, X1, Y1, solid, CL, RT, CR, RB, pal):
     s = 4 * f
     W, H = CR - CL, RB - RT
     L, T = CL * s, RT * s                         # canvas top-left in 4x pixels
@@ -190,11 +219,13 @@ def out32(base, name, f, A4, M4, X4, Y4, A1, X1, Y1, solid, CL, RT, CR, RB, pal)
     plain = ~(isw | isf | isc)
     ww, wf, wc, wp = _class_weights(a, [isw, isf, isc, plain])
     at = a.sum(-1)
+    # top-left 1x pixel of each out pixel: 1x (f c, f r) -> z1 array (f c - X1, f r - Y1)
+    cc_, rr_ = np.meshgrid(np.arange(CL, CR), np.arange(RT, RB))
+    xi, yi = f * cc_ - X1, f * rr_ - Y1
+    ok = (xi >= 0) & (yi >= 0) & (xi < A1.shape[1]) & (yi < A1.shape[0])
+    m1 = np.zeros((H, W), np.int64)                # the 1x mask index there (the old pattern, point-sampled)
+    m1[ok] = M1[yi[ok], xi[ok]]
     if solid:
-        # top-left 1x pixel of each out pixel: 1x (f c, f r) -> z1 array (f c - X1, f r - Y1)
-        cc_, rr_ = np.meshgrid(np.arange(CL, CR), np.arange(RT, RB))
-        xi, yi = f * cc_ - X1, f * rr_ - Y1
-        ok = (xi >= 0) & (yi >= 0) & (xi < A1.shape[1]) & (yi < A1.shape[0])
         on = np.zeros((H, W), bool)
         on[ok] = A1[yi[ok], xi[ok]] == 255
         on &= at > 0
@@ -219,7 +250,15 @@ def out32(base, name, f, A4, M4, X4, Y4, A1, X1, Y1, solid, CL, RT, CR, RB, pal)
     mask = np.zeros((H, W), np.int64)
     calm = _calm(H, W, CL, RT, f)
     foam = water & (wf > ww)
-    mask = np.where(water, np.where(foam, np.where(calm % 2 == 0, 222, 223), calm), mask)
+    widx = np.where(foam, np.where(calm % 2 == 0, 222, 223), calm)
+    widx = np.where(_in(m1, (WATER[0], FOAM[1])), m1, widx)      # the 1x pattern where it has water
+    if f in FROZEN:
+        # frozen: the colour widx shows in animation frame 0 at the water's brightness, no mask
+        ys, xs = np.nonzero(water)
+        for y, x in zip(ys, xs):
+            out[y, x, :3] = _adjust(FRAME0[int(widx[y, x])], int(round(out[y, x, :3].max())))
+    else:
+        mask = np.where(water, widx, mask)
     if ccm.any():
         # the most common company colour index of the footprint
         vals = np.stack([np.where(isc & (Bm == v), a, 0).sum(-1) for v in range(*CCR)], -1)
@@ -260,7 +299,14 @@ def out8(base, name, f, P1, XP, YP, pal):
     ccm = on & ~water & (nc > 0.5 * n)
     out = np.zeros((H, W), np.int64)
     calm = _calm(H, W, CL, RT, f)
-    out = np.where(water, np.where(nf > nw, np.where(calm % 2 == 0, 222, 223), calm), out)
+    widx = np.where(nf > nw, np.where(calm % 2 == 0, 222, 223), calm)
+    widx = np.where(_in(Bp[..., 0], (WATER[0], FOAM[1])), Bp[..., 0], widx)   # the 1x pattern, point-sampled
+    if f in FROZEN:
+        lut = np.arange(256)
+        for k, v in _frozen8(pal).items():
+            lut[k] = v
+        widx = lut[widx]
+    out = np.where(water, widx, out)
     if ccm.any():
         cmean = np.where(isc, Bp, 0).sum(-1) / np.maximum(nc, 1)
         out = np.where(ccm, np.clip(np.round(cmean), CCR[0], CCR[1] - 1), out)
