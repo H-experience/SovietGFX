@@ -210,6 +210,8 @@ def add_jobs(add):
     add(2656, "empty")
     b(2657, "hangar", 3, 14, 0, cc=True, small=True)
     add(2658, "empty")
+    for k, (sid, dx, dy) in enumerate(((2659, 7, 11), (2660, 2, 7), (2661, 3, 2), (2662, 0, 8))):
+        b(sid, "jetway", 3, dx, dy, cc=True, n=k + 1)
     b(2663, "apt_fence", 3, 0, 0, cc=True, along="y")
     b(2664, "apt_fence", 3, 0, 0, cc=True, along="x")
     g(2665, kind="airfield_building", v="a", cc=True)

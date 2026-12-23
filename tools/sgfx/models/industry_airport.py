@@ -2,7 +2,7 @@
 the control tower (KDP), concourse, hangars, radar, windsock and the concrete airfield fence."""
 import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
-from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
+from models.industry import (kind, gkind, NOCLIP, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
                              slogan, _rand, _speckle, TILE, CONC, CONC_D, RAW, SILICATE, STEEL, STEEL_D, ROOF,
                              RED, WHITE, CC, GLASS)
 from models.monuments import star
@@ -429,6 +429,75 @@ def small_tower():
 # ---------------------------------------------------------------- docks (river port)
 
 LEVEL = 3.27         # one OpenTTD height level in model metres (8 px at 1x)
+
+
+# ---------------------------------------------------------------- jetways (2659-2662)
+# OpenTTD draws them as small 3 x 3 boxes at the stands of the big airports, but the sprites reach out to
+# the concourse like OpenGFX's: the arms below follow OpenGFX's sprite outlines (world directions and
+# lengths measured from them), so they meet the buildings where OpenGFX's do. Not clipped to the tile.
+JETWAYS = {
+    # n: (rotunda centre in tile coordinates, [(direction, length m, telescopic?)])
+    1: ((8.5, 12.5), [((1, -1), 2.6, True), ((-1, -1), 4.0, False), ((0, 1), 2.4, False)]),
+    2: ((3.5, 8.5), [((1, -1), 3.0, True), ((-1, 0), 8.0, False)]),
+    3: ((4.5, 3.5), [((-1, 1), 5.0, True), ((0, -1), 5.6, False)]),
+}
+
+
+def _tube(p0, p1, z0=2.1, h=2.4, w=2.2, tele=False):
+    """A jetway corridor from p0 to p1 (x, y): ribbed light-grey body, a glazed band on both sides,
+    the company-colour stripe, darker telescopic sections."""
+    body = mat("#c4c4bc" if not tele else "#a8a8a0", rough=0.5, metal=0.4, tex="metal")
+    beam((p0[0], p0[1], z0), (p1[0], p1[1], z0), w, h, body)
+    beam((p0[0], p0[1], z0 + h * 0.45), (p1[0], p1[1], z0 + h * 0.45), w + 0.06, h * 0.32,
+         mat("#3c4c5c", rough=0.15, tex="glass"))
+    beam((p0[0], p0[1], z0 + h * 0.2), (p1[0], p1[1], z0 + h * 0.2), w + 0.07, h * 0.12, mat(CC, tex="flat"))
+    L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    n = int(L / 1.3) if tele else 0              # telescopic sections overlap: a joint ring at each
+    for k in range(1, n + 1):
+        t = k / (n + 1)
+        x, y = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+        ux, uy = (p1[0] - p0[0]) / L * 0.06, (p1[1] - p0[1]) / L * 0.06
+        beam((x - ux, y - uy, z0 - 0.02), (x + ux, y + uy, z0 - 0.02), w + 0.05, h + 0.04, mat("#8c8c86", metal=0.4, tex="flat"))
+
+
+@kind
+def jetway(n=1, part=None):
+    """Passenger boarding bridge n (1-3): the rotunda on its column, the fixed corridor to the concourse,
+    the telescopic arm on a wheeled lift leg with the cab and bellows; n = 4: the long passenger tunnel
+    (bbox (0, 8), 14 x 3) along x."""
+    cm = mat("#8c8c86", rough=0.5, metal=0.4, tex="metal")
+    if n == 4:
+        _tube((-0.5, 9.5), (14.5, 9.5), z0=1.4, h=2.6, w=2.6)
+        for xx in (2.0, 7.0, 12.0):
+            box(xx - 0.25, 9.25, 0, xx + 0.25, 9.75, 1.4, cm)
+        return
+    (cx, cy), arms = JETWAYS[n]
+    cyl(cx, cy, 0, 2.1, 0.45, cm, n=10)                                     # column
+    cyl(cx, cy, 2.0, 4.7, 1.35, mat("#c4c4bc", rough=0.5, metal=0.4, tex="metal"), n=16)   # rotunda
+    cyl(cx, cy, 4.7, 4.85, 1.45, mat("#6c6c66", metal=0.4), n=16)
+    cyl(cx, cy, 3.1, 3.9, 1.37, mat("#3c4c5c", rough=0.15, tex="glass"), n=16)
+    for (dx, dy), L, tele in arms:
+        d = math.hypot(dx, dy)
+        ux, uy = dx / d, dy / d
+        p0 = (cx + ux * 1.1, cy + uy * 1.1)
+        p1 = (cx + ux * L, cy + uy * L)
+        _tube(p0, p1, tele=tele)
+        if tele:
+            # lift leg with its wheel bogie under the cab, the cab and the black bellows hood
+            lx, ly = cx + ux * (L - 1.0), cy + uy * (L - 1.0)
+            for s_ in (-1, 1):
+                px, py = lx - uy * 0.7 * s_, ly + ux * 0.7 * s_
+                box(px - 0.12, py - 0.12, 0.5, px + 0.12, py + 0.12, 2.1, cm)
+            box(lx - 0.9, ly - 0.9, 0.1, lx + 0.9, ly + 0.9, 0.55, mat("#3c3c3a", metal=0.4))
+            beam((p1[0] - ux * 0.1, p1[1] - uy * 0.1, 2.0), (p1[0] + ux * 0.35, p1[1] + uy * 0.35, 2.0), 2.4, 2.6,
+                 mat("#3a3a38", rough=0.8))
+        else:
+            for t in (0.5,):                                                 # a support column under the corridor
+                px, py = cx + ux * L * t + ux * 0.5, cy + uy * L * t + uy * 0.5
+                box(px - 0.2, py - 0.2, 0, px + 0.2, py + 0.2, 2.1, cm)
+
+
+NOCLIP.add("jetway")
 
 
 class _AB:
