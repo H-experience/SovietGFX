@@ -151,6 +151,30 @@ function AirPlan(x0, y0, p) {
 }
 
 function T(x, y) { return AIMap.GetTileIndex(x, y); }
+function iabs(v) { return v < 0 ? -v : v; }
+
+/* The nearest free w x h rectangle to (x0, y0) (spiral search): no industry, station, rail, road, water or
+   town tile, all at the same height or one apart. Returns [x, y] of its corner. */
+function FindSpot(x0, y0, w, h) {
+	for (local r = 0; r <= 40; r += 2) {
+		for (local dy = -r; dy <= r; dy += 2) for (local dx = -r; dx <= r; dx += 2) {
+			if (iabs(dx) != r && iabs(dy) != r) continue;
+			local x = x0 + dx, y = y0 + dy, ok = true, lo = 100, hi = -1;
+			if (x < 2 || y < 2 || x + w > AIMap.GetMapSizeX() - 2 || y + h > AIMap.GetMapSizeY() - 2) continue;
+			for (local yy = y; yy < y + h && ok; yy++) for (local xx = x; xx < x + w && ok; xx++) {
+				local t = T(xx, yy);
+				if (!(AITile.IsBuildable(t) || AITile.HasTreeOnTile(t)) || AITile.IsWaterTile(t) || AITile.IsCoastTile(t) ||
+					AITown.IsValidTown(AITile.GetTownAuthority(t)) && AITile.GetDistanceManhattanToTile(t, AITown.GetLocation(AITile.GetTownAuthority(t))) < 12) ok = false;
+				local z = AITile.GetMinHeight(t);
+				if (z < lo) lo = z;
+				if (z > hi) hi = z;
+			}
+			if (ok && hi - lo <= 2 && lo >= 1) return [x, y];
+		}
+	}
+	AILog.Warning("no free spot near " + x0 + "," + y0);
+	return [x0, y0];
+}
 
 /* ["road", dx, dy, w, h, [vehicle names]]: a w x h ring road with a depot; the lorries roam it without orders. */
 function RoadPlan(x0, y0, p) {
@@ -239,8 +263,18 @@ function SgfxClimVeh::Start() {
 	foreach (p in PLAN) {
 		if (p[0] == "ind") { IndPlan(bx, by, p); continue; }
 		local x0 = bx + p[1], y0 = by + p[2];
-		if (p[0] == "rail") RailPlan(x0, y0, p);
-		else if (p[0] == "road") RoadPlan(x0, y0, p);
+		if (p[0] == "rail") {
+			local L = p[3], m = p[4], o = (m + 1) / 2 + 1;
+			local s = FindSpot(x0 - o, y0 - 2, L + m + 6, L + m + 6);
+			x0 = s[0] + o; y0 = s[1] + 2;
+			AILog.Info("SGFX SHOT " + T(x0 + (L + m) / 2, y0 + (L + m) / 2));
+			RailPlan(x0, y0, p);
+		} else if (p[0] == "road") {
+			local s = FindSpot(x0 - 1, y0 - 1, p[3] + 3, p[4] + 3);
+			x0 = s[0] + 1; y0 = s[1] + 1;
+			AILog.Info("SGFX SHOT " + T(x0 + p[3] / 2, y0 + p[4] / 2));
+			RoadPlan(x0, y0, p);
+		}
 		else if (p[0] == "water") WaterPlan(x0, y0, p);
 		else AirPlan(x0, y0, p);
 	}
