@@ -172,17 +172,23 @@ def fountain(stage=3):
     cx, cy = 7.5, 7.5
     box(0.6, 0.6, 0, 15.0, 15.0, 0.03, mat("#8c8a84", tex="panel"))
     cyl(cx, cy, 0.03, 0.6, 4.8, mat(GREY_GRANITE), n=32)
-    cyl(cx, cy, 0.6, 0.65, 4.4, mat("#4c6c84", rough=0.05), n=32)          # water
+    water = mat("#2c4450", rough=0.05, metal=0.2)                           # dark blue-grey water, glossy
+    cyl(cx, cy, 0.6, 0.65, 4.4, water, n=32)
     cyl(cx, cy, 0.6, 1.3, 0.5, mat(GREY_GRANITE), n=12)
     cyl(cx, cy, 1.3, 1.5, 1.5, mat(GREY_GRANITE), n=20)                    # bowl
-    cyl(cx, cy, 1.5, 1.53, 1.35, mat("#5c7c94", rough=0.05), n=20)
-    spray = mat("#c8d8e4", rough=0.2, emit=0.1, tex="flat")
-    limb((cx, cy, 1.5), (cx, cy, 4.4), 0.32, 0.06, spray, n=10)            # the main jet
-    cone(cx, cy, 2.0, 4.2, 1.2, mat("#b8ccd8", rough=0.2, tex="flat"), n=16)   # falling water veil
+    cyl(cx, cy, 1.5, 1.53, 1.35, water, n=20)
+    foam = mat("#e8eef0", rough=0.6, tex="flat")
+    jet = mat("#8ca4b0", rough=0.1, tex="flat")                            # thin falling water, grey-blue
+    limb((cx, cy, 1.5), (cx, cy, 4.4), 0.22, 0.05, foam, n=10)             # the main jet: white spout
+    for i in range(8):                                                     # water falling back in strands
+        a = 2 * math.pi * (i + 0.5) / 8
+        limb((cx, cy, 4.3), (cx + 1.1 * math.cos(a), cy + 1.1 * math.sin(a), 1.55), 0.05, 0.08, jet, n=6)
+    cyl(cx, cy, 1.53, 1.58, 0.9, foam, n=16)                              # foam where it lands
     for i in range(10):
         a = 2 * math.pi * i / 10
-        limb((cx + 3.6 * math.cos(a), cy + 3.6 * math.sin(a), 0.65),
-             (cx + 3.1 * math.cos(a), cy + 3.1 * math.sin(a), 1.5), 0.05, 0.03, spray, n=6)
+        bx, by = cx + 3.6 * math.cos(a), cy + 3.6 * math.sin(a)
+        limb((bx, by, 0.65), (cx + 3.1 * math.cos(a), cy + 3.1 * math.sin(a), 1.5), 0.04, 0.03, jet, n=6)
+        cyl(cx + 2.95 * math.cos(a), cy + 2.95 * math.sin(a), 0.65, 0.68, 0.35, foam, n=8)   # foam rings
     flowers(12.8, 2.0, 14.6, 5.0)
     flowers(2.0, 12.8, 5.0, 14.6)
     bench(13.6, 9.0)

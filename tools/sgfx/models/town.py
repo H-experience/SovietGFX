@@ -12,7 +12,7 @@ import bmesh
 import bpy
 import kit
 from kit import box, cyl, cone, gable, hip, mat, windows, bands
-from models.bld import crane, glz, HOLE, RAW, GLASS, GLASS2, CONCRETE
+from models.bld import crane, glz, slab_block, HOLE, RAW, GLASS, GLASS2, CONCRETE
 from models.bld import (FH, FH_PUBLIC, FH_SHOP, PLINTH, BITUMEN, CAP, PATCH, TIN_GREEN, TIN_RED, TIN_GREY, tar_roof,
                         cap, flat_roof, yard, bush)
 
@@ -1216,50 +1216,34 @@ def admin85(stage=3):
 
 @kind
 def tower(stage=3):
-    """2000 offices (box 16 x 16 x 100): a 22-storey late-Soviet hotel tower, white with blue glass
-    corners, a two-storey podium and a lit sign on top."""
-    x0, y0, x1, y1 = 2.5, 2.5, 13.5, 13.5
-    fh, z0, floors = FH_PUBLIC, 1.0, 20
+    """House 36 (2000, box 16 x 16 x 100): a 16-storey residential panel tower of the P-3 / II-68 kind,
+    the point block of every late-Soviet district: panel joints, stacked loggias on both visible faces,
+    a stairwell strip with its narrow windows, terracotta corner panels, a lift room on the roof.
+    Housing, so mass repetition in big towns is plausible (it used to be an Intourist hotel)."""
+    x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
+    floors = 16
+    slab_block(x0, y0, x1, y1, floors, FH, "#c4c0b4", "#7c7a72", stage=stage, pitch=2.5, win_w=1.3,
+               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc="#a8664c", crane_at=(1.2, 1.2))
     if stage < 3:
-        built = floors // 2
-        box(x0 - 1, y0 - 1, 0, x1 + 1.5, y1 + 1.5, z0 + 3.5, mat(RAW, tex="panel"))
-        top = block(x0, y0, x1, y1, built, fh, "#d0d0c8", 2, tex="panel", z0=z0 + 3.5, plinth_h=0.0, pitch=2.2,
-                    win_w=1.5, win_h=1.6)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 1.0, top + 10, jib_dir="y", jib=12)
         return
-    pod = z0 + 3.6
-    box(x0 - 1.0, y0 - 1.0, 0, x1 + 1.5, y1 + 1.5, z0, mat("#787878"))
-    box(x0 - 1.0, y0 - 1.0, z0, x1 + 1.5, y1 + 1.5, pod, mat("#3c3c44"))
-    for face in ("x", "y"):
-        ribbon(face, x0 - 1.0, y0 - 1.0, x1 + 1.5, y1 + 1.5, z0 + 0.3, 2.8, glz("#8898b8"),
-               mull_pitch=2.0, mull="#a8a8a8")
-    parapet_roof(x0 - 1.1, y0 - 1.1, x1 + 1.6, y1 + 1.6, pod, mat("#e8e8e0"), h=0.7, seed=91)
-    top = pod + floors * fh
-    box(x0, y0, pod, x1, y1, top, mat("#e8e8e0", tex="panel"))
-    g = glz(GLASS)
-    for fl in range(floors):
-        z = pod + fl * fh + 0.8
-        for face in ("x", "y"):
-            ribbon(face, x0, y0, x1, y1, z, 1.4, g, u0=(y0 if face == "x" else x0) + 2.2,
-                   u1=(y1 if face == "x" else x1) - 2.2, mull_pitch=1.6, mull="#d0d0c8")
-    # blue glass corners
-    gb = glz("#4c6c9c")
-    box(x1 - 2.0, y1 - 2.0, pod, x1 + 0.1, y1 + 0.1, top, gb)
-    box(x1 - 2.0, y0 - 0.1, pod, x1 + 0.1, y0 + 2.0, top, gb)
-    box(x0 - 0.1, y1 - 2.0, pod, x0 + 2.0, y1 + 0.1, top, gb)
-    for fl in range(1, floors):
-        z = pod + fl * fh
-        box(x1 - 2.05, y1 - 2.05, z - 0.08, x1 + 0.15, y1 + 0.15, z + 0.08, mat("#d0d0c8"))
-        box(x1 - 2.05, y0 - 0.15, z - 0.08, x1 + 0.15, y0 + 2.05, z + 0.08, mat("#d0d0c8"))
-        box(x0 - 0.15, y1 - 2.05, z - 0.08, x0 + 2.05, y1 + 0.15, z + 0.08, mat("#d0d0c8"))
-    parapet_roof(x0, y0, x1, y1, top, mat("#e8e8e0", tex="panel"), h=1.2, seed=92)
-    box(x0 + 2.5, y0 + 2.5, top, x1 - 2.5, y1 - 2.5, top + 4.0, mat("#d0d0c8", tex="panel"))
-    tar_roof(x0 + 2.4, y0 + 2.4, x1 - 2.4, y1 - 2.4, top + 4.0, seed=93, t=0.15)
-    kit.text("ИНТУРИСТ", x1 + 0.05, 3.4, top + 0.15, 1.0, mat("#d41c1c", emit=0.4, tex="flat"), face="x",
-             width=8.6, depth=0.12)
-    antenna(8.0, 8.0, top + 4.0, 5.0)
-
+    top = PLINTH + floors * FH
+    wall = mat("#c4c0b4", tex="panel")
+    # stairwell strip on the +Y face: a shallow riser with a narrow window every half landing
+    box(6.6, y1, PLINTH, 8.4, y1 + 0.35, top + 1.4, wall)
+    for k in range(2 * floors - 1):
+        z = PLINTH + 1.6 + k * FH / 2
+        box(7.15, y1 + 0.35, z, 7.85, y1 + 0.38, z + 0.9, glz(GLASS))
+    tar_roof(6.6, y1 - 0.2, 8.4, y1 + 0.35, top + 1.4, seed=95, t=0.05)
+    # terracotta corner panels: the painted accent the II-68 towers carried
+    acc = mat("#a8604c", tex="panel")
+    box(x1, y0, PLINTH, x1 + 0.05, y0 + 1.2, top, acc)
+    box(x1 - 1.2, y1, PLINTH, x1, y1 + 0.05, top, acc)
+    box(x1, y1 - 1.2, PLINTH, x1 + 0.05, y1, top, acc)
+    box(x0, y1, PLINTH, x0 + 1.2, y1 + 0.05, top, acc)
+    antenna(5.0, 5.0, top + 0.5, 3.0)
+    yard((x0, y0, x1, y1), paths=((x1, 7.2, 15.7, 8.8), (7.2, y1, 8.8, 15.7)), seed=36,
+         trees=((15.0, 3.0, "birch", 10.0), (14.8, 14.6, "lime", 9.0), (2.0, 15.0, "poplar", 13.0)),
+         bushes=((14.4, 5.6, 0.8), (14.4, 11.0, 0.8), (5.0, 14.4, 0.7), (11.0, 14.4, 0.7)))
 
 @kind
 def cinema(stage=3):
@@ -1312,10 +1296,12 @@ def _tribune(face, a, b, base, rows, deep, rise, z0, seat, crowd=0.0, seed=0):
         z = z0 + (r + 1) * rise
         d0, d1 = base + (rows - r - 1) * deep, base + (rows - r) * deep
         m = mat(seat if r % 2 else "#a8a8a0", tex="flat" if r % 2 else "panel")
+        # each row is its own block from d0 to d1: overlapping rows put coplanar end faces on top of each
+        # other, which rendered as the black wedges at the ends of the stands
         if face == "y":
-            box(a, base, 0, b, d1, z, m)
+            box(a, d0, 0, b, d1, z, m)
         else:
-            box(base, a, 0, d1, b, z, m)
+            box(d0, a, 0, d1, b, z, m)
         if crowd:
             u = a + 0.3
             while u < b - 0.4:
@@ -1350,8 +1336,8 @@ def stadium_ground(v=1):
     tr = mat("#a85030", tex="roof")
     r = (ty1 - ty0) / 2
     box(tx0 + r * 0.5, ty0, z, tx1 - r * 0.5, ty1, z + 0.001, tr)
-    cyl(tx0 + r * 0.5, (ty0 + ty1) / 2, z, z + 0.001, r, tr, n=32)
-    cyl(tx1 - r * 0.5, (ty0 + ty1) / 2, z, z + 0.001, r, tr, n=32)
+    cyl(tx0 + r * 0.5, (ty0 + ty1) / 2, z, z + 0.0013, r, tr, n=32)     # not coplanar with the straight
+    cyl(tx1 - r * 0.5, (ty0 + ty1) / 2, z, z + 0.0016, r, tr, n=32)     # (that made a black lens)
     px0, py0, px1, py1 = tx0 + 2.2, ty0 + 2.0, tx1 - 2.2, ty1 - 2.0
     box(px0, py0, z, px1, py1, z + 0.002, mat("#3c7428", tex="roof"))
     for k in range(6):                      # mown stripes
@@ -1505,7 +1491,7 @@ def univermag(stage=3):
     ribbon("x", 15.5, 1.5, 30.5, 15.5, 0.6, H1 - 0.9, gl, mull_pitch=2.0, mull="#a8a8a8")       # outer (1,0)
     # canopy along the forecourt
     box(15.5, 15.5, H1 - 0.2, 17.5, 30.5, H1 + 0.1, mat("#d8d8d8"))
-    box(15.5, 15.5, H1 - 0.2, 30.5, 17.5, H1 + 0.1, mat("#d8d8d8"))
+    box(17.5, 15.5, H1 - 0.2, 30.5, 17.5, H1 + 0.1, mat("#d8d8d8"))     # no overlap: that drew a black seam
     # thin vertical ribs on the upper floor
     for i in range(16):
         c = 16.0 + i * (30.0 - 16.0) / 15

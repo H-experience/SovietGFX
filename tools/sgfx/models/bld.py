@@ -3,6 +3,8 @@
 Everything sits on a 16 x 16 m tile with (0, 0) at the north corner. Colours are picked
 close to DOS palette entries so they survive the conversion to 8 bit.
 """
+import random
+
 import kit
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
@@ -30,14 +32,14 @@ _CALM = {}
 def glz(c):
     """Window glass, or a dark hole while the building is going up. Calm glazing: kit's glass varies every
     pane a lot (a quilt of beige, blue and grey panes); here about 85 % of the panes are the same dark glass
-    (in two close shades) and only the odd one shows curtains, a blue-grey reflection or a lit room."""
+    (in two close shades, ~94 %) and only the odd one shows curtains, a blue-grey reflection or a lit room."""
     if c == HOLE:
         return mat(c, tex="flat")
     if c not in _CALM:
         m = mat(c, rough=0.1, tex="glass").copy()
         ramp = next(n for n in m.node_tree.nodes if n.type == "VALTORGB")
         e = ramp.color_ramp.elements
-        for el, pos in zip(list(e), (0.0, 0.42, 0.86, 0.92, 0.965)):
+        for el, pos in zip(list(e), (0.0, 0.45, 0.94, 0.97, 0.988)):
             el.position = pos
         kit._tex_of[m.name] = "glass"
         _CALM[c] = m
@@ -230,8 +232,40 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
             box(x1, c - 1.3, 3.3, x1 + 1.4, c + 1.3, 3.34, mat(PATCH, tex="roof"))
     elif stage == 2:
         box(x0, y0, top, x1, y1, top + 0.3, mat(RAW))
+    if stage < 3:
+        scaffold(x0, y0, x1, y1, 0.9, top, seed=floors + stage)
     if stage < 3 and crane_at:
         crane(crane_at[0], crane_at[1], top + 5, jib=8)
+
+
+def scaffold(x0, y0, x1, y1, z0, top, seed=0):
+    """Building site dressing for stages 1-2: steel scaffolding with plank decks on the two visible faces
+    (one deck per storey, the upper ones still missing), and the next storey's columns sticking out of
+    the top slab, so a site reads as work in progress and not as a burnt-out shell."""
+    pole, plank = mat("#7c7c78", metal=0.4, tex="flat"), mat("#8c6c44", tex="wood")
+    rnd = random.Random(seed)
+    for face in ("x", "y"):
+        a, b = (y0, y1) if face == "x" else (x0, x1)
+        n = max(1, int((b - a) / 2.5))
+        span = rnd.uniform(0.45, 0.8)                          # the scaffold covers part of the face
+        lo = a + rnd.uniform(0, (1 - span) * (b - a))
+        hi = lo + span * (b - a)
+        for i in range(n + 1):
+            u = lo + (hi - lo) * i / n
+            for d in (0.15, 1.05):
+                _on(face, x1 if face == "x" else y1, u - 0.05, u + 0.05, 0, top + 1.0, d, d + 0.1, pole)
+        z = z0 + 2.0
+        while z < top + 0.5:
+            _on(face, x1 if face == "x" else y1, lo, hi, z - 0.08, z, 0.1, 1.2, plank)
+            _on(face, x1 if face == "x" else y1, lo, hi, z + 0.9, z + 0.98, 1.1, 1.18, pole)     # guard rail
+            z += 2.8
+    for i in range(3):                                          # next storey's columns / rebar stubs
+        for j in range(3):
+            cx = x0 + 0.5 + (x1 - x0 - 1.0) * i / 2
+            cy = y0 + 0.5 + (y1 - y0 - 1.0) * j / 2
+            if (i + j + seed) % 3:
+                box(cx - 0.2, cy - 0.2, top, cx + 0.2, cy + 0.2, top + 1.2 + 0.6 * ((i * j + seed) % 2),
+                    mat(RAW, tex="panel"))
 
 
 def _rnd(seed, n):
