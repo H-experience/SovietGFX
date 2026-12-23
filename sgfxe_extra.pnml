@@ -31,13 +31,10 @@
 #include "sprites/extra/extra-plus-locks.pnml"
 #include "sprites/extra/extra-plus-rivers.pnml"
 
-if (climate == CLIMATE_ARCTIC) {
-#include "sprites/extra/extra-plus-arctic-rail-vehicles.pnml"
-}
-
-if (climate == CLIMATE_TROPICAL) {
-#include "sprites/extra/extra-plus-tropic-rail-vehicles.pnml"
-}
+// The OpenGFX+ sub-arctic / sub-tropical rail vehicle replacements (sprites/extra/extra-plus-arctic-
+// and -tropic-rail-vehicles.pnml) are not included any more: they put 1x OpenGFX wagons and locomotives
+// over the SovietGFX base sprites in those climates. Every sprite they replaced (2733-2892, 3017-3072)
+// is a Soviet base sprite now (climate_jobs_vehicles.py, jobs_rail.py).
 
 if (climate == CLIMATE_TOYLAND) {
 #include "sprites/extra/extra-plus-toyland-infrastructure.pnml"
