@@ -15,10 +15,41 @@ YLW = "#d8b030"
 A, B, Z = -1.0, TILE + 1.0, 0.002
 
 
-def slabs(region=None, seed=1):
+def _clip(hps):
+    """The tile square (A..B) cut by half-planes (a, b, c): a x + b y > c. Returns the polygon (CCW)."""
+    poly = [(A, A), (B, A), (B, B), (A, B)]
+    for (a, b, c) in hps:
+        out = []
+        for k in range(len(poly)):
+            p, q = poly[k], poly[(k + 1) % len(poly)]
+            fp, fq = a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c
+            if fp >= 0:
+                out.append(p)
+            if (fp >= 0) != (fq >= 0):
+                t = fp / (fp - fq)
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        poly = out
+        if not poly:
+            break
+    return poly
+
+
+def _prism(poly, z, m, name="slab"):
+    from kit import mesh as _mesh
+    n = len(poly)
+    verts = [(x, y, 0.0) for (x, y) in poly] + [(x, y, z) for (x, y) in poly]
+    faces = [tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+    _mesh(verts, faces, m, name)
+
+
+def slabs(region=None, seed=1, hps=None):
     """PAG airfield plates (2 x 6 m) with dark joints and patched cracks, optionally only where
-    region(x, y) is true (sampled per 1 m cell)."""
-    if region is None:
+    region(x, y) is true: an exact polygon when its half-planes hps are given, else 1 m cells."""
+    if hps is not None:
+        poly = _clip(hps)
+        if len(poly) >= 3:
+            _prism(poly, Z, mat(SLAB, tex="panel"))
+    elif region is None:
         box(A, A, 0, B, B, Z, mat(SLAB, tex="panel"))
     else:
         cells = []
@@ -34,7 +65,8 @@ def slabs(region=None, seed=1):
     for k in range(0, 3):
         c = k * 6.0
         _line(lambda t: (t, c), jm, region, Z + 0.0005, w=0.06)
-    _speckle(0.5, 0.5, 15.5, 15.5, 5, ("#6c6c66", "#8c8c84"), seed, z=Z + 0.0007, s=(0.5, 1.4))
+    if hps is None:                                  # patches only on whole slabs (not onto the grass)
+        _speckle(0.5, 0.5, 15.5, 15.5, 5, ("#6c6c66", "#8c8c84"), seed, z=Z + 0.0007, s=(0.5, 1.4))
 
 
 def _cells(cells, m, z):
@@ -66,15 +98,24 @@ def _line(f, m, region, z, w=0.08, n=34):
             box(x0 - w / 2, min(y0, y1), 0, x0 + w / 2, max(y0, y1), z, m)
 
 
-def grass(region=None, seed=2):
+def grass(region=None, seed=2, full=False):
     gm = mat(GRASS, tex="flat")
-    if region is None:
+    if region is None or full:
         box(A, A, 0, B, B, Z * 0.8, gm)
     else:
         cells = [(i, j) for j in range(-1, 17) for i in range(-1, 17) if region(i + 0.5, j + 0.5)]
         _cells(cells, gm, Z * 0.8)
-    for k, c in enumerate(("#2c6414", "#1c4c0c")):
-        _speckle(0.5, 0.5, 15.5, 15.5, 6, (c,), seed + k, z=Z * 0.9, s=(0.6, 1.8))
+    # darker tufts: never overlapping each other (coincident tops shade black) and only on the grass
+    rnd = _rand(seed)
+    placed = []
+    for k in range(12):
+        x, y, a = 0.5 + rnd() * 15.0, 0.5 + rnd() * 15.0, 0.6 + rnd() * 1.2
+        if region is not None and not region(x, y):
+            continue
+        if any(abs(x - px) < (a + pa) / 2 + 0.1 and abs(y - py) < (a + pa) * 0.35 + 0.1 for (px, py, pa) in placed):
+            continue
+        placed.append((x, y, a))
+        box(x - a / 2, y - a * 0.35, 0, x + a / 2, y + a * 0.35, Z * 0.9, mat(("#2c6414", "#1c4c0c")[k % 2], tex="roof"))
 
 
 def yline(f, region=None, dashed=False):
@@ -88,6 +129,13 @@ def yline(f, region=None, dashed=False):
             continue
         rod(x0, y0, Z + 0.001, x1, y1, Z + 0.001, 0.09, m)
 
+
+TAXI_HP = {   # the same tarmac regions as half-planes a x + b y > c, for straight edges
+    "ns_west": ((1, -1, 8),), "ew_south": ((1, 1, 20),), "xing_south": ((1, -1, -8.5), (-1, 1, -8.5)),
+    "xing_west": ((1, 1, 5), (-1, -1, -19)), "ns_ctr": ((1, -1, -8.5), (-1, 1, -8.5)),
+    "xing_east": ((1, 1, 4), (-1, -1, -19)), "ns_east": ((-1, 1, 9),), "ew_north": ((-1, -1, -4),),
+    "ew_ctr": ((1, 1, 4), (-1, -1, -19)),
+}
 
 TAXI = {      # sprite -> (tarmac region, centre lines)
     "apron": (None, ()),
@@ -122,8 +170,8 @@ def _apt_ground(v="apron", seed=1):
         if reg is None:
             slabs(seed=seed)
         else:
-            grass(lambda x, y: not reg(x, y), seed=seed)
-            slabs(reg, seed=seed)
+            grass(lambda x, y: not reg(x, y), seed=seed, full=True)   # grass under, tarmac polygon over it
+            slabs(reg, seed=seed, hps=TAXI_HP[v])
         for l in lines:
             if l == "ns":
                 yline(lambda t: (t, t), reg)
