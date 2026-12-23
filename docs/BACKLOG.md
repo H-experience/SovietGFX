@@ -29,3 +29,6 @@ Note for players: as a NewGRF it works in single player and on servers that load
   lighting, rail/road access.
 - **Oil tanker ship** (in game "MPS Oil Tanker", our Volgoneft, ships.py, 3669-3700 range): looks weird from the back
   (https://files.catbox.moe/buic2w.png): check the stern views (all 8 directions) on vehsheet/railsheet --ships.
+- **Company statue** (2632, monuments.company_statue): needs much more love (https://files.catbox.moe/qbmhxr.png);
+  the statue itself should be bigger. A proper monumental worker (or worker and kolkhoz woman) figure on a
+  stepped granite plinth with the company colour banner/relief, flowers, a small square.
