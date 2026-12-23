@@ -46,11 +46,12 @@ PLAB = [lab(PAL[3 * i:3 * i + 3]) for i in range(256)]
 
 
 PCHROMA = [(p[1] ** 2 + p[2] ** 2) ** 0.5 for p in PLAB]
-# The DOS palette is short of greyed colours, so the plain nearest Lab colour is often a more saturated
-# one: the 8bpp sprites came out visibly greener and pinker than the graded 32bpp ones. Penalise extra
-# chroma (CHROMA_PENALTY x the excess squared) so 8bpp keeps the 32bpp grade (qa: colourfulness of town
-# sprites 8bpp 23.8 -> 16.3 against 32bpp 16.4, mean colour error unchanged).
-CHROMA_PENALTY = 3.0
+# chroma_penalty (CHROMA_PENALTY x the chroma above the wanted colour's, squared) is off: a global penalty
+# greyed out the 8bpp town sprites (review: ochre, pink and terracotta lost, sub-tropic worst). The 8bpp
+# sprites the game shows are re-made at build time from the 32bpp 1x sprite by tools/sgfx/finish.py
+# (OKLab, light ordered dither, measured per group and climate with depth_table.py); these png/ files are
+# what sheets show and what finish falls back on.
+CHROMA_PENALTY = 0.0
 
 
 def nearest_factory(allowed, chroma_penalty=CHROMA_PENALTY):

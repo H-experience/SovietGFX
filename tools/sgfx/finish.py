@@ -28,7 +28,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-6"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-7"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -68,8 +68,8 @@ PLAB = oklab_lin(PLIN)
 NOISE = 0.3
 LEVELS = 16                   # mix ratios n/16, picked by a 4 x 4 Bayer matrix
 K_NEAR = 8
-WVAR = np.array([1.0, 2.0, 2.0])  # noise weights: a light/dark pattern reads as texture, a hue speckle as noise
-WLAB = np.array([1.0, 2.0, 2.0])  # weights of the L, a, b errors: hue matters more than a little lightness
+WVAR = np.array([1.0, 1.5, 1.5])  # noise weights: a light/dark pattern reads as texture, a hue speckle as noise
+WLAB = np.array([1.0, 3.0, 3.0])  # weights of the L, a, b errors: hue matters more than a little lightness
 CHROMA = 0.7                  # extra weight on chroma above the 32bpp colour's: greyed colours stay grey
 DMAX = 0.09                   # OKLab distance limit between the two mixed colours
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
@@ -147,6 +147,7 @@ def requant8(sid, im):
     z1 = load("z1/%s.png" % sid)
     if z1 is None:
         return im
+    z1 = cc_fringe(sid, 1, z1)
     w, h, xo, yo = m["base"][:4]
     if im.size != (w, h):
         return im
@@ -169,6 +170,50 @@ def requant8(sid, im):
     out = im.copy()                              # keeps the file's palette exactly (NML checks it)
     out.frombytes(np.ascontiguousarray(idx, np.uint8).tobytes())
     return out
+
+
+def cc_fringe(sid, z, im):
+    """Company-colour sprites at 1x / 2x: a pixel only partly covered by the magenta paint (too little to be
+    in the colour mask) was a blend of magenta and its surroundings, a lavender fringe round every
+    company-colour panel. Its colour is re-made from the 4x sprite's subpixels outside the mask."""
+    m = meta(sid)
+    if not m or "z4" not in m or not m["z4"][4] or "z%d" % z not in m:
+        return im
+    m4 = load("z4/%s_m.png" % sid)
+    i4 = load("z4/%s.png" % sid)
+    if m4 is None or i4 is None:
+        return im
+    k = 4 // z
+    W4, H4, X4, Y4 = m["z4"][:4]
+    w, h, xo, yo = m["z%d" % z][:4]
+    a = np.asarray(im.convert("RGBA")).astype(float)
+    if a.shape[:2] != (h, w):
+        return im
+    mz = load("z%d/%s_m.png" % (z, sid)) if m["z%d" % z][4] else None
+    mzz = np.asarray(mz) if mz is not None else np.zeros((h, w), np.uint8)
+    # the z4 data on the z grid: block (y, x) of the z sprite covers z4 pixels k*(yo+y)-Y4 .. +k
+    big = np.zeros((h * k, w * k, 4))
+    bm = np.zeros((h * k, w * k), bool)
+    p4 = np.asarray(i4.convert("RGBA")).astype(float)
+    q4 = np.asarray(m4) != 0
+    ox, oy = k * xo - X4, k * yo - Y4
+    x0, y0 = max(0, -ox), max(0, -oy)
+    x1, y1 = min(w * k, W4 - ox), min(h * k, H4 - oy)
+    if x1 <= x0 or y1 <= y0:
+        return im
+    big[y0:y1, x0:x1] = p4[y0 + oy:y1 + oy, x0 + ox:x1 + ox]
+    bm[y0:y1, x0:x1] = q4[y0 + oy:y1 + oy, x0 + ox:x1 + ox]
+    op = big[..., 3] > 0
+    frac = (bm & op).reshape(h, k, w, k).sum((1, 3))
+    keep = (op & ~bm)
+    n = keep.reshape(h, k, w, k).sum((1, 3))
+    wgt = (big[..., 3] * keep)[..., None]
+    col = (big[..., :3] * wgt).reshape(h, k, w, k, 3).sum((1, 3)) / np.maximum((wgt.reshape(h, k, w, k, 1).sum((1, 3))), 1e-9)
+    fix = (frac > 0) & (n > 0) & (mzz == 0) & (a[..., 3] > 0)
+    if not fix.any():
+        return im
+    a[fix, :3] = col[fix]
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), "RGBA")
 
 
 def _hull(points):
@@ -326,6 +371,8 @@ def image(path, im):
         return im
     if d == "png":
         return requant8(sid, im)
+    if d in ("z1", "z2") and not is_mask:
+        im = cc_fringe(sid, int(d[1]), im)
     if d in ("z2", "z4"):
         return smooth_edge(sid, int(d[1]), im, is_mask)
     return im
