@@ -536,7 +536,7 @@ def spaceplane():
         if s < 0:
             f = [tuple(reversed(q)) for q in f]
         kit.mesh(v, f, mat(METAL, 0.4, 0.4), "wing")
-        sbox(-26.0, 20.0, s, 3.0, 3.08, 0.0, 0.6, m_cc())
+        sbox(-26.0, 20.0, s, 3.0, 3.08, -0.1, 1.2, m_cc())   # thick enough to stay company colour at 1x
         prism("y", [(-22.0, 1.8), (-29.0, 1.8), (-31.0, 7.0), (-26.5, 7.0)], s * 2.6 - 0.12, s * 2.6 + 0.12, m, "fin")
     box(-26.0, -2.5, -3.0, 4.0, 2.5, -1.3, dark("#1e1e1e"))
     box(16.0, -1.2, 1.2, 21.0, 1.2, 1.5, m_glass())

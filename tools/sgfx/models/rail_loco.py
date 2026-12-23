@@ -628,7 +628,7 @@ def er():
 
 def su():
     """Su (2-6-2, 1925-51) passenger steam: three tall drivers, pony and trailing axles, company
-    colour boiler with a black smokebox, white-rimmed running board."""
+    black boiler, company colour cab, tender and running-board band, white-rimmed running board."""
     cc = m_cc()
     r = 0.68
     xs = [2.15, 1.0, -0.15]
@@ -641,8 +641,10 @@ def su():
     cylinders(3.25, 1.05)
     box(-1.4, -0.6, 0.7, 3.7, 0.6, 1.62, dark("#1a1a1a"))
     footplate(-1.4, 3.85, 1.62)
-    boiler(-0.6, 3.0, cz, br, cc)
+    boiler(-0.6, 3.0, cz, br, mat(BLACK, 0.45))      # black boiler: company colour on cab, tender, skirt band
     smokebox(3.0, 3.65, cz, br)
+    for s in (1, -1):
+        sbox(-1.4, 3.6, s, B - 0.04, B + 0.01, 1.42, 1.6, cc)
     chimney(3.3, cz + br - 0.1, cz + br + 0.55)
     dome(1.9, cz + br - 0.1, 0.32, 0.3)
     dome(0.9, cz + br - 0.1, 0.28, 0.27)
@@ -658,7 +660,7 @@ def su():
 def p36():
     """P36 (4-8-4, 1950): the last Soviet express steam: a long boiler under a smooth top casing,
     round smokebox with the star and the headlamp on top, a deep skirt along the running board
-    with a cream band (the big drivers showing below it), company colour, matching tender."""
+    with a cream band (the big drivers showing below it) in company colour, dark boiler, matching tender."""
     cc = m_cc()
     r = 0.62
     xs = [2.2, 1.25, 0.3, -0.65]
@@ -671,11 +673,12 @@ def p36():
     rods(xs, r, r * 0.75)
     cylinders(3.3, 0.95, r=0.3)
     box(-2.0, -0.6, 0.7, 3.7, 0.6, 1.75, dark("#1a1a1a"))
-    boiler(-1.0, 2.95, cz, br, cc, bands=False)
+    casing = mat("#2a302c", 0.45)          # dark boiler and casing: company colour only on the skirt, cab, tender
+    boiler(-1.0, 2.95, cz, br, casing, bands=False)
     smokebox(2.95, 3.55, cz, br)
     # smooth casing along the top: chimney, domes and sand box all under one cover
-    box(-0.9, -0.34, cz + br - 0.2, 2.9, 0.34, cz + br + 0.05, cc)
-    acyl("x", (0, cz + br + 0.02), -0.9, 2.9, 0.34, cc, n=14, name="casing")
+    box(-0.9, -0.34, cz + br - 0.2, 2.9, 0.34, cz + br + 0.05, casing)
+    acyl("x", (0, cz + br + 0.02), -0.9, 2.9, 0.34, casing, n=14, name="casing")
     chimney(2.7, cz + br + 0.1, cz + br + 0.42, r=0.2)
     for x in (0.2, 1.3):                                            # hatches in the casing
         box(x - 0.2, -0.2, cz + br + 0.33, x + 0.2, 0.2, cz + br + 0.38, dark("#262626"))

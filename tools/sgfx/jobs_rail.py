@@ -159,12 +159,15 @@ OGFX_W = {3741: (40, 42), 3749: (66, 68), 3757: (36, 74), 3765: (48, 42), 3773: 
           3885: (44, 40), 3893: (10, 34)}
 
 
+PLANE_K = 0.48          # one scale for every aircraft: the Tu-154 (48 m) is 65 px long at 1x
+PLANE_MAX_PX = 100      # except the very longest (Tu-244), held to 100 px at 1x
+
+
 def plane_scale(first, length, span):
-    """Shrink a real-size model to the OpenGFX sprite: its N view at most as wide as the
-    wingspan, its E view at most as wide as the fuselage is long."""
-    w_n, w_e = OGFX_W[first]
-    ks = [w_e / PX_PER_M / length] + ([w_n / PX_PER_M / span] if span else [])
-    return min(ks)
+    """One metres-to-pixels scale for all aircraft (fitting each to its OpenGFX slot gave a 55 m Il-96
+    shorter than a 37 m Tu-134). Aircraft sprites have no tile bounding box, so they may be wider
+    than OpenGFX's; only the longest are capped."""
+    return min(PLANE_K, PLANE_MAX_PX / PX_PER_M / length)
 
 
 def add_aircraft(add):
@@ -173,4 +176,4 @@ def add_aircraft(add):
         for d in range(8):
             add(first + d, "planes", args=dict(kind=kind), dir=d, scale=k, cc=True)
     for f in range(ROTOR[1]):
-        add(ROTOR[0] + f, "planes", args=dict(kind="rotor", frame=f), dir=2, scale=0.55, cc=False, alpha=170 if f else 110)
+        add(ROTOR[0] + f, "planes", args=dict(kind="rotor", frame=f), dir=2, scale=PLANE_K, cc=False, alpha=170 if f else 110)
