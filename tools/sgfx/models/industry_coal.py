@@ -123,7 +123,7 @@ def coal_abk(ore=False):
     diffuser stack angled up and away, the reversing doors, a transformer in its fence. Nothing on it
     is unique, so the pair reads as plant, not as two identical offices."""
     x0, y0, x1, y1 = 5.0, 4.6, 12.6, 9.6
-    bm = mat("#8c5444", tex="brick")
+    bm = mat("#b44c2c", tex="brick")          # saturated so the brick stays red in 8bpp
     box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
     box(x0, y0, 0.5, x1, y1, 5.2, bm)
     gable(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 5.2, 1.4, mat(SHIFER, tex="roof"), along="x", over=0.1)
@@ -138,7 +138,7 @@ def coal_abk(ore=False):
     cyl(10.2, 11.3, 0, 3.6, 1.7, sm, n=18)                         # fan casing
     cyl(10.2, 11.3, 3.6, 3.8, 1.8, mat(STEEL_D, metal=0.4), n=18)
     # the diffuser (evase): a widening stack leaning out to +X
-    limb((10.6, 11.3, 3.6), (12.4, 11.3, 8.2), 1.3, 1.9, mat(RUST, rough=0.7, metal=0.3, tex="metal"), n=16, smooth=False)
+    limb((10.6, 11.3, 3.6), (12.4, 11.3, 8.2), 1.3, 1.9, mat("#9a5228", rough=0.7, metal=0.3, tex="metal"), n=16, smooth=False)
     # transformer on its plinth with a mesh fence
     box(5.4, 1.4, 0, 7.6, 3.4, 0.4, mat(CONC, tex="panel"))
     box(5.8, 1.8, 0.4, 7.2, 3.0, 2.0, mat("#5c6c58", metal=0.3, tex="metal"))

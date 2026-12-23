@@ -75,7 +75,8 @@ def bake(objs):
 # colour (neon stripes). Only company-owned kinds (HQ, airports, docks, ship depots) keep CC; in all
 # others the magenta parts are repainted in a fixed dull paint after building (decc).
 CC_MODULES = ("models.industry_objects", "models.industry_airport")
-PAINT = {"steel_works": "#6c4a3c", "bf_unit": "#6c4a3c", "factory": "#4e6676", "site_crane": "#4e6676",
+PAINT = {"steel_works": "#944e30", "bf_unit": "#944e30",   # rust brown saturated enough to stay brown in 8bpp
+         "factory": "#4e6676", "site_crane": "#4e6676",
          "kolkhoz_office": "#5a6a4c", "cow_shed": "#5a6a4c", "arctic_farm": "#5a6a4c"}
 PAINT_DEFAULT = "#55646e"            # faded blue-grey factory paint
 

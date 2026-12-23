@@ -100,6 +100,11 @@ def gm_height(x, y, stage):
     if stage >= 1:
         zd = gm_dump(x, y, stage)[0]
         if zd > 0:
+            # the dump is drawn in ground sprites, which OpenTTD does not sort: nothing may rise above the
+            # tile's diamond, so the heap falls to the ground towards each tile's north-west and north-east
+            # edges (in OpenTTD's projection 1 m of height lifts a point as far as 2 m of ground towards them)
+            lx, ly = x % TILE, y % TILE
+            zd = min(zd, max(0.0, (min(lx, ly) - 0.4) * 0.5))
             z = max(z, zd)
         px, py, pa, pb = GM_POND
         q = math.hypot((x - px) / pa, (y - py) / pb)
@@ -176,7 +181,6 @@ def gold_pit(stage=3, part=(1, 0)):
         S = 0.62                     # machines to the set's compressed building scale
         put(ekg5, 46.0, 16.0, -9.0 + 0.05, 200.0, scale=S)
         put(belaz540, 50.5, 22.0, -9.0 + 0.05, 120.0, scale=S, load="ore")
-        put(dozer, 48.0, 55.0, gm_height(48.0, 55.0, stage) + 0.02, 0.0, scale=S)     # levelling the dump top
     if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
         box(20.5, 50.5, 0, 31.5, 61.5, 0.06, mat("#8c8a84", tex="panel"))
@@ -617,16 +621,22 @@ def arctic_pumpjack(phase=0):
     """Master's SK pumpjack in Western Siberia: snow on the beam and base, a heated instrument box
     (блок-бокс) beside it."""
     _master("pumpjack", phase=phase)
-    box(11.5, 9.0, 0, 14.5, 12.5, 2.6, mat("#c8c4b8", rough=0.6, metal=0.3, tex="metal"))
-    box(14.5, 10.0, 0.2, 14.55, 11.0, 2.1, mat("#5c6070", metal=0.4))
-    box(11.4, 8.9, 2.6, 14.6, 12.6, 2.75, mat(STEEL_D))
-    box(12.0, 12.5, 1.6, 13.4, 12.56, 2.2, mat(RED, tex="flat"))
+    # the heated box stands beside the base frame, clear of the frame, flow line and gate
+    x0, y0, x1, y1 = 10.0, 5.0, 12.8, 8.2
+    box(x0, y0, 0, x1, y1, 2.6, mat("#c8c4b8", rough=0.6, metal=0.3, tex="metal"))
+    box(x1, 6.0, 0.2, x1 + 0.05, 7.0, 2.1, mat("#5c6070", metal=0.4))
+    box(x0 - 0.1, y0 - 0.1, 2.6, x1 + 0.1, y1 + 0.1, 2.75, mat(STEEL_D))
+    box(x0 + 0.5, y1, 1.6, x0 + 1.9, y1 + 0.06, 2.2, mat(RED, tex="flat"))
 
 
 @ckind(ground=True)
 def arctic_well_pad():
-    """The pad round a Siberian well: tundra with old snow, the gravel square, an oil stain."""
+    """The pad round a Siberian well (the temperate pad's layout): tundra with old snow, the gravel
+    square inside the fence, ploughed snow along it, an oil stain by the wellhead, the lorry ruts."""
     box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#6c6a50", tex="roof"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 12, ("#d8dcde", "#c8ccd0"), 11, z=0.003, s=(0.8, 2.6))
-    box(3.0, 3.0, 0, 13.0, 14.0, 0.006, mat("#9c968c", tex="roof"))
-    _speckle(4.0, 8.0, 12.0, 14.0, 5, ("#1c1c1c", "#3c3834"), 3, z=0.008, s=(0.6, 2.0))
+    _speckle(0.5, 0.5, 15.5, 15.5, 26, ("#d8dcde", "#c8ccd0"), 11, z=0.003, s=(0.4, 1.2))
+    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#8c8880", tex="roof"))
+    _speckle(3.0, 2.4, 14.2, 14.4, 16, ("#c8ccd0", "#9c9890", "#6c665c"), 21, z=0.007, s=(0.3, 0.9))
+    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    for xx in (14.9, 16.3):
+        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#5c5850", tex="roof"))

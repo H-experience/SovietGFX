@@ -8,16 +8,16 @@ from models.industry import (kind, gkind, NOCLIP, G0, G1, beam, pipe, lattice, w
 from models.industry_coal import heap, gallery, stockpile
 from models.monuments import star
 
-RUSTWALL = "#8a6a58"       # rust-streaked corrugated sheet
+RUSTWALL = "#ac5430"       # rust-streaked corrugated sheet (warm enough to stay brown in 8bpp)
 SOOT = "#4c4844"
 
 
 def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
     """A big steel-shop hall: corrugated walls over a brick plinth, ribbon glazing, a roof lantern."""
     box(x0, y0, 0, x1, y1, 3.0, mat("#7c4c3c", tex="brick"))
-    box(x0, y0, 3.0, x1, y1, h, mat(wall, rough=0.7, metal=0.2, tex="metal"))
+    box(x0, y0, 3.0, x1, y1, h, mat(wall, rough=0.85, metal=0.0, tex="metal"))
     # vertical corrugation shading and rust streaks on the visible faces
-    sm = mat("#6c5040", tex="flat")
+    sm = mat("#8c5a40", tex="flat")
     for face, (a, b) in (("x", (y0, y1)), ("y", (x0, x1))):
         k = 0
         u = a + 0.4
@@ -80,14 +80,14 @@ def factory():
         box(hx1, u - 0.35, 0, hx1 + 0.25, u + 0.35, 12.0, mat("#9c9a92", tex="panel"))
     # sawtooth roof (north lights) across the hall, continuous over the tile edges
     rm = mat(SOOT, tex="roof")
-    gm = mat("#4c5060", rough=0.2, tex="glass")
+    gm = mat("#2c3038", rough=0.7, tex="flat")      # the hidden north lights: matte, so no ridge catches light
     box(hx0, hy0, 12.0, hx1, hy1, 12.2, rm)
     y = hy0 + 0.2
     while y + 3.4 <= hy1:
         mesh([(hx0 + 0.3, y, 12.2), (hx1 - 0.3, y, 12.2), (hx1 - 0.3, y + 3.4, 12.2), (hx0 + 0.3, y + 3.4, 12.2),
               (hx0 + 0.3, y, 14.0), (hx1 - 0.3, y, 14.0)],
              [(0, 1, 5, 4), (4, 5, 2, 3), (0, 4, 3), (1, 2, 5)], rm, "saw")
-        box(hx0 + 0.3, y - 0.05, 12.2, hx1 - 0.3, y + 0.02, 14.0, gm)
+        box(hx0 + 0.32, y - 0.05, 12.25, hx1 - 0.32, y + 0.02, 13.8, gm)
         y += 4.0
     gate("x", hx1, hy1, 20.0, 0, 4.0, 5.0)
     box(hx1 + 0.25, 17.6, 5.0, hx1 + 1.6, 22.4, 5.25, mat("#6c6c66", metal=0.3))          # canopy over the gate

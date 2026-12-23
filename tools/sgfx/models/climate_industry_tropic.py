@@ -515,8 +515,11 @@ def tropic_well_pad():
     """A pad in the Karakum: sand, a gravel square, oil soaked into the sand round the wellhead."""
     box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#c8b088", tex="roof"))
     _speckle(0.5, 0.5, 15.5, 15.5, 8, ("#b89c74", "#d4bc94"), 5, z=0.003, s=(0.8, 2.6))
-    box(3.0, 3.0, 0, 13.0, 14.0, 0.006, mat("#9c9080", tex="roof"))
-    _speckle(4.0, 8.0, 12.0, 14.0, 6, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#9c9080", tex="roof"))
+    _speckle(3.0, 2.4, 14.2, 14.4, 14, ("#a89c8c", "#8c8070", "#6c6458"), 21, z=0.007, s=(0.3, 0.9))
+    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    for xx in (14.9, 16.3):
+        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#a08c6c", tex="roof"))
 
 
 @ckind()
