@@ -15,7 +15,7 @@ field's edge next to non-field land and the only one in sub-arctic / sub-tropic)
 Kolkhoz fields were open: belts, banks and wire, concrete only round the farm yards.
 """
 import math, random
-from kit import mat, box, ball, limb, rod, mesh
+from kit import mat, box, limb, rod, mesh
 
 STEP = 8 / (64 / math.sqrt(2) / 16 * math.cos(math.radians(30)))    # one height step in metres
 IN = 0.6                                                              # inset from the tile edge
@@ -60,10 +60,7 @@ def build(kind="hedge", piece=0, seed=1):
                 rod(a[0], a[1], a[2] + h, *mid, 0.025, wire)
                 rod(*mid, b[0], b[1], b[2] + h, 0.025, wire)
         # weeds along the fence line
-        ms = [mat(c, tex="roof") for c in ("#5a7a1c", "#7a7a24")]
-        for i in range(int(L * 2)):
-            x, y, z = at(rnd.random())
-            ball(x, y, z + 0.1, rnd.uniform(0.2, 0.35), rnd.choice(ms), sz=0.8, n=6)
+        _weeds(rnd, at, L * 3.5, lambda: (0.0, 0.0, 0.0), 0.6)
         return
     # wall: Soviet prefab concrete fence panels (the diamond-pattern PO-2 kind), weathered
     panel = mat("#8c8a84", tex="panel")
@@ -87,8 +84,28 @@ def build(kind="hedge", piece=0, seed=1):
                 box(xc - 0.35, ya + 0.08, zc + 0.7, xc + 0.35, ya + 0.11, zc + 1.2, mat("#7c7a74", tex="flat"))
 
 
-# shelter belt: kit.grade() halves the saturation, so these come out as dull summer green-browns
-SCRUB = ("#4e7a1c", "#5e7e22", "#46681a", "#6a7426")
+
+
+WEEDS = ("#5a7424", "#6c7428", "#4c6620", "#8a7c3c")     # final albedo (terrain_trees.leafmat)
+
+
+def _weeds(rnd, at, n, off, h):
+    """Tufts of tall grass and weeds: a few upright blade cards each (smooth ellipsoids read as pills)."""
+    from models.terrain_trees import Leaves, leafmats
+    from mathutils import Vector
+    ms = leafmats(WEEDS)
+    lv = Leaves()
+    for _ in range(int(n)):
+        x, y, z = at(rnd.random())
+        ox, oy, oz = off()
+        m = rnd.choice(ms)
+        for _k in range(4):
+            hh = h * rnd.uniform(0.6, 1.2)
+            p = (x + ox + rnd.uniform(-0.12, 0.12), y + oy + rnd.uniform(-0.12, 0.12), z + oz + hh * 0.5)
+            nrm = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0.15)).normalized()
+            lv.card(m, p, nrm, hh, rnd, stretch=1.0, along=(rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3), 1),
+                    thin=0.35)
+    lv.flush()
 
 
 def _perp(piece):
@@ -114,17 +131,20 @@ def _belt(kind, piece, rnd, at, L):
         for o in treeplace.place(x + px * off, y + py * off, sp, h=h, stage=rnd.choice((2, 3)),
                                  seed=rnd.randrange(1000)):
             o.location.z += z
-    # undergrowth: low scrub along the whole line (elm suckers, wild rose, dog-wood)
-    ms = [mat(c, tex="roof") for c in SCRUB]
-    dry = mat("#7a6c2a", tex="roof")
-    for i in range(int(L * 3)):
-        t = (i + rnd.random()) / int(L * 3)
+    # undergrowth: low scrub along the whole line (elm suckers, wild rose, dog-wood): leaf-card bushes
+    # like the trees above them (smooth balls read as a row of green bubbles at 4x)
+    from models.terrain_trees import Leaves
+    lv = Leaves()
+    n = int(L * 1.3)
+    for i in range(n):
+        t = (i + rnd.random()) / n
         if gate and 0.4 < t < 0.6:
             continue
         x, y, z = at(t)
-        off = rnd.uniform(-0.2, 0.9)
-        ball(x + px * off, y + py * off, z + rnd.uniform(0.25, 0.6), rnd.uniform(0.3, 0.55),
-             dry if rnd.random() < 0.15 else rnd.choice(ms), sz=rnd.uniform(0.8, 1.2), n=6)
+        off = rnd.uniform(-0.1, 0.8)
+        treeplace.shrub(x + px * off, y + py * off, z, rnd.uniform(0.6, 0.95), seed=rnd.randrange(1000),
+                        h=rnd.uniform(0.8, 1.3), dry=0.15, leaves=lv)
+    lv.flush()
     if gate:                                 # a sagging field gate of steel pipe
         m = mat("#5c5a54", rough=0.5, metal=0.6)
         for t in (0.43, 0.57):
@@ -159,15 +179,8 @@ def _bank(piece, rnd, at, L):
         for poly in ob.data.polygons:
             poly.use_smooth = True
     # tall weeds and dry grass along the crest, a willow or elder bush or two
-    ms = [mat(c, tex="roof") for c in ("#56761e", "#6a7426", "#48661a", "#857a3a")]
-    for i in range(int(L * 6)):
-        t = rnd.random()
-        x, y, z = at(t)
-        off = rnd.uniform(0.1, 1.0)
-        ball(x + px * off, y + py * off, z + 0.62 + rnd.uniform(0, 0.12), rnd.uniform(0.14, 0.26),
-             rnd.choice(ms), sz=rnd.uniform(1.4, 2.4), n=6)
-    for _ in range(rnd.choice((1, 2))):
+    _weeds(rnd, at, L * 9, lambda: (px * rnd.uniform(0.1, 1.0), py * rnd.uniform(0.1, 1.0), 0.6), 0.5)
+    from models import treeplace
+    for _ in range(rnd.choice((1, 2))):                  # a willow or elder bush on the crest
         x, y, z = at(rnd.uniform(0.15, 0.85))
-        for _k in range(6):
-            ball(x + px * 0.5 + rnd.uniform(-0.6, 0.6), y + py * 0.5 + rnd.uniform(-0.6, 0.6),
-                 z + 1.0 + rnd.uniform(0, 0.6), rnd.uniform(0.4, 0.6), rnd.choice(ms[:3]), n=6)
+        treeplace.shrub(x + px * 0.5, y + py * 0.5, z + 0.55, 1.3, seed=rnd.randrange(1000), h=1.6)
