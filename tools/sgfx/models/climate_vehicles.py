@@ -29,22 +29,35 @@ from models.rail_loco import (CREAM, YELLOW, REDB, BLACK, fbox, lamp, stripe, wi
 
 # ---------------------------------------------------------------- shared bits
 
-COPPER = ("#5a6450", "#3a8a64", "#2e7a62", "#8a5a34", "#4a8a5a")
+COPPER = ("#6e6a4c", "#3a9a6c", "#2e8a62", "#9a5a30", "#3aa86a")
 
 
 def copper_heap(x0, x1, b, z1, top):
-    """Copper ore: grey-olive rock with green malachite and rusty lumps."""
-    trucks.heap(x0, x1, b, z1, top, mat(COPPER[0], 0.85),
-                lumps=((0.25, 0.3, 0.33, 0), (0.6, -0.35, 0.3, 0.05), (0.4, -0.4, 0.26, 0), (0.75, 0.4, 0.24, 0),
-                       (0.15, -0.2, 0.22, -0.1)))
+    """Copper ore: olive-brown rock studded with green malachite and rusty lumps on its surface."""
+    h = top - z1
+    trucks.heap(x0, x1, b, z1, top, mat(COPPER[0], 0.85, tex="flat"))
+
+    def surface(fx, a):           # height of trucks.heap's loft at (fraction along x, |y| / b)
+        ex = max(0.0, abs(fx - 0.5) - 0.22) / 0.28        # 0 on the ridge, 1 at the ends
+        a = max(a, ex)
+        if a <= 0.3:
+            return top
+        if a <= 0.72:
+            return top - (top - (z1 + 0.55 * h)) * (a - 0.3) / 0.42
+        return z1 + 0.55 * h * (1 - (a - 0.72) / 0.28)
+    rock = ("#7e7658", "#5e5a44", "#8c7c5a", "#6a6650")
     k = 0
-    for fx in (0.12, 0.3, 0.48, 0.66, 0.84):
-        for fy in (-0.45, 0.0, 0.45):
+    for i in range(15):
+        for j in range(7):
             k += 1
-            if k % 2:
-                continue
-            zt = top - 0.15 - 0.45 * abs(fy) - 0.25 * abs(fx - 0.5)
-            kit.cone(x0 + (x1 - x0) * fx, b * fy, zt - 0.3, zt, 0.17, mat(COPPER[1 + k % 4], 0.8), n=5)
+            h1, h2 = ((k * 37) % 101) / 101.0, ((k * 61) % 97) / 97.0       # fixed jitter
+            fx = 0.05 + 0.9 * (i + h1) / 15
+            fy = -0.85 + 1.7 * (j + h2) / 7
+            z = surface(fx, abs(fy))
+            r = 0.07 + 0.06 * h2
+            c = (k * 13) % 10
+            col = COPPER[1 + c % 2] if c < 3 else (COPPER[3] if c == 3 else rock[c % 4])
+            kit.ball(x0 + (x1 - x0) * fx, b * fy, z - r * 0.25, r, mat(col, 0.85, tex="flat"), sz=0.55, n=6)
 
 
 _orig_load_heap = trucks.load_heap
@@ -78,13 +91,13 @@ def crate(x, y, z, l, w, h, fruit, k):
     box(x - l / 2, y - w / 2, z, x + l / 2, y + w / 2, z + h, wood)
     for zz in (z + h * 0.3, z + h * 0.65):          # the gaps between the slats
         box(x - l / 2 - 0.005, y - w / 2 - 0.005, zz, x + l / 2 + 0.005, y + w / 2 + 0.005, zz + 0.025, dark("#3a2a1a"))
-    fm = mat(fruit, 0.6)
-    box(x - l / 2 + 0.03, y - w / 2 + 0.03, z + h - 0.02, x + l / 2 - 0.03, y + w / 2 - 0.03, z + h + 0.06, fm)
+    fm = mat(fruit, 0.6, tex="flat")
+    box(x - l / 2 + 0.015, y - w / 2 + 0.015, z + h - 0.02, x + l / 2 - 0.015, y + w / 2 - 0.015, z + h + 0.07, fm)
     for i, (fx, fy) in enumerate(((-0.25, -0.2), (0.2, 0.15), (0.0, -0.05), (-0.1, 0.25), (0.28, -0.22))):
         kit.ball(x + fx * l, y + fy * w, z + h + 0.07, 0.07, fm, n=6)
 
 
-FRUITS = ("#e08a20", "#d8b830", "#c83a20", "#8aa83a", "#e87a18", "#d0a028")
+FRUITS = ("#f08a10", "#e8c020", "#d83a18", "#90c030", "#f47a08", "#e8b018")
 
 
 def fruit_load(x0, x1, b, z0, layers=2, cl=0.55, cw=0.4, ch=0.3):
@@ -104,9 +117,9 @@ def fruit_load(x0, x1, b, z0, layers=2, cl=0.55, cw=0.4, ch=0.3):
 
 
 def bale(x, y, z, l, w, h, k):
-    m = mat(("#3a2a1e", "#4e3622", "#2e2218", "#5e4026")[k % 4], 0.55)
+    m = mat(("#d8c088", "#c8a460", "#e0cc98", "#b88c48")[k % 4], 0.6, tex="flat")      # pale crepe rubber
     box(x - l / 2, y - w / 2, z, x + l / 2, y + w / 2, z + h, m)
-    box(x - l / 2 - 0.01, y - 0.03, z, x + l / 2 + 0.01, y + 0.03, z + h + 0.01, dark("#1a1410"))     # band
+    box(x - l / 2 - 0.01, y - 0.03, z, x + l / 2 + 0.01, y + 0.03, z + h + 0.01, dark("#5a4a32"))     # band
 
 
 def rubber_load(x0, x1, b, z0, layers=3, bl=0.62, bw=0.45, bh=0.28):
@@ -124,7 +137,7 @@ def rubber_load(x0, x1, b, z0, layers=3, bl=0.62, bw=0.45, bh=0.28):
                 y = -b + (iy + 0.5) * 2 * b / ny
                 bale(x, y, z0 + j * (bh + 0.005), bl, bw, bh, k + j)
     top = z0 + layers * (bh + 0.005)
-    net = dark("#16120e")                                   # rope net over the stack
+    net = dark("#3a3226")                                   # rope net over the stack
     for i in range(5):
         x = x0 + 0.1 + i * (x1 - x0 - 0.2) / 4
         box(x - 0.02, -b, top - 0.02, x + 0.02, b, top + 0.02, net)
@@ -245,7 +258,7 @@ def water_tank(x0, x1, b, z0, rz=0.62):
     box(x0 + 0.08, -b, z0 - 0.15, x1 - 0.08, b, z0, mat(CHASSIS, 0.7))
 
 
-def lattice_body(x0, x1, b, z0, h=1.15, wood="#8a7048"):
+def lattice_body(x0, x1, b, z0, h=1.15, wood="#b8945e"):
     """Fruit and vegetable body (ovoshchevoz): dropside base with a tall slatted lattice on top."""
     top = trucks.dropside(x0, x1, b, z0, h=0.5, front_h=h)
     wm = trucks.wood_m(wood)
@@ -270,8 +283,8 @@ def lattice_body(x0, x1, b, z0, h=1.15, wood="#8a7048"):
 
 def rubber_body(x0, x1, b, z0, h=0.6, big=False):
     """Steel dropside (grey-green) with bare tilt hoops: rubber bales go under a net."""
-    st = mat("#5a6252", 0.6, 0.2, tex="metal")
-    rib = mat("#3e4438", 0.6)
+    st = mat("#7a8670", 0.6, 0.2, tex="metal")
+    rib = mat("#4e5646", 0.6)
     trucks.bed(x0, x1, b, z0, mat("#4a4a42", 0.8))
     z1 = z0 + h
     for s in (1, -1):
@@ -424,7 +437,7 @@ def w_fruit(load=False):
     zt = 2.65
     rail.underframe(hl, b, ZF, cc=True)
     box(-hl, -b, ZF, hl, b, ZF + 0.12, mat("#5a4a38", 0.85, tex="wood"))
-    wood = mat("#9a7a4e", 0.85, tex="wood")
+    wood = mat("#b8945e", 0.85, tex="wood")
     frame = m_cc()
     for s in (1, -1):
         sbox(-hl, hl, s, b - 0.08, b, ZF + 0.12, ZF + 0.55, wood)           # solid lower boards
@@ -445,7 +458,7 @@ def w_fruit(load=False):
             box(x0, y - 0.05, ZF + 0.55, x1, y + 0.05, zt, wood)
         box(x0, -b, zt - 0.08, x1, b, zt, frame)
     if load:
-        fruit_load(-hl + 0.15, hl - 0.15, b - 0.15, ZF + 0.12, layers=5, cl=0.6, cw=0.45, ch=0.32)
+        fruit_load(-hl + 0.15, hl - 0.15, b - 0.15, ZF + 0.12, layers=4, cl=0.6, cw=0.45, ch=0.32)
     else:
         box(-hl + 0.1, -b + 0.1, ZF + 0.12, hl - 0.1, b - 0.1, ZF + 0.15, mat("#4a3a2a", 0.9))
     rail.running_gear(hl, 2.6, 1.7, 0.42)
@@ -457,8 +470,8 @@ def w_rubber(load=False):
     zt = ZF + 0.95
     rail.underframe(hl, b, ZF, cc=True)
     box(-hl, -b, ZF, hl, b, ZF + 0.12, mat("#4a4a42", 0.8, tex="wood"))
-    st = mat("#5a6252", 0.65, 0.2, tex="metal")
-    rib = mat("#3e4438", 0.65)
+    st = mat("#7a8670", 0.65, 0.2, tex="metal")
+    rib = mat("#4e5646", 0.65)
     for s in (1, -1):
         sbox(-hl, hl, s, b - 0.08, b, ZF + 0.12, zt, st)
         rail.ribs_side(-hl, hl, ZF + 0.12, zt - 0.06, 10, s, b, rib, w=0.08)
@@ -619,27 +632,33 @@ def te3():
     hl, b = HL, B
     z0, ze = ZF, 3.35
     frame_skirt(hl, z0 - 0.3, z0)
-    nose = [(hl, z0), (hl, 1.95)] + [(hl - 0.25 + 0.25 * math.cos(math.radians(a)), 1.95 + 0.3 * math.sin(math.radians(a)))
-                                     for a in (30, 60, 90)]
-    prof = [(-hl, z0)] + nose + [(hl - 0.85, 2.3), (hl - 0.95, 2.45), (hl - 1.2, ze), (-hl, ze)]
-    nose_section(prof, hl - 1.2)
-    # the bonnet is narrower than the body: rounded shoulders
-    for s in (1, -1):
-        sbox(hl - 0.9, hl, s, b - 0.12, b + 0.001, 2.15, 2.3, dark("#141414"))
-    windscreen(1, hl - 0.97, 2.5, hl - 1.17, ze - 0.12, b - 0.28)
+    xn = hl - 0.95                                   # the cab front; the bonnet nose sits ahead of it
+    prof = [(-hl, z0), (xn, z0), (xn, 2.45), (xn - 0.25, ze), (-hl, ze)]
+    nose_section(prof, xn - 0.25)
+    nb = b - 0.22
+    nose = [(xn - 0.02, z0), (hl, z0), (hl, 1.95)] + [(hl - 0.3 + 0.3 * math.cos(math.radians(a)),
+                                                        1.95 + 0.32 * math.sin(math.radians(a))) for a in (25, 50, 75, 90)]
+    nose += [(xn - 0.02, 2.27)]
+    prism("y", nose, -nb, nb, m_cc(), "nose")
+    for s in (1, -1):                                  # the frame and walkway step beside the bonnet
+        sbox(xn, hl, s, nb, b, z0 - 0.02, z0 + 0.04, dark("#262624"))
+        outline(xn + 0.2, hl - 0.35, 1.3, 2.1, s, nb)
+        vparts.louvres(xn + 0.25, hl - 0.4, 1.4, 2.0, s, nb, n=5)
+    windscreen(1, xn + 0.02, 2.5, xn - 0.21, ze - 0.12, b - 0.28)
     lamp(1, hl - 0.05, 0, 1.85, r=0.13)
-    lamp(1, hl - 1.22, 0, ze + 0.05, r=0.12)
+    lamp(1, xn - 0.27, 0, ze + 0.05, r=0.12)
     for y in (-(b - 0.35), b - 0.35):
         lamp(1, hl, y, 1.55, r=0.08)
     star(hl + 0.02, 0, 1.4, 0.17, mat("#b81c14", 0.5), face=1)
     headstock(1, hl, ZF - 0.15)
     # yellow band round the nose and along the sides
-    fbox(1, hl, hl + 0.015, -b, b, 1.62, 1.76, dark("#141414"))
-    fbox(1, hl + 0.015, hl + 0.03, -b, b, 1.65, 1.73, mat(YELLOW, 0.6))
-    stripe(-hl, hl, 1.65, 1.73, YELLOW)
+    fbox(1, hl, hl + 0.015, -nb, nb, 1.62, 1.76, dark("#141414"))
+    fbox(1, hl + 0.015, hl + 0.03, -nb, nb, 1.65, 1.73, mat(YELLOW, 0.6))
+    stripe(-hl, xn, 1.65, 1.73, YELLOW)
+    stripe(xn, hl, 1.65, 1.73, YELLOW, y=nb)
     for s in (1, -1):
-        pane(hl - 1.95, hl - 1.35, 2.6, ze - 0.15, s, b, frame=0.04)
-        outline(hl - 2.6, hl - 2.05, z0 + 0.1, ze - 0.1, s, b)
+        pane(xn - 0.95, xn - 0.4, 2.6, ze - 0.15, s, b, frame=0.04)
+        outline(xn - 1.6, xn - 1.05, z0 + 0.1, ze - 0.1, s, b)
         for x in (-2.9, -1.9, -0.9):
             pane(x - 0.25, x + 0.25, 2.75, 3.1, s, b, frame=0.03)
     louvres_side(-3.5, 1.0, 1.95, 2.55, 6)
