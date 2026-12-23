@@ -30,14 +30,19 @@ def add_jobs(add):
 
     # temperate trees: tree_land.h draws temperate tree types 0..11 from all 19 sets 1576..1702
     # (7 sprites each: growing 0..2, grown 3, thinning 4, dying 5, dead 6). A Russian forest:
-    # mostly birch, spruce and pine, some poplar, lime and oak; seeds make each set different.
-    for n, species in enumerate(TREES):
+    # mostly birch, spruce, pine and aspen, some oak, poplar and lime, and two sets already in autumn
+    # colours (a maple and an aspen: ~10 % of the forest); seeds make each set different.
+    for n, (species, autumn) in enumerate(TREES):
         first = 1576 + 7 * n
         for stage in range(7):
-            add(first + stage, "terrain_trees", args=dict(species=species, stage=stage, seed=11 + n))
+            args = dict(species=species, stage=stage, seed=11 + n)
+            if autumn:
+                args["autumn"] = True
+            add(first + stage, "terrain_trees", args=args)
     # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a grown lime
     add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77))
 
 
-TREES = ("birch", "spruce", "pine", "spruce", "oak", "spruce", "birch", "spruce", "pine", "poplar",
-         "lime", "oak", "birch", "pine", "lime", "birch", "poplar", "oak", "birch")
+TREES = (("birch", 0), ("spruce", 0), ("pine", 0), ("spruce", 0), ("oak", 0), ("spruce", 0), ("birch", 0),
+         ("aspen", 0), ("pine", 0), ("poplar", 0), ("lime", 0), ("maple", 1), ("birch", 0), ("pine", 0),
+         ("aspen", 1), ("birch", 0), ("spruce", 0), ("oak", 0), ("aspen", 0))
