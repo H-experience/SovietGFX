@@ -201,7 +201,9 @@ def antenna(x, y, z, h=2.6):
 
 def chimney(x, y, z, h=1.6, w=0.6, color="#8c4c40"):
     """A brick chimney from z up h: corbelled head, soot and a sheet-metal hood (or a slab) on top."""
-    box(x - w / 2, y - w / 2, z, x + w / 2, y + w / 2, z + h, mat(color, tex="brick"))
+    # the shaft below roofs.stack's own (which starts 0.8 m under its base): a hair narrower, so no face of
+    # the two boxes is coplanar (Cycles shades coplanar overlapping faces black: a black square on the chimney)
+    box(x - w / 2 + 0.01, y - w / 2 + 0.01, z, x + w / 2 - 0.01, y + w / 2 - 0.01, z + h - 0.5, mat(color, tex="brick"))
     roofs.stack(x, y, z + h - 0.5, h=0.5, w=w, color=color, cap="hood" if int(x + y) % 3 else "slab",
                 seed=int(x * 5 + y))
 
