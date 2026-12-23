@@ -102,18 +102,19 @@ def add_jobs(add):
     for sid, st in ((2037, 0), (2038, 1), (2039, 3)):
         b(sid, "ore_bins", st, 2, 1)
 
-    # ---- steel mill: steel shop 2 x 2 (gfx 52-55), blast furnace + stoves 2 x 1 (gfx 56-57)
+    # ---- steel mill (models/industry_steel.py): steel shop 2 x 2 (gfx 52-55: converter shop, rolling
+    # mill, slab yard), blast furnace unit 2 x 1 (gfx 56-57: furnace, stoves).
     # per gfx: stage-0 plate, stage 1-2 ground + building, stage 3 ground + building
-    for part, s0, (g1, b1), (g3, b3), kind_ in (
-            ((0, 0), 2140, (2129, 2130), (2118, 2119), "steel_shop"),
-            ((0, 1), 2141, (2131, 2132), (2120, 2121), "steel_shop"),
-            ((1, 0), 2142, (2133, 2134), (2122, 2123), "steel_shop"),
-            ((1, 1), 2143, (2135, None), (2124, None), "steel_shop"),
-            ((0, 0), 2144, (2136, 2137), (2125, 2126), "blast_furnace"),
-            ((1, 0), 2145, (2138, 2139), (2127, 2128), "blast_furnace")):
+    for part, s0, (g1, b1), (g3, b3), kind_, gv in (
+            ((0, 0), 2140, (2129, 2130), (2118, 2119), "steel_works", "hall"),
+            ((0, 1), 2141, (2131, 2132), (2120, 2121), "steel_works", "hall"),
+            ((1, 0), 2142, (2133, 2134), (2122, 2123), "steel_works", "mill"),
+            ((1, 1), 2143, (2135, None), (2124, None), "steel_works", "yard"),
+            ((0, 0), 2144, (2136, 2137), (2125, 2126), "bf_unit", "bf"),
+            ((1, 0), 2145, (2138, 2139), (2127, 2128), "bf_unit", "stoves")):
         b(s0, "foundation_plate", 3, 0, 0)
         g(g1, kind="steel_ground", v="site", seed=g1)
-        g(g3, kind="steel_ground", v="yard" if b3 is None else "slag", seed=g3)
+        g(g3, kind="steel_ground", v=gv, seed=g3)
         if b1:
             b(b1, kind_, 1, 0, 0, part=part, cc=True)
             b(b3, kind_, 3, 0, 0, part=part, cc=True)

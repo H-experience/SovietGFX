@@ -107,7 +107,9 @@ def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
 def zclip(objs, z):
     """Cut every mesh at height z, closing the cut; drop what is above. Returns the survivors."""
     keep = []
-    for o in objs:
+    z_all = z
+    for i, o in enumerate(objs):
+        z = z_all + (i % 9) * 0.004          # cut caps of different meshes never coplanar (Cycles shades those black)
         vs = [v.co for v in o.data.vertices]
         if not vs:
             continue
@@ -125,6 +127,7 @@ def zclip(objs, z):
         cut = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
         if cut and not o.name.startswith("shell"):
             bmesh.ops.holes_fill(bm, edges=cut, sides=0)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         bm.to_mesh(o.data)
         bm.free()
         if not o.data.polygons:
@@ -539,3 +542,4 @@ import models.industry_objects       # noqa: E402,F401
 import models.industry_airport       # noqa: E402,F401
 import models.industry_vehicles      # noqa: E402,F401
 import models.industry_pit           # noqa: E402,F401
+import models.industry_steel         # noqa: E402,F401

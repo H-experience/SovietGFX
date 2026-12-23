@@ -45,59 +45,6 @@ def rusty_hall(x0, y0, x1, y1, h, lantern=True, wall=RUSTWALL, cc_band=True):
             box(x0 + 0.8, cy - 2.0, h + 2.0, x1 - 0.8, cy + 2.0, h + 2.3, mat(SOOT, tex="roof"))
 
 
-# ---------------------------------------------------------------- steel mill: steel shop (2 x 2)
-
-@kind
-def steel_shop():
-    """Oxygen-converter shop (tiles 0,0 and 0,1: tall hall), rolling mill (1,0: lower hall with a
-    chimney), ingot yard (1,1: ground only). Built with part=(px, py)."""
-    rusty_hall(1.5, 1.5, 14.5, 30.5, 22.0)
-    # gas cleaning: a stack and ducts at the back of the converter hall
-    stack(4.0, 4.0, 34.0, 1.4, 1.0, z0=0.0, m=mat("#8c8478", tex="panel"))
-    beam((7.0, 7.0, 24.0), (4.6, 4.6, 26.0), 1.6, 1.6, mat(RUST_D, metal=0.3, tex="metal"))
-    slogan("СЛАВА ТРУДУ!", "y", 0, 30.5, 2.5, 13.5, 15.0, h=1.8)
-    # rolling mill hall on tile (1, 0), joined to the converter shop
-    rusty_hall(14.5, 2.5, 30.5, 13.5, 13.0, lantern=True)
-    stack(26.5, 5.0, 26.0, 1.1, 0.8, z0=0.0, m=mat("#7c4c3c", tex="brick"))
-    gate("x", 30.5, 13.5, 8.0, 0, 4.0, 5.0)
-    slogan("МЕТАЛЛ — РОДИНЕ!", "x", 30.5, 13.5, 3.2, 12.8, 9.0, h=1.5)
-    # transfer gallery between the converter shop and the rolling mill, over the yard
-    beam((14.5, 20.0, 12.0), (24.0, 20.0, 12.0), 2.0, 2.2, mat(SHIFER, tex="roof"))
-    for xx in (18.0, 22.0):
-        box(xx - 0.3, 19.7, 0, xx + 0.3, 20.3, 12.0, mat(CONC_D, tex="panel"))
-    box(23.0, 18.5, 0, 25.0, 21.5, 14.2, mat(SHIFER, tex="roof"))
-
-
-@gkind
-def steel_ground(v="slag", seed=1):
-    """Steel works grounds: slag-black concrete (slag), the ingot yard with rails and ingot moulds
-    on bogies (yard), a construction site (site)."""
-    from models.industry import ground
-    z = 0.002
-    A, B = -1.0, TILE + 1.0
-    if v == "site":
-        ground(style="dirt", seed=seed)
-        return
-    box(A, A, 0, B, B, z, mat("#5c5854", tex="panel"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 14, ("#3c3834", "#6c5040", "#2c2a28"), seed, z=z + 0.001, s=(0.8, 2.2))
-    if v == "yard":
-        for (a, b) in ((4.0, 5.435), (10.0, 11.435)):           # two standard-gauge tracks along y
-            for k in range(14):
-                yy = -0.5 + k * 1.2
-                box(a - 0.6, yy, z, b + 0.6, yy + 0.28, z + 0.12, mat("#4c3c2c", tex="wood"))
-            for xx in (a, b):
-                box(xx - 0.04, A, z + 0.12, xx + 0.04, B, z + 0.24, mat("#8c8c88", metal=0.7, tex="flat"))
-        # ingot mould bogies on the first track
-        for k in range(3):
-            yy = 2.0 + k * 4.4
-            box(3.6, yy, 0.24, 5.8, yy + 3.6, 0.8, mat(STEEL_D, metal=0.4))
-            for j in range(2):
-                box(3.9 + j * 1.0, yy + 0.4, 0.8, 4.6 + j * 1.0, yy + 3.2, 2.2, mat("#3c3634", metal=0.4))
-        box(12.5, 12.0, z, 15.5, 15.5, z + 0.002, mat("#c8a050", tex="flat"))     # yellow hatched pad
-        for k in range(4):
-            box(12.5 + k * 0.8, 12.0, z + 0.002, 12.8 + k * 0.8, 15.5, z + 0.003, mat("#2c2c2c", tex="flat"))
-
-
 @kind
 def foundation_plate(w=None):
     """A flat foundation slab over a whole tile (stage-0 sprites drawn as building over the ground)."""
@@ -111,61 +58,7 @@ def foundation_plate(w=None):
                 box(x - 0.04, y - 0.04, 0.3, x + 0.04, y + 0.04, 1.4, rm)
 
 
-# ---------------------------------------------------------------- steel mill: blast furnace (2 x 1)
-
-@kind
-def blast_furnace():
-    """Blast furnace (tile 0,0) with downcomer, skip bridge and cast house; three Cowper stoves and a
-    banded chimney (tile 1,0); the hot-blast main between them. Built with part=(0|1, 0)."""
-    fx, fy = 8.0, 7.5
-    sh = mat("#6c5c50", rough=0.6, metal=0.4, tex="metal")
-    rm = mat(RUST, rough=0.65, metal=0.35, tex="metal")
-    # cast house round the base
-    box(2.0, 2.0, 0, 14.0, 13.0, 7.0, mat(RUSTWALL, rough=0.7, metal=0.2, tex="metal"))
-    gable(2.0, 2.0, 14.0, 13.0, 7.0, 1.6, mat(SOOT, tex="roof"), along="y", over=0.3)
-    for u in (4.5, 9.5):                     # glowing tap-hole openings
-        box(14.0, u - 0.9, 0.5, 14.05, u + 0.9, 2.6, mat("#ff7020", emit=4.0, tex="flat"))
-    # furnace shell: stack of tapering cylinders
-    cyl(fx, fy, 7.0, 12.0, 3.6, sh, n=20, r1=4.0)
-    cyl(fx, fy, 12.0, 24.0, 4.0, sh, n=20, r1=3.0)
-    cyl(fx, fy, 24.0, 26.0, 3.0, rm, n=20, r1=2.2)
-    # top: platform, bell housing, four uptakes joining into the downcomer
-    cyl(fx, fy, 26.0, 26.4, 4.2, mat(STEEL_D), n=16)
-    cyl(fx, fy, 26.4, 30.0, 1.6, rm, n=14)
-    for a in (0.6, 2.2, 3.8, 5.4):
-        px, py = fx + 2.2 * math.cos(a), fy + 2.2 * math.sin(a)
-        limb((px, py, 24.5), (fx + 0.8 * math.cos(a), fy + 0.8 * math.sin(a), 34.0), 0.45, 0.45, rm, n=8)
-    limb((fx, fy, 34.0), (fx + 1.0, fy - 4.5, 20.0), 0.7, 0.7, rm, n=10)       # downcomer to the dust catcher
-    cyl(fx + 1.0, fy - 5.0, 8.0, 18.0, 1.6, sh, n=14)
-    cone(fx + 1.0, fy - 5.0, 18.0, 20.0, 1.6, sh, n=14)
-    # bustle main ring
-    for k in range(16):
-        a0, a1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
-        limb((fx + 4.8 * math.cos(a0), fy + 4.8 * math.sin(a0), 13.0), (fx + 4.8 * math.cos(a1), fy + 4.8 * math.sin(a1), 13.0), 0.45, 0.45, rm, n=8, smooth=False)
-    # platforms and stair tower on the +Y side
-    lattice(10.5, 11.5, 12.5, 13.5, 7.0, 26.0, mat(STEEL_D, tex="metal"), t=0.1, step=2.4)
-    for z in (12.0, 18.0, 24.0):
-        cyl(fx, fy, z - 0.15, z, 4.8, mat(STEEL_D, tex="metal"), n=16)
-    # skip bridge: a steel truss from the top down to the stockhouse at +Y
-    p0, p1 = (fx - 1.0, fy + 1.0, 28.0), (fx - 1.0, 16.0, 6.0)
-    beam(p0, p1, 1.8, 1.6, mat("#5c4c40", rough=0.6, metal=0.4, tex="metal"))
-    # hot blast main going to the stoves on the next tile (+X)
-    limb((fx + 4.8, fy, 13.0), (32.0, fy, 13.0), 0.9, 0.9, rm, n=12)
-    # --- tile (1, 0): three Cowper stoves and the chimney
-    for k, (sx, sy) in enumerate(((20.5, 3.8), (20.5, 8.0), (20.5, 12.2))):
-        cyl(sx, sy, 0, 22.0, 1.9, mat("#7c7064", rough=0.6, metal=0.4, tex="metal"), n=18)
-        ball(sx, sy, 22.0, 1.9, mat("#7c7064", rough=0.6, metal=0.4, tex="metal"), sz=0.7, n=16)
-        cyl(sx, sy, 21.0, 21.6, 1.93, mat(CC), n=18)
-        for z in (6.0, 12.0, 18.0):
-            cyl(sx, sy, z, z + 0.15, 1.95, mat(STEEL_D, tex="flat"), n=18)
-        limb((sx - 1.9, sy, 13.0), (sx - 3.0, fy, 13.0), 0.5, 0.5, rm, n=10)
-    stack(27.0, 8.0, 38.0, 1.6, 1.1, m=mat("#8c8478", tex="panel"))
-    limb((20.5, 8.0, 2.0), (27.0, 8.0, 2.0), 0.9, 0.9, mat(RUST_D, metal=0.4), n=12)
-    # slag ladle car on its siding at the front
-    from models.industry_vehicles import put, slag_car
-    for yy in (12.78, 14.22):
-        box(22.5, yy - 0.04, 0.0, 31.5, yy + 0.04, 0.16, mat("#5c5c58", metal=0.6, tex="flat"))
-    put(slag_car, 27.0, 13.5, 0.0, 0.0)
+# steel mill: models/industry_steel.py
 
 
 # ---------------------------------------------------------------- factory (2 x 2)
