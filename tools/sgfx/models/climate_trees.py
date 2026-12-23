@@ -232,7 +232,7 @@ def poplar_pyr(rnd, stage):
     H, R = 22.0 * s * rnd.uniform(0.92, 1.06), 1.8 * s * rnd.uniform(0.9, 1.1)
     bark = barkmat(TT.DEAD if stage == 6 else "#c4c0b4")
     tr = 0.12 + 0.02 * H
-    limb((0, 0, 0), (0, 0, H * 0.97), tr, tr * 0.3, bark, n=8)
+    limb((0, 0, 0), (0, 0, H * 0.84), tr, tr * 0.3, bark, n=8)   # (inside the top lobes: no white tip)
     branches(rnd, (0, 0, 0), H * 0.85, R * 0.55, 12, 2.0, tr * 0.25, bark, 0.12, r_min=0.08)
     cols = _cols(stage, ("#5a8c1c", "#729638", "#849c50"), ("#c4ac2c", "#b89c28", "#cbb440"))
     if not cols:
