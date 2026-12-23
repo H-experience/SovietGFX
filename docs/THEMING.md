@@ -20,6 +20,9 @@ scripts/nmlc_override.py   ← wraps NML's compiler (Makefile.config: NML := pyt
    • base grf:     splices our sprites (sprites/soviet/soviet.pnml) in place of OpenGFX's, by sprite id
    • extra grf:    replaces the n-th real sprite of a sprites/extra/*.pnml file (jobs with extra=(file, n))
    • the GRADE:    every OpenGFX image still used is remapped through a 256-colour LUT (GRADE_* constants)
+   • the FINISH:   tools/sgfx/finish.py, applied to every image NML opens under sprites/soviet/ (committed files
+                   never change): the 8bpp sprite is re-coloured from the 32bpp 1x sprite (OKLab, light ordered
+                   dither, so both blitters show the same colours), and ground tiles get smooth 2x/4x outlines
    • climate grfs: sgfxc_arctic.pnml / sgfxh_tropical.pnml end with #include sprites/soviet/{arctic,tropic}.pnml
         │
         ▼
@@ -179,7 +182,15 @@ E
   them. `Makefile.config` sets `GIMP :=` to prevent this. Leave it.
 - **Build tools:** the `.obg` step needs `grfid` from grfcodec. Without root: `apt-get download grfcodec`, then
   `dpkg-deb -x`, then copy into `~/.local/bin`. NML must be 0.9 or newer; it is in `.venv`.
-- **NML cache:** after changing the GRADE, `rm -rf .nmlcache`, or old graded pixels stay cached.
+- **NML cache:** NML caches by file time only. nmlc_override clears `.nmlcache` by itself when `finish.VERSION`
+  or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py.
+- **8bpp = 32bpp:** what a player sees in 8bpp is finish.py's quantisation of the z1 sprite, not palettize's png/
+  (sheets show the raw file; `finish.py OUTDIR IDS` writes the finished ones). Measure with `depth_compare.py`
+  on the same view in both blitters (regional OKLab |dL|, |dChroma|, hue). `SGFX_NO_FINISH=1` builds without it.
+- **Ground outlines at 4x:** ground tiles copy OpenGFX's 1x outline, which blown up is an 8 x 4 px staircase
+  wherever two different grounds meet. finish.py fills the stair notches at 2x/4x (outline only grows, so no
+  gaps). Unreplaced OpenGFX grounds that are copies of one we replaced (the paved plot of the palace, cinema,
+  offices) get our sprite automatically (`palettize.ground_aliases`).
 - **8bpp palette:** the teal ramp turns foliage turquoise. `terrain_gen.py --remap IDS` re-picks tree and
   fence colours without it.
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not

@@ -28,7 +28,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-3"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-4"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -164,9 +164,8 @@ def requant8(sid, im):
     ys, xs, px = ys[ok], xs[ok], px[ok]
     if len(ys):
         idx[ys, xs] = quantise(px[:, :3], xs + xo, ys + yo)
-    out = Image.fromarray(idx, "P")
-    out.putpalette(im.getpalette())
-    out.info = dict(im.info)
+    out = im.copy()                              # keeps the file's palette exactly (NML checks it)
+    out.frombytes(np.ascontiguousarray(idx, np.uint8).tobytes())
     return out
 
 
@@ -235,7 +234,7 @@ def outline(sid):
     if (s1 & ~hin).any():
         return None
     boundary = s1 & ~(np.roll(s1, 1, 0) & np.roll(s1, -1, 0) & np.roll(s1, 1, 1) & np.roll(s1, -1, 1))
-    if (hin & ~s1).sum() > 0.6 * boundary.sum():
+    if (hin & ~s1).sum() > 1.0 * boundary.sum():
         return None
     out = {}
     for z in (2, 4):
@@ -298,9 +297,8 @@ def smooth_edge(sid, z, im, is_mask):
         a = np.asarray(im)
         rgba = load("z%d/%s.png" % (z, sid))
         have = np.asarray(rgba.convert("RGBA"))[..., 3] > 0
-        out = Image.fromarray(_extend(a, have, fill).astype(np.uint8), "P")
-        out.putpalette(im.getpalette())
-        out.info = dict(im.info)
+        out = im.copy()
+        out.frombytes(np.ascontiguousarray(_extend(a, have, fill), np.uint8).tobytes())
         return out
     a = np.asarray(im.convert("RGBA"))
     have = a[..., 3] > 0

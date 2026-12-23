@@ -341,10 +341,16 @@ def _check_cache_stamp():
             return
     except OSError:
         pass
+    import shutil
     for n in os.listdir(d):
-        if n != "sgfx_stamp.txt":
+        p = os.path.join(d, n)
+        if n == "sgfx_stamp.txt":
+            continue
+        if os.path.isdir(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
             try:
-                os.remove(os.path.join(d, n))
+                os.remove(p)
             except OSError:
                 pass
     tmp = f + ".%d" % os.getpid()
