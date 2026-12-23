@@ -576,19 +576,19 @@ def iron_pit(stage=3, part=(0, 0)):
     # machines
     floor = -nb * h
     if stage == 3:
-        put(ekg5, 30.0, 29.0, floor + 0.05, -90.0)
-        put(belaz540, 36.5, 25.5, floor + 0.08, 0.0, load="ore")
+        put(ekg5, 30.0, 29.0, floor + 0.05, -90.0, scale=0.62)
+        put(belaz540, 36.5, 25.5, floor + 0.08, 0.0, load="ore", scale=0.62)
         # a laden BelAZ climbing the ramp on the north-east wall
         i = 300
         p, q = path[i], path[i - 25]
         hd = math.degrees(math.atan2(q[1] - p[1], q[0] - p[0]))
         g = (q[2] - p[2]) / math.hypot(q[0] - p[0], q[1] - p[1])
-        put(belaz540, p[0], p[1], p[2] + 0.05, hd, pitch=math.degrees(math.atan(g)), load="ore")
+        put(belaz540, p[0], p[1], p[2] + 0.05, hd, pitch=math.degrees(math.atan(g)), load="ore", scale=0.62)
     elif stage in (1, 2):
-        put(ekg5, 30.0, 20.5, floor + 0.05, -90.0)
-        put(belaz540, 38.0, 16.5, floor + 0.08, 0.0, load="ore")
+        put(ekg5, 30.0, 20.5, floor + 0.05, -90.0, scale=0.62)
+        put(belaz540, 38.0, 16.5, floor + 0.08, 0.0, load="ore", scale=0.62)
     else:
-        put(dozer, 36.0, 34.0, floor + 0.02, 30.0)
+        put(dozer, 36.0, 34.0, floor + 0.02, 30.0, scale=0.62)
     # rim: power line along the two far rims, the site wagon, the barrier at the road
     poles = []
     for k in range(5):

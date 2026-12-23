@@ -83,11 +83,14 @@ def gm_height(x, y, stage):
     """Height of the mine ground at industry point (x, y): pit benches, pond, dump."""
     cx, cy, ax, ay = GM_PIT
     u, v = (x - cx) / ax, (y - cy) / ay
-    r = (abs(u) ** 2.6 + abs(v) ** 2.6) ** (1 / 2.6)
+    th = math.atan2(v, u)
+    r = (abs(u) ** 2.2 + abs(v) ** 2.2) ** (1 / 2.2)
+    r *= 1.0 + 0.09 * math.sin(2 * th + 0.7) + 0.06 * math.sin(3 * th + 2.1) + 0.03 * math.sin(7 * th + 0.4)
     z = 0.0
     if stage >= 1 and r < 1.0:
         d = (1.0 - r) * min(ax, ay)
         benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (3, 3.0, 3.4))[stage - 1]
+        band *= 1.0 + 0.55 * math.cos(th - 2.4)        # benches wide on the haul-road side, steep opposite
         k = int(d / band)
         f = d - k * band
         if k >= benches:
@@ -170,12 +173,10 @@ def gold_pit(stage=3, part=(1, 0)):
     if stage == 3:
         from models.industry_vehicles import put, dozer, ekg5, belaz540
         floor = -3 * 3.0
-        put(ekg5, 41.0, 21.0, floor + 0.05, 0.0)
-        for (wx, wy, hd) in ((45.5, 26.0, 90.0), (27.5, 42.0, 90.0)):
-            zz = min(gm_height(wx + a, wy + b, stage) for a in (-1.6, 1.6) for b in (-3.4, 3.4))
-            put(belaz540, wx, wy, zz + 0.05, hd, load="ore")
-        put(dozer, 48.0, 55.0, gm_height(48.0, 55.0, stage) + 0.02, 0.0)     # levelling the dump top
-        put(belaz540, 55.5, 56.4, 3.42, 180.0, load="gravel")   # backed up to the edge
+        S = 0.62                     # machines to the set's compressed building scale
+        put(ekg5, 46.0, 16.0, -9.0 + 0.05, 200.0, scale=S)
+        put(belaz540, 50.5, 22.0, -9.0 + 0.05, 120.0, scale=S, load="ore")
+        put(dozer, 48.0, 55.0, gm_height(48.0, 55.0, stage) + 0.02, 0.0, scale=S)     # levelling the dump top
     if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
         box(20.5, 50.5, 0, 31.5, 61.5, 0.06, mat("#8c8a84", tex="panel"))

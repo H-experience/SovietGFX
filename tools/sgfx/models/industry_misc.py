@@ -165,12 +165,16 @@ def sawmill_hall():
     fm = mat(RUST_D, rough=0.7, metal=0.3, tex="metal")
     lattice(10.0, 10.0, 13.6, 13.6, 0, 6.0, fm, t=0.1, step=3.0)
     box(9.8, 9.8, 6.0, 13.8, 13.8, 6.2, fm)
-    for (cx, cy) in ((11.0, 11.0), (12.6, 12.6)):
-        cm = mat("#9c9c94", rough=0.5, metal=0.4, tex="metal")
-        cyl(cx, cy, 8.2, 10.2, 0.75, cm, n=14)
-        cyl(cx, cy, 6.2, 8.2, 0.2, cm, n=14, r1=0.75)
-        cyl(cx, cy, 10.2, 10.6, 0.3, cm, n=10)
-    pipe((11.0, 11.0, 10.4), (6.0, 6.0, 9.0), 0.3, mat("#8c8c84", metal=0.4))
+    # one squat cyclone on the frame: a short wide drum over its cone, the inlet duct from the hall,
+    # the outlet pipe up, the rotary valve down into the bunker
+    cm = mat("#9c9c94", rough=0.5, metal=0.4, tex="metal")
+    cx, cy = 11.8, 11.8
+    cyl(cx, cy, 8.6, 10.0, 1.3, cm, n=18)
+    cyl(cx, cy, 6.4, 8.6, 0.3, cm, n=18, r1=1.3)
+    cone(cx, cy, 10.0, 10.5, 1.32, mat("#8c8c84", metal=0.4, tex="metal"), n=18)
+    cyl(cx, cy, 10.3, 11.2, 0.35, cm, n=10)
+    box(cx - 0.35, cy - 0.35, 6.0, cx + 0.35, cy + 0.35, 6.5, mat(STEEL_D))
+    beam((cx - 1.1, cy - 0.6, 9.0), (6.0, 6.0, 8.0), 0.7, 0.7, mat("#8c8c84", metal=0.4, tex="metal"))
     # sawdust bunker under the cyclones
     from models.industry_coal import heap
     heap(12.0, 12.0, 1.4, 1.0, mat("#c0a070", tex="roof"), seed=7)

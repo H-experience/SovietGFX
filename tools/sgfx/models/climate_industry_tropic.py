@@ -63,12 +63,15 @@ DM_PIT = (32.0, 32.0, 14.6, 14.6)
 
 def dm_height(x, y, stage):
     cx, cy, ax, ay = DM_PIT
-    u, v = (x - cx) / ax, (y - cy) / ay
-    r = (abs(u) ** 2.4 + abs(v) ** 2.4) ** (1 / 2.4)
+    u, v = (x - cx) / ax, (y - cy) / (ay * 0.82)
+    th = math.atan2(v, u)
+    r = (abs(u) ** 2.1 + abs(v) ** 2.1) ** (1 / 2.1)
+    r *= 1.0 + 0.08 * math.sin(2 * th + 1.9) + 0.05 * math.sin(3 * th + 0.3) + 0.03 * math.sin(6 * th + 2.6)
     if stage == 0 or r >= 1.0:
         return 0.0
     d = (1.0 - r) * ax
     benches, step_h, band = ((1, 1.5, 4.0), (1, 1.5, 4.0), (4, 3.0, 2.6))[stage - 1]
+    band *= 1.0 + 0.5 * math.cos(th - 0.8)             # the haul-road side terraced wide, the far wall steep
     k = int(d / band)
     f = d - k * band
     if k >= benches:
@@ -111,7 +114,7 @@ def diamond_pit(stage=3, part=(1, 1)):
     window_terrain(px, py, X, Y, faces, Z, M, terrain_mat("diamond"))
     if stage == 3:
         from models.industry_vehicles import put, belaz540
-        put(belaz540, 30.0, 29.8, Z.min() + 0.06, 0.0, load="ore")      # a laden BelAZ on the pit floor
+        put(belaz540, 30.0, 29.8, Z.min() + 0.06, 0.0, scale=0.62, load="ore")      # a laden BelAZ on the pit floor
     window_finish(before, px, py)
 
 
@@ -353,7 +356,7 @@ def orchard():
     for i in range(3):
         for j in range(3):
             x, y = 2.8 + i * 5.2 + (rnd() - 0.5) * 0.4, 2.4 + j * 4.6 + (rnd() - 0.5) * 0.4
-            fruit_tree(x, y, 4.6 + rnd() * 1.0, seed=k, fruit=("#d08830", "#b83c2c")[k % 2])
+            fruit_tree(x, y, 3.2 + rnd() * 0.7, seed=k, fruit=("#d08830", "#b83c2c")[k % 2])
             limb((x, y, 0), (x, y, 0.9), 0.15, 0.13, mat("#e8e4dc", tex="flat"), n=6)
             k += 1
     for k in range(4):            # crates of fruit at a picking point
@@ -377,8 +380,12 @@ def kok_saghyz():
             ball(x, yy + 0.25, 0.18, 0.42, lm, sz=0.45, n=8)
             if rnd() < 0.6:
                 ball(x + 0.1, yy + 0.2, 0.42, 0.13, fm, sz=0.6, n=6)
-    for i in range(7):
-        poplar(1.2 + i * 2.25, 14.0, 12.0 + rnd() * 2.0, seed=i)
+    # a low tamarisk hedge along the aryk (every plantation tile has one, so no tall poplars here)
+    hm = [mat(c, tex="roof") for c in ("#5c6c44", "#6c7448", "#4c5c3c")]
+    box(-0.5, 14.9, 0.0, 16.5, 15.4, 0.01, mat("#6c7070", rough=0.3, tex="flat"))        # aryk water
+    for i in range(12):
+        x = 0.6 + i * 1.35 + (rnd() - 0.5) * 0.4
+        ball(x, 14.2 + (rnd() - 0.5) * 0.3, 0.7, 0.75 + rnd() * 0.25, hm[i % 3], sz=1.1, n=8)
 
 
 # ---------------------------------------------------------------- cotton kolkhoz (gfx 33-38, tropic grf)

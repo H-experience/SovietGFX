@@ -118,31 +118,32 @@ def coal_plant(ore=False):
 
 @kind
 def coal_abk(ore=False):
-    """Administration and bath-house block (ABK): three storeys of silicate brick, a canteen hall, a red
-    star and a slogan; the miners' honour board by the door."""
-    x0, y0, x1, y1 = 4.5, 4.5, 12.8, 12.8
-    box(x0, y0, 0, x1, y1, 0.6, mat(CONC_D, tex="panel"))
-    box(x0, y0, 0.6, x1, y1, 9.6, mat(SILICATE, tex="brick"))
+    """Main ventilation fan station (gfx 3; OpenTTD places two or three per mine, and real mines do run
+    a working and a standby fan): a low brick fan house, the big steel fan drift from the shaft, the
+    diffuser stack angled up and away, the reversing doors, a transformer in its fence. Nothing on it
+    is unique, so the pair reads as plant, not as two identical offices."""
+    x0, y0, x1, y1 = 5.0, 4.6, 12.6, 9.6
+    bm = mat("#8c5444", tex="brick")
+    box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
+    box(x0, y0, 0.5, x1, y1, 5.2, bm)
+    gable(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 5.2, 1.4, mat(SHIFER, tex="roof"), along="x", over=0.1)
+    windows_on("x", x0, y0, x1, y1, 1.6, 1, 3.0, w=1.2, h=1.8, pitch=2.2)
+    windows_on("y", x0, y0, x1, y1, 1.6, 1, 3.0, w=1.2, h=1.8, pitch=2.4, u0=x0 + 0.6, u1=x1 - 2.4)
+    box(x1 - 2.0, y1, 0.5, x1 - 0.8, y1 + 0.06, 2.8, mat("#5c3c20"))
+    # the fan drift: a square steel duct from the shaft side (-X) into the fan casing
+    sm = mat("#6c7078", rough=0.6, metal=0.4, tex="metal")
+    box(3.6, 10.0, 0, 9.0, 12.6, 2.6, sm)
+    for xx in (4.4, 6.2, 8.0):
+        box(xx, 9.95, 0, xx + 0.18, 12.65, 2.7, mat(STEEL_D, metal=0.4))
+    cyl(10.2, 11.3, 0, 3.6, 1.7, sm, n=18)                         # fan casing
+    cyl(10.2, 11.3, 3.6, 3.8, 1.8, mat(STEEL_D, metal=0.4), n=18)
+    # the diffuser (evase): a widening stack leaning out to +X
+    limb((10.6, 11.3, 3.6), (12.4, 11.3, 8.2), 1.3, 1.9, mat(RUST, rough=0.7, metal=0.3, tex="metal"), n=16, smooth=False)
+    # transformer on its plinth with a mesh fence
+    box(5.4, 1.4, 0, 7.6, 3.4, 0.4, mat(CONC, tex="panel"))
+    box(5.8, 1.8, 0.4, 7.2, 3.0, 2.0, mat("#5c6c58", metal=0.3, tex="metal"))
     for k in range(3):
-        z = 0.6 + k * 3.0
-        box(x1, y0, z + 2.85, x1 + 0.06, y1, z + 3.0, mat(CONC_D, tex="flat"))
-        box(x0, y1, z + 2.85, x1, y1 + 0.06, z + 3.0, mat(CONC_D, tex="flat"))
-    windows_on("x", x0, y0, x1, y1, 1.6, 3, 3.0, w=1.3, h=1.5, pitch=2.0, frame=WHITE)
-    windows_on("y", x0, y0, x1, y1, 1.6, 3, 3.0, w=1.3, h=1.5, pitch=2.0, u0=x0 + 0.5, u1=x1 - 3.0, frame=WHITE)
-    # stair tower glazing (vertical strip) on the +Y face
-    box(x1 - 2.4, y1, 1.2, x1 - 1.2, y1 + 0.06, 9.0, mat("#4c5060", rough=0.15, tex="glass"))
-    flat_roof(x0, y0, x1, y1, 9.6)
-    # canopy over the entrance and the door on +X
-    box(x1, 7.6, 0.6, x1 + 0.06, 9.6, 3.0, mat("#5c3c20"))
-    box(x1, 7.0, 3.1, x1 + 1.8, 10.2, 3.35, mat(CONC, tex="panel"))
-    for yy in (7.2, 10.0):
-        box(x1 + 1.5, yy - 0.1, 0, x1 + 1.7, yy + 0.1, 3.1, mat(CONC))
-    star(x1 + 0.07, 8.6, 7.6, 1.0, mat(RED, tex="flat"), face="x")
-    slogan("УГОЛЬ — РОДИНЕ!", "y", 0, y1, x0 + 0.4, x1 - 3.0, 9.8, h=1.1)
-    # honour board
-    box(x1 + 2.6, 4.6, 0, x1 + 2.8, 6.6, 2.2, mat("#a83030", tex="flat"))
-    for yy in (4.8, 6.4):
-        box(x1 + 2.6, yy - 0.06, 0, x1 + 2.8, yy + 0.06, 1.0, mat(STEEL_D))
+        cyl(6.0 + k * 0.5, 2.4, 2.0, 2.8, 0.1, mat("#c8c0a8"), n=6)
 
 
 def heap(x, y, r, h, m, seed=0, n=18, sx=1.0, sy=1.0):
