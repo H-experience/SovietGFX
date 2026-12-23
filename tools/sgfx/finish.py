@@ -28,7 +28,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-7"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-8"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -69,23 +69,46 @@ NOISE = 0.3
 LEVELS = 16                   # mix ratios n/16, picked by a 4 x 4 Bayer matrix
 K_NEAR = 8
 WVAR = np.array([1.0, 1.5, 1.5])  # noise weights: a light/dark pattern reads as texture, a hue speckle as noise
-WLAB = np.array([1.0, 3.0, 3.0])  # weights of the L, a, b errors: hue matters more than a little lightness
-CHROMA = 0.7                  # extra weight on chroma above the 32bpp colour's: greyed colours stay grey
+WLAB = np.array([1.0, 1.0, 1.0])  # weights of the L, a, b errors
 DMAX = 0.09                   # OKLab distance limit between the two mixed colours
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 _memo = {}                    # 6-bit rgb key -> (a, b, n) palette indices and ratio
 
 
-def _solve(keys):
+PC = np.hypot(PLAB[:, 1], PLAB[:, 2])
+# No colour speckle: flat surfaces (facades, roofs, vehicles, anything not ground) get one palette colour per
+# pixel, never a dither. Near-neutral colours (whites, greys, concrete) take the nearest NEUTRAL entry, so
+# they stay clean grey instead of picking up a tint. Only ground sprites (DITHER_MODELS: smooth painted
+# shading where single colours would band) may dither, and then only between two entries of nearly the
+# same hue (a light/dark dither, HUEMIX), never between hues.
+NEUTRAL_C = 0.02             # target chroma (OKLab) below which a colour counts as neutral
+NEUTRAL_P = 0.03              # palette entries this grey or greyer are the neutral ones
+HUEMIX = 0.025                # max a/b-plane distance of two mixed entries
+DITHER_MODELS = {"terrain_ground", "climate_ground", "water_painted"}
+FOLIAGE_MODELS = {"terrain_trees", "climate_trees", "terrain_fences"}
+# per class: (weight on chroma above the 32bpp colour's, weight on chroma below a tinted colour's).
+# Foliage and ground: the palette's greens are louder than the graded ones, so keep them down. Flat things
+# (buildings, vehicles): the palette has few pale tints, so keep cream, pink and brick from going grey.
+CLASSES = {"ground": (0.7, 0.0), "foliage": (0.7, 0.0), "flat": (0.0, 0.5)}
+
+
+def _solve(keys, cls):
     """keys (n, 3) of 6-bit colours -> (a, b, n) arrays: palette index a, b and mix level n (b where Bayer < n)."""
     rgb = keys * (255.0 / 63.0)
     L = oklab(rgb)                                         # (n, 3)
     C = np.hypot(L[:, 1], L[:, 2])
     d = (((L[:, None, :] - PLAB[None, :, :]) ** 2) * WLAB).sum(-1)  # (n, P)
-    d += CHROMA * np.maximum(0.0, np.hypot(PLAB[:, 1], PLAB[:, 2])[None, :] - C[:, None]) ** 2
+    chroma, deficit = CLASSES[cls]
+    dither = cls == "ground"
+    d += chroma * np.maximum(0.0, PC[None, :] - C[:, None]) ** 2
+    d += deficit * (np.maximum(0.0, C[:, None] - PC[None, :]) ** 2) * (C[:, None] >= NEUTRAL_C)
+    neutral = C < NEUTRAL_C
+    d[np.ix_(neutral, PC >= NEUTRAL_P)] = np.inf
     near = np.argsort(d, axis=1)[:, :K_NEAR]               # (n, K)
     best = d[np.arange(len(keys)), near[:, 0]]
     ba, bb, bn = near[:, 0].copy(), near[:, 0].copy(), np.zeros(len(keys), int)
+    if not dither:
+        return ALLOWED[ba], ALLOWED[bb], bn
     r = np.arange(1, LEVELS) / LEVELS                      # (R,)
     for i in range(K_NEAR):
         for j in range(i + 1, K_NEAR):
@@ -93,10 +116,12 @@ def _solve(keys):
             mix = PLIN[a][:, None, :] * (1 - r)[None, :, None] + PLIN[b][:, None, :] * r[None, :, None]
             ml = oklab_lin(mix)                            # (n, R, 3)
             bias = (((ml - L[:, None, :]) ** 2) * WLAB).sum(-1)
-            bias += CHROMA * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
+            bias += chroma * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
             ab = (((PLAB[a] - PLAB[b]) ** 2) * WVAR).sum(-1)
             err = bias + NOISE * (r * (1 - r))[None, :] * ab[:, None]
-            err[(((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2)] = np.inf          # only mix neighbours in the palette: no speckles
+            bad = (((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2) | (((PLAB[a, 1:] - PLAB[b, 1:]) ** 2).sum(-1) > HUEMIX ** 2)
+            bad |= ~np.isfinite(d[np.arange(len(keys)), a]) | ~np.isfinite(d[np.arange(len(keys)), b])
+            err[bad] = np.inf
             k = err.argmin(1)
             e = err[np.arange(len(keys)), k]
             better = e < best
@@ -107,20 +132,36 @@ def _solve(keys):
     return ALLOWED[ba], ALLOWED[bb], bn
 
 
-def quantise(rgb, u, v):
+def quantise(rgb, u, v, cls="flat"):
     """rgb (n, 3) uint8, u/v (n,) pixel positions relative to the sprite origin -> palette indices (n,)."""
     keys = (rgb.astype(int) * 63 + 127) // 255
     flat = keys[:, 0] * 4096 + keys[:, 1] * 64 + keys[:, 2]
+    memo = _memo.setdefault(cls, {})
     uniq = np.unique(flat)
-    miss = [k for k in uniq.tolist() if k not in _memo]
+    miss = [k for k in uniq.tolist() if k not in memo]
     for s in range(0, len(miss), 2048):
         chunk = np.array(miss[s:s + 2048])
-        a, b, n = _solve(np.stack([chunk // 4096, chunk // 64 % 64, chunk % 64], 1).astype(float))
+        a, b, n = _solve(np.stack([chunk // 4096, chunk // 64 % 64, chunk % 64], 1).astype(float), cls)
         for k, x, y, z in zip(chunk.tolist(), a.tolist(), b.tolist(), n.tolist()):
-            _memo[k] = (x, y, z)
-    tab = np.array([_memo[k] for k in flat.tolist()]).reshape(-1, 3)
+            memo[k] = (x, y, z)
+    tab = np.array([memo[k] for k in flat.tolist()]).reshape(-1, 3)
     thr = BAYER[np.mod(v, 4), np.mod(u, 4)]
     return np.where(thr < tab[:, 2], tab[:, 1], tab[:, 0]).astype(np.uint8)
+
+
+_models = None
+
+
+def sprite_class(sid):
+    global _models
+    if _models is None:
+        try:
+            import jobs
+            _models = {str(j["id"]): j["model"] for j in jobs.JOBS}
+        except Exception:
+            _models = {}
+    model = _models.get(str(sid))
+    return "ground" if model in DITHER_MODELS else "foliage" if model in FOLIAGE_MODELS else "flat"
 
 
 # ------------------------------------------------------------------ sprite files
@@ -166,7 +207,7 @@ def requant8(sid, im):
         ok &= zmask[sy, sx] == 0
     ys, xs, px = ys[ok], xs[ok], px[ok]
     if len(ys):
-        idx[ys, xs] = quantise(px[:, :3], xs + xo, ys + yo)
+        idx[ys, xs] = quantise(px[:, :3], xs + xo, ys + yo, sprite_class(sid))
     out = im.copy()                              # keeps the file's palette exactly (NML checks it)
     out.frombytes(np.ascontiguousarray(idx, np.uint8).tobytes())
     return out
