@@ -24,13 +24,14 @@ landscape = ${CLIMATE:-temperate}
 snow_line_height = ${SNOWLINE:-15}
 desert_coverage = ${DESERT:-50}
 starting_year = $YEAR
-map_x = 7
-map_y = 7
+map_x = ${MAPX:-7}
+map_y = ${MAPX:-7}
 land_generator = 1
 generation_seed = 12345
 town_name = russian
 [difficulty]
 number_towns = 1
+town_council_tolerance = 2
 terrain_type = 0
 quantity_sea_lakes = 0
 max_loan = 2000000000
@@ -64,7 +65,7 @@ read -r BX BY < <(grep -o "SGFX BASE [0-9]* [0-9]*" "$H/log.txt" | head -1 | cut
 i=1
 for T in "$@"; do
     DX=${T%,*}; DY=${T#*,}
-    TILE=$(( (BY + DY) * 128 + BX + DX ))
+    TILE=$(( (BY + DY) * (1 << ${MAPX:-7}) + BX + DX ))
     printf 'scrollto instant %s\nschedule on-next-calendar-month scripts/t%d.scr\n' "$TILE" "$i" > "$H/scripts/s$i.scr"
     printf 'screenshot shot%d-1x\nscreenshot big shot%d-4x\nschedule on-next-calendar-month scripts/s%d.scr\n' "$i" "$i" "$((i+1))" > "$H/scripts/t$i.scr"
     i=$((i+1))

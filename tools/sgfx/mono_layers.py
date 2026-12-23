@@ -1,7 +1,7 @@
 """Run inside Blender: blender -b -P tools/sgfx/mono_layers.py -- OUTDIR
 
 Renders the two layers of every junction overlay piece of both rail types (models/infra_mono.py track
-parts "S": the guideway with its top held out, "T": the top only) to OUTDIR/<rt>_<S|T>_<piece>.png,
+parts "S": the guideway with its top held out, "T": the top only, "D": its shadow on the ground) to OUTDIR/<rt>_<S|T>_<piece>.png,
 with render.py's camera, light and canvas. mono_post.py composes the overlays and the junction grounds
 from them; it starts this script itself when the layers are missing or stale.
 """
@@ -25,7 +25,7 @@ def main():
     g["setup"]()
     for rt in ("mono", "maglev"):
         for piece in infra_mono.PIECES:
-            for layer in "ST":
+            for layer in "STD":
                 kit.reset()
                 for o in list(bpy.data.objects):
                     if o.type == "MESH":

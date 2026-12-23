@@ -31,7 +31,7 @@ def layers(rdir):
     stamp = hashlib.md5(open(os.path.join(HERE, "models", "infra_mono.py"), "rb").read() +
                         open(os.path.join(HERE, "mono_layers.py"), "rb").read()).hexdigest()
     sf = os.path.join(ldir, "stamp")
-    names = ["%s_%s_%s.png" % (rt, l, p) for rt in ("mono", "maglev") for l in "ST" for p in PIECES]
+    names = ["%s_%s_%s.png" % (rt, l, p) for rt in ("mono", "maglev") for l in "STD" for p in PIECES]
     if not (os.path.exists(sf) and open(sf).read() == stamp and all(os.path.exists(os.path.join(ldir, n)) for n in names)):
         os.makedirs(ldir, exist_ok=True)
         lock = os.path.join(P.ROOT, "qa", ".blender.lock")
@@ -41,7 +41,7 @@ def layers(rdir):
         open(sf, "w").write(stamp)
     for rt in ("mono", "maglev"):
         for p in PIECES:
-            _layers[rt, p] = tuple(Image.open(os.path.join(ldir, "%s_%s_%s.png" % (rt, l, p))).convert("RGBA") for l in "ST")
+            _layers[rt, p] = tuple(Image.open(os.path.join(ldir, "%s_%s_%s.png" % (rt, l, p))).convert("RGBA") for l in "STD")
     return _layers
 
 
@@ -63,10 +63,29 @@ def notch(rdir, rt, piece, blk):
     return out
 
 
+_full = {}
+
+
+def full_notch(rdir, rt, piece, blk):
+    """Where anything of the pieces drawn before `piece` lies (its shadow on the ground goes under them)."""
+    key = (rt, piece, blk)
+    if key not in _full:
+        L = layers(rdir)
+        m = Image.new("L", L[rt, piece][0].size, 0)
+        for q in PIECES[:PIECES.index(piece)]:
+            for im in L[rt, q][:2]:
+                m = ImageChops.lighter(m, im.getchannel("A"))
+        _full[key] = P.block_mask(m, blk, thresh=40)
+    return _full[key]
+
+
 def overlay(rdir, rt, piece, blk):
-    S, T = layers(rdir)[rt, piece]
-    out = S.copy()
-    out.putalpha(ImageChops.multiply(S.getchannel("A"), ImageChops.invert(notch(rdir, rt, piece, blk))))
+    S, T, D = layers(rdir)[rt, piece]
+    out = D.copy()
+    out.putalpha(ImageChops.multiply(D.getchannel("A"), ImageChops.invert(full_notch(rdir, rt, piece, blk))))
+    body = S.copy()
+    body.putalpha(ImageChops.multiply(S.getchannel("A"), ImageChops.invert(notch(rdir, rt, piece, blk))))
+    out.alpha_composite(body)
     out.alpha_composite(T)
     return out
 

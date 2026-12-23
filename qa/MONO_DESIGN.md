@@ -44,8 +44,9 @@ Chosen: **B**. Details that make connections readable:
   as the level-crossing barriers), so the joint is not cut away.
 - Expansion joints (dark lines on the top) at both tile edges and in the middle of straight pieces: the
   joint pattern repeats along a connected line and stops at a loose end.
-- No bed, no shadow on the ground: only the beam and its piers, so junction grounds are the plain ground
-  sprite. The cut-out beam-flank bits of the overlays (`mono_post.py`, so no flank of a later piece ever
+- No bed: only the beam, its piers and its shadow, so junction grounds are the plain ground sprite. The
+  shadow (cast away from the sun, cut to the tile) is a third layer of each overlay (D), drawn only where
+  no earlier piece of the tile lies, so it never darkens another beam. The cut-out beam-flank bits of the overlays (`mono_post.py`, so no flank of a later piece ever
   covers the top of an earlier beam: 0 covered pixels in all 126 combinations, `mono_check.py`) are a
   few pixels each.
 - Piers every 8 m on straight pieces (4 m from each edge), one in the middle of diagonals: they give the
@@ -85,7 +86,7 @@ Mock and test sheets (built sprites, `tools/sgfx/mono_check.py --sheet`, `tools/
 | | Railway (ours) | Monorail | Maglev |
 |---|---|---|---|
 | Ground | ballast bed, sleepers, rails | plain ground, square concrete footings | plain ground, square concrete footings |
-| Structure | - | deep narrow precast beam (1.0 m wide, 0.7 m deep, top 1.5 m up) on short **Y piers** | wide flat deck (2.3 m) on a box girder and **T piers** (top 1.25 m up), after TP-05 / Yerevan |
+| Structure | - | deep narrow precast beam (1.25 m wide, 1.25 m deep, top 2.1 m up) on **Y piers** 0.85 m high with square footings | wide flat deck (2.4 m, 0.3 m slab) on a 1.3 m box girder and **T piers** 0.9 m high (top 1.75 m up), after TP-05 / Yerevan |
 | Top | rails | two dark rubber-tyre wear lanes, joints | dark linear-motor reaction rail along the middle, white edge lines, joints |
 | Flanks | - | steel power rails, formwork panel joints every 4 m, rain streaks | dark steel levitation rails under the wings, panel joints, rain streaks |
 | Stations | Stalin-era vokzal, barrel-vault train shed | brutalist: high platforms (1.6 m, the cars' floor), massive columns with flared capitals, flat coffered concrete canopy with a glazed lantern, concrete hall with vertical fins, a mosaic panel and red rooftop letters МОНОРЕЛЬС | the same with МАГНИТОПЛАН and a blue mosaic |

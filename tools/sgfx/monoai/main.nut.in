@@ -170,6 +170,7 @@ function PickRail(rt) {
    bridges of every type over roads; a tunnel through a raised ridge. */
 function YardPlan(x0, y0, p) {
 	PickRail(p[3]);
+	AIRoad.SetCurrentRoadType(AIRoad.ROADTYPE_ROAD);
 	Clear(x0 - 2, y0 - 3, 36, 36);
 	local L = 10, m = 3;
 	// station on the loop's second side (axis Y) first, then the loop runs through it
@@ -250,7 +251,7 @@ function SgfxMono::Start() {
 	local bx = AIMap.GetTileX(tl) < 64 ? 64 : 8, by = AIMap.GetTileY(tl) < 64 ? 64 : 8;
 	// the corner whose 52 x 52 test area has the fewest tiles of water, town, coast or sea level
 	local best = 1000000;
-	foreach (c in [[8, 8], [24, 24], [8, 24], [24, 8]]) {
+	foreach (c in [[8, 8], [24, 24], [8, 24], [24, 8], [100, 100], [100, 8], [8, 100], [150, 150], [150, 40], [40, 150]]) {
 		local bad = 0;
 		for (local y = c[1] - 4; y < c[1] + 90; y += 2)
 			for (local x = c[0] - 4; x < c[0] + 90; x += 2) {
