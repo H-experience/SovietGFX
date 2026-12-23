@@ -91,7 +91,10 @@ function TramTest::Start()
 	chk(AIBridge.BuildBridge(AIVehicle.VT_WATER, 0, T(2, 12), T(2, 9)), "aqueduct y");
 	foreach (x in [1, 2, 3]) chk(AIMarine.BuildCanal(T(x, 8)), "canal p0");
 	// rail line over a hill with path signals and a train: path reservations on slopes
-	local rt = AIRailTypeList().Begin();
+	// the second rail type the game lists (electrified in some sets: catenary over the crossings below)
+	local rts = []; foreach (r, _ in AIRailTypeList()) rts.append(r);
+	local rt = rts.len() > 1 ? rts[1] : rts[0];
+	log("railtype " + AIRail.GetName(rt));
 	AIRail.SetCurrentRailType(rt);
 	chk(AIRail.BuildRailStation(T(1, 27), AIRail.RAILTRACK_NE_SW, 1, 2, AIStation.STATION_NEW), "rail st a");
 	chk(AIRail.BuildRailStation(T(24, 27), AIRail.RAILTRACK_NE_SW, 1, 2, AIStation.STATION_NEW), "rail st b");
@@ -101,6 +104,9 @@ function TramTest::Start()
 	chk(AIRail.BuildRail(T(5, 26), T(5, 27), T(4, 27)), "depot link2");
 	foreach (x in [7, 16, 21]) chk(AIRail.BuildSignal(T(x, 27), T(x + 1, 27), AIRail.SIGNALTYPE_PBS), "pbs");
 	foreach (x in [19, 14, 4]) chk(AIRail.BuildSignal(T(x, 27), T(x - 1, 27), AIRail.SIGNALTYPE_PBS), "pbs back");
+	// level crossings: road with tram, and tram alone, over the electrified line
+	AIRoad.SetCurrentRoadType(roadt); road(T(9, 25), T(9, 29));
+	AIRoad.SetCurrentRoadType(tram); road(T(9, 25), T(9, 29)); road(T(22, 25), T(22, 29));
 	local re = -1;
 	foreach (e, _ in AIEngineList(AIVehicle.VT_RAIL)) {
 		if (re < 0 && AIEngine.IsBuildable(e) && !AIEngine.IsWagon(e) && AIEngine.CanRunOnRail(e, rt)) re = e;
