@@ -1,0 +1,274 @@
+/* Generated plan is appended by railgame.sh as PLAN = [ [x, y, railtype_index, [engine names...]], ... ] */
+
+class SgfxMono extends AIController {
+	function Start();
+}
+
+// edges: 0 NE (-x), 1 SE (+y), 2 SW (+x), 3 NW (-y); moving h exits via OUT[h], enters next via IN[h]
+// headings: 0 +X, 1 +Y, 2 -X, 3 -Y
+DX <- [1, 0, -1, 0];
+DY <- [0, 1, 0, -1];
+OUT <- [2, 1, 0, 3];
+IN <- [0, 3, 2, 1];
+
+function Piece(a, b) {
+	local lo = a < b ? a : b, hi = a < b ? b : a;
+	if (lo == 0 && hi == 2) return AIRail.RAILTRACK_NE_SW;
+	if (lo == 1 && hi == 3) return AIRail.RAILTRACK_NW_SE;
+	if (lo == 0 && hi == 3) return AIRail.RAILTRACK_NW_NE;
+	if (lo == 1 && hi == 2) return AIRail.RAILTRACK_SW_SE;
+	if (lo == 2 && hi == 3) return AIRail.RAILTRACK_NW_SW;
+	return AIRail.RAILTRACK_NE_SE;
+}
+
+function Lay(x, y, a, b) {
+	local t = AIMap.GetTileIndex(x, y);
+	if (!AIRail.BuildRailTrack(t, Piece(a, b))) AILog.Warning("track " + x + "," + y + ": " + AIError.GetLastErrorString());
+}
+
+/* An octagonal loop: straights of L tiles, 45 degree corners of m (odd) pieces. Returns the depot tile. */
+function Loop(x0, y0, L, m) {
+	local x = x0, y = y0, h = 0, came = IN[0];
+	local tiles = [];
+	for (local side = 0; side < 4; side++) {
+		for (local i = 0; i < L; i++) {
+			Lay(x, y, came, OUT[h]);
+			x += DX[h]; y += DY[h]; came = IN[h];
+		}
+		local h2 = (h + 1) % 4;
+		for (local i = 0; i < m; i++) {
+			local mv = (i % 2 == 0) ? h2 : h;
+			Lay(x, y, came, OUT[mv]);
+			x += DX[mv]; y += DY[mv]; came = IN[mv];
+		}
+		h = h2;
+	}
+	if (x != x0 || y != y0) AILog.Warning("loop did not close: " + x + "," + y);
+	// depot on the north-west side of the first straight, joined with a curve towards +X
+	local fx = x0 + L / 2, fy = y0;
+	local front = AIMap.GetTileIndex(fx, fy), depot = AIMap.GetTileIndex(fx, fy - 1);
+	if (!AIRail.BuildRailDepot(depot, front)) AILog.Warning("depot: " + AIError.GetLastErrorString());
+	AIRail.BuildRailTrack(front, AIRail.RAILTRACK_NW_SW);
+	return depot;
+}
+
+function FindEngine(name) {
+	local l = AIEngineList(AIVehicle.VT_RAIL);
+	foreach (e, _ in l) if (AIEngine.GetName(e) == name && AIEngine.IsBuildable(e) &&
+		(AIEngine.IsWagon(e) ? AIEngine.CanRunOnRail(e, AIRail.GetCurrentRailType()) : AIEngine.HasPowerOnRail(e, AIRail.GetCurrentRailType()))) return e;
+	AILog.Warning("no engine " + name);
+	foreach (e, _ in l) AILog.Info("SGFX engine '" + AIEngine.GetName(e) + "' buildable " + AIEngine.IsBuildable(e) + " wagon " + AIEngine.IsWagon(e) + " runs " + AIEngine.CanRunOnRail(e, AIRail.GetCurrentRailType()));
+	return null;
+}
+
+function Clear(x1, y1, w, h) {
+	for (local yy = y1; yy < y1 + h; yy++)
+		for (local xx = x1; xx < x1 + w; xx++) AITile.DemolishTile(AIMap.GetTileIndex(xx, yy));
+	local t0 = AIMap.GetTileIndex(x1, y1);
+	for (local i = 0; i < 4 && AITile.GetMinHeight(t0) < 2; i++) AITile.RaiseTile(t0, AITile.SLOPE_ELEVATED);
+	AITile.LevelTiles(t0, AIMap.GetTileIndex(x1 + w - 1, y1 + h - 1));
+}
+
+function FindVehicle(type, name) {
+	local l = AIEngineList(type);
+	foreach (e, _ in l) if (AIEngine.GetName(e) == name && AIEngine.IsBuildable(e)) return e;
+	AILog.Warning("no engine " + name);
+	foreach (e, _ in l) if (AIEngine.IsBuildable(e)) AILog.Info("SGFX engine '" + AIEngine.GetName(e) + "'");
+	return null;
+}
+
+function RailPlan(x0, y0, p) {
+	local L = p[3], m = p[4], rt = p[5];
+	local chosen = null, k = 0;
+	for (local t = 0; t < 64; t++) {
+		if (!AIRail.IsRailTypeAvailable(t)) continue;
+		AILog.Info("SGFX railtype " + k + ": " + t + " " + AIRail.GetName(t));
+		if (chosen == null || k == rt) chosen = t;
+		k++;
+	}
+	AIRail.SetCurrentRailType(chosen);
+	AILog.Info("SGFX railtype " + AIRail.GetName(chosen));
+	Clear(x0 - (m + 1) / 2 - 1, y0 - 2, L + m + 6, L + m + 6);
+	local depot = Loop(x0, y0, L, m);
+	foreach (tr in p[6]) {
+		local head = null;
+		foreach (n in tr) {
+			local e = FindEngine(n);
+			if (e == null) continue;
+			local v = AIVehicle.BuildVehicle(depot, e);
+			if (!AIVehicle.IsValidVehicle(v)) { AILog.Warning("build " + n + ": " + AIError.GetLastErrorString()); continue; }
+			if (head == null) head = v;
+			else if (AIEngine.IsWagon(e)) AIVehicle.MoveWagon(v, 0, head, AIVehicle.GetNumWagons(head) - 1);
+		}
+		if (head != null) AIVehicle.StartStopVehicle(head);
+	}
+}
+
+/* A canal ring (3 wide) round a w x h island with a ship depot; ships roam it without orders. */
+function WaterPlan(x0, y0, p) {
+	local w = p[3], h = p[4];
+	Clear(x0 - 1, y0 - 1, w + 2, h + 2);
+	for (local y = y0; y < y0 + h; y++)
+		for (local x = x0; x < x0 + w; x++)
+			if (x < x0 + 3 || x >= x0 + w - 3 || y < y0 + 3 || y >= y0 + h - 3)
+				if (!AIMarine.BuildCanal(AIMap.GetTileIndex(x, y))) AILog.Warning("canal " + x + "," + y + ": " + AIError.GetLastErrorString());
+	local dt = AIMap.GetTileIndex(x0 + w / 2, y0 + 1);
+	if (!AIMarine.BuildWaterDepot(dt, AIMap.GetTileIndex(x0 + w / 2 + 1, y0 + 1))) AILog.Warning("ship depot: " + AIError.GetLastErrorString());
+	// buoys in the four corners: ships sail round the ring through them
+	local buoys = [AIMap.GetTileIndex(x0 + w - 2, y0 + 1), AIMap.GetTileIndex(x0 + w - 2, y0 + h - 2),
+	               AIMap.GetTileIndex(x0 + 1, y0 + h - 2), AIMap.GetTileIndex(x0 + 1, y0 + 1)];
+	foreach (b in buoys) if (!AIMarine.BuildBuoy(b)) AILog.Warning("buoy: " + AIError.GetLastErrorString());
+	foreach (n in p[5]) {
+		local e = FindVehicle(AIVehicle.VT_WATER, n);
+		if (e == null) continue;
+		local v = AIVehicle.BuildVehicle(dt, e);
+		if (!AIVehicle.IsValidVehicle(v)) { AILog.Warning("build " + n + ": " + AIError.GetLastErrorString()); continue; }
+		foreach (b in buoys) AIOrder.AppendOrder(v, b, AIOrder.OF_NONE);
+		AIVehicle.StartStopVehicle(v);
+		AIController.Sleep(150);
+	}
+}
+
+/* Two small airports 14 tiles apart; the aircraft shuttle between them. */
+function AirPlan(x0, y0, p) {
+	Clear(x0 - 1, y0 - 1, 20, 6);
+	local a = AIMap.GetTileIndex(x0, y0), b = AIMap.GetTileIndex(x0 + 14, y0);
+	foreach (t in [a, b])
+		if (!AIAirport.BuildAirport(t, AIAirport.AT_SMALL, AIStation.STATION_NEW)) AILog.Warning("airport: " + AIError.GetLastErrorString());
+	local hangar = AIAirport.GetHangarOfAirport(a);
+	local i = 0;
+	foreach (n in p[3]) {
+		local e = FindVehicle(AIVehicle.VT_AIR, n);
+		if (e == null) continue;
+		local v = AIVehicle.BuildVehicle(hangar, e);
+		if (!AIVehicle.IsValidVehicle(v)) { AILog.Warning("build " + n + ": " + AIError.GetLastErrorString()); continue; }
+		AIOrder.AppendOrder(v, (i % 2) ? a : b, AIOrder.OF_NONE);
+		AIOrder.AppendOrder(v, (i % 2) ? b : a, AIOrder.OF_NONE);
+		AIVehicle.StartStopVehicle(v);
+		i++;
+		AIController.Sleep(120);
+	}
+}
+
+
+function T(x, y) { return AIMap.GetTileIndex(x, y); }
+
+function PickRail(rt) {
+	local chosen = null, k = 0;
+	for (local t = 0; t < 64; t++) {
+		if (!AIRail.IsRailTypeAvailable(t)) continue;
+		if (chosen == null || k == rt) chosen = t;
+		k++;
+	}
+	AIRail.SetCurrentRailType(chosen);
+	AILog.Info("SGFX railtype " + AIRail.GetName(chosen));
+}
+
+/* ["yard", dx, dy, railtype_index, [[trains]]]: the test yard of one rail type in a 34 x 34 area from (x0, y0):
+   a loop with a depot, a station on its second side and a level crossing on its first side, trains;
+   a station field (4 platforms x 6) beside it; a junction field with every flat track combination;
+   bridges of every type over roads; a tunnel through a raised ridge. */
+function YardPlan(x0, y0, p) {
+	PickRail(p[3]);
+	Clear(x0 - 2, y0 - 3, 36, 36);
+	local L = 10, m = 3;
+	// station on the loop's second side (axis Y) first, then the loop runs through it
+	if (!AIRail.BuildRailStation(T(x0 + L + 1, y0 + 4), AIRail.RAILTRACK_NW_SE, 2, 5, AIStation.STATION_NEW))
+		AILog.Warning("loop station: " + AIError.GetLastErrorString());
+	local depot = Loop(x0, y0, L, m);
+	// level crossing on the first side
+	if (!AIRoad.BuildRoad(T(x0 + 3, y0 - 2), T(x0 + 3, y0 + 2))) AILog.Warning("crossing road: " + AIError.GetLastErrorString());
+	if (!AIRoad.BuildRoad(T(x0 + 6, y0 - 2), T(x0 + 6, y0 + 2))) AILog.Warning("crossing road: " + AIError.GetLastErrorString());
+	// station field
+	if (!AIRail.BuildRailStation(T(x0 + 2, y0 + 4), AIRail.RAILTRACK_NE_SW, 4, 6, AIStation.STATION_NEW))
+		AILog.Warning("station field: " + AIError.GetLastErrorString());
+	if (!AIRail.BuildRailStation(T(x0 + 3, y0 + 9), AIRail.RAILTRACK_NW_SE, 3, 4, AIStation.STATION_NEW))
+		AILog.Warning("station field Y: " + AIError.GetLastErrorString());
+	// junction field: every combination of the six pieces on its own tile (9 x 7 tiles)
+	local jx = x0 + 17, jy = y0;
+	local pieces = [AIRail.RAILTRACK_NE_SW, AIRail.RAILTRACK_NW_SE, AIRail.RAILTRACK_NW_NE, AIRail.RAILTRACK_SW_SE,
+	                AIRail.RAILTRACK_NW_SW, AIRail.RAILTRACK_NE_SE];
+	for (local b = 1; b < 64; b++) {
+		local t = T(jx + (b - 1) % 9, jy + (b - 1) / 9);
+		for (local i = 0; i < 6; i++) if (b & (1 << i)) AIRail.BuildRailTrack(t, pieces[i]);
+	}
+	// bridges: every rail bridge type, a straight line along X over a road
+	local bl = AIBridgeList_Length(4);
+	local k = 0;
+	foreach (br, _ in bl) {
+		local y = y0 + 17 + k * 2, x = x0 + 16;
+		if (y > y0 + 31) break;
+		for (local xx = x - 2; xx < x; xx++) AIRail.BuildRailTrack(T(xx, y), AIRail.RAILTRACK_NE_SW);
+		for (local xx = x + 4; xx < x + 6; xx++) AIRail.BuildRailTrack(T(xx, y), AIRail.RAILTRACK_NE_SW);
+		AIRoad.BuildRoad(T(x + 2, y - 1), T(x + 2, y + 1));
+		if (!AIBridge.BuildBridge(AIVehicle.VT_RAIL, br, T(x, y), T(x + 3, y)))
+			AILog.Warning("bridge " + AIBridge.GetName(br, AIVehicle.VT_RAIL) + ": " + AIError.GetLastErrorString());
+		k++;
+	}
+	// the same bridges along Y
+	k = 0;
+	foreach (br, _ in bl) {
+		local x = x0 + 24 + k * 2, y = y0 + 17;
+		if (x > x0 + 33) break;
+		AIRail.BuildRailTrack(T(x, y - 1), AIRail.RAILTRACK_NW_SE);
+		AIRail.BuildRailTrack(T(x, y + 4), AIRail.RAILTRACK_NW_SE);
+		if (!AIBridge.BuildBridge(AIVehicle.VT_RAIL, br, T(x, y), T(x, y + 3)))
+			AILog.Warning("bridge Y " + AIBridge.GetName(br, AIVehicle.VT_RAIL) + ": " + AIError.GetLastErrorString());
+		k++;
+	}
+	// a ridge with tunnels along X and Y
+	local rx = x0 + 2, ry = y0 + 20;
+	for (local n = 0; n < 2; n++)
+		for (local yy = ry; yy < ry + 8; yy++)
+			for (local xx = rx + 3; xx < rx + 9; xx++) AITile.RaiseTile(T(xx, yy), AITile.SLOPE_ELEVATED);
+	for (local ty = ry + 2; ty < ry + 6; ty += 3) {
+		local t = null;
+		for (local xx = rx; xx < rx + 6; xx++) {
+			local s = AITile.GetSlope(T(xx, ty));
+			if (s != AITile.SLOPE_FLAT) { t = T(xx, ty); break; }
+		}
+		if (t == null || !AITunnel.BuildTunnel(AIVehicle.VT_RAIL, t)) AILog.Warning("tunnel: " + AIError.GetLastErrorString());
+	}
+	foreach (tr in p[4]) {
+		local head = null;
+		foreach (n in tr) {
+			local e = FindEngine(n);
+			if (e == null) continue;
+			local v = AIVehicle.BuildVehicle(depot, e);
+			if (!AIVehicle.IsValidVehicle(v)) { AILog.Warning("build " + n + ": " + AIError.GetLastErrorString()); continue; }
+			if (head == null) head = v;
+			else if (AIEngine.IsWagon(e)) AIVehicle.MoveWagon(v, 0, head, AIVehicle.GetNumWagons(head) - 1);
+		}
+		if (head != null) { AIVehicle.StartStopVehicle(head); AIController.Sleep(200); }
+	}
+}
+
+function SgfxMono::Start() {
+	AICompany.SetLoanAmount(AICompany.GetMaxLoanAmount());
+	local town = AITownList().Begin();
+	local tl = AITown.GetLocation(town);
+	local bx = AIMap.GetTileX(tl) < 64 ? 64 : 8, by = AIMap.GetTileY(tl) < 64 ? 64 : 8;
+	// the corner whose 52 x 52 test area has the fewest tiles of water, town, coast or sea level
+	local best = 1000000;
+	foreach (c in [[8, 8], [24, 24], [8, 24], [24, 8]]) {
+		local bad = 0;
+		for (local y = c[1] - 4; y < c[1] + 90; y += 2)
+			for (local x = c[0] - 4; x < c[0] + 90; x += 2) {
+				local t = AIMap.GetTileIndex(x, y);
+				if (!AIMap.IsValidTile(t) || AITile.IsWaterTile(t) || AITile.GetMinHeight(t) < 1 ||
+					AITile.IsStationTile(t) || AITown.IsValidTown(AITile.GetTownAuthority(t)) ||
+					AITile.IsCoastTile(t) || AIIndustry.IsValidIndustry(AIIndustry.GetIndustryID(t))) bad++;
+			}
+		if (bad < best) { best = bad; bx = c[0]; by = c[1]; }
+	}
+	AILog.Info("SGFX BASE " + bx + " " + by);
+	foreach (p in PLAN) {
+		local x0 = bx + p[1], y0 = by + p[2];
+		if (p[0] == "yard") YardPlan(x0, y0, p);
+		else if (p[0] == "rail") RailPlan(x0, y0, p);
+		else if (p[0] == "water") WaterPlan(x0, y0, p);
+		else AirPlan(x0, y0, p);
+	}
+	AILog.Info("SGFX DONE");
+	while (true) this.Sleep(1000);
+}
