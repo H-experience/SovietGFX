@@ -49,7 +49,7 @@ def _core(cols, mute):
 # --------------------------------------------------------------------------- conifers
 
 def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leaders=1, flat=False, mute=0.12,
-            snow=False, snow_amount=0.5):
+            snow=False, snow_amount=0.85):   # (review L3: 0.5 left too little snow to read at 1x / 8bpp)
     """Tiered conifer: a dark core under drooping fronds of needle cards (Siberian spruce, pine, archa)."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.92, 1.06), R * s * rnd.uniform(0.9, 1.1)
@@ -134,7 +134,8 @@ def larch(rnd, stage, H, R, winter=False, autumn=False):
 
 
 HAZE_BIRCH = ("#8e786c", "#9a8476", "#806c64", "#a49082")
-HAZE_STREET = ("#a08c80", "#ac988a", "#948276", "#b8a496")     # lighter: over grey pavement in 8bpp
+HAZE_STREET = ("#98948e", "#a4a09a", "#8a8682", "#aeaaa4")     # lighter: over grey pavement in 8bpp; cool grey,
+# not lilac (review L4: the street trees read as huge pinkish masses hiding the facades)
 
 
 def winter_birch(rnd, stage, seed, street=False):
@@ -145,7 +146,7 @@ def winter_birch(rnd, stage, seed, street=False):
     s = SCALE[stage]
     H, R = TT.SIZE["birch"][0] * s * rnd.uniform(0.9, 1.04), TT.SIZE["birch"][1] * s * rnd.uniform(0.9, 1.08)
     if street:
-        H, R = H * 0.95, R * 1.2
+        H, R = H * 0.95, R * 0.95
     bark = barkmat("#d4d0c8" if stage != 6 else TT.DEAD)
     bough = barkmat("#6a5650" if stage != 6 else TT.DEAD)
     snowm = _snowm()
@@ -183,10 +184,10 @@ def winter_birch(rnd, stage, seed, street=False):
     if stage == 6:
         return
     TT.bare_crown(Lv, rnd, tips, R * (1.05 if street else 0.95), s, HAZE_STREET if street else HAZE_BIRCH,
-                  density=0.26 if street else 0.34, card=0.32)
+                  density=0.17 if street else 0.34, card=0.32)
     # a light haze lobe round the top so the crown is one rounded mass
-    lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_BIRCH), None, 0.32 * max(0.7, s) ** 0.5,
-         0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
+    lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_STREET if street else HAZE_BIRCH),
+         None, 0.32 * max(0.7, s) ** 0.5, 0.15 if street else 0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
     Lv.flush()
 
 

@@ -17,7 +17,7 @@ those get finer cut-outs (whole 4x / 2x pixels): run `infra_post.py --zooms COMP
 palettize.py (infra_build.sh and climate_infra_build.sh do).
 """
 import hashlib, json, os, shutil, subprocess, sys
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -172,7 +172,10 @@ def core_mask(rdir, piece, tracks, blk=SS):
     return out
 
 
-def cutouts(rdir, tracks, blk=SS):
+PHANTOM_FADE = 0.7   # cut-out sleeper bits in the junction grounds: this much towards the ballast colour
+
+
+def cutouts(rdir, tracks, blk=SS, back=None):
     """What the overlays of these pieces lost to the notch under the rails of the ground's other
     pieces: drawn into their junction ground."""
     out = None
@@ -180,7 +183,12 @@ def cutouts(rdir, tracks, blk=SS):
         if p not in tracks:
             continue
         S = layers(rdir)[p][0]
-        bit = S.copy()
+        # the bits lie under the rails of the earlier pieces, so with those present only their fringe
+        # shows; with them absent they are stray specks (review L2). Mostly ballast-coloured, they are
+        # hardly seen either way.
+        if back is None:
+            back = Image.open(os.path.join(rdir, "1022.png")).convert("RGBA")
+        bit = Image.blend(S, Image.merge("RGBA", back.convert("RGB").split() + (S.getchannel("A"),)), PHANTOM_FADE)
         bit.putalpha(ImageChops.multiply(S.getchannel("A"), core_mask(rdir, p, tracks, blk)))
         if out is None:
             out = bit
@@ -240,7 +248,7 @@ def process(job, rdir, odir):
                     im = ballast_backed(rdir, im, ta[1][0])
             else:
                 im = Image.open(src).convert("RGBA")
-                c = cutouts(rdir, ta[1], blk)
+                c = cutouts(rdir, ta[1], blk, im)       # (faded towards this ground's own ballast)
                 if c is not None:
                     im.alpha_composite(c)
             finish(job, im, dst if blk == SS else dst[:-4] + "@%d.png" % blk)
@@ -292,6 +300,8 @@ def finish(job, im, dst):
     else:
         out = im
     alpha = layer.getchannel("A")
+    if g is None:
+        out.save(dst[:-4] + "_uncut.png")       # fill_notches(): the overlay before the 1x outline cut
     if job.get("keep_above"):
         # things standing up out of the ground (barriers, buffers) keep their own alpha above the
         # tile's outline (column by column); flat parts running past the tile edges are still cut
@@ -308,9 +318,77 @@ def finish(job, im, dst):
     out.save(dst)
 
 
+def fill_notches(job, cdir):
+    """Review L1: an overlay (mask-only job: half-tile track, plates) is cut by its tile's 1x outline,
+    so at 2x / 4x its edge along the tile outline shows the 1x stairs (4 px steps at 4x). finish.py
+    fills those notches in the ground sprites at build time (straight edges through the stair tips);
+    fill the overlay's 2x / 4x pixels in the same notches from the overlay's render before the cut
+    (COMPDIR/<id>[@blk]_uncut.png), so the plates get the same straight edge. Only inside the overlay's
+    sprite rectangle; nothing is removed, 1x / 8bpp are unchanged."""
+    import palettize
+    import numpy as np
+    import finish as FN
+    mid = job.get("mask")
+    if mid is None or job.get("ground") is not None:
+        return False
+    o = FN.outline(mid)
+    mm = FN.meta(mid)
+    if not o or not mm:
+        return False
+    sid = job["id"]
+    meta = os.path.join(ROOT, "sprites/soviet/meta/%s.json" % sid)
+    if not os.path.exists(meta):
+        return False
+    m = json.load(open(meta))
+    done = False
+    for z in (2, 4):
+        key = "z%d" % z
+        if z not in o or key not in m or key not in mm:
+            continue
+        f = os.path.join(ROOT, "sprites/soviet/%s/%s.png" % (key, sid))
+        if not os.path.exists(f) or m[key][4]:
+            continue
+        w, h, x0, y0 = m[key][:4]
+        fw, fh, fx, fy = mm[key][:4]
+        arr = np.asarray(Image.open(f).convert("RGBA"))
+        if arr.shape[:2] != (h, w):
+            continue
+        fill = np.zeros((h, w), bool)
+        up = np.asarray(FN.load("%s/%s.png" % (key, mid)).convert("RGBA"))[..., 3] > 0
+        ys, xs = np.nonzero(o[z] & ~up)                 # the notches only (o[z]: the whole filled outline)
+        ox, oy = xs + fx - x0, ys + fy - y0
+        ok = (ox >= 0) & (oy >= 0) & (ox < w) & (oy < h)
+        fill[oy[ok], ox[ok]] = True
+        have = arr[..., 3] > 0
+        want = fill & ~have
+        blk = SS // z
+        src = os.path.join(cdir, "%s@%d_uncut.png" % (sid, blk))
+        if not os.path.exists(src):
+            src = os.path.join(cdir, "%s_uncut.png" % sid)
+        if not want.any() or not os.path.exists(src):
+            continue
+        un = np.asarray(palettize.scaled(Image.open(src).convert("RGBA"), z))
+        cx, cy = x0 + z * (W // 2 - 1), y0 + z * H // 2           # the sprite rect in the canvas
+        sub = un[cy:cy + h, cx:cx + w]
+        if sub.shape[:2] != (h, w):
+            continue
+        take = want & (sub[..., 3] >= 128)
+        if not take.any():
+            continue
+        out = arr.copy()
+        out[take, :3] = sub[take, :3]
+        out[take, 3] = 255
+        Image.fromarray(out, "RGBA").save(f)
+        done = True
+    return done
+
+
 def main():
     if sys.argv[1] == "--zooms":
         zoom_sprites(sys.argv[2], set(sys.argv[3:]))
+        for job in jobs.JOBS:
+            if (not sys.argv[3:] or str(job["id"]) in sys.argv[3:]) and fill_notches(job, sys.argv[2]):
+                print("notches", job["id"])
         return
     rdir, odir = sys.argv[1], sys.argv[2]
     only = set(sys.argv[3:])

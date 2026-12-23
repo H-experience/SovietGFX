@@ -34,8 +34,9 @@ LANE = 2.4             # track centre from the road's middle
 GAUGE = 1.55           # rail centre to rail centre
 BAND = GAUGE + 1.25    # width of the slab band
 SLAB = 2.0             # slab length along the track
-SLAB_COL = ("#a4a298", "#9c9a90", "#a8a69c", "#96948a")
-RAIL_TOP = "#e0ded6"
+# slabs and rail tops toned down to sit with the dark rail track (review L9: white rails on light concrete)
+SLAB_COL = ("#8e8c84", "#88867e", "#92908a", "#827f78")
+RAIL_TOP = "#a8a8a2"
 GROOVE = "#24221f"
 
 CW = 5.0               # contact wire height above the rail (m)

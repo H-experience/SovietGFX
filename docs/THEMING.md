@@ -228,9 +228,12 @@ E
 - **Ground outlines at 4x:** ground tiles copy OpenGFX's 1x outline, which blown up is an 8 x 4 px staircase
   wherever two different grounds meet. finish.py fills the stair notches at 2x/4x (outline only grows, so no
   gaps). Unreplaced OpenGFX grounds that are copies of one we replaced (the paved plot of the palace, cinema,
-  offices) get our sprite automatically (`palettize.ground_aliases`).
-- **8bpp palette:** the teal ramp turns foliage turquoise. `terrain_gen.py --remap IDS` re-picks tree and
-  fence colours without it.
+  offices) get our sprite automatically (`palettize.ground_aliases`). Overlays cut by a tile outline (track
+  and tram overlays, junction pieces) get the same notches filled from their uncut render
+  (`infra_post.fill_notches`, run by `infra_post.py --zooms`; only adding pixels, so no flicker).
+- **8bpp palette:** the teal ramp turns foliage turquoise. finish.py's foliage class re-quantises trees and
+  fences from z1 at build time without it, so `terrain_gen.py --remap IDS` is no longer needed (its output
+  is overwritten by finish.py anyway).
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry.
 - **Shared slots:** some sprite ids are used by two features. 2634 is both the airport concrete and the road
