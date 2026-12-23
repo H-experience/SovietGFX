@@ -41,7 +41,7 @@ house((1531, 1533, 1535), "panel9")                  # tall office block 1963, v
 house((1541, 1543, 1545), "brick_khrushchyovka")     # shops and offices 1973
 house((1547, 1549, 1551), "tile_tower")
 house((1470, 1471, 1472), "modern_office")
-house((1434, 1435, 1436), "stalin_spire")      # the church slot: once per town
+house((1434, 1435, 1436), "house_of_soviets")  # the church slot: once per town, also in villages
 house((1500,), "stalin_house")
 house((1553,), "palace", flags="ANIM")
 for sid, v in zip((1488, 1490, 1492, 1494, 1496), "abcde"):

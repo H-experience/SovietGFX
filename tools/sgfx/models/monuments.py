@@ -167,18 +167,26 @@ def lenin_statue(stage=3):
 
 
 def fountain(stage=3):
-    """Fountain slot (1455): round granite basin, a column with a gilded star, water jets."""
+    """Fountain slot (1455): a round granite basin with a low bowl in the middle, one water cone rising from
+    it and falling back, a ring of small jets; benches and flower beds round the paving."""
     cx, cy = 7.5, 7.5
-    cyl(cx, cy, 0, 0.6, 4.8, mat(GREY_GRANITE), n=32)
-    cyl(cx, cy, 0.6, 0.65, 4.4, mat("#3c6c9c", rough=0.05), n=32)          # water
-    cyl(cx, cy, 0.6, 1.2, 1.4, mat(GREY_GRANITE), n=16)
-    cyl(cx, cy, 1.2, 4.6, 0.45, mat("#d8d4c8", tex="plaster"), n=12)
-    star(cx, cy, 5.5, 0.9, gold(), depth=0.25)
-    jet = mat("#a8c8e0", rough=0.1, emit=0.15, tex="flat")
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        limb((cx + 3.4 * math.cos(a), cy + 3.4 * math.sin(a), 0.65),
-             (cx + 1.6 * math.cos(a), cy + 1.6 * math.sin(a), 2.4), 0.025, 0.06, jet, n=6)
+    box(0.6, 0.6, 0, 15.0, 15.0, 0.03, mat("#8c8a84", tex="panel"))
+    cyl(cx, cy, 0.03, 0.6, 4.8, mat(GREY_GRANITE), n=32)
+    cyl(cx, cy, 0.6, 0.65, 4.4, mat("#4c6c84", rough=0.05), n=32)          # water
+    cyl(cx, cy, 0.6, 1.3, 0.5, mat(GREY_GRANITE), n=12)
+    cyl(cx, cy, 1.3, 1.5, 1.5, mat(GREY_GRANITE), n=20)                    # bowl
+    cyl(cx, cy, 1.5, 1.53, 1.35, mat("#5c7c94", rough=0.05), n=20)
+    spray = mat("#c8d8e4", rough=0.2, emit=0.1, tex="flat")
+    limb((cx, cy, 1.5), (cx, cy, 4.4), 0.32, 0.06, spray, n=10)            # the main jet
+    cone(cx, cy, 2.0, 4.2, 1.2, mat("#b8ccd8", rough=0.2, tex="flat"), n=16)   # falling water veil
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        limb((cx + 3.6 * math.cos(a), cy + 3.6 * math.sin(a), 0.65),
+             (cx + 3.1 * math.cos(a), cy + 3.1 * math.sin(a), 1.5), 0.05, 0.03, spray, n=6)
+    flowers(12.8, 2.0, 14.6, 5.0)
+    flowers(2.0, 12.8, 5.0, 14.6)
+    bench(13.6, 9.0)
+    bench(9.0, 13.6, along="x")
 
 
 def park_bust(stage=3):

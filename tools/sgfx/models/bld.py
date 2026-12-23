@@ -24,9 +24,24 @@ CAP = "#3c3b39"            # galvanised flashing gone dark on parapets
 TIN_GREEN, TIN_RED, TIN_GREY = "#4c5a40", "#6c4a3e", "#5a5a58"   # muted painted metal pitched roofs
 
 
+_CALM = {}
+
+
 def glz(c):
-    """Window glass, or a dark hole while the building is going up."""
-    return mat(c, tex="flat") if c == HOLE else mat(c, rough=0.1, tex="glass")
+    """Window glass, or a dark hole while the building is going up. Calm glazing: kit's glass varies every
+    pane a lot (a quilt of beige, blue and grey panes); here about 85 % of the panes are the same dark glass
+    (in two close shades) and only the odd one shows curtains, a blue-grey reflection or a lit room."""
+    if c == HOLE:
+        return mat(c, tex="flat")
+    if c not in _CALM:
+        m = mat(c, rough=0.1, tex="glass").copy()
+        ramp = next(n for n in m.node_tree.nodes if n.type == "VALTORGB")
+        e = ramp.color_ramp.elements
+        for el, pos in zip(list(e), (0.0, 0.42, 0.86, 0.92, 0.965)):
+            el.position = pos
+        kit._tex_of[m.name] = "glass"
+        _CALM[c] = m
+    return _CALM[c]
 
 
 def crane(x, y, top, jib_dir="y", jib=9.0):
@@ -73,8 +88,8 @@ def cap(x0, y0, x1, y1, z, h=0.5, m_wall=None, t=0.3):
         box(a0, b0, z, a1, b1, z + h - 0.06, mw)
     box(x0 - 0.03, y0 - 0.03, z + h - 0.06, x1 + 0.03, y0 + t + 0.03, z + h, mc)
     box(x0 - 0.03, y1 - t - 0.03, z + h - 0.06, x1 + 0.03, y1 + 0.03, z + h, mc)
-    box(x0 - 0.03, y0 + t, z + h - 0.06, x0 + t + 0.03, y1 - t, z + h, mc)
-    box(x1 - t - 0.03, y0 + t, z + h - 0.06, x1 + 0.03, y1 - t, z + h, mc)
+    box(x0 - 0.03, y0 + t + 0.03, z + h - 0.06, x0 + t + 0.03, y1 - t - 0.03, z + h, mc)   # no overlaps:
+    box(x1 - t - 0.03, y0 + t + 0.03, z + h - 0.06, x1 + 0.03, y1 - t - 0.03, z + h, mc)   # black corners
 
 
 def flat_roof(x0, y0, x1, y1, z, m_wall=None, h=0.5, seed=0, gravel=False):
@@ -398,6 +413,69 @@ def stalin_spire(stage=3, ox=-1.0):
     star(X(8.5), 8.0, tz + 16.9, 1.0, mat("#d01818", rough=0.2, emit=0.4, tex="flat"), depth=0.35)   # ruby star
 
 
+def house_of_soviets(stage=3, ox=-1.0):
+    """The town's House of Soviets (church slot, once per town, also in villages): a three-storey Stalinist
+    block of cream plaster on a rusticated base, a columned portico, a central clock tower with a short gilded
+    spire and a ruby star, the red flag. About 30 m: a landmark, not a skyscraper."""
+    from models.monuments import star
+    cream, base, trim = "#dcc8a0", "#a08058", "#f4ecd8"
+    X = lambda v: v + ox
+    x0, y0, x1, y1 = X(2.5), 1.0, X(14.5), 15.0
+    gz = FH_SHOP - 0.9
+    top = gz + 2 * FH_PUBLIC
+    g = glz(GLASS if stage == 3 else HOLE)
+    box(x0, y0, 0, x1, y1, gz, mat(base if stage == 3 else RAW))
+    built = top if stage >= 2 else gz + FH_PUBLIC
+    box(x0, y0, gz, x1, y1, built, mat(cream, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
+    windows(x0, y0, x1, y1, 0.3, 1, gz, g, w=1.2, h=1.9, sill=0.6, pitch=2.4, frame=mat(trim) if stage == 3 else None)
+    windows(x0, y0, x1, y1, gz, 2 if stage >= 2 else 1, FH_PUBLIC, g, w=1.1, h=1.9, sill=0.7, pitch=2.4,
+            frame=mat(trim) if stage == 3 else None)
+    if stage < 3:
+        box(x0, y0, built, x1, y1, built + 0.3, mat(RAW))
+        crane(X(1.8), 1.2, built + 8, jib=7)
+        return
+    for k in range(3):                                                    # rustication grooves
+        box(x1, y0, 0.8 + k * 0.9, x1 + 0.04, y1, 0.9 + k * 0.9, mat("#7c6444"))
+        box(x0, y1, 0.8 + k * 0.9, x1, y1 + 0.04, 0.9 + k * 0.9, mat("#7c6444"))
+    box(x1, y0, gz - 0.1, x1 + 0.2, y1 + 0.2, gz + 0.2, mat(trim))
+    box(x0, y1, gz - 0.1, x1 + 0.2, y1 + 0.2, gz + 0.2, mat(trim))
+    box(x0 - 0.35, y0 - 0.35, top, x1 + 0.35, y1 + 0.35, top + 0.5, mat(trim))      # cornice
+    cap(x0, y0, x1, y1, top + 0.5, h=0.9, m_wall=mat(cream, tex="plaster"))         # attic with a balustrade look
+    tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, top + 0.5, seed=21)
+    # portico of six columns on the +X front
+    for i in range(6):
+        c = 4.0 + i * 1.6
+        cyl(x1 + 1.2, c, 1.2, top - 0.2, 0.3, mat(trim), n=10)
+    box(x1, 3.4, top - 0.4, x1 + 1.7, 12.6, top + 0.5, mat(trim))
+    gable(x1, 3.4, x1 + 1.7, 12.6, top + 0.5, 1.8, mat(trim), along="x", over=0.0)
+    for k in range(4):                                                    # steps up to the portico
+        box(x1, 3.6 + k * 0.1, 0, x1 + 2.6 - k * 0.35, 12.4 - k * 0.1, 0.3 * (k + 1), mat("#9c9890"))
+    text("ДОМ СОВЕТОВ", x1 + 1.75, 4.6, top - 0.25, 0.55, mat("#c8a040", rough=0.4, metal=0.5, tex="flat"),
+         face="x", width=6.8, depth=0.04)
+    # central clock tower and spire
+    tx0, ty0, tx1, ty1 = X(6.0), 5.5, X(10.0), 10.5
+    tz = top + 0.5 + 2 * FH_PUBLIC
+    box(tx0, ty0, top + 0.5, tx1, ty1, tz, mat(cream, tex="plaster"))
+    windows(tx0, ty0, tx1, ty1, top + 0.5, 2, FH_PUBLIC, g, w=0.9, h=1.8, sill=0.8, pitch=1.6, frame=mat(trim))
+    box(tx0 - 0.2, ty0 - 0.2, tz, tx1 + 0.2, ty1 + 0.2, tz + 0.4, mat(trim))
+    box(tx0 + 0.4, ty0 + 0.4, tz + 0.4, tx1 - 0.4, ty1 - 0.4, tz + 3.0, mat(cream, tex="plaster"))
+    for face, (cx, cy) in (("x", (tx1 - 0.4, (ty0 + ty1) / 2)), ("y", ((tx0 + tx1) / 2, ty1 - 0.4))):
+        if face == "x":
+            cyl(cx + 0.02, cy, tz + 1.0, tz + 1.02, 0.9, mat("#e8e0c8", tex="flat"), n=16)
+        star(cx + (0.06 if face == "x" else 0), cy + (0.06 if face == "y" else 0), tz + 1.7, 0.35, mat("#c8a040", metal=0.6, rough=0.4), depth=0.06, face=face)
+    gold = mat("#c49c30", rough=0.35, metal=0.7, tex="metal")
+    box(tx0 + 0.3, ty0 + 0.3, tz + 3.0, tx1 - 0.3, ty1 - 0.3, tz + 3.3, mat(trim))
+    cone((tx0 + tx1) / 2, (ty0 + ty1) / 2, tz + 3.3, tz + 9.0, 0.9, gold, n=8)
+    from models.monuments import star as _star
+    _star((tx0 + tx1) / 2, (ty0 + ty1) / 2, tz + 9.7, 0.7, mat("#d01818", rough=0.2, emit=0.4, tex="flat"), depth=0.3)
+    box(X(4.0), 3.0, top + 0.5, X(4.1), 3.1, top + 7.5, mat("#d8d8d8"))           # flag pole and the red flag
+    box(X(4.0), 3.1, top + 6.0, X(4.06), 5.0, top + 7.4, mat("#c40000", tex="flat"))
+    yard(None, lawn=False, seed=13, trees=((15.0, 1.6, "spruce", 8.0), (15.0, 14.4, "spruce", 8.0)),
+         bushes=((14.6, 3.0, 0.6), (14.6, 13.0, 0.6)))
+    from models.monuments import flowers
+    flowers(14.0, 5.0, 15.4, 11.0)
+
+
 def stalin_house(stage=3):
     """Two-storey stucco house with pilasters and a hipped metal roof (1950s), lilacs in the garden."""
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
@@ -411,9 +489,14 @@ def stalin_house(stage=3):
         box(x1, c - 0.25, 0.8, x1 + 0.15, c + 0.25, top, mat("#f4ecd8"))
     box(x0 - 0.2, y0 - 0.2, top, x1 + 0.2, y1 + 0.2, top + 0.4, mat("#e4d8c0"))
     hip(x0, y0, x1, y1, top + 0.4, 3.2, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.3)
-    box(x1, 6.8, 0.8, x1 + 1.8, 9.2, 3.6, mat("#f4ecd8"))          # porch
-    box(x1, 6.8, 3.6, x1 + 1.8, 9.2, 3.64, mat(TIN_GREEN, tex="metal"))
-    box(x1 + 0.1, 7.3, 0.8, x1 + 0.2, 8.7, 2.9, mat("#5c3c20"))
+    # porch: steps, two columns, a little pediment over the door
+    for k in range(3):
+        box(x1, 7.0, 0, x1 + 1.8 - k * 0.4, 9.0, 0.8 - k * 0.25, mat("#9c9890"))
+    for c in (7.2, 8.8):
+        cyl(x1 + 1.3, c, 0.8, 3.6, 0.14, mat("#f4ecd8"), n=8)
+    box(x1, 6.9, 3.6, x1 + 1.6, 9.1, 3.85, mat("#f4ecd8"))
+    gable(x1, 6.9, x1 + 1.6, 9.1, 3.85, 0.7, mat(TIN_GREEN, tex="metal"), along="x", over=0.05)
+    box(x1, 7.4, 0.8, x1 + 0.1, 8.6, 3.0, mat("#5c3c20", tex="wood"))
     for (cx, cy) in ((5.5, 5.5), (10.0, 6.0)):
         box(cx - 0.3, cy - 0.3, top + 1.6, cx + 0.3, cy + 0.3, top + 3.6, mat("#8c4c40", tex="brick"))
 
@@ -484,19 +567,36 @@ def village(k="long", stage=3):
     kind = k
     if stage == 3:
         yard(None, lawn=False, seed=len(k), **VILLAGE_GREEN[k])
-    if kind == "long":            # long one-storey house of white silicate brick
+    if kind == "long":            # long log house (pyatistenok) with carved window frames and a tin roof
         x0, y0, x1, y1 = 5.0, 2.0, 12.0, 14.0
         h = FH_VILLAGE if stage >= 2 else 1.0
+        logs = mat("#6c4c28", tex="wood") if stage == 3 else mat("#9c7c50", tex="wood")
         box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
-        box(x0, y0, 0.5, x1, y1, 0.5 + h, mat("#d4d0c4", tex="brick") if stage == 3 else mat(RAW, tex="panel"))
+        box(x0, y0, 0.5, x1, y1, 0.5 + h, logs)
+        for z in (0.9, 1.5, 2.1, 2.7, 3.3):
+            if z < 0.5 + h:
+                box(x1, y0, z, x1 + 0.05, y1, z + 0.1, mat("#44280c"))
+                box(x0, y1, z, x1, y1 + 0.05, z + 0.1, mat("#44280c"))
+        for cx, cy in ((x1, y1), (x1, y0), (x0, y1), (x1, 8.0)):          # log ends (and the inner wall)
+            box(cx - 0.25, cy - 0.25, 0.5, cx + 0.25, cy + 0.25, 0.5 + h, mat("#8c6424", tex="wood"))
         if stage >= 2:
-            windows(x0, y0, x1, y1, 0.5, 1, FH_VILLAGE, glz(GLASS if stage == 3 else HOLE), w=1.2, h=1.5, sill=0.9, pitch=3.0,
-                    frame=mat("#5c9c34") if stage == 3 else None)
+            g = glz(GLASS2 if stage == 3 else HOLE)
+            for c in (3.6, 6.2, 9.8, 12.4):
+                box(x1, c - 0.7, 1.3, x1 + 0.12, c + 0.7, 3.0, mat("#e8e0cc"))
+                box(x1, c - 0.45, 1.5, x1 + 0.2, c + 0.45, 2.8, g)
+                box(x1, c - 0.85, 3.0, x1 + 0.18, c + 0.85, 3.3, mat("#e8e0cc"))
+            for c in (6.8, 10.2):
+                box(c - 0.7, y1, 1.3, c + 0.7, y1 + 0.12, 3.0, mat("#e8e0cc"))
+                box(c - 0.45, y1, 1.5, c + 0.45, y1 + 0.2, 2.8, g)
         if stage == 3:
-            gable(x0, y0, x1, y1, 0.5 + FH_VILLAGE, 2.4, mat("#6c6c6a", tex="roof"), along="y", over=0.5)
-            box(x1, 7.0, 0.5, x1 + 1.5, 9.0, 2.8, mat("#d4d0c4"))
-            box(x1, 6.8, 2.8, x1 + 1.7, 9.2, 3.0, mat("#6c6c6a"))
-            box(7.0, 4.0, 4.5, 7.6, 4.6, 7.0, mat("#a85c4c"))
+            gable(x0, y0, x1, y1, 0.5 + FH_VILLAGE, 2.6, mat(TIN_RED, rough=0.7, tex="metal"), along="y", over=0.5)
+            box(x1, 7.2, 0.3, x1 + 1.6, 8.8, 0.6, mat("#7c542c", tex="wood"))          # porch
+            gable(x1, 7.0, x1 + 1.8, 9.0, 2.7, 0.5, mat(TIN_RED, tex="metal"), along="x", over=0.1)
+            box(7.0, 4.0, 4.5, 7.6, 4.6, 7.0, mat("#a85c4c", tex="brick"))
+            for i in range(13):                                                        # picket fence
+                c = 0.8 + i * 1.15
+                box(15.3, c, 0, 15.5, c + 0.6, 1.3, mat("#7c6848", tex="wood"))
+            box(15.3, 0.5, 0.6, 15.45, 15.6, 0.75, mat("#68502c", tex="wood"))
     elif kind == "twostorey":     # wooden two-storey house with a mezzanine
         izba("c", x0=3.5, y0=3.0, x1=12.5, y1=13.0, wall_h=FH_VILLAGE, fence=True, stage=stage, porch=False)
         if stage == 3:
@@ -664,15 +764,17 @@ def modern_office(stage=3, ox=-2.0):
     tar_roof(x0 + 0.2, y0 + 0.2, x1 - 0.2, y1 - 0.2, top + 3.0, seed=18)
     # name band on the crown instead of the state emblem (that belongs to one building in town)
     box(x1 + 0.7, y0 + 0.5, top + 0.9, x1 + 0.8, y1 - 0.5, top + 2.1, mat("#2c4c8c", tex="flat"))
+    text("ГИПРОГОР", x1 + 0.8, y0 + 1.2, top + 1.12, 0.85, mat("#e8e4d8", tex="flat"), face="x", width=y1 - y0 - 2.4,
+         depth=0.04)
     box(X(7.5), 6.0, top + 3.0, X(10.5), 10.0, top + 5.5, fin)                  # machine room
     tar_roof(X(7.4), 5.9, X(10.6), 10.1, top + 5.5, seed=19, t=0.15)
-    rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 14.0, 0.08, mat("#c0c0c0", metal=0.7))   # mast
-    rod(X(9.0), 8.0, top + 13.5, X(9.0), 9.8, top + 13.5, 0.03, mat("#c0c0c0"))
-    box(X(9.0), 8.05, top + 11.8, X(9.05), 9.8, top + 13.4, mat("#c40000", tex="flat"))   # red flag
+    rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 12.0, 0.08, mat("#c0c0c0", metal=0.7))   # radio mast
+    for k in range(3):
+        rod(X(8.4), 8.0, top + 8.0 + k * 1.3, X(9.6), 8.0, top + 8.0 + k * 1.3, 0.03, mat("#c0c0c0", metal=0.7))
 
 
 KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=khrushchyovka, panel9=panel9, panel12=panel12, brick_tower=brick_tower,
-             brick_khrushchyovka=brick_khrushchyovka,
+             brick_khrushchyovka=brick_khrushchyovka, house_of_soviets=house_of_soviets,
              stalin_spire=stalin_spire, stalin_house=stalin_house, izba=izba, village=village, palace=palace)
 
 
