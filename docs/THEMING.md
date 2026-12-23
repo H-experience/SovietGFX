@@ -140,6 +140,15 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   (32bpp + mask and 8bpp) with a smooth, lattice-periodic phase ramp (water_zoomout.py, `calm_index`; meta
   keys `o2/o4/o8`, `p2/p4/p8`). Sprites without water get none. palettize.py writes a meta without them:
   after re-palettizing an aqueduct, run trams_water.py (it restores the water and the out levels).
+- **Still water pixels (the colour of the water):** an animated pixel can only change the brightness of
+  OpenTTD's navy palette colour, never its hue. So since 1.2 about 65% of the water pixels are *still*:
+  plain steel-grey 32bpp with no mask, and the nearest non-animated colour in 8bpp. The other ~35% keep
+  the animated indices 217–221 in the old random-phase pattern (`water_index`), so the water still
+  shimmers, more faintly. Shore and river-bank tiles add a lighter grey-brown shallow band (more still
+  pixels near the waterline, fading to the deep mix before the tile edge); canal dikes a dark strip at the
+  wall foot. Out levels copy, per out pixel, whether the 1x pixel at its top-left is still or animated.
+  trams_water.py writes all-animated water: run `water_restyle.py 93400 … 93405` once after it (each run
+  converts more pixels, so never twice). Preview offline with `water_look.py`.
 - **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
 
 ## 5. Checking your work
@@ -276,6 +285,9 @@ sparkles there. Give water sprites explicit out-2x/4x/8x levels (palettize `OUT_
 with the detailed pattern point-sampled from 1x: animated at out 2x, frozen at out 4x / 8x (palette
 animation frame 0 baked into RGB, no mask; 8bpp: nearest non-animated colour), so the far view does not move. Only sprites that contain water get
 out levels; giving them to land overlays (banks, dikes, rocks) produced a dotted blue line along river banks.
+The still-pixel mix (section 4) follows the same rule at every level; at out 2x the river-bank shallow band
+is mostly lost, because OpenTTD point-samples overlays. When shore `_m.png` files disappear (fewer
+animated pixels), also delete the stale `sgfx*.grf` / `sgfx*.nml`, or make keeps the old grfs.
 After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files.
 
 **Review.** Have a second, independent agent review risky changes (code + in-game) before merging. It caught

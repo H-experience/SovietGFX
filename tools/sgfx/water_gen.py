@@ -590,6 +590,15 @@ def paint_edge(style, k, piece, aa=3):
                 top = f > 0
                 xw, yw = screen_to_world_dz(k, sx, sy, DZ)
                 wall = ~top & (B - bank_depth(piece, xw, yw) > 0)
+                if piece >= 8:
+                    # only the quarter of the corner disc inside this tile is land (the whole disc
+                    # projected down was drawn as a dark half-disc of wall hanging into the water), and
+                    # the wall is the arc swept down over the wall height, not the disc moved down
+                    wall = np.zeros(top.shape, bool)
+                    for hh in np.linspace(0.0, DZ, 13):
+                        xh, yh = screen_to_world_dz(k, sx, sy, hh)
+                        wall |= (B - bank_depth(piece, xh, yh) > 0) & (xh >= 0) & (xh <= T) & (yh >= 0) & (yh <= T)
+                    wall &= ~top
                 col_top = sample(cb, x, y)
                 # kerb: a lighter edge stone along the water, weedy verge along the land side
                 col_top = mix(col_top, col_top * 1.18, (f < 0.35) * 1.0)
@@ -602,11 +611,24 @@ def paint_edge(style, k, piece, aa=3):
                 wet = sstep(DZ * 0.25, DZ * 0.45, depth_in_wall)          # waterline stain
                 cw = mix(cw, CONC_STAIN * 0.6, wet * 0.8)
                 face = 0.62 if piece == 0 else 0.5
+                if piece >= 8:
+                    # inner corners: a curved wall, shaded by where its face points (it was one flat
+                    # dark tone and read as a dark half-disc at 4x), matching the straight walls at
+                    # both ends: facing +x like the NE dike (0.62), facing +y like the others (0.5)
+                    ccx, ccy = CORNERS["ESWN"[piece - 8]]
+                    nx, ny = xw - ccx, yw - ccy
+                    nn = np.maximum(np.hypot(nx, ny), 1e-6)
+                    nx, ny = np.abs(nx / nn), np.abs(ny / nn)
+                    face = (0.62 * nx * nx + 0.5 * ny * ny + 0.08 * nx * ny)[..., None]
+                    # and the rounded kerb on top keeps its lit edge all the way round
                 c = np.where(top[..., None], col_top * light, cw * face)
                 inside = top | wall
                 acc += np.where(inside[..., None], c, 0)
                 cov += inside
-                band += np.where(inside, 0.0, sstep(-CBAND, 0.0, B - bank_depth(piece, xw, yw)))
+                fb = sstep(-CBAND, 0.0, B - bank_depth(piece, xw, yw))
+                if piece >= 8:
+                    fb = fb * ((xw >= 0) & (xw <= T) & (yw >= 0) & (yw <= T))
+                band += np.where(inside, 0.0, fb)
     cov /= aa * aa
     rgb = TG.lin2srgb(acc / np.maximum(cov * aa * aa, 1e-6)[..., None])
     cov *= np.kron(m, np.ones((SS, SS)))
