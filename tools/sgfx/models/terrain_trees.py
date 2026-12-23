@@ -351,8 +351,10 @@ def build(species="birch", stage=3, seed=1, autumn=False):
         if species == "birch":
             bark_dots(lean, top, H, tr, rnd)
         nb = 7 if stage >= 2 else 3
+        # birch boughs are dark (only the trunk is white: white stubs poked out of the crowns)
+        bough = barkmat("#5c544e") if species == "birch" and stage != 6 else bark
         tips = branches(rnd, (0, 0, 0), H * 0.9, R * 0.85, nb, 0.4 if species == "birch" else 0.8,
-                        tr * 0.4, bark, 0.4, r_min=0.1)
+                        tr * 0.4, bough, 0.4, r_min=0.1)
         if mats:
             if species == "birch":                         # airy: drooping lobes on the boughs, gaps between
                 tips2 = [(t[0] * 0.85, t[1] * 0.85, t[2] - 0.5 * s) for t in tips]
