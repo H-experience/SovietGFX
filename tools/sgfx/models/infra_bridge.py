@@ -255,7 +255,7 @@ def arch(F, v):
 
 
 # suspension: cable height above the deck at t = 0 and t = 16, and where a tower stands
-SUSP = {"A": (13.0, 3.2, 1.0), "B": (3.2, 13.0, 15.0), "C": (3.2, 13.0, 15.0), "D": (13.0, 3.2, None),
+SUSP = {"A": (13.9, 3.2, 1.0), "B": (3.2, 13.9, 15.0), "C": (3.2, 13.9, 15.0), "D": (13.9, 3.2, None),
         "E": (3.2, 3.2, None)}
 
 
@@ -271,8 +271,10 @@ def suspension(F, v, tile, front):
         if h1 > h0:
             return h0 + (h1 - h0) * a ** 2
         return h0
-    t_a = (tower + 0.5) if tower is not None and tower < 8 else -OV
-    t_b = (tower - 0.5) if tower is not None and tower > 8 else TILE + OV
+    # the main cable runs over a saddle on the pylon top (critic: cables hung off the pylon sides
+    # like a hammock)
+    t_a = tower if tower is not None and tower < 8 else -OV
+    t_b = tower if tower is not None and tower > 8 else TILE + OV
     n = 12
     pts = []
     for i in range(n + 1):
@@ -289,12 +291,19 @@ def suspension(F, v, tile, front):
         k += 1
     if tower is not None:
         # concrete pylon leg on this side (the cross beams go with the front sprite)
-        F.box(tower - 0.6, v - 0.6, -2.5, tower + 0.6, v + 0.6, 14.2, mc)
-        F.box(tower - 0.75, v - 0.75, 13.6, tower + 0.75, v + 0.75, 14.4, mc)
+        # tapering concrete pylon leg with a cast saddle on top
+        n = 4
+        for i in range(n):
+            z0, z1 = -2.5 + i * 16.7 / n, -2.5 + (i + 1) * 16.7 / n
+            w = 0.7 - 0.08 * i
+            F.box(tower - w, v - w, z0, tower + w, v + w, z1, mc)
+        F.box(tower - 0.55, v - 0.45, 14.2, tower + 0.55, v + 0.45, 14.5, mat("#5c6060", rough=0.5, metal=0.5, tex="metal"))
         if front:
-            for z in (9.0, 13.6):
-                F.box(tower - 0.45, 0.6, z, tower + 0.45, 15.4, z + 0.8, mc)
-            F.box(tower - 0.1, 7.2, 10.0, tower + 0.1, 8.8, 10.4, mat("#c02818", tex="flat"))   # star plate
+            # one haunched portal beam under the saddles (not a goal post), the star in its middle
+            F.box(tower - 0.45, 0.6, 12.6, tower + 0.45, 15.4, 13.7, mc)
+            for va, vb in ((0.6, 2.4), (13.6, 15.4)):
+                F.box(tower - 0.4, va, 11.6, tower + 0.4, vb, 12.6, mc)
+            F.box(tower - 0.1, 7.2, 12.85, tower + 0.1, 8.8, 13.45, mat("#c02818", tex="flat"))   # star plate
 
 
 @kind
@@ -401,9 +410,32 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     from models.infra_tunnel import prism
     gz = (lambda t: LEVEL * (1 - t / TILE)) if sloped else (lambda t: 0.0)
     dz = (lambda t: LEVEL) if sloped else (lambda t: LEVEL * t / TILE)
-    for v0, v1 in ((1.0, 1.5), (14.5, 15.0)):
-        prism(F, [(0.0, v0, gz(0.0) - 0.3, dz(0.0) - 0.6), (15.0, v0, gz(15.0) - 0.3, dz(15.0) - 0.6),
-                  (15.0, v1, gz(15.0) - 0.3, dz(15.0) - 0.6), (0.0, v1, gz(0.0) - 0.3, dz(0.0) - 0.6)], mc, "wall")
+    if wood:
+        # an open timber trestle under the ramp (critic: "a flat brown plank ramp with no trestle"):
+        # bents of posts every 2.5 m where the deck is high enough, braced, on a sill
+        mw = mat("#5c4430", tex="wood")
+        t = 2.5
+        while t < 15.0:
+            top, bot = dz(t) - 0.7, gz(t) - 0.3
+            if top - bot > 0.5:
+                for v in (1.3, 5.5, 10.5, 14.7):
+                    a = F.pt(t, v)
+                    F.box(t - 0.18, v - 0.18, bot, t + 0.18, v + 0.18, top, mw)
+                for va, vb in ((1.3, 5.5), (10.5, 14.7)):
+                    pa, pb = F.pt(t, va), F.pt(t, vb)
+                    limb((pa[0], pa[1], bot + 0.2), (pb[0], pb[1], top - 0.1), 0.07, 0.07, mw, n=4, smooth=False)
+                F.box(t - 0.2, 1.0, top - 0.25, t + 0.2, 15.0, top, mw)          # cap beam
+            t += 2.5
+        # longitudinal braces along the visible side
+        for v in (1.3, 14.7):
+            pa, pb = F.pt(2.5, v), F.pt(12.5, v)
+            za, zb = gz(2.5) + 0.2 + (dz(2.5) - gz(2.5)) * 0.2, dz(12.5) - 0.9
+            if zb - za > 0.4:
+                limb((pa[0], pa[1], za), (pb[0], pb[1], zb), 0.06, 0.06, mw, n=4, smooth=False)
+    else:
+        for v0, v1 in ((1.0, 1.5), (14.5, 15.0)):
+            prism(F, [(0.0, v0, gz(0.0) - 0.3, dz(0.0) - 0.6), (15.0, v0, gz(15.0) - 0.3, dz(15.0) - 0.6),
+                      (15.0, v1, gz(15.0) - 0.3, dz(15.0) - 0.6), (0.0, v1, gz(0.0) - 0.3, dz(0.0) - 0.6)], mc, "wall")
     F.box(14.6, 0.9, gz(16.0) - 0.3, 16.0, 15.1, LEVEL - 0.6, mc if wood else mat(CONCRETE, tex="panel"))  # abutment
     F.box(15.6, 1.4, LEVEL - 1.2, 16.0, 14.6, LEVEL - 0.6, mat("#3c3c3c", tex="flat"))         # bearing shelf
     # lift whatever lies under the ground near the outer edge (slab underside, wall feet) up to it

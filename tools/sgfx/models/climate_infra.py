@@ -166,7 +166,7 @@ def track_cover(cover, tracks, parts, seed):
         m = I.gmat(SNOW, "concrete")
         made = []
         before = set(bpy.data.objects)
-        if len(tracks) > 2 or parts in ("ballast", "ground"):
+        if R.hull_fill(tracks, parts):
             R.junction_fill(tracks, m)
         for i, t in enumerate(tracks):
             R.ballast(R.TRACKS[t], 0.012 + i * 0.004, m)

@@ -16,9 +16,9 @@ TRACKS = {"x": ((0.0, 8.0), (16.0, 8.0)), "y": ((8.0, 0.0), (8.0, 16.0)),
           "upper": ((0.0, 8.0), (8.0, 0.0)), "lower": ((16.0, 8.0), (8.0, 16.0)),
           "left": ((8.0, 0.0), (16.0, 8.0)), "right": ((0.0, 8.0), (8.0, 16.0))}
 
-BALLAST, BALLAST_DIRT = "#4e4840", "#36302a"
-SLEEPER, SLEEPER_WOOD = "#a29e94", "#4a3a2c"
-RAIL_SIDE, RAIL_TOP = "#3e3430", "#d4d4d0"
+BALLAST, BALLAST_DIRT = "#3f362c", "#2a221a"     # oily grey-brown bed: reads at 1x (critic H8)
+SLEEPER, SLEEPER_WOOD = "#6f6b62", "#4a3a2c"
+RAIL_SIDE, RAIL_TOP = "#3a3530", "#92928e"       # steel grey, a thin top highlight
 
 BH = 0.35          # ballast top
 HALF_BOTTOM, HALF_TOP = 2.7, 1.95
@@ -64,7 +64,11 @@ def ext(path, e=1.2):
 
 
 def ballast(path, zoff, m, dirt=None, rnd=None):
-    a, b, ux, uy, L = ext(path)
+    # a diagonal piece meets the tile edge at 45 degrees: its ballast must run on until its whole
+    # cross-section is past the edge, or the bed ends in a square cap inside the tile and a notch of
+    # grass shows where it meets the next tile's ballast (owner: odd "ballast shapes" at junctions)
+    diag = abs(path[1][0] - path[0][0]) > 0.1 and abs(path[1][1] - path[0][1]) > 0.1
+    a, b, ux, uy, L = ext(path, HALF_BOTTOM + 0.4 if diag else 1.2)
     nx, ny = -uy, ux
     mb = Mesh(m, "ballast")
     z0, z1 = zoff, BH + zoff
@@ -177,6 +181,13 @@ def junction_fill(tracks, m):
     poly(hull(pts), BH - 0.012, m, "fill")
 
 
+def hull_fill(tracks, parts):
+    """Ballast between the tracks only on the all-pieces junction ground (1022, a junction whose tracks
+    reach every tile edge): the three-piece grounds 1018-1021 are drawn for any two of their pieces,
+    and a hull over all three put a big triangle of ballast beside two diverging tracks."""
+    return len(tracks) >= 6 if parts in ("ballast", "ground") else (len(tracks) > 2 and parts == "all")
+
+
 def weeds(path, rnd, m, n=6):
     a, b, ux, uy, L = ext(path, 0.0)
     nx, ny = -uy, ux
@@ -203,7 +214,7 @@ def track(tracks=("x",), slope=0, parts="all", seed=0, wood=False):
     rnd = random.Random(seed * 13 + slope)
     mb = gmat(BALLAST, "gravel")
     md = gmat(BALLAST_DIRT, "gravel")
-    if (len(tracks) > 2 and parts == "all") or parts in ("ballast", "ground"):
+    if hull_fill(tracks, parts):
         junction_fill(tracks, mb)
     cross = set(tracks) == {"x", "y"}
     for i, t in enumerate(tracks):

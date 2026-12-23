@@ -431,17 +431,65 @@ def slope_grad(k, x, y):
     return zx, zy
 
 
-def slope_light(k, x, y, gain=SLOPE_GAIN):
-    """Shading of the slope's plane at (x, y) relative to flat ground."""
+FOLD_SOFT = 1.2           # world units either side of a slope's fold over which its two planes blend
+# creases (owner: height differences must read across tile edges): a tile only knows its own slope, so
+# its top edges (the surface rises towards them) get a soft crest highlight and its bottom edges a
+# darker toe, its convex folds a highlight and concave folds a shade. Side edges (no rise across them)
+# get nothing, so equal tiles side by side join without a seam; up a long hill the level steps show
+# as faint terraces, the way OpenTTD builds hills.
+CREST, TOE, CREASE_W = 0.07, 0.08, 1.6
+FOLD_CREASE = 0.06
+G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per world unit)
+EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
+
+
+def _plane_rel(k, x, y):
     e = 0.05
     z0 = height_z(k, x, y) * Z_M
     zx = (height_z(k, x + e, y) * Z_M - z0) / e
     zy = (height_z(k, x, y + e) * Z_M - z0) / e
-    n = np.stack([-zx, -zy, np.ones_like(x)], -1)
+    n = np.stack([-zx, -zy, np.ones_like(np.asarray(x, float))], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
-    rel = np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
-    return 1.0 + gain * rel
+    return np.where(rel < 0, 0.75 * rel, rel)        # overcast: slopes facing away stay readable
+
+
+def slope_light(k, x, y, gain=SLOPE_GAIN):
+    """Shading of the slope's planes at (x, y) relative to flat ground. A slope sprite is two
+    triangles; shading each one flat drew hard-edged dark triangles that read as cast shadows (art
+    critic: "slope shading draws hard-edged dark bands"), so the two planes blend softly across the
+    fold. Tile edges keep their values (the fold meets them only at the corners)."""
+    hn, hw, he, hs = (8.0 * c for c in SLOPES[k])
+    we = hw == he and (hn != hs or hw < hn)
+    if we:                                   # fold along x + y = 16: side a has x + y < 16
+        ra = _plane_rel(k, np.array(4.0), np.array(4.0))
+        rb = _plane_rel(k, np.array(12.0), np.array(12.0))
+        d = (x + y - T) / math.sqrt(2)
+    else:                                    # fold along x = y: side a has x > y
+        ra = _plane_rel(k, np.array(12.0), np.array(4.0))
+        rb = _plane_rel(k, np.array(4.0), np.array(12.0))
+        d = (y - x) / math.sqrt(2)
+    t = sstep(-FOLD_SOFT, FOLD_SOFT, d)
+    rel = ra * (1 - t) + rb * t
+    out = 1.0 + gain * rel
+    if not k:
+        return out
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    zx, zy = slope_grad(k, x, y)
+    for dist, (ox, oy) in EDGES:
+        rise = (zx * ox + zy * oy) / G_ONE          # +1: one level up towards this edge
+        band = 1 - sstep(0.0, CREASE_W, dist(x, y))
+        amt = np.where(rise > 0, CREST * rise, TOE * rise)
+        out = out * (1 + np.clip(amt, -0.2, 0.2) * band)
+    # convex (ridge) or concave (valley) fold
+    if we:
+        c = (hw + he) / 2 - (hn + hs) / 2
+    else:
+        c = (hn + hs) / 2 - (hw + he) / 2
+    c = np.clip(c / 8.0, -1, 1)
+    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))))
+    return out
 
 
 def sample(tex, x, y):

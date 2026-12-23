@@ -125,15 +125,44 @@ def overlay(rdir, piece, blk=SS):
     return out
 
 
+CORE = 150     # a block counts as hidden under a rail when the rail covers this much of it (of 255)
+
+
+def core_mask(rdir, piece, tracks, blk=SS):
+    """The pixels of `piece` that the rails of the earlier pieces *of this junction ground* hide
+    (mostly): only those cut-out sleeper bits go into the ground. Bits under the rails of a piece that
+    never shares this ground with `piece` would show as stray specks when it is absent (owner:
+    "stray sleeper bits"), and the notch margin beside a rail would show as a speck next to it; there
+    the overlay's sleeper simply has a ballast gap beside the rail instead."""
+    key = (piece, tuple(sorted(tracks)), blk, "core")
+    if key in _notch:
+        return _notch[key]
+    L = layers(rdir)
+    k = PIECES.index(piece)
+    rails = Image.new("L", L[piece][0].size, 0)
+    for q in PIECES[:k]:
+        if q in tracks:
+            rails = ImageChops.lighter(rails, L[q][1].getchannel("A"))
+    if blk > 1:
+        small = rails.resize((rails.width // blk, rails.height // blk), Image.BOX)
+        out = small.point(lambda v: 255 if v >= CORE else 0).resize(rails.size, Image.NEAREST)
+    else:
+        out = rails.point(lambda v: 255 if v >= CORE else 0)
+    out = ImageChops.multiply(out, notch(rdir, piece, blk))
+    _notch[key] = out
+    return out
+
+
 def cutouts(rdir, tracks, blk=SS):
-    """What the overlays of these pieces lost to the notch: drawn into their junction ground."""
+    """What the overlays of these pieces lost to the notch under the rails of the ground's other
+    pieces: drawn into their junction ground."""
     out = None
     for p in PIECES:
         if p not in tracks:
             continue
         S = layers(rdir)[p][0]
         bit = S.copy()
-        bit.putalpha(ImageChops.multiply(S.getchannel("A"), notch(rdir, p, blk)))
+        bit.putalpha(ImageChops.multiply(S.getchannel("A"), core_mask(rdir, p, tracks, blk)))
         if out is None:
             out = bit
         else:
@@ -209,7 +238,9 @@ def slope_shade(job, im):
     track looked flat on hills that the grass showed clearly."""
     a = job.get("args", {})
     k = a.get("slope", 0)
-    if not k or a.get("kind") not in SLOPE_KINDS:
+    kind = a.get("kind")
+    tram = (job["model"] == "trams" or a.get("model") == "trams") and kind in ("overlay", "ground")
+    if not k or (kind not in SLOPE_KINDS and not tram):
         return im
     import numpy as np
     import terrain_gen as TG
