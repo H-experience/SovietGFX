@@ -169,22 +169,95 @@ def heap(x, y, r, h, m, seed=0, n=18, sx=1.0, sy=1.0):
     return ob
 
 
+def _tones(c, k=(0.8, 1.0, 1.16)):
+    r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+    return ["#%02x%02x%02x" % tuple(min(255, int(v * f)) for v in (r, g, b)) for f in k]
+
+
+def stockpile(x, y, r, h, col, seed=0, sx=1.0, sy=1.0, top=0.25, n=40, rings=12, lumps=40, rough=0.85, metal=0.0):
+    """A real bulk stockpile (coal, ore, spoil, slag): an angle-of-repose heap with a slumped, lobed
+    outline, a flattened top (top = plateau fraction), faceted crumbly faces in three tones of col
+    (finer and darker at the foot), scattered lumps on the slopes and a spill apron round the foot."""
+    import bpy
+    from kit import mesh
+    rnd = _rand(seed * 31 + 7)
+    tones = [mat(c, rough=rough, metal=metal, tex="roof") for c in _tones(col)]
+    ph = [rnd() * 6.283 for _ in range(4)]
+
+    def lobe(a):                                     # low-frequency outline wobble
+        return 1.0 + 0.09 * math.sin(2 * a + ph[0]) + 0.06 * math.sin(3 * a + ph[1]) + 0.04 * math.sin(5 * a + ph[2])
+
+    def prof(f):                                     # height at radius fraction f (0 = axis, 1 = foot)
+        if f <= top:
+            return h * (1.0 - 0.06 * f / max(top, 1e-3))
+        t = (f - top) / (1 - top)
+        return h * 0.94 * (1 - t) ** 1.12
+    verts = []
+    for i in range(rings + 1):
+        f = i / rings
+        for j in range(n):
+            a = 2 * math.pi * (j + (0.5 if i % 2 else 0.0)) / n
+            jr = 1.0 + (rnd() - 0.5) * 0.05 if 0 < i < rings else 1.0
+            rr = r * f * jr * lobe(a)
+            zz = prof(f) + (rnd() - 0.5) * 0.12 if i < rings else 0.0
+            verts.append((x + rr * sx * math.cos(a), y + rr * sy * math.sin(a), max(0.0, zz)))
+    faces, fmat = [], []
+    for i in range(rings):
+        for j in range(n):
+            a, b = i * n + j, i * n + (j + 1) % n
+            c, d = a + n, b + n
+            faces.append((a, c, d) if i % 2 == 0 else (a, c, b))
+            faces.append((a, d, b) if i % 2 == 0 else (b, c, d))
+            for _ in range(2):
+                v = rnd()
+                lo = i / rings
+                fmat.append(0 if v < 0.15 + 0.4 * lo else (2 if v > 0.82 - 0.25 * (1 - lo) else 1))
+    ob = mesh(verts, faces, tones[1], "stockpile")
+    ob.data.materials.clear()
+    for t in tones:
+        ob.data.materials.append(t)
+    for p_, k in zip(ob.data.polygons, fmat):
+        p_.material_index = k
+    # lumps tumbled down the slopes, more near the foot
+    for k in range(lumps):
+        a = rnd() * 2 * math.pi
+        f = 0.35 + 0.6 * rnd() ** 0.7
+        rr = r * f * lobe(a)
+        lx, ly = x + rr * sx * math.cos(a), y + rr * sy * math.sin(a)
+        lz = prof(f)
+        s_ = 0.1 + rnd() ** 2 * 0.28
+        ball(lx, ly, lz + s_ * 0.2, s_, tones[int(rnd() * 3)], sx=1.0 + rnd() * 0.6, sy=0.8 + rnd() * 0.5, sz=0.6, n=6)
+    # spill apron: fines spread round the foot
+    for k in range(28):
+        a = 2 * math.pi * (k + rnd() * 0.7) / 28
+        rr = r * (0.98 + rnd() * 0.14) * lobe(a)
+        cx, cy = x + rr * sx * math.cos(a), y + rr * sy * math.sin(a)
+        e = 0.15 + rnd() * 0.35
+        ball(cx, cy, 0.0, e, tones[0], sx=1.0 + rnd(), sy=0.7 + rnd() * 0.6, sz=0.15, n=6)
+    return ob
+
+
 @gkind
 def coal_yard(v=0, ore=False):
-    """Coal (or ore) stockyard ground: blackened dirt, low piles, a bulldozer track, a skip of rails."""
+    """Coal (or ore) stockyard ground: blackened dirt, real stockpiles, a bulldozer, a lorry."""
     from models.industry import ground
     ground(style="ore" if ore else "coal", seed=11 + v)
-    m = mat("#7c4434" if ore else "#1c1c1e", rough=0.45, metal=0.1, tex="roof")
-    if v == 0:          # one long pile along y
-        heap(8.0, 8.0, 6.8, 3.2, m, seed=1, sx=0.75, sy=1.1)
+    col = "#7c4434" if ore else "#202022"
+    kw = dict(rough=0.8 if ore else 0.45, metal=0.0 if ore else 0.15)
+    if v == 0:          # one long windrow along y, flat-topped from the stacker
+        stockpile(8.0, 8.0, 6.8, 3.2, col, seed=1, sx=0.7, sy=1.12, top=0.35, **kw)
     elif v == 1:        # two piles
-        heap(5.0, 6.0, 4.4, 2.8, m, seed=2)
-        heap(11.0, 11.0, 4.2, 2.5, m, seed=3)
-        # a ZIL-130 tipper waiting to be loaded
+        stockpile(5.0, 6.0, 4.4, 2.8, col, seed=2, **kw)
+        stockpile(11.0, 11.0, 4.2, 2.5, col, seed=3, top=0.15, **kw)
         from models.industry_vehicles import put, lorry
         put(lorry, 13.4, 3.8, 0.0, 90.0, scale=0.9, cab="zil130", body="tipper", col="#3c5c7c",
             load="ore" if ore else "coal")
-    else:               # a pile and the cleared floor with a T-130 dozer
-        heap(5.5, 9.0, 4.8, 3.0, m, seed=4, sy=1.2)
+    else:               # a pile being dozed and the cleared floor with a T-130 dozer
+        stockpile(5.5, 9.0, 4.8, 3.0, col, seed=4, sy=1.2, top=0.3, **kw)
         from models.industry_vehicles import put, dozer
         put(dozer, 12.0, 4.8, 0.0, 0.0)
+        for k in range(3):                         # dozer blade scrapes on the floor
+            box(9.0 + k * 0.4, 3.6, 0.0, 15.0, 3.7 + k * 0.05, 0.007, mat("#3c3834" if not ore else "#5c3428", tex="roof"))
+    # flagpole with a red flag
+    box(14.5, 3.0, 0, 14.6, 3.1, 8.0, mat(STEEL, metal=0.5))
+    box(14.5, 3.1, 6.6, 14.56, 5.0, 7.9, mat(RED, tex="flat"))

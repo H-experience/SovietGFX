@@ -169,8 +169,8 @@ def bf_unit():
     windows_on("y", bx0, by0, bx1, by1, 1.6, 1, 0, w=1.2, h=4.2, pitch=2.1, frame="#5c5c58")
     limb((bx0, 9.0, 5.0), (sx + 2.0, 9.0, 5.0), 0.5, 0.5, sm, n=10)
     # gravel and a dump of skulls by the blower house
-    from models.industry_coal import heap
-    heap(30.0, 3.0, 1.4, 0.8, mat("#3c3634", tex="roof"), seed=7)
+    from models.industry_coal import stockpile
+    stockpile(30.0, 3.0, 1.4, 0.8, "#3c3634", seed=7, lumps=10)
 
 
 # ---------------------------------------------------------------- steel shop (2 x 2)

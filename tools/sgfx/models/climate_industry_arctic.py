@@ -17,7 +17,7 @@ from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, ga
 from models.climate_industry_common import (ckind, snowify, snow_sheet, drift, heat_main, piles, stilt_block, stair,
                                             corrugated, shed, hot_stack, steam, staged, construct, truck, flag,
                                             SNOW, SNOW_D, SNOW_DIRT, ALU, PANEL_N, CORR, CORR_D, NOSNOW, G0, G1)
-from models.industry_coal import heap
+from models.industry_coal import heap, stockpile
 
 ROCK = "#4c4640"
 ROCK_L = "#6c665c"
@@ -54,6 +54,31 @@ def _seg_dist(p, a, b):
     return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
 
 
+def gm_dump(x, y, stage):
+    """The waste dump (otval): a tipped spoil heap with a lobed, gullied outline, a steep tipping face and
+    rows of fresh truck-load mounds on its top. Returns (height, fresh-mound weight)."""
+    x0, y0, x1, y1 = GM_DUMP
+    e = min(x - x0, x1 - x, y - y0, y1 - y)
+    e += 0.9 * math.sin(x * 0.83 + 1.3) + 0.55 * math.sin(y * 1.27 + x * 0.41) + 0.3 * math.sin(x * 2.9 + y * 2.3)
+    if e <= 0:
+        return 0.0, 0.0
+    hh = 3.4 if stage == 3 else 1.0
+    base = hh * min(1.0, e / 3.0) ** 0.85
+    if stage < 3 or e < 2.6:
+        return base, 0.0
+    mound = 0.0
+    for j, cy in enumerate((y0 + 4.2, y0 + 7.4)):
+        off = 1.6 if j else 0.0
+        cx = x0 + 3.6 + off
+        while cx < x1 - 3.0:
+            d = math.hypot(x - cx, (y - cy) * 1.15)
+            if d < 1.6:
+                mound = max(mound, (1 - d / 1.6) ** 1.2)
+            cx += 3.2
+    w = min(1.0, (e - 2.6) / 1.0)
+    return base + 1.25 * mound * w, mound * w
+
+
 def gm_height(x, y, stage):
     """Height of the mine ground at industry point (x, y): pit benches, pond, dump."""
     cx, cy, ax, ay = GM_PIT
@@ -70,11 +95,9 @@ def gm_height(x, y, stage):
         else:
             z = -(k + min(1.0, f / 1.3)) * step_h
     if stage >= 1:
-        x0, y0, x1, y1 = GM_DUMP
-        hh = 2.6 if stage == 3 else 1.0
-        e = min(x - x0, x1 - x, y - y0, y1 - y)
-        if e > 0:
-            z = max(z, hh * min(1.0, e / 2.8))
+        zd = gm_dump(x, y, stage)[0]
+        if zd > 0:
+            z = max(z, zd)
         px, py, pa, pb = GM_POND
         q = math.hypot((x - px) / pa, (y - py) / pb)
         if q < 1.25:
@@ -117,7 +140,8 @@ def _gm_field(stage):
     rut = np.exp(-((dist - 0.75) / 0.18) ** 2) * road
     px_, py_, pa, pb = GM_POND
     ice = (1 - _sm((np.hypot((X - px_) / pa, (Y - py_) / pb) - 0.96) / 0.06)) * (stage >= 1)
-    M = np.stack([road, rut, np.zeros_like(Z), ice], -1)
+    fresh = np.vectorize(lambda x, y: gm_dump(x, y, stage)[1])(X, Y)
+    M = np.stack([road, rut, np.clip(fresh * 1.6, 0, 1) * (1 - road), ice], -1)
     _GM_CACHE[stage] = (X, Y, faces, Z, M)
     return _GM_CACHE[stage]
 
@@ -150,7 +174,8 @@ def gold_pit(stage=3, part=(1, 0)):
         for (wx, wy, hd) in ((45.5, 26.0, 90.0), (27.5, 42.0, 90.0)):
             zz = min(gm_height(wx + a, wy + b, stage) for a in (-1.6, 1.6) for b in (-3.4, 3.4))
             put(belaz540, wx, wy, zz + 0.05, hd, load="ore")
-        put(dozer, 56.7, 55.8, 2.6, 0.0)                # on the dump
+        put(dozer, 48.0, 55.0, gm_height(48.0, 55.0, stage) + 0.02, 0.0)     # levelling the dump top
+        put(belaz540, 55.5, 56.4, 3.42, 180.0, load="gravel")   # backed up to the edge
     if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
         box(20.5, 50.5, 0, 31.5, 61.5, 0.06, mat("#8c8a84", tex="panel"))
@@ -243,13 +268,13 @@ def gold_yard(stage=3):
     yard_snow(2, dirt=1.0)
     _gm_main()
     if stage == 3:
-        heap(6.5, 8.0, 4.5, 2.6, mat("#5c5850", tex="roof"), seed=3, sx=0.9, sy=1.2)
+        stockpile(6.5, 8.0, 4.5, 2.6, "#5c5850", seed=3, sx=0.9, sy=1.2)
         drift(1.0, 1.0, 4.0, 15.0, h=0.5, seed=4)
         # wheel loader at the ore heap
         from models.industry_vehicles import put, loader
         put(loader, 10.3, 11.8, 0.0, 180.0)
     else:
-        heap(6.5, 8.0, 3.0, 1.2, mat("#5c5850", tex="roof"), seed=3)
+        stockpile(6.5, 8.0, 3.0, 1.2, "#5c5850", seed=3, lumps=16)
 
 
 @ckind(snow=True)

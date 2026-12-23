@@ -14,7 +14,7 @@ from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, ga
 from models.climate_industry_common import (ckind, staged, truck, flag, ganch_screen, tile_band, dome, poplar,
                                             fruit_tree, aryk, dust_sheet, G0, G1, OCHRE, OCHRE_D, CHALK, TILE_B,
                                             TILE_T, TILE_W, SAND, SAND_D, NOSNOW)
-from models.industry_coal import heap
+from models.industry_coal import heap, stockpile
 from models.monuments import star
 
 EARTH = "#a88c68"        # dry loess
@@ -165,7 +165,7 @@ def dm_crusher(stage=3):
              [(0, 3, 2, 1), (1, 2, 5, 4), (0, 1, 4), (3, 5, 2), (0, 4, 5, 3)], mat("#a89070", tex="roof"), "ramp")
         box(6.0, 10.0, 0, 9.0, 14.5, 5.0, mat(CONC_D, tex="panel"))
         beam((5.5, 2.0, 7.0), (5.5, -0.4, 9.5), 1.6, 1.6, mat("#b8b0a0", rough=0.6, metal=0.3, tex="metal"))
-        heap(13.0, 4.5, 3.0, 2.2, mat("#7c6c5c", tex="roof"), seed=6)
+        stockpile(13.0, 4.5, 3.0, 2.2, "#7c6c5c", seed=6, lumps=20)
     staged(stage, structure, yard=lambda: yard_dust(33), site=lambda: site_dust(33))
 
 
