@@ -233,9 +233,18 @@ BUSES = {"zis155": zis155, "liaz677": liaz677, "ikarus260": ikarus260}
 
 
 def build(kind="zis155", **kw):
-    vparts._pane_n[0] = 0                  # same pane colours in every direction
+    """Vehicle loads (coal, ore, gravel) come out as faceted lumps here; the flag is reset afterwards
+    so other models in the same Blender process (industry_vehicles) keep their smooth heaps."""
     from models import trucks
     trucks.CHUNKY[0] = True
+    try:
+        return _build(kind=kind, **kw)
+    finally:
+        trucks.CHUNKY[0] = False
+
+
+def _build(kind="zis155", **kw):
+    vparts._pane_n[0] = 0                  # same pane colours in every direction
     if kind in BUSES:
         BUSES[kind]()
     else:

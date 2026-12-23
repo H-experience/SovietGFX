@@ -518,9 +518,18 @@ def model_shift(dir, shift):
 
 
 def build(kind="coach", dir=2, load=False, **kw):
-    vparts._pane_n[0] = 0
+    """Vehicle loads (coal, ore, gravel) come out as faceted lumps here; the flag is reset afterwards
+    so other models in the same Blender process (industry_vehicles) keep their smooth heaps."""
     from models import trucks
     trucks.CHUNKY[0] = True
+    try:
+        return _build(kind=kind, dir=dir, load=load, **kw)
+    finally:
+        trucks.CHUNKY[0] = False
+
+
+def _build(kind="coach", dir=2, load=False, **kw):
+    vparts._pane_n[0] = 0
     before = set(bpy.data.objects)
     if kind in WAGONS:
         WAGONS[kind](load=load)
