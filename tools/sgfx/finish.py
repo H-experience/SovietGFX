@@ -28,7 +28,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-4"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-5"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -68,6 +68,7 @@ PLAB = oklab_lin(PLIN)
 NOISE = 0.3
 LEVELS = 16                   # mix ratios n/16, picked by a 4 x 4 Bayer matrix
 K_NEAR = 8
+WLAB = np.array([1.0, 2.0, 2.0])  # weights of the L, a, b errors: hue matters more than a little lightness
 CHROMA = 0.7                  # extra weight on chroma above the 32bpp colour's: greyed colours stay grey
 DMAX = 0.09                   # OKLab distance limit between the two mixed colours
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
@@ -79,7 +80,7 @@ def _solve(keys):
     rgb = keys * (255.0 / 63.0)
     L = oklab(rgb)                                         # (n, 3)
     C = np.hypot(L[:, 1], L[:, 2])
-    d = ((L[:, None, :] - PLAB[None, :, :]) ** 2).sum(-1)  # (n, P)
+    d = (((L[:, None, :] - PLAB[None, :, :]) ** 2) * WLAB).sum(-1)  # (n, P)
     d += CHROMA * np.maximum(0.0, np.hypot(PLAB[:, 1], PLAB[:, 2])[None, :] - C[:, None]) ** 2
     near = np.argsort(d, axis=1)[:, :K_NEAR]               # (n, K)
     best = d[np.arange(len(keys)), near[:, 0]]
@@ -90,7 +91,7 @@ def _solve(keys):
             a, b = near[:, i], near[:, j]
             mix = PLIN[a][:, None, :] * (1 - r)[None, :, None] + PLIN[b][:, None, :] * r[None, :, None]
             ml = oklab_lin(mix)                            # (n, R, 3)
-            bias = ((ml - L[:, None, :]) ** 2).sum(-1)
+            bias = (((ml - L[:, None, :]) ** 2) * WLAB).sum(-1)
             bias += CHROMA * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
             ab = ((PLAB[a] - PLAB[b]) ** 2).sum(-1)
             err = bias + NOISE * (r * (1 - r))[None, :] * ab[:, None]
