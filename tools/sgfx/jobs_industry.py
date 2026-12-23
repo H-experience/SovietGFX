@@ -228,6 +228,33 @@ def add_jobs(add):
     for k in range(12):
         b(2680 + k, "radar", 3, 7, 7, frame=k)
 
+    # ---- new airports (extra grf, extra-openttd-airport.pnml, OpenTTD's SPR_AIRPORTX_BASE + n): tarmac,
+    # NS runway (four pieces, end), hangars facing S / W / N / E (+ the S / W rear-wall children, empty: our
+    # hangar is one sprite), the helistation pad, half-grass overlays; and the helipad of the big airports
+    # (SPR_AIRPORT_HELIPAD = OpenTTD gui sprite 86, a child at (10, 6) over the apron)
+    AX = "extra-openttd-airport.pnml"
+
+    def ax(sid, n, kind, ground=False, **kw):
+        if ground:
+            add(sid, "industry", args=dict(kind=kind, **kw), alpha=200, extra=(AX, n))
+        else:
+            add(sid, "industry", args=dict(kind=kind, stage=3, **kw), extra=(AX, n), cc=True)
+    ax(94000, 0, "apt_ground", ground=True, v="apron", seed=94000)
+    for k in range(4):
+        ax(94001 + k, 1 + k, "apt_ground", ground=True, v="runway", axis="y", seed=94001 + k)
+    ax(94005, 5, "apt_ground", ground=True, v="runway_end", axis="y")
+    ax(94006, 6, "hangar", dx=14, dy=0, door="y")
+    add(94007, "empty", extra=(AX, 7))
+    ax(94008, 8, "hangar", dx=14, dy=0, door="x")
+    add(94009, "empty", extra=(AX, 9))
+    ax(94010, 10, "hangar", dx=14, dy=0, door="back_x")
+    ax(94011, 11, "hangar", dx=14, dy=0, door="back_y")
+    add(94012, "industry", args=dict(kind="helipad", stage=3, dx=0, dy=1, cx=8.0, cy=8.0, d=12.4, z=-0.82), extra=(AX, 12))
+    add(94013, "industry", args=dict(kind="apt_ground", v="grass_right", seed=13), extra=(AX, 13))
+    add(94014, "industry", args=dict(kind="apt_ground", v="grass_left", seed=14), extra=(AX, 14))
+    add(94015, "industry", args=dict(kind="helipad", stage=3, dx=10, dy=6, cx=7.4, cy=8.6, d=13.0),
+        extra=("extra-openttd-gui.pnml", 86))
+
     # ---- docks: shore part on the four slopes, pier part on water (portal crane)
     b(2727, "dock_slope", 3, 0, 4, cc=True, slope="ne")
     b(2728, "dock_slope", 3, 4, 0, cc=True, slope="se")

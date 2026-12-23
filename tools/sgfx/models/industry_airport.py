@@ -104,7 +104,17 @@ TAXI = {      # sprite -> (tarmac region, centre lines)
 
 
 @gkind
-def apt_ground(v="apron", seed=1):
+def apt_ground(v="apron", seed=1, axis="x"):
+    """axis="y" turns the ground round (runways along y for the new airports' NS runway sprites)."""
+    import bpy
+    before = set(bpy.data.objects)
+    _apt_ground(v, seed)
+    if axis == "y":
+        from models.industry_detail import swap_xy
+        swap_xy(before)
+
+
+def _apt_ground(v="apron", seed=1):
     """Airport grounds: apron, aircraft stand, the taxiway edge and centre pieces (concrete against
     grass), runway (exit A-D, end), small-airfield aprons and grass strip."""
     if v in TAXI:
@@ -149,6 +159,22 @@ def apt_ground(v="apron", seed=1):
             xx = 2.0 + k * 4.0
             for yy in (0.4, 15.6):
                 box(xx - 0.12, yy - 0.12, 0, xx + 0.12, yy + 0.12, 0.35, mat("#f0e8c0", emit=1.5, tex="flat"))
+        return
+    if v in ("grass_left", "grass_right"):
+        # half grass over the apron (drawn on top of it): the right (y > x) or left (x > y) half of the diamond
+        from kit import mesh as _mesh
+        tri = [(A, A, Z * 0.8), (B, B, Z * 0.8), (A, B, Z * 0.8)] if v == "grass_right" else \
+              [(A, A, Z * 0.8), (B, A, Z * 0.8), (B, B, Z * 0.8)]
+        _mesh(tri, [(0, 1, 2)], mat(GRASS, tex="flat"), "grass")
+        rnd = _rand(seed)
+        for k in range(14):                                                # clumps and worn patches
+            a, b = rnd() * 15.0 + 0.5, rnd() * 15.0 + 0.5
+            if (b > a + 0.8) if v == "grass_right" else (a > b + 0.8):
+                c = ("#2c6414", "#1c4c0c", "#4c5c30")[k % 3]
+                box(a - 0.5, b - 0.35, 0, a + 0.5, b + 0.35, Z * 0.9, mat(c, tex="flat" if k % 3 < 2 else "roof"))
+        for k in range(10):                                                # kerb stones along the diagonal
+            t = 0.8 + k * 1.6
+            box(t - 0.25, t - 0.25, 0, t + 0.25, t + 0.25, 0.08, mat("#b4b2aa", tex="panel"))
         return
     if v in ("field", "field_mark"):
         grass(seed=seed)
@@ -300,38 +326,133 @@ def heliport():
 
 
 @kind
-def hangar(small=False):
-    """A steel hangar with a curved roof, door to +X half open, rust on the corrugated sheets.
-    Origin at the front bounding box (14, 0); everything sits in this sprite."""
+def hangar(small=False, door="x"):
+    """A steel arch hangar: corrugated walls on a concrete plinth, arched roof ribs with rust patches and
+    skylight strips, a lean-to workshop with windows along one side, a gutter with downpipes.
+    door: "x" = big sliding doors open on the +X end (the plane can go in), "y" = the same facing +Y,
+    "back_x" / "back_y" = the doors face away (-X / -Y): the visible end is the closed rear gable with a
+    personnel door, windows and a ventilation louvre. Origin at the front bounding box (14, 0)."""
+    import bpy
+    from models.industry_detail import (door as sdoor, downpipe, louvre, window_row, m_dark, swap_xy, glazing)
+    before = set(bpy.data.objects)
     x0, y0, x1, y1 = 0.5, 0.8, 15.6, 15.2
     h = 6.0 if small else 8.0
-    wall = mat("#9c9c94" if not small else "#8c7c64", rough=0.6, metal=0.3, tex="metal")
+    wc = "#9c9c94" if not small else "#8c7c64"
+    wall = mat(wc, rough=0.6, metal=0.3, tex="metal")
+    rib = mat("#7c7c74", tex="flat")
+    dk = m_dark()
+    open_front = door in ("x", "y")
+    box(x0 - 0.2, y0 - 0.2, 0, x1 + 0.1, y1 + 0.2, 0.35, mat(CONC_D, tex="panel"))       # plinth
     box(x0, y0, 0, x1, y0 + 0.3, h, wall)
     box(x0, y1 - 0.3, 0, x1, y1, h, wall)
     box(x0, y0, 0, x0 + 0.3, y1, h, wall)
-    # barrel roof along x
-    n = 10
+    k = x0 + 0.4
+    while k < x1:                                                       # corrugation on the +Y side wall
+        box(k - 0.04, y1, 0.35, k + 0.04, y1 + 0.04, h, rib)
+        k += 0.4
+    for xx in (x0 + 0.1, (x0 + x1) / 2, x1 - 0.25):                      # wall columns
+        box(xx - 0.12, y1, 0, xx + 0.12, y1 + 0.15, h, dk)
+    # barrel roof along x with arched ribs, rust patches and two skylight strips
+    n = 12
     rm = mat("#7c7c74", rough=0.6, metal=0.3, tex="metal")
     cy, r = (y0 + y1) / 2, (y1 - y0) / 2
+    gl = mat("#5a6470", rough=0.15, metal=0.3, tex="metal")
     for k in range(n):
         a0, a1 = math.pi * k / n, math.pi * (k + 1) / n
         ya, za = cy - r * math.cos(a0), h + r * 0.45 * math.sin(a0)
         yb, zb = cy - r * math.cos(a1), h + r * 0.45 * math.sin(a1)
         mesh([(x0, ya, za), (x1 + 0.3, ya, za), (x1 + 0.3, yb, zb), (x0, yb, zb)], [(0, 1, 2, 3)], rm, "roof")
-        if k % 3 == 1:
-            mesh([(x1 - 2.0, ya, za + 0.02), (x1 - 1.0, ya, za + 0.02), (x1 - 1.0, yb, zb + 0.02), (x1 - 2.0, yb, zb + 0.02)],
+        if k in (3, 8):
+            mesh([(x0 + 1.0, ya, za + 0.03), (x1 - 1.0, ya, za + 0.03), (x1 - 1.0, yb, zb + 0.03), (x0 + 1.0, yb, zb + 0.03)],
+                 [(0, 1, 2, 3)], gl, "skylight")
+        if k % 4 == 1:
+            mesh([(x1 - 3.0, ya, za + 0.02), (x1 - 1.6, ya, za + 0.02), (x1 - 1.6, yb, zb + 0.02), (x1 - 3.0, yb, zb + 0.02)],
                  [(0, 1, 2, 3)], mat("#6c4c34", tex="flat"), "rust")
-    # front gable wall (x = x1) above the door, door leaves
+        for xx in [x0 + 0.2 + i * (x1 - x0) / 5 for i in range(6)]:     # arched ribs
+            limb((xx, ya, za + 0.05), (xx, yb, zb + 0.05), 0.07, 0.07, dk, n=4, smooth=False)
+    box(x0, y1 - 0.1, h - 0.1, x1 + 0.3, y1 + 0.25, h + 0.1, dk)                      # gutter
+    for xx in (x0 + 2.0, x1 - 2.0):
+        downpipe("y", y1, xx, 0.35, h)
+    # front gable wall (x = x1)
     gpts = [(x1, cy - r * math.cos(math.pi * k / n), h + r * 0.45 * math.sin(math.pi * k / n)) for k in range(n + 1)]
     mesh([(x1, y0, h)] + gpts[1:-1] + [(x1, y1, h)], [tuple(range(n + 1))], wall, "gable")
-    box(x1 - 0.1, y0, h - 1.2, x1, y1, h, wall)
-    dm = mat("#6c7c84", rough=0.5, metal=0.4, tex="metal")
-    box(x1 - 0.2, y0, 0, x1, y0 + 4.0, h - 1.2, dm)                    # door leaves pushed aside
-    box(x1 - 0.2, y1 - 4.0, 0, x1, y1, h - 1.2, dm)
-    box(x1 - 0.2, y0 + 4.0, 0, x1 - 0.1, y1 - 4.0, 0.05, mat("#3c3c3c", tex="flat"))
-    if not small:
-        text("АЭРОФЛОТ", x1 + 0.02, cy + 3.5, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="x", depth=0.04, width=7.0)
-    box(x1, y0, h - 1.4, x1 + 0.04, y1, h - 1.2, mat(CC, tex="flat"))
+    k = y0 + 0.5
+    while k < y1:                                                      # gable corrugation
+        zt = h + r * 0.45 * math.sin(math.acos(max(-1.0, min(1.0, (cy - k) / r))))
+        box(x1, k - 0.04, h - 1.2, x1 + 0.04, k + 0.04, zt - 0.1, rib)
+        k += 0.5
+    if open_front:
+        box(x1 - 0.1, y0, h - 1.2, x1, y1, h, wall)
+        dm = mat("#6c7c84", rough=0.5, metal=0.4, tex="metal")
+        box(x1 + 0.05, y0 - 0.3, h - 1.3, x1 + 0.2, y1 + 0.3, h - 1.15, dk)            # door track
+        for (u0, u1) in ((y0, y0 + 4.0), (y1 - 4.0, y1)):                            # leaves pushed aside
+            box(x1 - 0.2, u0, 0, x1, u1, h - 1.3, dm)
+            for zz in (1.5, 3.0, 4.5):
+                if zz < h - 1.4:
+                    box(x1, u0 + 0.1, zz - 0.05, x1 + 0.04, u1 - 0.1, zz + 0.05, dk)
+            for uu in (u0 + 1.0, u0 + 2.0, u0 + 3.0):
+                box(x1, uu - 0.04, 0.1, x1 + 0.04, uu + 0.04, h - 1.4, dk)
+        box(x1 - 0.2, y0 + 4.0, 0, x1 - 0.1, y1 - 4.0, 0.05, mat("#3c3c3c", tex="flat"))
+        box(x1 - 8.0, y0 + 4.2, 0.0, x1 - 0.2, y1 - 4.2, 0.01, mat("#4c4c48", tex="roof"))  # oil-stained floor
+        box(x1, y0, h - 1.45, x1 + 0.04, y1, h - 1.3, mat(CC, tex="flat"))            # company stripe
+    else:
+        box(x1 - 0.05, y0 + 0.3, 0.35, x1 + 0.03, y1 - 0.3, h - 1.2, mat("#a8a69e", tex="panel"))   # brick-on-edge base wall
+        for zz in (2.0, 4.0, 6.0):
+            if zz < h - 1.3:
+                box(x1 + 0.03, y0 + 0.3, zz - 0.03, x1 + 0.05, y1 - 0.3, zz + 0.03, mat("#7c7a74", tex="flat"))
+        sdoor("x", x1 + 0.03, cy + 3.0, z=0.35, w=1.1, h=2.2, colour="#5a6470")
+        window_row("x", x1 + 0.03, y1, 2.6, y0 + 1.0, cy + 1.6, 3, w=1.4, h=1.4)
+        louvre("x", x1, cy - 1.2, cy + 1.2, h + 0.8, h + 2.0)
+        box(x1, y0, h - 0.2, x1 + 0.04, y1, h - 0.05, mat(CC, tex="flat"))
+    if door in ("y", "back_y"):
+        swap_xy(before)
+    if open_front and not small:
+        if door == "x":
+            text("АЭРОФЛОТ", x1 + 0.02, cy + 3.5, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="x", depth=0.04, width=7.0)
+        else:
+            text("АЭРОФЛОТ", cy + 3.5, x1 + 0.02, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="y", depth=0.04, width=7.0)
+
+
+@kind
+def helipad(cx=8.0, cy=8.0, d=12.4, z=0.0):
+    """A helicopter pad decal over the apron: a round pad of darker sealed concrete with expansion
+    joints, the white touchdown ring and H, a dashed outer edge line, yellow edge lights on little
+    housings, tie-down rings, and a weight/size marking. Centred on (cx, cy), diameter d, at height z."""
+    r = d / 2
+    z0 = z + 0.004
+    cyl(cx, cy, z, z0, r, mat("#6a6a66", tex="panel"), n=48)
+    jm = mat("#55554f", tex="flat")
+    box(cx - r * 0.98, cy - 0.04, z0, cx + r * 0.98, cy + 0.04, z0 + 0.0006, jm)
+    box(cx - 0.04, cy - r * 0.98, z0, cx + 0.04, cy + r * 0.98, z0 + 0.0006, jm)
+    wm = mat(WHITE, tex="flat")
+    for k in range(32):                                                 # dashed edge line
+        if k % 2:
+            continue
+        a0, a1 = 2 * math.pi * k / 32, 2 * math.pi * (k + 1) / 32
+        rr = r - 0.35
+        rod(cx + rr * math.cos(a0), cy + rr * math.sin(a0), z0 + 0.002, cx + rr * math.cos(a1), cy + rr * math.sin(a1),
+            z0 + 0.002, 0.09, wm)
+    rt = r * 0.62                                                       # touchdown ring
+    n = 40
+    for k in range(n):
+        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        rod(cx + rt * math.cos(a0), cy + rt * math.sin(a0), z0 + 0.002, cx + rt * math.cos(a1), cy + rt * math.sin(a1),
+            z0 + 0.002, 0.2, wm)
+    hh, hw = rt * 0.62, rt * 0.42                                       # the H, upright on screen (bars along x)
+    for (a0, b0, a1, b1) in ((cx - hh, cy - hw - 0.25, cx + hh, cy - hw + 0.25),
+                             (cx - hh, cy + hw - 0.25, cx + hh, cy + hw + 0.25),
+                             (cx - 0.25, cy - hw, cx + 0.25, cy + hw)):
+        box(a0, b0, z0 + 0.001, a1, b1, z0 + 0.003, wm)
+    lm = mat("#ffd040", emit=2.0, tex="flat")
+    hm = mat("#3c3c38", tex="flat")
+    for k in range(8):                                                  # edge lights
+        a = 2 * math.pi * (k + 0.5) / 8
+        px, py = cx + (r + 0.1) * math.cos(a), cy + (r + 0.1) * math.sin(a)
+        cyl(px, py, z, z + 0.14, 0.16, hm, n=8)
+        cyl(px, py, z + 0.14, z + 0.24, 0.1, lm, n=8)
+    for a in (0.785, 2.356, 3.927, 5.498):                              # tie-down rings
+        px, py = cx + rt * 0.75 * math.cos(a), cy + rt * 0.75 * math.sin(a)
+        cyl(px, py, z0, z0 + 0.01, 0.16, mat("#2c2c2a", tex="flat"), n=10)
 
 
 @kind
@@ -796,10 +917,23 @@ def dock_slope(slope="ne"):
         u = s0 + 0.3 + k * (s1 - s0 - 0.6) / 12
         F.box(u - 0.04, b1 - 0.4, zs, u + 0.04, b1 - 0.38, zs + 4.2, mat("#8c887e", tex="flat"))
     F.box(s0, b1 - 0.4, zs + 3.2, s1, b1 - 0.37, zs + 3.7, mat("#3c4c5c", rough=0.15, tex="glass"))  # clerestory
+    # roof: dark corrugated sheets with ribs down the slope and a ridge cap; company colour only on the
+    # fascia board along the visible eaves (a white company must not turn the whole roof white)
+    rf = mat("#55575a", rough=0.6, metal=0.35, tex="roof")
     if axis == "x":
-        gable(s0, b0 + 0.4, s1, b1 - 0.4, zs + 4.2, 1.3, mat(CC), along="x", over=0.25)
+        gable(s0, b0 + 0.4, s1, b1 - 0.4, zs + 4.2, 1.3, rf, along="x", over=0.25)
     else:
-        gable(b0 + 0.4, s0, b1 - 0.4, s1, zs + 4.2, 1.3, mat(CC), along="y", over=0.25)
+        gable(b0 + 0.4, s0, b1 - 0.4, s1, zs + 4.2, 1.3, rf, along="y", over=0.25)
+    bm_ = (b0 + b1) / 2
+    rb = mat("#3e4042", rough=0.6, metal=0.4, tex="flat")
+    k = s0 + 0.2
+    while k < s1:
+        for (bb0, zz0) in ((b1 - 0.15, zs + 4.2 - 0.02), ):
+            F.mesh([(k - 0.05, bb0, zz0 + 0.04), (k + 0.05, bb0, zz0 + 0.04), (k + 0.05, bm_, zs + 5.5 + 0.04),
+                    (k - 0.05, bm_, zs + 5.5 + 0.04)], [(0, 3, 2, 1)], rb, "rib")
+        k += 0.6
+    F.box(s0 - 0.25, bm_ - 0.15, zs + 5.45, s1 + 0.25, bm_ + 0.15, zs + 5.6, rb)          # ridge cap
+    F.box(s0 - 0.25, b1 - 0.4 + 0.25 - 0.06, zs + 3.95, s1 + 0.25, b1 - 0.4 + 0.25, zs + 4.25, mat(CC, tex="flat"))  # CC fascia
     dm = mat("#5c6058", rough=0.6, metal=0.4, tex="metal")
     for dc in (s0 + 1.9, s1 - 1.9):                                  # two roller doors on the b+ side
         F.box(dc - 1.1, b1 - 0.4, zs, dc + 1.1, b1 - 0.34, zs + 2.8, dm)

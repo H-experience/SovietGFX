@@ -100,50 +100,98 @@ def coal_plant(ore=False):
     # the gallery arriving from the headframe tile
     from models.industry_coal import gallery as g
     g(-0.3, 9.0, y0 + 0.1, 9.4)
-    # roof kit: vents, a small penthouse, a slogan board on the low roof
-    box(11.0, 4.0, 15.0, 13.5, 7.0, 17.0, mat(SHIFER, tex="roof"))
-    for (vx, vy) in ((3.0, 4.0), (6.0, 8.0)):
-        cyl(vx, vy, 9.5, 11.0, 0.45, mat(STEEL, metal=0.4))
+    # roof kit: the conveyor head house where the gallery's belt tips into the bins (corrugated, glazed,
+    # a door to the roof), extract ventilators, a roof hatch, a caged ladder up the tall block
+    from models.industry_detail import (mushroom_vent, roof_hatch, cat_ladder, glazing, door, hopper_bunker,
+                                        downpipe, railing)
+    hx0, hy0, hx1, hy1 = 10.8, 3.4, 14.2, 7.6
+    box(hx0, hy0, 15.0, hx1, hy1, 17.6, mat(SHIFER, tex="roof"))
+    k = hy0 + 0.35
+    while k < hy1:                                                    # corrugation ribs on +X
+        box(hx1, k - 0.04, 15.0, hx1 + 0.05, k + 0.04, 17.6, mat("#7c7c74", tex="flat"))
+        k += 0.35
+    glazing("x", hx0, hy0, hx1, hy1, 16.2, 0.9, hy0 + 0.5, hy1 - 1.6, pitch=0.9, rows=1)
+    gable(hx0, hy0, hx1, hy1, 17.6, 0.6, mat(ROOF, tex="roof"), along="x", over=0.15)
+    door("y", hy1, hx1 - 0.8, z=15.0, w=0.9, h=2.0, canopy=False, lamp=True)
+    for (vx, vy) in ((3.0, 4.2), (6.0, 8.4)):
+        mushroom_vent(vx, vy, 9.62, r=0.45)
+    roof_hatch(8.0, 4.4, 9.62)
+    mushroom_vent(12.4, 9.6, 15.12, r=0.4)
+    cat_ladder("y", y1, 10.4, 9.6, 15.0, cage=True)
+    downpipe("y", y1, 2.0, 0.0, 9.5)
+    downpipe("x", x1, y0 + 0.4, 0.0, 15.0)
     slogan("СЛАВА ШАХТЁРАМ!", "y", 0, y1, 2.2, 9.4, 8.0, h=1.2)
-    # loading bunker on stilts at the +Y end over the loading road
-    bm = mat(RUST_D, rough=0.7, metal=0.3, tex="metal")
-    for (px, py) in ((4.0, 12.0), (8.0, 12.0), (4.0, 15.2), (8.0, 15.2)):
-        box(px - 0.2, py - 0.2, 0, px + 0.2, py + 0.2, 5.0, mat(CONC_D, tex="panel"))
-    box(3.6, 11.6, 5.0, 8.4, 15.6, 7.6, mat("#5c5a54", tex="metal"))
-    # hopper funnel
-    for (px, py) in ((5.0, 13.6), (7.2, 13.6)):
-        cone(px, py, 4.0, 5.0, 0.8, bm, n=8)
-    beam((6.0, y1, 8.0), (6.0, 11.7, 7.6), 1.6, 1.4, mat(SHIFER, tex="roof"))
+    # loading bunker on braced columns over the loading road at the +Y end, fed by a short belt
+    # gallery from the plant: lorries drive under the chute
+    zt = hopper_bunker(3.6, 12.0, 8.4, 15.4, 5.4, 2.4, colour="#6e6a62")
+    from models.industry_detail import belt_conveyor
+    belt_conveyor((6.0, y1 + 0.05, 7.4), (6.0, 13.2, zt + 0.1), w=1.0, load=COAL if not ore else "#5c3428")
+    box(5.2, y1, 7.0, 6.8, y1 + 0.35, 8.6, mat(SHIFER, tex="roof"))            # discharge opening in the wall
+    for yy in (11.0,):
+        box(5.4, yy - 0.12, 0, 5.64, yy + 0.12, 7.9, mat(RUST_D, rough=0.7, metal=0.3, tex="metal"))
+        box(6.36, yy - 0.12, 0, 6.6, yy + 0.12, 7.9, mat(RUST_D, rough=0.7, metal=0.3, tex="metal"))
+    # road markings under the bunker: a yellow-black kerb and a stop line
+    box(3.0, 11.6, 0.0, 9.0, 11.9, 0.03, mat("#c8a030", tex="flat"))
 
 
 @kind
 def coal_abk(ore=False):
     """Main ventilation fan station (gfx 3; OpenTTD places two or three per mine, and real mines do run
-    a working and a standby fan): a low brick fan house, the big steel fan drift from the shaft, the
-    diffuser stack angled up and away, the reversing doors, a transformer in its fence. Nothing on it
-    is unique, so the pair reads as plant, not as two identical offices."""
-    x0, y0, x1, y1 = 5.0, 4.6, 12.6, 9.6
+    a working and a standby fan). Real plant, every part recognisable: the brick fan house with
+    multi-pane windows and a service door, the concrete fan drift coming up from the shaft, the big
+    centrifugal fan (volute with ribs and rim flanges, inlet bell and ribbed inlet box, shaft through
+    two bearing pedestals, a finned motor), the evase diffuser rising from the volute throat with
+    stiffener bands, a caged ladder and a lip, the reversing-door channel, and the transformer in its
+    fence."""
+    from models.industry_detail import (centrifugal_fan, evase, door, downpipe, window_row, cat_ladder,
+                                        duct_y, m_paint, m_dark, mushroom_vent)
+    x0, y0, x1, y1 = 5.6, 3.0, 13.2, 8.2
     bm = mat("#b44c2c", tex="brick")          # saturated so the brick stays red in 8bpp
     box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
-    box(x0, y0, 0.5, x1, y1, 5.2, bm)
-    gable(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 5.2, 1.4, mat(SHIFER, tex="roof"), along="x", over=0.1)
-    windows_on("x", x0, y0, x1, y1, 1.6, 1, 3.0, w=1.2, h=1.8, pitch=2.2)
-    windows_on("y", x0, y0, x1, y1, 1.6, 1, 3.0, w=1.2, h=1.8, pitch=2.4, u0=x0 + 0.6, u1=x1 - 2.4)
-    box(x1 - 2.0, y1, 0.5, x1 - 0.8, y1 + 0.06, 2.8, mat("#5c3c20"))
-    # the fan drift: a square steel duct from the shaft side (-X) into the fan casing
-    sm = mat("#6c7078", rough=0.6, metal=0.4, tex="metal")
-    box(3.6, 10.0, 0, 9.0, 12.6, 2.6, sm)
-    for xx in (4.4, 6.2, 8.0):
-        box(xx, 9.95, 0, xx + 0.18, 12.65, 2.7, mat(STEEL_D, metal=0.4))
-    cyl(10.2, 11.3, 0, 3.6, 1.7, sm, n=18)                         # fan casing
-    cyl(10.2, 11.3, 3.6, 3.8, 1.8, mat(STEEL_D, metal=0.4), n=18)
-    # the diffuser (evase): a widening stack leaning out to +X
-    limb((10.6, 11.3, 3.6), (12.4, 11.3, 8.2), 1.3, 1.9, mat("#9a5228", rough=0.7, metal=0.3, tex="metal"), n=16, smooth=False)
-    # transformer on its plinth with a mesh fence
-    box(5.4, 1.4, 0, 7.6, 3.4, 0.4, mat(CONC, tex="panel"))
-    box(5.8, 1.8, 0.4, 7.2, 3.0, 2.0, mat("#5c6c58", metal=0.3, tex="metal"))
+    box(x0, y0, 0.5, x1, y1, 5.0, bm)
+    box(x0 - 0.05, y0 - 0.05, 4.6, x1 + 0.05, y1 + 0.05, 4.85, mat(CONC, tex="panel"))       # lintel band
+    gable(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 5.0, 1.5, mat(SHIFER, tex="roof"), along="x", over=0.1)
+    window_row("x", x1, y1, 2.0, y0 + 0.6, y1 - 2.0, 2, w=1.3, h=1.8)
+    window_row("y", x1, y1, 2.0, x0 + 0.6, x1 - 2.2, 3, w=1.3, h=1.8)
+    door("y", y1, x1 - 1.2, z=0.5, w=1.1, h=2.1, colour="#4e5a50")
+    downpipe("x", x1, y0 + 0.3, 0.5, 5.0)
+    mushroom_vent(x0 + 2.0, (y0 + y1) / 2 + 0.6, 5.6, r=0.35)
+    # the fan drift: a concrete channel from the shaft (-X, off the tile) rising out of the ground
+    dm = mat(CONC_D, tex="panel")
+    cy = 12.2
+    box(-0.1, cy - 1.5, 0, 3.2, cy + 1.5, 2.4, dm)
+    box(-0.1, cy - 1.65, 2.4, 3.3, cy + 1.65, 2.6, mat(CONC, tex="panel"))
+    for xx in (0.6, 1.8):                                             # inspection hatches on the drift
+        box(xx, cy - 0.5, 2.6, xx + 0.8, cy + 0.5, 2.72, m_paint("#5e625c"))
+    # the reversing-door channel: a low steel box beside the drift with a hand winch
+    duct_y(cy + 1.5, 15.6, 2.0, 0.0, 1.8, 1.6, m_paint("#6a7470"), rib=0.9)
+    box(1.5, 14.6, 1.6, 2.5, 15.2, 2.3, m_dark())
+    # the main fan on its plinth, axis along x, drawing from the drift
+    mouth = centrifugal_fan(5.2, cy, r=1.55, w=1.3, colour="#6a7470", outlet="up", inlet_len=1.2)
+    mx, my, mz, mw, md = mouth
+    evase(mx, my, mz, mw, md, 5.2, lean=(0.6, -0.4), flare=1.7)
+    cat_ladder("x", mx + mw / 2 + 0.05, my, 0.6, mz + 1.5, cage=True)
+    # transformer on its plinth with a mesh fence, at the +Y/+X corner
+    tx, ty = 11.6, 12.6
+    box(tx - 1.4, ty - 1.4, 0, tx + 1.4, ty + 1.4, 0.35, mat(CONC, tex="panel"))
+    tm = mat("#5c6c58", rough=0.5, metal=0.3, tex="metal")
+    box(tx - 0.8, ty - 0.7, 0.35, tx + 0.6, ty + 0.7, 2.1, tm)
+    for k in range(5):                                                # radiator fins
+        yy = ty - 0.6 + k * 0.3
+        box(tx + 0.6, yy, 0.5, tx + 1.0, yy + 0.08, 1.9, tm)
+    limb((tx - 0.5, ty - 0.6, 2.45), (tx - 0.5, ty + 0.6, 2.45), 0.25, 0.25, tm, n=10)     # conservator
     for k in range(3):
-        cyl(6.0 + k * 0.5, 2.4, 2.0, 2.8, 0.1, mat("#c8c0a8"), n=6)
+        cyl(tx, ty - 0.4 + k * 0.4, 2.1, 2.9, 0.08, mat("#8c5c3c", rough=0.3, tex="flat"), n=6)
+    fm = mat("#6c6c68", metal=0.4, tex="flat")
+    for (a, b_) in (((tx - 1.6, ty + 1.6), (tx + 1.6, ty + 1.6)), ((tx + 1.6, ty - 1.6), (tx + 1.6, ty + 1.6))):
+        rod(a[0], a[1], 1.8, b_[0], b_[1], 1.8, 0.03, fm)
+        rod(a[0], a[1], 0.1, b_[0], b_[1], 0.1, 0.03, fm)
+        for k in range(5):
+            t = k / 4
+            px, py = a[0] + (b_[0] - a[0]) * t, a[1] + (b_[1] - a[1]) * t
+            rod(px, py, 0, px, py, 1.85, 0.035, fm)
+    box(tx + 1.62, ty - 0.3, 0.9, tx + 1.66, ty + 0.3, 1.4, mat("#d8d0b0", tex="flat"))       # danger plate
+    rod(tx - 0.2, ty - 1.4, 0.05, tx - 0.2, y1 + 0.1, 0.05, 0.06, mat("#1c1c1c", tex="flat"))   # cable
 
 
 def heap(x, y, r, h, m, seed=0, n=18, sx=1.0, sy=1.0):
