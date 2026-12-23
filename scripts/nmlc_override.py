@@ -323,13 +323,50 @@ def graded(filename, im):
     return out
 
 
+# ---- the finish: our own sprites (sprites/soviet/) get their last pipeline step at build time
+# (tools/sgfx/finish.py: 8bpp re-quantised from the 32bpp 1x sprite, smooth 2x/4x ground outlines).
+# NML caches encoded sprites by file time only, so a new finish version or grade clears its cache.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "sgfx"))
+import finish  # noqa: E402
+
+_STAMP = "%s grade %s %s %s" % (finish.VERSION, GRADE_SATURATION, GRADE_DARKEN, os.environ.get("SGFX_NO_FINISH", ""))
+
+
+def _check_cache_stamp():
+    d = ".nmlcache"
+    os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, "sgfx_stamp.txt")
+    try:
+        if open(f).read() == _STAMP:
+            return
+    except OSError:
+        pass
+    import shutil
+    for n in os.listdir(d):
+        p = os.path.join(d, n)
+        if n == "sgfx_stamp.txt":
+            continue
+        if os.path.isdir(p):
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    tmp = f + ".%d" % os.getpid()
+    open(tmp, "w").write(_STAMP)
+    os.replace(tmp, f)
+
+
+_check_cache_stamp()
+
 _orig_open = spriteencoder.SpriteEncoder.open_image_file
 
 
 def _open_graded(self, filename):
     if filename in self.cached_image_files:
         return self.cached_image_files[filename]
-    im = graded(filename, Image.open(generic.find_file(filename)))
+    im = finish.image(filename, graded(filename, Image.open(generic.find_file(filename))))
     self.cached_image_files[filename] = im
     return im
 

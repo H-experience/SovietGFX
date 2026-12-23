@@ -14,7 +14,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import jobs
 
-SS, W, H = 4, 160, 320
+SS = 4
+# The canvas is jobs.canvas(job) (160 x 320, town buildings 160 x 480); convert() and hires() read it from
+# the render itself, so the origin is always pixel edge (W/2, H/2) of whatever canvas the job was rendered on.
+W, H = jobs.CANVAS
 OUT = os.path.join(ROOT, "sprites", "soviet")
 REF = os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")
 
@@ -42,14 +45,25 @@ def lab(rgb):
 PLAB = [lab(PAL[3 * i:3 * i + 3]) for i in range(256)]
 
 
-def nearest_factory(allowed):
+PCHROMA = [(p[1] ** 2 + p[2] ** 2) ** 0.5 for p in PLAB]
+# chroma_penalty (CHROMA_PENALTY x the chroma above the wanted colour's, squared) is off: a global penalty
+# greyed out the 8bpp town sprites (review: ochre, pink and terracotta lost, sub-tropic worst). The 8bpp
+# sprites the game shows are re-made at build time from the 32bpp 1x sprite by tools/sgfx/finish.py
+# (OKLab, light ordered dither, measured per group and climate with depth_table.py); these png/ files are
+# what sheets show and what finish falls back on.
+CHROMA_PENALTY = 0.0
+
+
+def nearest_factory(allowed, chroma_penalty=CHROMA_PENALTY):
     cache = {}
 
     def nearest(rgb):
         key = (rgb[0] >> 2, rgb[1] >> 2, rgb[2] >> 2)
         if key not in cache:
             L = lab(rgb)
-            cache[key] = min(allowed, key=lambda i: (PLAB[i][0] - L[0]) ** 2 + (PLAB[i][1] - L[1]) ** 2 + (PLAB[i][2] - L[2]) ** 2)
+            cs = (L[1] ** 2 + L[2] ** 2) ** 0.5
+            cache[key] = min(allowed, key=lambda i: (PLAB[i][0] - L[0]) ** 2 + (PLAB[i][1] - L[1]) ** 2 + (PLAB[i][2] - L[2]) ** 2
+                             + chroma_penalty * max(0.0, PCHROMA[i] - cs) ** 2)
         return cache[key]
     return nearest
 
@@ -111,6 +125,7 @@ def downsample(im):
 def convert(job, renderdir):
     src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
     small = downsample(src)
+    W, H = small.size                      # the job's canvas (jobs.canvas): origin at (W/2, H/2)
     votes = magenta_votes(src) if job.get("cc") else {}
     allowed = [i for i in range(256) if i not in NOT_FOR_ART and (job.get("cc") or i not in CC)]
     near_all = nearest_factory([i for i in allowed if i not in CC])
@@ -163,6 +178,7 @@ def scaled(im, z):
 def hires(job, src):
     """32bpp sprites for 4x, 2x and 1x zoom (+ 8bpp company colour masks). Returns {z: (w, h, xoff, yoff, mask?)}."""
     src = src.convert("RGBA")
+    W, H = src.width // SS, src.height // SS      # the job's canvas, as in convert()
     mag = Image.new("L", src.size, 0)
     if job.get("cc"):
         sp, mp = src.load(), mag.load()
@@ -293,8 +309,55 @@ def write_pnml():
             files = '"sprites/soviet/z%d/%s.png"' % (z, sid) + (', "sprites/soviet/z%d/%s_m.png"' % (z, sid) if has_mask else "")
             lines.append('alternative_sprites(sov%s, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d] }' % (sid, zname, files, w, h, xo, yo))
         lines += out_alts("sov" + sid, sid, m)
+    have = {int(i) for i in ids if i not in tests}
+    for sid, src in sorted(ground_aliases(have).items()):
+        m = json.load(open(os.path.join(META, "%d.json" % src)))
+        w, h, xo, yo, flags = m["base"]
+        f = ", " + flags if flags else ""
+        lines.append('base_graphics sov%d(%d, "sprites/soviet/png/%d.png") { [0, 0, %d, %d, %d, %d%s] }  // = sov%d'
+                     % (sid, sid, src, w, h, xo, yo, f, src))
+        for z, zname in ZOOMS:
+            info = m.get("z%d" % z)
+            if info:
+                w, h, xo, yo, has_mask = info
+                files = '"sprites/soviet/z%d/%d.png"' % (z, src) + (', "sprites/soviet/z%d/%d_m.png"' % (z, src) if has_mask else "")
+                lines.append('alternative_sprites(sov%d, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d] }' % (sid, zname, files, w, h, xo, yo))
     open(os.path.join(OUT, "soviet.pnml"), "w").write("\n".join(lines) + "\n")
     print("soviet.pnml:", len(ids), "sprites")
+
+
+def ground_aliases(have):
+    """{OpenGFX id: our id} for flat ground tiles we never replaced that are pixel for pixel a copy of an
+    OpenGFX ground we did replace (OpenGFX repeats SPR_CONCRETE_GROUND as the plot of the palace, the
+    cinema, offices...; left alone they show OpenGFX's 1x pavement, blown up with staircase edges at 4x,
+    next to our grounds). They get our sprite of the lowest such id. A job for the id always wins."""
+    import hashlib
+    import sheet
+    spr = sheet.sprites()
+    ims, keys = {}, {}
+
+    def key(i):
+        png, x, y, w, h, xo, yo = spr[i]
+        if w != 64 or xo != -31 or h > 47:             # ground tiles only (never vehicles, buildings)
+            return None
+        if png not in ims:
+            ims[png] = Image.open(os.path.join(ROOT, png))
+        im = ims[png].crop((x, y, x + w, y + h))
+        if im.width * im.height - im.histogram()[0] < 64:
+            return None
+        return (w, h, xo, yo, hashlib.md5(im.tobytes()).hexdigest())
+    for i in sorted(have):
+        if i in spr and i < 90000:
+            k = key(i)
+            if k:
+                keys.setdefault(k, i)
+    out = {}
+    for i in spr:
+        if i not in have and i < 90000:
+            k = key(i)
+            if k in keys:
+                out[i] = keys[k]
+    return out
 
 
 def out_alts(block, src, m, root="sprites/soviet/"):

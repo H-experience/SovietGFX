@@ -14,7 +14,7 @@ import kit, jobs
 
 SS = 4
 PX_PER_M = 64 / math.sqrt(2) / kit.TILE      # the 64 px wide tile diamond
-W, H = 160, 320                               # 1x canvas, origin in the middle
+W, H = jobs.CANVAS                            # default 1x canvas, origin in the middle (per job: jobs.canvas)
 DIRS = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)]  # N NE E SE S SW W NW
 
 
@@ -36,7 +36,7 @@ def setup():
     sc.cycles.max_bounces = 3
     sc.render.film_transparent = True
     sc.render.filter_size = 0.75
-    sc.render.resolution_x, sc.render.resolution_y = W * SS, H * SS
+    size(W, H)
     sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
@@ -49,12 +49,12 @@ def setup():
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = max(W, H) / PX_PER_M
     cam.data.clip_end = 1000
     cam.rotation_euler = (math.radians(60), 0, math.radians(135))
     fwd = cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))
     cam.location = -fwd * 300
     sc.camera = cam
+    size(W, H)
 
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sc.collection.objects.link(sun)
@@ -69,8 +69,17 @@ def setup():
     sc.world = world
 
 
+def size(w, h):
+    """Canvas of w x h px at 1x; the camera keeps PX_PER_M and the origin in the middle."""
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y = w * SS, h * SS
+    if sc.camera:
+        sc.camera.data.ortho_scale = max(w, h) / PX_PER_M
+
+
 def render(job, outdir):
     kit.reset()
+    size(*jobs.canvas(job))
     model = importlib.import_module("models." + job["model"])
     objs_before = set(bpy.data.objects)
     model.build(**job.get("args", {}))

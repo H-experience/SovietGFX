@@ -10,7 +10,7 @@ import glob, sys
 import numpy as np
 from PIL import Image
 
-TOP, BOTTOM = 30, 30
+TOP, BOTTOM = 32, 30          # the main toolbar is 30 rows plus a 2-row shadow line
 
 
 def main():

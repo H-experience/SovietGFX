@@ -5,6 +5,21 @@ Sprite ids and house layouts: sprites/base/base-1440-houses.pnml and OpenTTD's t
 """
 JOBS = []
 
+# Render canvas at 1x (W, H); render.py puts the world origin on pixel edge (W/2, H/2) and palettize.py
+# measures offsets from (W/2 - 1, H/2), whatever the size. Town buildings get a taller canvas so that
+# towers and spires are never cut at the top; everything else (and every post-processing script that
+# composites renders, e.g. infra_post.py) keeps the standard 160 x 320.
+CANVAS = (160, 320)
+TALL = (160, 480)
+TALL_MODELS = {"bld", "town", "monuments", "climate_town", "climate_south"}
+
+
+def canvas(job):
+    """The 1x render canvas (W, H) of a job: its own canvas=, else TALL for town models, else CANVAS."""
+    if job.get("canvas"):
+        return tuple(job["canvas"])
+    return TALL if job["model"] in TALL_MODELS else CANVAS
+
 
 def add(sid, model, test=False, **kw):
     JOBS.append(dict(id=sid, model=model, test=test, **kw))
