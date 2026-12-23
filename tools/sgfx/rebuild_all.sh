@@ -46,6 +46,7 @@ ids=$($PLAN composite "${FILTER[@]}"); [ -n "$ids" ] && { step "ground pieces: $
 
 # 4. post steps
 ids=$($PLAN water "${FILTER[@]}");  [ -n "$ids" ] && { step "aqueduct water"; $PY tools/sgfx/trams_water.py qa/r $ids; }
+ids=$($PLAN defringe "${FILTER[@]}"); [ -n "$ids" ] && { step "vehicle company-colour fringes"; $PY tools/sgfx/veh_defringe.py $ids; }
 ids=$($PLAN remap "${FILTER[@]}");  [ -n "$ids" ] && { step "tree/fence 8bpp colours"; $PY tools/sgfx/terrain_gen.py --remap $ids; }
 ids=$($PLAN remap8 "${FILTER[@]}"); [ -n "$ids" ] && { step "climate house 8bpp colours"; $PY tools/sgfx/climate_remap8.py $ids; }
 

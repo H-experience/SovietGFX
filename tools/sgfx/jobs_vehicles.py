@@ -2,8 +2,8 @@
 
 Sprite ids from sprites/base/base-3092-road-vehicles.pnml; which engine uses which sprite set
 (and the +48/+88 'full' variants) from OpenTTD's src/roadveh_cmd.cpp (_roadveh_images,
-_roadveh_full_adder) and src/table/engines.h. Only the temperate sets are replaced; the
-arctic/tropic cargos (food, paper, copper ore, water, fruit, rubber) keep OpenGFX's.
+_roadveh_full_adder) and src/table/engines.h. Only the temperate sets are replaced here; the
+arctic/tropic cargos (food, paper, copper ore, water, fruit, rubber) are the climate-vehicle area's.
 Import from jobs.py and call add_vehicles(add).
 
 Generations: 1st = GAZ-51 (1946), 2nd = ZIL-130 / GAZ-53 / ZIL-131 / RAF-2203 (1960s-70s),
@@ -15,7 +15,7 @@ def L(cab, body, load=False):
     return dict(kind="lorry", cab=cab, body=body, load=load)
 
 
-G1, G2, G3 = 1.35, 1.2, 1.12          # lorry scales: OpenTTD draws them all about bus-sized
+G1, G2, G3 = 1.3, 1.2, 1.18           # lorry scales: OpenTTD draws them all about bus-sized; GAZ-51 < ZIL-130 < KamAZ
 
 VEHICLES = [
     # first id, model args, scale

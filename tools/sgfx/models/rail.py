@@ -21,7 +21,7 @@ B = 1.32             # half width of a body
 ZF = 1.15            # top of the underframe / floor
 GREEN = "#3a9c42"    # coach green
 ROOFG = "#464844"
-BOGIE = "#262624"
+BOGIE = "#3a3a36"
 FRAME = "#2a2a28"
 GEAR = ["bogie"]     # "skirt": monorail/maglev wagons (rail_future.py) get no bogies or steps
 
@@ -37,33 +37,51 @@ def m_frame():
 # ---------------------------------------------------------------- running gear
 
 def wheelset(x, r=0.42, gauge=0.76, spokes=False, col="#3a3a36", rim="#8a8a84"):
+    """A wheelset: a bright worn tyre round dark wheel discs (the rim catches the light at 4x), axle."""
+    tyre = mat("#8e8e88", 0.35, 0.7, tex="flat")
+    disc = mat(col, 0.6, 0.3)
     for s in (1, -1):
-        acyl("y", (x, r), s * gauge - 0.07, s * gauge + 0.07, r, mat(col, 0.6, 0.3), n=14, name="wheel")
-        acyl("y", (x, r), s * (gauge + 0.07) - 0.005, s * (gauge + 0.07) + 0.005, r * 0.55, mat(rim, 0.5, 0.4, tex="flat"),
+        acyl("y", (x, r), s * gauge - 0.07, s * gauge + 0.07, r, tyre, n=16, name="wheel")
+        for f in (1, -1):
+            yf = s * gauge + f * 0.07
+            acyl("y", (x, r), min(yf, yf + f * 0.006), max(yf, yf + f * 0.006), r * 0.86, disc, n=16)
+        acyl("y", (x, r), s * (gauge + 0.07) - 0.005, s * (gauge + 0.07) + 0.012, r * 0.3, mat(rim, 0.5, 0.4, tex="flat"),
              n=10)
     acyl("y", (x, r), -gauge, gauge, 0.07, dark("#202020"), n=6)
 
 
-def bogie(x, wb=1.85, r=0.42, b=0.98, col=BOGIE, springs=True):
-    """Two-axle bogie (TsNII-Kh3 for wagons, KVZ for coaches): cast side frames with axle boxes
-    and a coil-spring nest in the middle."""
+def bogie(x, wb=1.85, r=0.42, b=1.06, col=BOGIE, springs=True):
+    """Two-axle bogie (TsNII-Kh3 for wagons, KVZ for coaches): cast side frames out at the axle
+    boxes (where the body side can't hide them) with a window for the coil-spring nest in the
+    middle, a brake beam between the wheels."""
     if GEAR[0] == "skirt":
         return
     m = mat(col, 0.7)
+    hi_m = mat("#5a5a54", 0.6)
     for xa in (x - wb / 2, x + wb / 2):
         wheelset(xa, r)
     for s in (1, -1):
-        # side frame: a shallow V under the axles
-        pts = [(x - wb / 2 - 0.35, r + 0.05), (x - wb / 2 + 0.25, r - 0.12), (x + wb / 2 - 0.25, r - 0.12),
-               (x + wb / 2 + 0.35, r + 0.05), (x + wb / 2 + 0.3, r + 0.35), (x - wb / 2 - 0.3, r + 0.35)]
         lo, hi = (b - 0.12, b) if s > 0 else (-b, -b + 0.12)
-        prism("y", pts, lo, hi, m, "sideframe")
+        # side frame: top chord over the axle boxes, a bottom chord sagging under the springs
+        top = [(x - wb / 2 - 0.32, r + 0.12), (x + wb / 2 + 0.32, r + 0.12), (x + wb / 2 + 0.25, r + 0.36),
+               (x - wb / 2 - 0.25, r + 0.36)]
+        prism("y", top, lo, hi, m, "sideframe")
+        for k in (1, -1):
+            low = [(x + k * (wb / 2 - 0.05), r + 0.14), (x + k * 0.36, r - 0.16), (x + k * 0.2, r - 0.16),
+                   (x + k * 0.2, r - 0.02), (x + k * 0.3, r - 0.02), (x + k * (wb / 2 - 0.25), r + 0.14)]
+            low = low if k > 0 else [(px, pz) for px, pz in reversed(low)]
+            prism("y", low, lo, hi, m, "sideframe")
+        sbox(x - 0.36, x + 0.36, s, b - 0.12, b, r - 0.2, r - 0.08, m)             # spring plank under the window
+        sbox(x - 0.25, x + 0.25, s, b - 0.1, b - 0.06, r - 0.08, r + 0.14, dark("#101010"))   # window
         for xa in (x - wb / 2, x + wb / 2):
-            sbox(xa - 0.16, xa + 0.16, s, b, b + 0.06, r - 0.18, r + 0.2, mat("#1e1e1c", 0.6))   # axle box
+            sbox(xa - 0.17, xa + 0.17, s, b, b + 0.07, r - 0.16, r + 0.16, hi_m)        # axle box
+            sbox(xa - 0.12, xa + 0.12, s, b + 0.07, b + 0.09, r - 0.1, r + 0.1, mat("#6a6a64", 0.5, 0.3))
         if springs:
-            for k in (-0.18, 0, 0.18):
-                acyl("z", (x + k, s * (b - 0.02)), r + 0.12, r + 0.45, 0.07, mat("#4a4a46", 0.5, 0.4), n=6)
-    box(x - 0.25, -b, r + 0.35, x + 0.25, b, r + 0.55, m)        # bolster
+            for k in (-0.14, 0, 0.14):
+                acyl("z", (x + k, s * (b - 0.04)), r - 0.08, r + 0.14, 0.055, mat("#7a7a72", 0.5, 0.4), n=6)
+        # brake beam / shoes between the wheels
+        sbox(x - 0.04, x + 0.04, s, 0.84, b - 0.12, r - 0.05, r + 0.05, dark("#1e1e1c"))
+    box(x - 0.25, -b, r + 0.3, x + 0.25, b, r + 0.5, m)        # bolster
 
 
 def coupler(hl=HL, z=0.95):
@@ -302,7 +320,7 @@ def gondola(load=None):
     ribs_end(ZF, zt - 0.05, b, rib, hl)
     if load:
         from models import trucks
-        trucks.load_heap(load, -hl + 0.12, hl - 0.12, b - 0.12, zt - 0.05, zt + 0.75)
+        trucks.load_heap(load, -hl + 0.12, hl - 0.12, b - 0.12, zt - 0.05, zt + 0.85)
     else:
         box(-hl + 0.1, -b + 0.1, ZF + 0.12, hl - 0.1, b - 0.1, ZF + 0.16, dark("#1a1816"))
         # rust streaks inside the walls
@@ -341,11 +359,12 @@ def hopper(load=False):
     running_gear(hl, 2.65, 1.7, 0.42)
 
 
-def tankcar():
-    """Black 4-axle oil tank (cistern) on a short frame: dome, walkway with rails, ladders."""
+def tankcar(col="#1c1c1c", word=None):
+    """Black 4-axle oil tank (cistern) on a short frame: dome, walkway with rails, ladders.
+    col / word: other liquids (water: light grey with ВОДА, latex: brown)."""
     hl, b = HL, B
     from models.trucks import ecyl_x
-    blk = mat("#1c1c1c", 0.45, tex="metal")
+    blk = mat(col, 0.45, tex="metal")
     r = 1.38
     cz = ZF + r - 0.05
     # frame: only the centre sill and end platforms, company-colour end beams
@@ -375,6 +394,9 @@ def tankcar():
                 sbox(-0.25, 0.25, s, r + 0.02, r + 0.05, z, z + 0.04, rail)
         sbox(1.6, 3.0, s, r * 0.98, r * 1.0, cz + 0.15, cz + 0.45, dark("#c8c8bc"))
         sbox(1.65, 2.95, s, r * 1.0, r * 1.01, cz + 0.22, cz + 0.38, dark("#2a2a2a"))
+    if word:
+        from models.trucks import side_text
+        side_text(word, -1.6, cz - 0.2, r + 0.0, 0.42, dark("#2a4a7a"))
     # bottom drain valve
     acyl("z", (0, 0), ZF - 0.45, ZF + 0.2, 0.12, dark("#2a2a28"), n=8)
     coupler(hl)
@@ -496,6 +518,17 @@ def model_shift(dir, shift):
 
 
 def build(kind="coach", dir=2, load=False, **kw):
+    """Vehicle loads (coal, ore, gravel) come out as faceted lumps here; the flag is reset afterwards
+    so other models in the same Blender process (industry_vehicles) keep their smooth heaps."""
+    from models import trucks
+    trucks.CHUNKY[0] = True
+    try:
+        return _build(kind=kind, dir=dir, load=load, **kw)
+    finally:
+        trucks.CHUNKY[0] = False
+
+
+def _build(kind="coach", dir=2, load=False, **kw):
     vparts._pane_n[0] = 0
     before = set(bpy.data.objects)
     if kind in WAGONS:

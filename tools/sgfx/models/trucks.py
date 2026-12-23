@@ -350,12 +350,75 @@ def tipper(x0, x1, b, z0, h=0.9, load=None, col=None, ribs=4, canopy=True):
 
 
 LOADS = {"coal": ("#0c0c0c", 0.35), "ore": ("#6a3a26", 0.8), "grain": ("#c8a048", 0.9),
-         "gravel": ("#8a8478", 0.9)}
+         "gravel": ("#8a8478", 0.9), "copper": ("#4e5a48", 0.8)}
+
+
+# vehicles (veh.py, rail.py) set this: loose loads get a crust of separate lumps instead of a smooth
+# heap. Off by default so other areas that borrow load_heap (industry tiles) keep their look.
+CHUNKY = [False]
+LUMP_COLS = {"coal": (("#141414", 0.25), ("#262628", 0.3), ("#0a0a0a", 0.4), ("#3a3a3e", 0.2)),
+             "ore": (("#6a3a26", 0.8), ("#8a4e30", 0.75), ("#4a2a1a", 0.85), ("#9a6040", 0.7), ("#3e3430", 0.8)),
+             "gravel": (("#8a8478", 0.9), ("#a09a8c", 0.9), ("#6e6a60", 0.9)),
+             "copper": (("#4e5a48", 0.8), ("#6a7a5a", 0.75), ("#3a3a34", 0.85), ("#5e8068", 0.7), ("#6a5240", 0.8))}
+
+
+def _rng(seed):
+    st = [seed * 2654435761 % 4294967296 or 1]
+
+    def r():
+        st[0] = (st[0] * 1103515245 + 12345) % 2147483648
+        return st[0] / 2147483648.0
+    return r
+
+
+def heap_z(x, y, x0, x1, b, z1, top):
+    """Height of load_heap's smooth heap at (x, y) (the loft in heap(), approximately)."""
+    xc, hx = (x0 + x1) / 2, (x1 - x0) / 2
+    d = max(abs(x - xc) / hx * 0.8, abs(y) / b)
+    if d >= 1.0:
+        return z1
+    return z1 + (top - z1) * min(1.0, (1.0 - d) / 0.7) ** 0.8
+
+
+def scatter_lumps(kind, x0, x1, b, z1, top, n=None, seed=1, size=(0.15, 0.3)):
+    """Faceted lumps (jittered octahedra, flat shaded) scattered over the heap surface, a few
+    colours per cargo, merged into one mesh per colour."""
+    rnd = _rng(seed)
+    cols = LUMP_COLS.get(kind)
+    if not cols:
+        return
+    area = (x1 - x0) * 2 * b
+    n = n or int(area * 7)
+    groups = [([], []) for _ in cols]
+    for i in range(n):
+        x = x0 + 0.1 + (x1 - x0 - 0.2) * rnd()
+        y = (b - 0.08) * (2 * rnd() - 1)
+        r = size[0] + (size[1] - size[0]) * rnd() ** 2
+        z = heap_z(x, y, x0, x1, b, z1, top) - r * 0.35
+        vs, fs = groups[int(rnd() * len(cols)) % len(cols)]
+        k = len(vs)
+        a = rnd() * 6.283
+        ca, sa = math.cos(a), math.sin(a)
+        for (px, py, pz) in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+            j = 0.65 + 0.6 * rnd()
+            qx, qy = px * ca - py * sa, px * sa + py * ca
+            vs.append((x + qx * r * j, y + qy * r * j, z + pz * r * j * 0.75))
+        for f in ((0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)):
+            fs.append(tuple(k + v for v in f))
+    for (col, rough), (vs, fs) in zip(cols, groups):
+        if vs:
+            ob = kit.mesh(vs, fs, mat(col, rough), "lumps")
+            for p in ob.data.polygons:
+                p.use_smooth = False
 
 
 def load_heap(kind, x0, x1, b, z1, top):
     col, rough = LOADS[kind]
     m = mat(col, rough)
+    if CHUNKY[0] and kind in LUMP_COLS:
+        heap(x0, x1, b, z1, top - 0.08, m, ())
+        scatter_lumps(kind, x0, x1, b, z1, top - 0.08, seed=int((x1 - x0) * 100 + b * 10))
+        return
     lumps = () if kind == "grain" else ((0.25, 0.3, 0.33, 0), (0.6, -0.35, 0.3, 0.05), (0.4, -0.4, 0.26, 0),
                                          (0.75, 0.4, 0.24, 0), (0.15, -0.2, 0.22, -0.1))
     heap(x0, x1, b, z1, top, m, lumps)
@@ -647,6 +710,20 @@ def tarp(x0, x1, b, z0, h=1.55, col="#6a6e52"):
             xx = x0 + i * (x1 - x0) / 4
             sbox(xx - 0.04, xx + 0.04, s, b + 0.03, b + 0.04, z0 + 0.6, z1 - 0.12, mat("#5a5e44", 0.95))
     box(x0 - 0.07, -b + 0.1, z0 + 0.5, x0 - 0.05, b - 0.1, z1 - 0.15, mat("#5a5e44", 0.95))
+
+
+# ---------------------------------------------------------------- lettering
+
+def side_text(s_, xc, zc, b, size, m, width=None, depth=0.03):
+    """The same lettering on both sides of a body centred on x = 0 (readable on both: the -Y copy is
+    the +Y one turned round the Z axis)."""
+    import bpy
+    from mathutils import Matrix
+    w = width or len(s_) * size * 0.62
+    o1 = kit.text(s_, xc + w / 2, b, zc, size, m, face="y", depth=depth, width=w)
+    o2 = kit.text(s_, -xc + w / 2, b, zc, size, m, face="y", depth=depth, width=w)
+    o2.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o2.matrix_world
+    return o1, o2
 
 
 # ---------------------------------------------------------------- the lorries

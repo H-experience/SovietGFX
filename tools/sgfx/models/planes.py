@@ -18,8 +18,9 @@ from models.vparts import LAMP, TAIL, acyl, m_cc, m_glass, prism, sbox
 
 WHITE = "#e8e8e2"
 BELLY = "#9a9c98"
-METAL = "#b8bab4"
+METAL = "#a4a6a0"        # wings a shade darker than the white fuselage, so the shape reads at 1x
 RED = "#b01c16"
+NACELLE = "#74766f"     # engines in natural metal / light grey (all-company-colour engines looked toyish)
 
 
 def dark(c="#141414"):
@@ -51,6 +52,7 @@ def fuselage(L, r, nose=0.12, tail=0.25, cz=0.0, glazed_nose=False, upturn=0.0, 
     """White fuselage with grey belly, the cheat line, window row and cockpit glazing.
     Returns the x of nose and tail."""
     x0, x1 = -L / 2, L / 2
+    r *= 1.1                     # a little fatter than real: a 1x airliner is only a few pixels thick
     prof = [(0.0, r * 0.15), (tail * 0.4, r * 0.55), (tail, r * 0.95), (tail + 0.05, r)] + \
            [(1 - nose - 0.02, r), (1 - nose * 0.6, r * 0.85), (1 - nose * 0.25, r * 0.55), (1.0, r * 0.1)]
     body_of_revolution(x0, x1, prof, cz, mat(WHITE, 0.45, 0.1), sy=wide)
@@ -74,8 +76,8 @@ def fuselage(L, r, nose=0.12, tail=0.25, cz=0.0, glazed_nose=False, upturn=0.0, 
     zc = cz + r * 0.18
     for s in (1, -1):
         y = r * wide * 0.985
-        sbox(xa, xb, s, y, y + 0.03, zc - r * 0.3, zc + r * 0.3, dark("#121212"))
-        sbox(xa, xb, s, y + 0.005, y + 0.05, zc - r * 0.26, zc + r * 0.26, m_cc())
+        sbox(xa, xb, s, y, y + 0.03, zc - r * 0.36, zc + r * 0.36, dark("#121212"))
+        sbox(xa, xb, s, y + 0.005, y + 0.05, zc - r * 0.32, zc + r * 0.32, m_cc())
         nw = int((x1 - L * nose - 0.5 - (xa + 0.5)) / 0.9)
         for i in range(max(0, nw)):
             x = xa + 0.6 + i * 0.9
@@ -118,8 +120,10 @@ def tailplane(x, span, chord, sweep, z, col=METAL):
     wing(x, span, chord, sweep, z, thick=0.2, taper=0.5, dihedral=0.0, col=col)
 
 
-def fin(x, h, chord, sweep, z, t=0.3, flag=True):
-    """Vertical fin with the company-colour band and the red flag near the top."""
+def fin(x, h, chord, sweep, z, t=None, flag=True):
+    """Vertical fin with the company-colour band and the red flag near the top. Thicker than the
+    real thing (about a tenth of its chord) so a T-tail stays joined to its fin at 1x."""
+    t = t or max(0.55, chord * 0.12)
     xt = x - math.tan(math.radians(sweep)) * h
     pts = [(x, z), (x - chord, z), (xt - chord * 0.55, z + h), (xt, z + h)]
     prism("y", pts, -t / 2, t / 2, m_cc(), "fin")
@@ -139,21 +143,28 @@ def fin(x, h, chord, sweep, z, t=0.3, flag=True):
 def jet(x, y, z, L, r, col=METAL, pylon=None, intake_dark=True):
     """Jet engine nacelle (intake towards +X)."""
     body_of_revolution(x - L / 2, x + L / 2, [(0, r * 0.75), (0.15, r), (0.85, r), (1.0, r * 0.95)], z,
-                       m_cc(), n=12, name="nacelle")
+                       mat(NACELLE, 0.4, 0.3, tex="metal"), n=12, name="nacelle")
     acyl("x", (y, z), x + L / 2 - 0.5, x + L / 2 - 0.01, r * 1.01, mat(col, 0.35, 0.5, tex="metal"), n=12)
     acyl("x", (y, z), x + L / 2 - 0.02, x + L / 2 + 0.02, r * 0.82, dark("#0c0c0c"), n=12)
-    if pylon:
-        box(x - L * 0.3, y - 0.08, z, x + L * 0.2, y + 0.08, pylon, mat(col, 0.4, 0.4))
+    if pylon:            # a swept pylon from the top of the nacelle back up into the wing
+        prism("y", [(x - L * 0.45, z + r * 0.6), (x + L * 0.05, z + r * 0.6), (x - L * 0.15, pylon),
+                    (x - L * 0.55, pylon)], y - 0.1, y + 0.1, mat(col, 0.4, 0.4), "pylon")
     # body_of_revolution builds around y = 0: move it
     return None
 
 
-def jet_at(x, y, z, L, r, **kw):
+def jet_at(x, y, z, L, r, stub=False, **kw):
+    """Engine at side offset y. stub: a short horizontal pylon from the fuselage centre line out
+    to the nacelle (rear-mounted engines on the Tu-134, Tu-154, Il-62, Yak-40), so the pod stands
+    clear of the fuselage in the top-down views."""
     before = set(bpy.data.objects)
     jet(x, 0, z, L, r, **kw)
     for o in bpy.data.objects:
         if o not in before and o.type == "MESH":
             o.matrix_world = Matrix.Translation((0, y, 0)) @ o.matrix_world
+    if stub:
+        y0, y1 = sorted((0.0, y))
+        box(x - L * 0.35, y0, z - r * 0.22, x + L * 0.15, y1, z + r * 0.22, mat(METAL, 0.4, 0.4))
 
 
 def prop_engine(x, y, z, L, r, blades=4, prop_r=1.7, col=METAL, radial=False):
@@ -224,7 +235,7 @@ def yak40():
     fuselage(L, r, nose=0.1, tail=0.3)
     wing(2.3, 25.0, 3.6, 2.0, -0.85, thick=0.45, taper=0.45, dihedral=4)
     for y in (-1.65, 1.65):
-        jet_at(-5.5, y, 0.5, 3.4, 0.55, pylon=None)
+        jet_at(-5.5, y * 1.15, 0.5, 3.6, 0.62, stub=True)
     jet(-6.5, 0, r + 0.2, 3.0, 0.5)
     xt, zt = fin(-7.0, 4.3, 3.6, 45.0, r * 0.9)
     tailplane(xt + 0.2, 7.5, 1.8, 20.0, zt - 0.2)
@@ -236,8 +247,8 @@ def tu134():
     L, r = 37.0, 1.45
     fuselage(L, r, nose=0.08, tail=0.25, glazed_nose=True)
     wing(3.5, 29.0, 5.5, 35.0, -0.95, thick=0.5, taper=0.35, dihedral=-1.5)
-    for y in (-2.0, 2.0):
-        jet_at(-10.5, y, 0.75, 5.5, 0.75)
+    for y in (-2.55, 2.55):
+        jet_at(-10.5, y, 0.75, 5.8, 0.85, stub=True)
     xt, zt = fin(-13.0, 5.5, 5.0, 45.0, r * 0.9)
     tailplane(xt + 0.2, 11.0, 2.3, 38.0, zt - 0.25)
     # main gear pods trailing the wing
@@ -253,7 +264,7 @@ def tu154():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(4.5, 37.5, 7.0, 35.0, -1.3, thick=0.6, taper=0.3, dihedral=0)
     for y in (-2.6, 2.6):
-        jet_at(-17.5, y, 0.8, 6.5, 0.85)
+        jet_at(-17.5, y * 1.25, 0.8, 6.8, 0.95, stub=True)
     jet(-17.0, 0, r + 0.35, 7.0, 0.8)
     xt, zt = fin(-15.8, 6.5, 6.0, 45.0, r + 0.6)
     tailplane(xt + 0.3, 13.4, 3.0, 40.0, zt - 0.3)
@@ -268,8 +279,8 @@ def il62():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(1.0, 43.0, 7.5, 35.0, -1.2, thick=0.6, taper=0.3, dihedral=1)
     for y in (-2.4, 2.4):
-        jet_at(-17.0, y, 1.0, 6.5, 0.8)
-        jet_at(-17.0, y * 1.75, 0.6, 6.5, 0.8)
+        jet_at(-17.0, y * 1.22, 1.0, 6.8, 0.85, stub=True)
+        jet_at(-17.0, y * 1.98, 1.0, 6.8, 0.85)
     xt, zt = fin(-18.0, 7.0, 6.5, 40.0, r * 0.9)
     tailplane(xt + 0.3, 12.0, 3.0, 40.0, zt - 0.3)
     gear([(-6.0, -3.3, 0.55), (-6.0, 3.3, 0.55), (21.0, 0, 0.45)], -1.6, legs=0.8)
@@ -281,11 +292,36 @@ def il86():
     L, r = 59.5, 3.05
     fuselage(L, r, nose=0.07, tail=0.25)
     wing(4.5, 48.0, 10.0, 35.0, -1.8, thick=0.8, taper=0.3, dihedral=5)
-    for y, xo in ((-8.0, 0.5), (8.0, 0.5), (-15.0, -4.5), (15.0, -4.5)):
-        jet_at(xo + 4.0, y, -2.4 + abs(y) * 0.06, 6.0, 1.2, pylon=-0.9)
+    for y in (-8.0, 8.0, -15.0, 15.0):
+        # on pylons under the wing, intakes ahead of the leading edge, exhausts under it
+        le = 4.5 - math.tan(math.radians(35.0)) * abs(y)
+        zw = -1.8 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.4, y, zw - 1.15, 6.0, 1.15, pylon=zw + 0.2)
     tailplane(-24.0, 20.5, 5.0, 40.0, 0.6)
     fin(-21.5, 9.0, 8.0, 45.0, r * 0.8)
     gear([(-3.0, -4.5, 0.6), (-3.0, 4.5, 0.6), (-3.0, 0, 0.6), (23.0, 0, 0.5)], -2.8, legs=0.7)
+
+
+def il96():
+    """Il-96-300 (1988): the last Soviet widebody: long fuselage, a big swept wing with tall
+    winglets, four high-bypass engines on pylons under the wing, conventional tail."""
+    L, r = 55.3, 3.0
+    fuselage(L, r, nose=0.07, tail=0.25)
+    span, sweep, xr = 57.7, 30.0, 4.0
+    wing(xr, span, 10.5, sweep, -1.7, thick=0.8, taper=0.28, dihedral=5)
+    for sgn in (1, -1):                                       # winglets
+        half = span / 2
+        xt = xr - math.tan(math.radians(sweep)) * half
+        zt = -1.7 + math.tan(math.radians(5.0)) * half
+        pts = [(xt, zt), (xt - 2.9, zt), (xt - 3.6, zt + 3.0), (xt - 2.4, zt + 3.0)]
+        prism("y", pts, sgn * half - 0.1, sgn * half + 0.1, m_cc(), "winglet")
+    for y in (-7.5, 7.5, -14.5, 14.5):
+        le = xr - math.tan(math.radians(sweep)) * abs(y)
+        zw = -1.7 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.6, y, zw - 1.25, 6.2, 1.25, pylon=zw + 0.2)
+    tailplane(-22.5, 20.0, 5.0, 38.0, 0.7)
+    fin(-20.5, 9.0, 8.0, 45.0, r * 0.8)
+    gear([(-3.0, -4.5, 0.6), (-3.0, 4.5, 0.6), (-3.0, 0, 0.6), (22.0, 0, 0.5)], -2.8, legs=0.7)
 
 
 def tu144():
@@ -313,30 +349,39 @@ def tu144():
 
 
 def mi8():
-    """Mi-8 helicopter body (the rotor is a separate sprite): pod fuselage, engine hump, tail
-    boom with the tail rotor, fixed tricycle gear, side fuel tanks."""
-    r = 1.2
-    body_of_revolution(-1.0, 7.5, [(0, 1.1), (0.25, 1.25), (0.75, 1.25), (0.9, 1.05), (1.0, 0.5)], 0.0,
-                       mat(WHITE, 0.45, 0.1), sy=1.0, name="cabin")
-    box(-1.5, -1.2, -1.2, 5.0, 1.2, 0.2, m_cc())
-    box(0.5, -0.9, 1.0, 5.5, 0.9, 1.8, mat(METAL, 0.4, 0.3))                    # engine hump
+    """Mi-8 helicopter body (the rotor is a separate sprite): a big pod fuselage (cabin about 60 %
+    of the fuselage), the engine hump with twin intakes, a tapering tail boom with the tail rotor,
+    fixed tricycle gear, side fuel tanks, clamshell doors at the back."""
+    from models.trucks import ecyl_x
+    wm = mat(WHITE, 0.45, 0.1)
+    body_of_revolution(-3.6, 7.6, [(0, 1.0), (0.12, 1.3), (0.7, 1.32), (0.86, 1.15), (0.95, 0.85), (1.0, 0.4)], 0.0,
+                       wm, sy=1.0, name="cabin")
+    body_of_revolution(-3.6, 6.4, [(0, 1.05), (0.12, 1.34), (0.75, 1.36), (1.0, 1.0)], -0.25,
+                       m_cc(), sy=0.98, n=16, name="lower")                       # company-colour lower half
+    body_of_revolution(-0.6, 5.6, [(0, 0.3), (0.15, 0.75), (0.8, 0.8), (1.0, 0.55)], 1.25,
+                       mat(METAL, 0.4, 0.3), sy=1.15, n=14, name="hump")          # engine hump
     for y in (-0.45, 0.45):
-        acyl("x", (y, 1.4), 5.5, 5.8, 0.35, dark("#0c0c0c"), n=8)
-    acyl("z", (2.5, 0), 1.8, 2.3, 0.2, dark("#2a2a2a"), n=8)                    # rotor mast
-    body_of_revolution(-11.0, -1.0, [(0, 0.25), (0.2, 0.35), (1.0, 0.85)], 0.5, mat(WHITE, 0.45, 0.1), n=10,
-                       name="boom")
-    prism("y", [(-10.0, 0.6), (-11.2, 0.6), (-11.8, 2.4), (-11.0, 2.4)], -0.12, 0.12, mat(WHITE, 0.45, 0.1), "tailfin")
-    acyl("y", (-11.2, 2.0), 0.15, 0.2, 1.5, mat("#606060", 0.5, tex="flat"), n=12)   # tail rotor disc
+        acyl("x", (y, 1.35), 5.4, 5.75, 0.33, dark("#0c0c0c"), n=8)               # intakes
+    for s_ in (1, -1):
+        acyl("y", (0.2, 1.25), s_ * 0.85 - 0.12, s_ * 0.85 + 0.12, 0.28, dark("#1a1a1a"), n=8)   # exhausts
+    acyl("z", (2.4, 0), 1.9, 2.4, 0.22, dark("#2a2a2a"), n=8)                    # rotor mast
+    body_of_revolution(-10.8, -3.3, [(0, 0.28), (0.25, 0.36), (1.0, 0.8)], 0.55, wm, n=12, name="boom")
+    prism("y", [(-9.9, 0.7), (-11.0, 0.7), (-11.6, 2.5), (-10.8, 2.5)], -0.12, 0.12, wm, "tailfin")
+    acyl("y", (-11.0, 2.0), 0.15, 0.2, 1.5, mat("#606060", 0.5, tex="flat"), n=12)   # tail rotor disc
+    box(-9.6, -1.2, 0.5, -8.9, 1.2, 0.6, wm)                                        # stabiliser
     for s in (1, -1):
-        sbox(-1.0, 6.0, s, 1.22, 1.27, -0.05, 0.25, dark("#121212"))
-        sbox(-1.0, 6.0, s, 1.25, 1.3, 0.0, 0.2, m_cc())
-        for x in (0.0, 1.2, 2.4, 3.6):
-            acyl("y", (x, 0.55), s * 1.25 - 0.02, s * 1.25 + 0.04, 0.22, m_glass(), n=8)
-        from models.trucks import ecyl_x
-        ecyl_x(s * 1.55, -0.5, 1.0, 4.5, 0.4, 0.45, mat(BELLY, 0.5, 0.2), n=10)     # side tanks
-    box(6.2, -0.9, 0.2, 7.0, 0.9, 1.0, m_glass())
-    box(-11.6, -0.05, 2.0, -11.3, 0.05, 2.6, mat(RED, 0.5))
-    gear([(6.0, 0, 0.3), (0.5, -1.6, 0.4), (0.5, 1.6, 0.4)], -1.2, legs=0.5)
+        sbox(-3.2, 6.6, s, 1.3, 1.36, 0.0, 0.2, dark("#121212"))
+        for x in (-2.4, -1.3, -0.2, 0.9, 2.0):
+            acyl("y", (x, 0.6), s * 1.28 - 0.03, s * 1.28 + 0.05, 0.24, m_glass(), n=10)   # round windows
+        if s < 0:
+            sbox(3.4, 4.6, s, 1.28, 1.34, -0.9, 0.95, dark("#2a2a2a"))                # sliding door
+        ecyl_x(s * 1.6, -0.75, 0.0, 3.6, 0.45, 0.5, mat(BELLY, 0.5, 0.2), n=10)    # side tanks
+    for s in (1, -1):                                                                # cockpit glazing
+        sbox(6.2, 7.3, s, 0.6, 1.05, 0.25, 0.95, m_glass())
+    box(7.2, -0.6, 0.0, 7.5, 0.6, 0.8, m_glass())
+    box(-3.7, -0.9, -0.9, -3.55, 0.9, 0.7, dark("#3a3a38"))                          # clamshell doors seam
+    box(-11.4, -0.05, 1.9, -11.1, 0.05, 2.5, mat(RED, 0.5))
+    gear([(6.2, 0, 0.3), (0.3, -1.9, 0.42), (0.3, 1.9, 0.42)], -1.25, legs=0.45)
 
 
 def mi38():
@@ -459,7 +504,7 @@ def tu334():
     fuselage(L, r, nose=0.09, tail=0.26)
     wing(3.0, 29.8, 5.2, 24.0, -1.1, thick=0.5, taper=0.35, dihedral=3)
     for y in (-2.5, 2.5):
-        jet_at(-9.0, y, 0.9, 5.0, 0.85)
+        jet_at(-9.0, y * 1.15, 0.9, 5.2, 0.9, stub=True)
     xt, zt = fin(-10.5, 5.2, 4.8, 45.0, r * 0.9)
     tailplane(xt + 0.2, 12.0, 2.3, 35.0, zt - 0.25)
 
@@ -470,7 +515,9 @@ def widetwin():
     fuselage(L, r, nose=0.07, tail=0.24)
     wing(4.0, 60.0, 9.5, 32.0, -1.6, thick=0.8, taper=0.28, dihedral=5)
     for y in (-9.5, 9.5):
-        jet_at(0.5, y, -2.4, 7.5, 1.6, pylon=-1.0)
+        le = 4.0 - math.tan(math.radians(32.0)) * abs(y)
+        zw = -1.6 + math.tan(math.radians(5.0)) * abs(y)
+        jet_at(le + 1.8, y, zw - 1.6, 7.5, 1.6, pylon=zw + 0.2)
     tailplane(-25.0, 22.0, 5.0, 38.0, 0.8)
     fin(-22.0, 9.5, 8.5, 45.0, r * 0.8)
 
@@ -489,7 +536,7 @@ def spaceplane():
         if s < 0:
             f = [tuple(reversed(q)) for q in f]
         kit.mesh(v, f, mat(METAL, 0.4, 0.4), "wing")
-        sbox(-26.0, 20.0, s, 3.0, 3.08, 0.0, 0.6, m_cc())
+        sbox(-26.0, 20.0, s, 3.0, 3.08, -0.1, 1.2, m_cc())   # thick enough to stay company colour at 1x
         prism("y", [(-22.0, 1.8), (-29.0, 1.8), (-31.0, 7.0), (-26.5, 7.0)], s * 2.6 - 0.12, s * 2.6 + 0.12, m, "fin")
     box(-26.0, -2.5, -3.0, 4.0, 2.5, -1.3, dark("#1e1e1e"))
     box(16.0, -1.2, 1.2, 21.0, 1.2, 1.5, m_glass())
@@ -529,7 +576,7 @@ def sst_small():
 
 PLANES = {"li2": li2, "il14": il14, "an24": an24, "yak40": yak40, "tu134": tu134, "tu154": tu154,
           "il62": il62, "il86": il86, "tu144": tu144, "mi8": mi8, "mi38": mi38, "tu244": tu244,
-          "bwb": flying_wing, "propfan": propfan, "il114": il114, "tu334": tu334, "widetwin": widetwin,
+          "bwb": flying_wing, "il96": il96, "propfan": propfan, "il114": il114, "tu334": tu334, "widetwin": widetwin,
           "spaceplane": spaceplane, "an38": an38, "sst_small": sst_small}
 
 

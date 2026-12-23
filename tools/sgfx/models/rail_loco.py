@@ -98,19 +98,31 @@ def louvres_side(x0, x1, z0, z1, n, b=B):
                 sbox(xa, xb, s, b + 0.02, b + 0.035, zz - 0.02, zz + 0.02, mat("#5a5a56", 0.5, tex="flat"))
 
 
-def bogie3(x, r=0.42, b=0.98, pitch=0.95):
-    """Three-axle (Co) bogie."""
+def bogie3(x, r=0.42, b=1.1, pitch=0.95):
+    """Three-axle (Co) bogie: welded box frame out at the axle boxes, leaf-spring hangers,
+    brake cylinders, sand boxes at the ends."""
     m = mat(rail.BOGIE, 0.7)
+    hi_m = mat("#5a5a54", 0.6)
     for k in (-1, 0, 1):
         wheelset(x + k * pitch, r)
     for s in (1, -1):
-        pts = [(x - pitch - 0.45, r - 0.05), (x + pitch + 0.45, r - 0.05), (x + pitch + 0.4, r + 0.38),
-               (x - pitch - 0.4, r + 0.38)]
         lo, hi = (b - 0.12, b) if s > 0 else (-b, -b + 0.12)
+        pts = [(x - pitch - 0.5, r + 0.02), (x + pitch + 0.5, r + 0.02), (x + pitch + 0.45, r + 0.4),
+               (x - pitch - 0.45, r + 0.4)]
         prism("y", pts, lo, hi, m, "sideframe")
+        sbox(x - pitch - 0.45, x + pitch + 0.45, s, b, b + 0.02, r + 0.33, r + 0.4, hi_m)          # top flange
         for k in (-1, 0, 1):
-            sbox(x + k * pitch - 0.15, x + k * pitch + 0.15, s, b, b + 0.06, r - 0.16, r + 0.2, dark("#1e1e1c"))
+            xa = x + k * pitch
+            sbox(xa - 0.17, xa + 0.17, s, b, b + 0.08, r - 0.16, r + 0.18, hi_m)                  # axle box
+            sbox(xa - 0.11, xa + 0.11, s, b + 0.08, b + 0.1, r - 0.1, r + 0.1, mat("#6a6a64", 0.5, 0.3))
         for k in (-0.5, 0.5):
+            xs = x + k * pitch
+            acyl("z", (xs, s * (b + 0.03)), r + 0.05, r + 0.33, 0.07, mat("#7a7a72", 0.5, 0.4), n=6)   # spring
+            acyl("y", (xs, r - 0.05), min(s * b, s * (b + 0.12)), max(s * b, s * (b + 0.12)), 0.1, dark("#1e1e1c"), n=8)
+        for f in (1, -1):                                                                         # sand box
+            xe = x + f * (pitch + 0.42)
+            sbox(xe - 0.12, xe + 0.12, s, b - 0.05, b + 0.05, r + 0.05, r + 0.42, hi_m)
+        for k in (-1, 0, 1):
             acyl("z", (x + k * pitch, s * (b - 0.02)), r + 0.38, r + 0.62, 0.08, mat("#4a4a46", 0.5, 0.4), n=6)
 
 
@@ -303,13 +315,22 @@ def vl10():
 
 # ================================================================ multiple-unit head cars
 
-def mu_body(hl, b, z0, zt, zc, body, front_pts, roofcol="#6a6c68"):
+def mu_body(hl, b, z0, zt, zc, body, front_pts, roofcol="#6a6c68", roof_nose=0.0):
     """MU car body: side profile with the given front (list of (x, z) from the floor up to the
-    eaves, x decreasing), a flat rear with gangway."""
+    eaves, x decreasing), a flat rear with gangway. roof_nose: the roof slopes down over that
+    length to the windscreen top instead of ending in a vertical arch (streamlined fronts)."""
     pts = [(-hl, z0)] + [(p[0], p[1]) for p in front_pts] + [(-hl, zt)]
     side_prism(pts, b, body)
     x1 = front_pts[-1][0]
-    arched_roof(-hl, x1, b, zt, zc, mat(roofcol, 0.8, tex="metal"), over=0.03)
+    rm = mat(roofcol, 0.8, tex="metal")
+    arched_roof(-hl, x1 - roof_nose, b, zt, zc, rm, over=0.03)
+    if roof_nose:
+        prof = roof_profile(b + 0.03, zt, zc)
+        n = len(prof)
+        v = [(x1 - roof_nose, y, z) for y, z in prof] + [(x1, y, zt + (z - zt) * 0.08) for y, z in prof]
+        f = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+        f += [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+        kit.mesh(v, f, rm, "roofnose")
     fbox(-1, hl, hl + 0.14, -0.55, 0.55, z0 + 0.1, zt - 0.1, dark("#1a1a1a"))
 
 
@@ -428,7 +449,7 @@ def er200():
     z0, zt, zc = ZF, 3.15, 3.5
     cc = m_cc()
     front = [(hl, z0 + 0.1), (hl - 0.1, 1.55), (hl - 0.6, 2.1), (hl - 1.2, 2.65), (hl - 1.6, zt)]
-    mu_body(hl, b, z0 - 0.25, zt, zc, cc, front)
+    mu_body(hl, b, z0 - 0.25, zt, zc, cc, front, roof_nose=0.5)
     windscreen(1, hl - 1.05, 2.6, hl - 1.55, zt - 0.06, b - 0.3, gap=0.08)
     for s in (1, -1):
         sbox(-hl, hl - 1.25, s, b, b + 0.012, 2.25, 3.0, dark("#141414"))
@@ -436,9 +457,26 @@ def er200():
         sbox(-hl, hl - 0.3, s, b, b + 0.012, 1.55, 1.75, dark("#141414"))
         sbox(-hl, hl - 0.3, s, b, b + 0.02, 1.59, 1.71, mat("#a82018", 0.6))
     passenger_windows(-hl + 0.3, hl - 2.0, 5, 2.38, 2.88, doors=((hl - 1.95, hl - 1.4),))
-    lamp(1, hl - 0.15, 0, 1.3, r=0.13)
-    for y in (-(b - 0.45), b - 0.45):
-        lamp(1, hl - 0.2, y, 1.25, r=0.09)
+    # the red stripe and a dark lamp band carried round the nose
+    fbox(1, hl - 0.12, hl - 0.07, -b, b, 1.55, 1.75, dark("#141414"))
+    fbox(1, hl - 0.11, hl - 0.06, -b, b, 1.59, 1.71, mat("#a82018", 0.6))
+    def on_slope(p, q, t0, t1, w, m, off=0.015):
+        """A band on the sloping nose face from p to q (side profile points), parameters t0..t1."""
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        ln = math.hypot(dx, dz)
+        nx, nz = dz / ln, -dx / ln                     # outward normal (the nose faces +X, up)
+        nx, nz = (nx, nz) if nx > 0 else (-nx, -nz)
+        a0 = (p[0] + dx * t0 + nx * off, p[1] + dz * t0 + nz * off)
+        a1 = (p[0] + dx * t1 + nx * off, p[1] + dz * t1 + nz * off)
+        face4([(a0[0], -w, a0[1]), (a0[0], w, a0[1]), (a1[0], w, a1[1]), (a1[0], -w, a1[1])], m)
+    on_slope((hl - 0.1, 1.55), (hl - 0.6, 2.1), 0.2, 0.55, b - 0.05, dark("#161616"))
+    on_slope((hl - 0.6, 2.1), (hl - 1.2, 2.65), 0.0, 0.85, b - 0.12, mat("#8a8c8a", 0.5))
+    for y in (-(b - 0.4), b - 0.4):
+        fbox(1, hl - 0.1, hl - 0.05, y - 0.22, y + 0.22, 1.2, 1.42, dark("#101010"))
+        lamp(1, hl - 0.07, y - 0.1, 1.31, r=0.08)
+        lamp(1, hl - 0.07, y + 0.1, 1.31, r=0.06, col=TAIL, emit=0.8)
+    for s in (1, -1):                                                   # cab side window and door
+        pane(hl - 1.5, hl - 1.05, 2.45, 2.85, s, b + 0.02, frame=0.035)
     fbox(1, hl - 0.05, hl + 0.15, -0.4, 0.4, 0.6, 0.95, dark("#2a2a28"))        # nose fairing coupler
     pantograph(-2.6, zc - 0.05)
     roof_box(-1.6, 0.6, -0.6, 0.6, zc - 0.05, zc + 0.1, "#6a6c68")
@@ -457,6 +495,9 @@ def driver(x, r, col=REDB, spokes=12, counter=True):
         y0 = s * 0.8
         acyl("y", (x, r), y0 - 0.09, y0 + 0.09, r, dark("#1e1e1e"), n=18)            # tyre
         yo = y0 + s * 0.09
+        acyl("y", (x, r), min(yo, yo + s * 0.01), max(yo, yo + s * 0.01), r * 0.95, mat("#d8d4c8", 0.6, tex="flat"),
+             n=18)                                                                       # white-lined tyre rim
+        yo = yo + s * 0.01
         acyl("y", (x, r), min(yo, yo + s * 0.02), max(yo, yo + s * 0.02), r * 0.86, mat(col, 0.6), n=16)
         for i in range(spokes // 2):
             a = math.pi * i / (spokes // 2)
@@ -560,14 +601,14 @@ def er():
     colour cab and tender, red wheels; compressed with its tender into 8 m."""
     cc = m_cc()
     blk = mat(BLACK, 0.45)
-    r = 0.5
-    xs = [3.0, 2.2, 1.4, 0.6, -0.2]
+    r = 0.43
+    xs = [2.95, 2.06, 1.17, 0.28, -0.61]          # five drivers, not touching
     cz, br = 2.25, 0.72
     for x in xs:
-        driver(x, r, counter=False)
-    rods(xs, r, r)
-    cylinders(3.35, 0.9)
-    box(-0.6, -0.65, 0.6, 3.7, 0.65, 1.45, dark("#1a1a1a"))                        # frames
+        driver(x, r, spokes=10, counter=False)
+    rods(xs, r, r * 0.8)
+    cylinders(3.4, 0.9)
+    box(-1.0, -0.65, 0.6, 3.7, 0.65, 1.45, dark("#1a1a1a"))                        # frames
     footplate(-0.6, 3.85, 1.45)
     boiler(-0.4, 3.1, cz, br, blk)
     smokebox(3.1, 3.7, cz, br)
@@ -587,7 +628,7 @@ def er():
 
 def su():
     """Su (2-6-2, 1925-51) passenger steam: three tall drivers, pony and trailing axles, company
-    colour boiler with a black smokebox, white-rimmed running board."""
+    black boiler, company colour cab, tender and running-board band, white-rimmed running board."""
     cc = m_cc()
     r = 0.68
     xs = [2.15, 1.0, -0.15]
@@ -600,8 +641,10 @@ def su():
     cylinders(3.25, 1.05)
     box(-1.4, -0.6, 0.7, 3.7, 0.6, 1.62, dark("#1a1a1a"))
     footplate(-1.4, 3.85, 1.62)
-    boiler(-0.6, 3.0, cz, br, cc)
+    boiler(-0.6, 3.0, cz, br, mat(BLACK, 0.45))      # black boiler: company colour on cab, tender, skirt band
     smokebox(3.0, 3.65, cz, br)
+    for s in (1, -1):
+        sbox(-1.4, 3.6, s, B - 0.04, B + 0.01, 1.42, 1.6, cc)
     chimney(3.3, cz + br - 0.1, cz + br + 0.55)
     dome(1.9, cz + br - 0.1, 0.32, 0.3)
     dome(0.9, cz + br - 0.1, 0.28, 0.27)
@@ -615,43 +658,47 @@ def su():
 
 
 def p36():
-    """P36 (4-8-4, 1950): the last Soviet express steam: streamlined smokebox cowl and a long
-    skirt over the wheels, company colour with a cream band, matching tender."""
+    """P36 (4-8-4, 1950): the last Soviet express steam: a long boiler under a smooth top casing,
+    round smokebox with the star and the headlamp on top, a deep skirt along the running board
+    with a cream band (the big drivers showing below it) in company colour, dark boiler, matching tender."""
     cc = m_cc()
-    r = 0.7
-    xs = [2.15, 1.15, 0.15, -0.85]
-    cz, br = 2.55, 0.74
-    small_wheels(3.45, 0.36)
-    small_wheels(2.95, 0.36)
-    small_wheels(-1.7, 0.4)
+    r = 0.62
+    xs = [2.2, 1.25, 0.3, -0.65]
+    cz, br = 2.5, 0.74
+    small_wheels(3.5, 0.32)
+    small_wheels(2.95, 0.32)
+    small_wheels(-1.55, 0.36)
     for x in xs:
-        driver(x, r)
+        driver(x, r, spokes=14)
     rods(xs, r, r * 0.75)
-    box(-2.0, -0.6, 0.7, 3.7, 0.6, 1.7, dark("#1a1a1a"))
-    boiler(-1.0, 3.0, cz, br, cc, bands=False)
-    # streamlined front: a sloping cowl over the smokebox
-    prism("y", [(2.9, 1.25), (3.85, 1.25), (3.85, 1.8), (3.55, 2.9), (3.1, cz + br + 0.05), (2.9, cz + br + 0.05)],
-          -br - 0.05, br + 0.05, cc, "cowl")
-    star(3.62, 0, 2.55, 0.2, mat("#b81c14", 0.5), face=1)
-    lamp(1, 3.3, 0, cz + br + 0.1, r=0.14)
+    cylinders(3.3, 0.95, r=0.3)
+    box(-2.0, -0.6, 0.7, 3.7, 0.6, 1.75, dark("#1a1a1a"))
+    casing = mat("#2a302c", 0.45)          # dark boiler and casing: company colour only on the skirt, cab, tender
+    boiler(-1.0, 2.95, cz, br, casing, bands=False)
+    smokebox(2.95, 3.55, cz, br)
+    # smooth casing along the top: chimney, domes and sand box all under one cover
+    box(-0.9, -0.34, cz + br - 0.2, 2.9, 0.34, cz + br + 0.05, casing)
+    acyl("x", (0, cz + br + 0.02), -0.9, 2.9, 0.34, casing, n=14, name="casing")
+    chimney(2.7, cz + br + 0.1, cz + br + 0.42, r=0.2)
+    for x in (0.2, 1.3):                                            # hatches in the casing
+        box(x - 0.2, -0.2, cz + br + 0.33, x + 0.2, 0.2, cz + br + 0.38, dark("#262626"))
+    # running board with the deep skirt and the cream band; the drivers show below it
+    footplate(-2.0, 3.85, 1.78, edge=dark("#141414"))
+    for s in (1, -1):
+        sbox(-2.0, 3.6, s, B - 0.06, B, 1.38, 1.78, cc)
+        sbox(-2.0, 3.6, s, B, B + 0.012, 1.48, 1.66, dark("#141414"))
+        sbox(-2.0, 3.6, s, B, B + 0.022, 1.52, 1.62, mat(CREAM, 0.6))
+        for x in (-1.7, 2.2):                                       # steps
+            sbox(x - 0.15, x + 0.15, s, B - 0.05, B + 0.03, 0.95, 1.0, dark("#2a2a28"))
+        acyl("z", (2.55, s * 0.95), 1.8, 2.45, 0.15, mat("#2a2a2a", 0.5), n=8)    # air pumps
+    headstock(1, 3.85, 1.15, col=REDB)
     for y in (-0.55, 0.55):
         lamp(1, 3.85, y, 1.55, r=0.09)
-    chimney(2.7, cz + br - 0.1, cz + br + 0.25, r=0.25)
-    # long top casing over chimney and domes
-    box(-0.9, -0.35, cz + br - 0.15, 2.9, 0.35, cz + br + 0.22, cc)
-    # skirt along the side above the wheels with a cream band
-    for s in (1, -1):
-        sbox(-2.0, 3.85, s, B - 0.06, B, 1.5, 1.95, cc)
-        sbox(-2.0, 3.85, s, B, B + 0.012, 1.58, 1.76, dark("#141414"))
-        sbox(-2.0, 3.85, s, B, B + 0.022, 1.62, 1.72, mat(CREAM, 0.6))
-        # smoke deflector plates along the front
-        sbox(2.4, 3.6, s, br + 0.1, br + 0.16, 1.9, 3.0, cc)
-    headstock(1, 3.85, 1.15, col="#2a2a28")
-    cab_steam(-2.1, -1.0, B, 1.7, 3.8, cc)
+    cab_steam(-2.1, -1.0, B, 1.75, 3.8, cc)
     tender(-3.85, -2.25, B - 0.05, 1.3, 3.1, cc, streamlined=True)
     for s in (1, -1):
-        sbox(-3.85, -2.25, s, B - 0.05, B - 0.03, 1.62, 1.72, mat(CREAM, 0.6))
-        sbox(-2.1, -1.0, s, B, B + 0.022, 1.62, 1.72, mat(CREAM, 0.6))
+        sbox(-3.85, -2.25, s, B - 0.05, B - 0.03, 1.52, 1.62, mat(CREAM, 0.6))
+        sbox(-2.1, -1.0, s, B, B + 0.022, 1.52, 1.62, mat(CREAM, 0.6))
 
 
 LOCOS = {"er": er, "su": su, "p36": p36, "m62": m62, "tep60": tep60, "te10": te10, "vl10": vl10,

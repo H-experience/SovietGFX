@@ -115,14 +115,16 @@ def zis155():
     box(xfr - 0.08, -0.05, 1.98, xfr + 0.02, 0.05, 3.02, dark)          # windscreen divider
     route_board(xf - 0.32, 2.88, 0.75, 0.12)
     wipers(xf - 0.08, 2.0, b - 0.3)
-    box(xf - 0.3, -b + 0.2, 0.42, xf + 0.1, b - 0.2, 0.62, m_chrome())        # bumper
+    vparts.acyl("y", (xf - 0.05, 0.53), -b + 0.2, b - 0.2, 0.09, m_chrome(), n=8)       # bumper: a round bar
+    for y in (-0.6, 0.6):
+        box(xf - 0.3, y - 0.05, 0.47, xf - 0.05, y + 0.05, 0.58, mat(RUBBER, 0.6, tex="flat"))
     plate(xf + 0.1, 0.52, face=1)
     bus_mirrors(xf - 0.7, b, 2.75, arm=0.25)
     # rear: engine louvres, lamps, bumper, roof hatches
     for s in (1, -1):
         louvres(-4.15, -3.55, 0.85, 1.25, s, b - 0.06, n=4)
     tail_lamps(xr + 0.25, b - 0.15, 1.1, hw=0.08, hh=0.08, inset=0.35)
-    box(xr - 0.1, -b + 0.25, 0.42, xr + 0.3, b - 0.25, 0.6, m_chrome())
+    vparts.acyl("y", (xr + 0.08, 0.53), -b + 0.25, b - 0.25, 0.09, m_chrome(), n=8)
     plate(xr - 0.08, 0.85, face=-1)
     roof_hatch(1.0, 0, 3.53, col=CREAM); roof_hatch(-1.6, 0, 3.53, col=CREAM)
     # a chrome spear along the side above the skirt
@@ -231,6 +233,17 @@ BUSES = {"zis155": zis155, "liaz677": liaz677, "ikarus260": ikarus260}
 
 
 def build(kind="zis155", **kw):
+    """Vehicle loads (coal, ore, gravel) come out as faceted lumps here; the flag is reset afterwards
+    so other models in the same Blender process (industry_vehicles) keep their smooth heaps."""
+    from models import trucks
+    trucks.CHUNKY[0] = True
+    try:
+        return _build(kind=kind, **kw)
+    finally:
+        trucks.CHUNKY[0] = False
+
+
+def _build(kind="zis155", **kw):
     vparts._pane_n[0] = 0                  # same pane colours in every direction
     if kind in BUSES:
         BUSES[kind]()
