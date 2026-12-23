@@ -763,7 +763,7 @@ def modern_office(stage=3, ox=-2.0):
         tar_roof(X(3.1), 1.6, X(14.0), 14.4, pod - 0.6, seed=17)
     else:
         box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod, mat(RAW, tex="panel"))
-    floors = 9
+    floors = 6                     # low enough that offices do not outgrow the housing
     fh = FH_PUBLIC
     built = floors if stage >= 2 else 3
     top = pod + built * fh
