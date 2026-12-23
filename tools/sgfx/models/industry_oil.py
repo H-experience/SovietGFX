@@ -156,67 +156,163 @@ def ref_office():
 
 @gkind
 def well_pad():
-    """The pad round a well: oily dirt, a gravel square, the wellhead pipe and a cable post."""
+    """The pad round a well: oily dirt, a gravel square inside the fence, oil stains by the wellhead,
+    tracks of the service lorry."""
     from models.industry import ground
     ground(style="dirt", seed=9)
-    box(3.0, 3.0, 0, 13.0, 14.0, 0.006, mat("#7c7468", tex="roof"))
-    _speckle(4.0, 8.0, 12.0, 14.0, 6, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#7c7468", tex="roof"))
+    _speckle(3.0, 2.4, 14.2, 14.4, 14, ("#8c8478", "#6c665c", "#5c5850"), 21, z=0.007, s=(0.3, 0.9))
+    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
+    for xx in (14.9, 16.3):                                   # lorry ruts along the fence
+        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#5c4c34", tex="roof"))
+
+
+PJ_PAINT = "#5c7084"       # blue-grey factory paint of the SK frame and beam
+PJ_WEIGHT = "#8c3a2c"      # red-brown counterweights
+
+
+def _prism_x(x0, x1, pts, m, name="prism"):
+    """Extrude the (y, z) polygon pts between x0 and x1."""
+    n = len(pts)
+    verts = [(x0, y, z) for y, z in pts] + [(x1, y, z) for y, z in pts]
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return mesh(verts, faces, m, name)
 
 
 @kind
 def pumpjack(phase=0):
-    """Soviet SK walking-beam pumpjack (stanok-kachalka): A-frame samson post, walking beam with
-    the horse head over the well, the crank with counterweights, gearbox and motor. phase 0..5."""
-    a = 2 * math.pi * phase / 6
-    tilt = math.radians(13) * math.sin(a)
-    cm = mat("#6c7c84", rough=0.55, metal=0.4, tex="metal")       # blue-grey paint
+    """Soviet SK walking-beam pumpjack (stanok-kachalka) on a small fenced pad: the base frame on two
+    concrete blocks, the four-legged samson post, the I-beam walking beam with the horse head over the
+    well, the wire-rope bridle and polished rod into the wellhead (valves, flow line), at the back the
+    gearbox with the two cranks and their counterweights, the pitman arms to the equalizer, the motor
+    with the belt guard, the control cabinet. OpenTTD plays phases 0..5 forwards and back (ping-pong),
+    so the cranks swing through half a turn: phase 0 = horse head down, 5 = up."""
+    pm = mat(PJ_PAINT, rough=0.55, metal=0.4, tex="metal")
     dm = mat("#3c3c3a", rough=0.6, metal=0.5, tex="metal")
-    x = 8.0
-    # concrete base along y
-    box(x - 1.4, 2.0, 0, x + 1.4, 11.0, 0.6, mat(CONC_D, tex="panel"))
-    # samson post: A-frame of four legs to the bearing at (x, 7.5, 6.2)
-    px, py, pz = x, 7.4, 6.4
-    for (lx, ly) in ((x - 1.1, 6.0), (x + 1.1, 6.0), (x - 1.1, 8.8), (x + 1.1, 8.8)):
-        limb((lx, ly, 0.6), (px + (0.25 if lx > x else -0.25), py, pz), 0.12, 0.1, cm, n=6, smooth=False)
-    box(x - 0.4, py - 0.3, pz - 0.3, x + 0.4, py + 0.3, pz + 0.1, dm)
-    # walking beam pivoting at the post; horse head at +Y
-    L0, L1 = 4.4, 4.0
+    wm = mat(PJ_WEIGHT, rough=0.6, metal=0.3, tex="metal")
+    cm = mat(CONC_D, tex="panel")
+    x = 7.0
+    # foundation blocks and base frame (two I-beams with cross members)
+    for xx in (5.7, 8.3):
+        box(xx - 0.55, 2.2, 0, xx + 0.55, 11.6, 0.5, cm)
+        box(xx - 0.2, 2.3, 0.5, xx + 0.2, 11.5, 0.85, pm)
+    for yy in (2.6, 5.0, 7.4, 9.8, 11.2):
+        box(5.6, yy - 0.12, 0.6, 8.4, yy + 0.12, 0.8, pm)
+    # samson post: four legs to the saddle bearing
+    py, pz = 8.0, 6.3
+    for (lx, ly) in ((5.75, 6.6), (8.25, 6.6), (5.75, 9.6), (8.25, 9.6)):
+        limb((lx, ly, 0.85), (x + (0.35 if lx > x else -0.35), py, pz - 0.35), 0.11, 0.09, pm, n=6, smooth=False)
+    for zz in (2.6, 4.4):                                              # bracing
+        f = (zz - 0.85) / (pz - 0.35 - 0.85)
+        xa, xb = 5.75 + (x - 0.35 - 5.75) * f, 8.25 - (8.25 - x - 0.35) * f
+        ya, yb = 6.6 + (py - 6.6) * f, 9.6 - (9.6 - py) * f
+        rod(xb, ya, zz, xb, yb, zz, 0.05, pm)
+        rod(xa, yb, zz, xb, yb, zz, 0.05, pm)
+    box(x - 0.45, py - 0.35, pz - 0.45, x + 0.45, py + 0.35, pz - 0.1, dm)          # saddle bearing
+    for k in range(5):                                                 # ladder up the post
+        zz = 1.4 + k * 1.0
+        f = (zz - 0.85) / (pz - 0.35 - 0.85)
+        rod(8.25 - (8.25 - x - 0.35) * f + 0.05, 9.6 - (9.6 - py) * f - 0.35, zz,
+            8.25 - (8.25 - x - 0.35) * f + 0.05, 9.6 - (9.6 - py) * f + 0.35, zz, 0.03, dm)
+    # crank angle and beam tilt (rear end follows the crank pin)
+    a = math.radians(-90 + 180 * phase / 5)
+    Rc, L0, L1 = 1.15, 4.3, 4.3
+    tilt = -math.asin(Rc * math.sin(a) / L0)          # > 0: horse head up
     ca, sa = math.cos(tilt), math.sin(tilt)
-    pb = (x, py - L0 * ca, pz + 0.35 - L0 * sa)
-    pf = (x, py + L1 * ca, pz + 0.35 + L1 * sa)
-    beam((pb[0], pb[1], pb[2] - 0.3), (pf[0], pf[1], pf[2] - 0.3), 0.45, 0.6, cm)
-    # horse head: a curved plate at the front end
-    hh = []
-    for k in range(7):
-        t = -0.9 + 1.8 * k / 6
-        r = 1.2
-        hh.append((pf[1] + r * math.cos(t) * ca - 0.6 * ca, pf[2] + r * math.sin(t) + 0.0))
-    for k in range(6):
-        (y0, z0), (y1, z1) = hh[k], hh[k + 1]
-        limb((x, y0, z0), (x, y1, z1), 0.32, 0.32, cm, n=6, smooth=False)
-    # polished rod from the head down to the wellhead
-    hy = hh[0][0] + 0.25
-    rod(x, hy, hh[0][1], x, hy, 1.0, 0.04, mat("#d0d0c8", metal=0.8, tex="flat"))
-    cyl(x, hy, 0.0, 1.0, 0.25, dm, n=8)                            # wellhead
-    cyl(x, hy, 1.0, 1.15, 0.35, dm, n=8)
-    pipe((x, hy, 0.5), (x + 4.0, hy, 0.4), 0.1, dm)
-    # gearbox and crank with counterweights at the back
-    gx, gy, gz = x, 3.2, 2.2
-    box(x - 0.6, gy - 0.6, 0.6, x + 0.6, gy + 0.8, 2.2, dm)
-    for side in (-1, 1):
-        ox = x + side * 0.85
-        cxy = (gy + 1.2 * math.cos(a), gz + 1.2 * math.sin(a))
-        limb((ox, gy, gz), (ox, cxy[0], cxy[1]), 0.18, 0.18, cm, n=6, smooth=False)
-        # counterweight: a heavy block on the crank arm
-        cw = (gy + 1.5 * math.cos(a + math.pi), gz + 1.5 * math.sin(a + math.pi))
-        limb((ox - 0.15, cw[0], cw[1]), (ox + 0.15, cw[0], cw[1]), 0.75, 0.75, mat("#3c3c3a", metal=0.4), n=8)
-        # pitman arm from the crank pin up to the beam's back end
-        limb((ox, cxy[0], cxy[1]), (ox * 0 + x + side * 0.3, pb[1], pb[2] - 0.2), 0.08, 0.08, dm, n=5, smooth=False)
-    # electric motor and belt guard
-    box(x - 0.5, 1.0, 0.6, x + 0.5, 2.2, 1.5, mat("#5c6c50", metal=0.3))
-    box(x + 0.5, 1.4, 0.8, x + 0.65, 3.4, 2.0, mat(YELLOW, tex="flat"))
-    # little control cabinet
-    box(11.0, 3.0, 0, 11.8, 3.6, 1.6, mat("#8c9488", metal=0.3))
+
+    def bp(u, v):                                     # beam point: u along the beam (+Y), v up from its axis
+        return (py + u * ca - v * sa, pz + u * sa + v * ca)
+    # walking beam: I-section, web and flanges
+    for (v0, v1, w) in ((-0.45, 0.45, 0.08), (-0.45, -0.33, 0.28), (0.33, 0.45, 0.28)):
+        pts = [bp(-L0 - 0.2, v0), bp(L1 - 0.6, v0), bp(L1 - 0.6, v1), bp(-L0 - 0.2, v1)]
+        _prism_x(x - w, x + w, pts, pm, "walkbeam")
+    # horse head: an arc centred on the pivot so the bridle hangs plumb
+    R = L1 + 0.4
+    arc = [(py + R * math.cos(tilt + t), pz + R * math.sin(tilt + t)) for t in [-0.26 + 0.52 * k / 8 for k in range(9)]]
+    back = [bp(L1 - 1.5, 0.55), bp(L1 - 1.5, -0.55)]
+    _prism_x(x - 0.32, x + 0.32, [arc[0]] + arc[1:] + back, pm, "horsehead")
+    _prism_x(x - 0.34, x + 0.34, [(y, z) for y, z in [(py + (R + 0.06) * math.cos(tilt + t), pz + (R + 0.06) * math.sin(tilt + t))
+                                                      for t in [-0.26 + 0.52 * k / 8 for k in range(9)]]] +
+             list(reversed(arc)), dm, "headplate")
+    # bridle: two wire ropes from the arc's front down to the carrier bar, polished rod into the well
+    hy = py + R + 0.06
+    zc = pz + R * tilt - 3.1                          # the rope rolls off the arc as the beam tilts
+    rope = mat("#1c1c1c", tex="flat")
+    for s in (-1, 1):
+        rod(x + s * 0.2, hy, pz + R * tilt * 0.98, x + s * 0.2, hy, zc, 0.025, rope)
+    box(x - 0.35, hy - 0.1, zc - 0.12, x + 0.35, hy + 0.1, zc, dm)                 # carrier bar
+    rod(x, hy, zc, x, hy, 1.7, 0.04, mat("#d0d0c8", metal=0.8, tex="flat"))         # polished rod
+    # wellhead: casing head, tee, stuffing box, two gate valves with hand wheels, the flow line
+    vm = mat("#4c5c4c", rough=0.6, metal=0.4, tex="metal")
+    cyl(x, hy, 0.0, 0.5, 0.42, dm, n=12)
+    cyl(x, hy, 0.5, 0.62, 0.55, dm, n=12)
+    cyl(x, hy, 0.62, 1.45, 0.2, vm, n=10)
+    cyl(x, hy, 1.45, 1.75, 0.16, dm, n=8)
+    limb((x, hy, 1.05), (x + 1.4, hy, 1.05), 0.12, 0.12, vm, n=8)
+    for vx in (x + 0.55, x + 1.15):
+        box(vx - 0.14, hy - 0.16, 0.9, vx + 0.14, hy + 0.16, 1.22, vm)
+        cyl(vx, hy, 1.22, 1.5, 0.04, dm, n=6)
+        cyl(vx, hy, 1.5, 1.54, 0.26, mat(RED, tex="flat"), n=12)
+    limb((x + 1.4, hy, 1.05), (x + 1.6, hy, 0.4), 0.11, 0.11, vm, n=8)
+    limb((x + 1.6, hy, 0.4), (15.6, hy, 0.4), 0.11, 0.11, vm, n=8)               # flow line to the manifold
+    for xx in (10.0, 13.0):
+        box(xx - 0.12, hy - 0.2, 0, xx + 0.12, hy + 0.2, 0.3, cm)
+    # gearbox on its pedestal, cranks, counterweights, pitman arms to the equalizer
+    gy, gz = 4.3, 2.35
+    box(x - 0.75, gy - 0.9, 0.85, x + 0.75, gy + 0.9, 1.4, pm)
+    box(x - 0.55, gy - 0.75, 1.4, x + 0.55, gy + 0.75, 2.75, mat("#4c5c6c", rough=0.5, metal=0.5, tex="metal"))
+    limb((x - 1.25, gy, gz), (x + 1.25, gy, gz), 0.13, 0.13, dm, n=8)          # output shaft
+    pin = (gy + Rc * math.cos(a), gz + Rc * math.sin(a))
+    rear = bp(-L0, -0.45)
+    box(x - 1.2, rear[0] - 0.12, rear[1] - 0.25, x + 1.2, rear[0] + 0.12, rear[1], dm)   # equalizer
+    for s in (-1, 1):
+        ox = x + s * 1.05
+        cw = (gy - 0.95 * math.cos(a), gz - 0.95 * math.sin(a))
+        # crank arm: a tapered plate from the counterweight end through the shaft to the pin
+        limb((ox, cw[0], cw[1]), (ox, pin[0], pin[1]), 0.2, 0.12, dm, n=6, smooth=False)
+        # two counterweight blocks on the arm, opposite the pin
+        for d in (0.65, 1.2):
+            c = (gy - d * math.cos(a), gz - d * math.sin(a))
+            u = (-math.sin(a), math.cos(a))
+            pts = [(c[0] + u[0] * 0.55 - math.cos(a) * 0.24, c[1] + u[1] * 0.55 - math.sin(a) * 0.24),
+                   (c[0] + u[0] * 0.55 + math.cos(a) * 0.24, c[1] + u[1] * 0.55 + math.sin(a) * 0.24),
+                   (c[0] - u[0] * 0.55 + math.cos(a) * 0.24, c[1] - u[1] * 0.55 + math.sin(a) * 0.24),
+                   (c[0] - u[0] * 0.55 - math.cos(a) * 0.24, c[1] - u[1] * 0.55 - math.sin(a) * 0.24)]
+            _prism_x(ox + s * 0.05 - 0.13, ox + s * 0.05 + 0.13, pts, wm, "counterweight")
+        limb((ox + s * 0.12, pin[0], pin[1]), (ox + s * 0.12, pin[0], pin[1]), 0.12, 0.12, dm, n=6)
+        # pitman arm up to the equalizer end
+        limb((ox + s * 0.18, pin[0], pin[1]), (x + s * 1.15, rear[0], rear[1] - 0.15), 0.08, 0.07, pm, n=6, smooth=False)
+    # motor on its slide base behind the gearbox, V-belt guard on the visible side, the brake
+    box(x - 0.6, 2.3, 0.85, x + 0.6, 3.1, 1.0, dm)
+    limb((x - 0.45, 2.7, 1.5), (x + 0.5, 2.7, 1.5), 0.45, 0.45, mat("#4c6c54", rough=0.5, metal=0.4), n=12)
+    box(x + 0.55, 2.3, 1.0, x + 0.75, gy + 0.3, 2.3, mat(YELLOW, tex="metal"))
+    box(x + 0.76, 2.4, 1.6, x + 0.78, gy + 0.2, 1.75, mat("#202020", tex="flat"))
+    rod(x - 0.9, 3.2, 0.9, x - 0.9, 3.4, 2.4, 0.04, mat(RED, tex="flat"))         # brake lever
+    # control cabinet with the cable to the motor; a little danger sign
+    box(10.8, 2.7, 0, 12.0, 3.5, 1.9, mat("#8c9488", rough=0.6, metal=0.3, tex="metal"))
+    box(12.0, 2.85, 0.3, 12.02, 3.35, 1.7, mat("#6c746c", tex="flat"))
+    box(11.15, 3.5, 1.1, 11.65, 3.52, 1.6, mat(YELLOW, tex="flat"))
+    rod(10.8, 3.1, 0.15, x + 0.6, 2.7, 0.15, 0.04, rope)
+    # pipe-rail fence round the pad, gate gap at the front for the service lorry
+    fm = mat("#8c8c84", rough=0.5, metal=0.5, tex="metal")
+    X0, Y0, X1, Y1 = 2.6, 2.0, 14.6, 14.8
+
+    def run(p, q):
+        (ax, ay), (bx, by) = p, q
+        L = math.hypot(bx - ax, by - ay)
+        n = max(1, int(L / 2.0 + 0.5))
+        for i in range(n + 1):
+            t = i / n
+            cx_, cy_ = ax + (bx - ax) * t, ay + (by - ay) * t
+            box(cx_ - 0.05, cy_ - 0.05, 0, cx_ + 0.05, cy_ + 0.05, 1.15, fm)
+        for zz in (0.55, 1.1):
+            rod(ax, ay, zz, bx, by, zz, 0.035, fm)
+    run((X0, Y0), (X1, Y0))
+    run((X0, Y0), (X0, Y1))
+    run((X1, Y0), (X1, 9.0))
+    run((X1, 12.4), (X1, Y1))
+    run((X0, Y1), (X1, Y1))
 
 
 # ---------------------------------------------------------------- oil rig (3 tiles along y)
