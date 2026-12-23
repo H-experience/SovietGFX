@@ -100,3 +100,13 @@ Bridges, tunnels and crossings carry the same beam: bridge decks get the guidewa
 the deck, the heads run it on past the outer edge exactly as the plain piece (THEMING section 8: bridge
 heads continue the track); tunnel portals start it at the outer tile edge; level crossings ramp the
 beam down at the road edges into a flush steel plate with hazard stripes, barriers as on the railway.
+
+## 5. In-game check (check save "A Monorail + maglev (temperate 2030)", copied to qa/mono/save/A.sav)
+
+Screenshots with `tools/sgfx/mono_shot.sh` (the coordinator's shot.sh with SET_DIR / BLITTER), in `qa/mono/s/`:
+`stn_1x`, `stn_4x`, `stn_8bpp_1x`, `maglev_stn_4x`, `combos_mono_1x`, `combos_maglev_1x`, `conn_mono_1x`,
+`conn_maglev_1x`, `conn_mono_4x`, `conn_mono_8bpp_1x` (connection test patch), `real_1x`, `real_4x`,
+`halftile_4x`, `bridge_4x`, `maglev_bridge_4x`, `tunnel_4x`, `maglev_tunnel_4x`, `crossing_4x`,
+`maglev_cross_4x`, `depot_4x`, `train_mono_4x`, `train_maglev_4x` (trains on the guideways, aligned).
+Flicker (`tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, viewport vs full render with trains running):
+results in `qa/mono/fl/result.txt`.
