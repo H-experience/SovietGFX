@@ -38,10 +38,23 @@ def gkind(f):
 
 # ---------------------------------------------------------------- clipping to one tile
 
+def _bake(o):
+    """Apply the object transform to its mesh (trees, rods and limbs keep their place in matrix_world),
+    so that _clip and _shift, which work on vertex coordinates, see where the object really is."""
+    from mathutils import Matrix
+    if o.type != "MESH" or o.matrix_world == Matrix.Identity(4):
+        return
+    if o.data.users > 1:
+        o.data = o.data.copy()
+    o.data.transform(o.matrix_world)
+    o.matrix_world = Matrix.Identity(4)
+
+
 def _clip(objs, x0, y0, x1, y1):
     """Cut every mesh to x0..x1, y0..y1 (closing the cuts); drop what lies outside."""
     eps = 1e-4
     for o in objs:
+        _bake(o)
         vs = [v.co for v in o.data.vertices]
         lo_x, hi_x = min(v.x for v in vs), max(v.x for v in vs)
         lo_y, hi_y = min(v.y for v in vs), max(v.y for v in vs)
@@ -69,6 +82,7 @@ def _clip(objs, x0, y0, x1, y1):
 
 def _shift(objs, sx, sy):
     for o in objs:
+        _bake(o)
         for v in o.data.vertices:
             v.co.x += sx
             v.co.y += sy
@@ -142,6 +156,7 @@ def build(kind, part=None, dx=0, dy=0, **kw):
     if g and kw.get("stage", 3) == 3:
         yard(seed=len(kind) + 3, **g)
     objs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+    bpy.context.view_layer.update()                # matrix_world of objects placed via location
     ox = oy = 0.0
     px, py = part if part is not None else (0, 0)
     if part is not None or kind in GROUNDS:
@@ -541,11 +556,8 @@ def ground(style="paved", foot=None, path=None, walls=None, bushes=(), stage=3):
             box(x0 + 2, y0 + 2, 0, x0 + 3.5, y0 + 4, 0.6, mat("#a85c4c", tex="brick"))     # stack of bricks
         return
     if style == "paved":
+        # no slab joints: 6 cm lines are sub-pixel and aliased into a checker (owner bug fzdzpk/fhaxo8)
         box(A, A, 0, B, B, z, mat(PAVE, tex="panel"))
-        for i in range(1, 8):
-            c = i * 2.0
-            box(c - 0.03, A, z, c + 0.03, B, z + 0.0005, mat("#74746c", tex="flat"))
-            box(A, c - 0.03, z, B, c + 0.03, z + 0.0005, mat("#74746c", tex="flat"))
         return
     if style == "yard":
         # village yard: rough grass, a beaten earth path to the door, vegetable beds behind the house

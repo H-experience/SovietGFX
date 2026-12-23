@@ -9,6 +9,12 @@ Sprite ids, offsets and bounding boxes: OpenTTD 16 src/table/town_land.h.
 
 def add_town(house, add):
     def ground(sid, **kw):
+        if kw.get("style") == "paved":
+            # paved lots are exactly the shared concrete ground 1420 (SPR_CONCRETE_GROUND): the old
+            # slab plate with 6 cm joints aliased into a checker and its alpha=200 cut stair-stepped
+            # against the road (owner bug fzdzpk/fhaxo8)
+            add(sid, "terrain_ground", args=dict(mat="concrete", slope=0), alpha=128)
+            return
         add(sid, "town", args=dict(kind="ground", **kw), alpha=200)
 
     def one(sid, kind, stage=3, **kw):

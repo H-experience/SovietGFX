@@ -8,7 +8,7 @@ from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
 CONCRETE, RAW, HOLE = "#a8a8a8", "#949494", "#242424"
 GLASS, GLASS2 = "#40405c", "#505074"
-CRANE = "#fcd000"
+CRANE = "#b85a2c"          # faded orange-red
 
 # ---- standards shared by every town building (bld.py, town.py, monuments.py, climate_*.py) ----------
 # One storey height for the whole set, floor to floor:
@@ -45,14 +45,33 @@ def glz(c):
 
 
 def crane(x, y, top, jib_dir="y", jib=9.0):
-    m = mat(CRANE)
+    """A KB-type tower crane in faded orange-red: lattice mast, the cab, a jib with its tie bars to the
+    tower head, the counter-jib with its concrete counterweight."""
+    m = mat(CRANE, rough=0.7)
+    lat = mat("#8c4420", tex="flat")
     box(x - 0.45, y - 0.45, 0, x + 0.45, y + 0.45, top, m)
+    for k in range(int(top / 1.8)):                                   # lattice bracing on the visible faces
+        z = k * 1.8
+        rod(x + 0.47, y - 0.45, z, x + 0.47, y + 0.45, z + 1.8, 0.04, lat)
+        rod(x - 0.45, y + 0.47, z + 1.8, x + 0.45, y + 0.47, z, 0.04, lat)
+    box(x - 0.6, y - 0.6, top + 0.8, x + 0.6, y + 0.6, top + 2.0, m)                         # cab
+    box(x + 0.6, y - 0.4, top + 1.1, x + 0.64, y + 0.4, top + 1.8, glz(GLASS2))
+    rod(x, y, top + 2.0, x, y, top + 4.0, 0.12, m)                                           # tower head
+    sg = 1.0 if jib > 0 else -1.0                                     # the counter-jib points the other way
     if jib_dir == "y":
-        box(x - 0.35, y - 3.0, top, x + 0.35, y + jib, top + 0.8, m)
-        box(x - 0.8, y - 3.0, top - 1.2, x + 0.8, y - 1.5, top, mat("#585858"))
+        box(x - 0.35, min(y - 3.0 * sg, y + jib), top, x + 0.35, max(y - 3.0 * sg, y + jib), top + 0.8, m)
+        box(x - 0.8, min(y - 3.0 * sg, y - 1.6 * sg), top - 1.2, x + 0.8, max(y - 3.0 * sg, y - 1.6 * sg), top,
+            mat("#686460", tex="panel"))                                                     # counterweight
+        rod(x, y, top + 4.0, x, y + jib * 0.7, top + 0.8, 0.05, lat)
+        rod(x, y, top + 4.0, x, y - 2.8 * sg, top + 0.8, 0.05, lat)
+        rod(x, y + jib * 0.6, top, x, y + jib * 0.6, top - 5.0, 0.02, mat("#3c3c3c", tex="flat"))   # hook rope
     else:
-        box(x - 3.0, y - 0.35, top, x + jib, y + 0.35, top + 0.8, m)
-    box(x - 0.6, y - 0.6, top + 0.8, x + 0.6, y + 0.6, top + 2.2, m)
+        box(min(x - 3.0 * sg, x + jib), y - 0.35, top, max(x - 3.0 * sg, x + jib), y + 0.35, top + 0.8, m)
+        box(min(x - 3.0 * sg, x - 1.6 * sg), y - 0.8, top - 1.2, max(x - 3.0 * sg, x - 1.6 * sg), y + 0.8, top,
+            mat("#686460", tex="panel"))
+        rod(x, y, top + 4.0, x + jib * 0.7, y, top + 0.8, 0.05, lat)
+        rod(x, y, top + 4.0, x - 2.8 * sg, y, top + 0.8, 0.05, lat)
+        rod(x + jib * 0.6, y, top, x + jib * 0.6, y, top - 5.0, 0.02, mat("#3c3c3c", tex="flat"))
 
 
 def tar_roof(x0, y0, x1, y1, z, seed=0, gravel=False, t=0.12):
