@@ -24,3 +24,6 @@ Package the town houses (and maybe monuments) as a separate static NewGRF that o
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
 - **Stadiums** (town stadium tiles 1483-1486 / 1558-1561, models/town.py stadium): remove the coloured box
   "spectators" on the stands; vanilla stadiums are empty too (https://files.catbox.moe/vm60id.png).
+- **Docks** (2727-2732, models/industry_airport.py / industry_objects.py docks): need more detail
+  (https://files.catbox.moe/r6ibz4.png): bollards, fenders, cranes with detail, crates and containers, quay edge,
+  lighting, rail/road access.
