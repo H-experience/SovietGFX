@@ -26,11 +26,19 @@ import random
 import bpy
 import kit
 from kit import mat, box, cyl
-from models.infra import TILE, LEVEL, gmat, drape, new_objs, KINDS, kind, poly
+from models.infra import TILE, LEVEL, gmat, drape, new_objs, poly
 from models import infra_rail as R
 from models.infra_shade import shade
 
 TRACKS = R.TRACKS
+# our own kinds (models.infra.KINDS is shared: infra_rail and infra_station register "track" and "station")
+KINDS = {}
+
+
+def kind(f):
+    KINDS[f.__name__] = f
+    return f
+
 PIECES = R.PIECES
 
 # Per rail type, as a Soviet ministry would have built it (qa/MONO_DESIGN.md): massive precast concrete,
@@ -414,6 +422,133 @@ def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
             setattr(m_, name, f)
         if restore:
             restore()
+
+
+# ------------------------------------------------------------------ stations (station_land.h parts)
+#
+# The parts and their boxes are the rail station's (models/infra_station.py: platforms, pillars,
+# roofs with their glass as child sprites, the building), in brutalist dress: high platforms at the
+# vehicles' floor, massive concrete columns with flared capitals, a flat coffered concrete canopy with
+# a glazed lantern, and a concrete hall with vertical fins, a mosaic panel and red rooftop letters.
+
+PLAT = 1.6
+NAME = {"mono": "МОНОРЕЛЬС", "maglev": "МАГНИТОПЛАН"}
+MOSAIC = {"mono": ("#c89a3c", "#b0402c", "#e0d6b8", "#6c7c8c"), "maglev": ("#3c6ca0", "#e0d6b8", "#b0402c", "#7c9cb4")}
+
+
+def _columns(F, side, IS):
+    w = 0.75 if side == "rear" else 15.25
+    mc = mat("#a8a49a", tex="panel")
+    for u in (4.0, 12.0):
+        F.box(u - 0.4, w - 0.4, PLAT, u + 0.4, w + 0.4, IS.ROOF_Z - 0.7, mc)
+        # flared capital (stepped), plinth
+        F.box(u - 0.6, w - 0.55, IS.ROOF_Z - 0.7, u + 0.6, w + 0.55, IS.ROOF_Z - 0.35, mc)
+        F.box(u - 0.8, w - 0.62, IS.ROOF_Z - 0.35, u + 0.8, w + 0.62, IS.ROOF_Z, mc)
+        F.box(u - 0.5, w - 0.5, PLAT, u + 0.5, w + 0.5, PLAT + 0.4, mat("#8c887e", tex="panel"))
+
+
+def _canopy(F, tile, glass, IS, rt):
+    """Flat coffered concrete canopy over the whole tile, a glazed lantern over the track (glass part)."""
+    E, Z = IS.EDGE, IS.ROOF_Z
+    mc = mat("#aaa69c", tex="panel")
+    if glass:
+        mg = mat("#6c7a88", rough=0.15, tex="glass")
+        F.box(E, 6.2, Z + 1.05, TILE - E, 9.8, Z + 1.15, mg)
+        for k in range(9):
+            u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
+            F.box(u - 0.06, 6.2, Z + 1.15, u + 0.06, 9.8, Z + 1.25, mat("#3c3c3c", tex="flat"))
+        return
+    # the slab (open over the lantern), deep fascia beams along both edges, downstand ribs across
+    F.box(E, E, Z + 0.75, TILE - E, 6.2, Z + 1.05, mc)
+    F.box(E, 9.8, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mc)
+    for w0, w1 in ((E, 1.2), (14.8, TILE - E)):
+        F.box(E, w0, Z, TILE - E, w1, Z + 1.25, mc)
+    # lantern upstands
+    for w0 in (6.0, 9.8):
+        F.box(E, w0, Z + 0.75, TILE - E, w0 + 0.2, Z + 1.3, mc)
+    ribs = (2.0, 6.0, 10.0, 14.0)
+    for u in ribs:
+        F.box(u - 0.2, 1.2, Z + 0.25, u + 0.2, 14.8, Z + 0.75, mc)
+    # the company colour band along the fascia, white edge line under it
+    F.box(E, TILE - E - 0.06, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mat(CC, tex="flat"))
+    F.box(E, E, Z + 0.75, TILE - E, E + 0.06, Z + 1.05, mat(CC, tex="flat"))
+
+
+def _hall(F, axis, rt, rnd, IS):
+    """Brutalist station hall on the rear platform, its glazed front towards the track."""
+    IS.platform(F, "rear", rnd, furniture=False)
+    z0 = PLAT
+    u0, u1, w0, w1 = 0.6, 15.4, 0.0, 3.8
+    H = 3.6
+    mc = mat("#a8a49a", tex="panel")
+    md = mat("#8c887e", tex="panel")
+    glass = mat("#3c4450", rough=0.1, tex="glass")
+    F.box(u0, w0, z0, u1, w1 - 0.5, z0 + H, mc)                         # the hall
+    F.box(u0, w1 - 0.5, z0, u1, w1 - 0.4, z0 + H - 0.9, glass)          # glazed front
+    for k in range(13):                                                   # vertical fins
+        u = u0 + 0.2 + k * (u1 - u0 - 0.4) / 12
+        F.box(u - 0.12, w1 - 0.5, z0, u + 0.12, w1 + 0.1, z0 + H - 0.9, mc)
+    # mosaic panel on the front at one end (small coloured tiles)
+    cols = MOSAIC[rt]
+    for i in range(6):
+        for j in range(5):
+            c = cols[(i * 3 + j * 2 + (i * j) % 3) % len(cols)]
+            F.box(u0 + 0.5 + i * 0.42, w1 + 0.1, z0 + 0.9 + j * 0.5, u0 + 0.9 + i * 0.42, w1 + 0.14, z0 + 1.38 + j * 0.5,
+                  mat(c, tex="flat"))
+    # cantilevered roof slab, deep fascia
+    F.box(u0 - 0.2, w0, z0 + H - 0.9, u1 + 0.2, w1 + 1.4, z0 + H, mc)
+    F.box(u0 - 0.2, w1 + 1.2, z0 + H - 1.2, u1 + 0.2, w1 + 1.4, z0 + H, md)
+    # red rooftop letters on a steel frame
+    red = mat("#c42818", emit=0.3, tex="flat")
+    zl = z0 + H + 0.2
+    F.box(u0 + 1.0, w1 - 0.6, z0 + H, u1 - 1.0, w1 - 0.5, zl + 0.05, mat("#3a3c3c", tex="metal"))
+    if axis == "x":
+        kit.text(NAME[rt], u1 - 1.0, w1 - 0.5, zl, 0.7, red, face="y", depth=0.12, width=u1 - u0 - 2.0)
+    else:
+        kit.text(NAME[rt], w1 - 0.5, u0 + 1.0, zl, 0.7, red, face="x", depth=0.12, width=u1 - u0 - 2.0)
+    # entrance canopy over the doors in the middle
+    F.box(6.8, w1 + 0.1, z0, 9.2, w1 + 0.14, z0 + 2.4, mat("#2a2c2e", tex="flat"))
+
+
+CC = "#ff00ff"
+
+
+@kind
+def station(rt="mono", axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
+    """parts as in infra_station.station: plat_rear, plat_front, building, pillars_rear, pillars_front,
+    roof_a, roof_b, glass_a, glass_b."""
+    from models import infra_station as IS
+    from models.town import _shift
+    before = set(bpy.data.objects)
+    saved = IS.PLAT_H
+    IS.PLAT_H = PLAT
+    try:
+        F = IS.SFrame(axis)
+        rnd = random.Random(seed)
+        if part == "plat_rear":
+            IS.platform(F, "rear", rnd)
+        elif part == "plat_front":
+            IS.platform(F, "front", rnd)
+        elif part == "building":
+            _hall(F, axis, rt, rnd, IS)
+        elif part in ("pillars_rear", "pillars_front"):
+            side = part.split("_")[1]
+            IS.platform(F, side, rnd, furniture=False)
+            _columns(F, side, IS)
+        elif part in ("roof_a", "roof_b"):
+            _canopy(F, part[-1], False, IS, rt)
+        else:
+            _canopy(F, part[-1], True, IS, rt)
+    finally:
+        IS.PLAT_H = saved
+    objs = new_objs(before)
+    _shift(objs, -origin[0], -origin[1])
+    dz = origin[2] * LEVEL / 8.0
+    if dz:
+        for o in objs:
+            for v in o.data.vertices:
+                v.co.z -= dz
+            o.data.update()
 
 
 def build(kind, **kw):

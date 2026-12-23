@@ -93,7 +93,10 @@ def add_jobs(add):
             kw = {k: v for k, v in j.items() if k not in ("model", "args")}
             if "child_of" in kw:
                 kw["child_of"] = kw["child_of"] + off
-            add(rid + off, "infra_mono", args=dict(kind="wrap", rt=rt, model=j["model"], args=j["args"]), **kw)
+            if j["model"] == "infra_station":
+                add(rid + off, "infra_mono", args=dict(j["args"], kind="station", rt=rt), **kw)
+            else:
+                add(rid + off, "infra_mono", args=dict(kind="wrap", rt=rt, model=j["model"], args=j["args"]), **kw)
 
     # level crossings: rail axis x, y, x barred, y barred; country / town / snow per rail type
     for rt, first in (("mono", 1382), ("maglev", 1394)):
