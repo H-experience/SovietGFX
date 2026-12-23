@@ -8,6 +8,14 @@ description: Make or change a themed OpenTTD base graphics set with this repo's 
 Read `docs/THEMING.md` first. It holds the architecture, the sprite id map (which ids are which, and where
 their job and model live), the alignment rules, the test tools and the pitfalls. Do not rediscover them.
 
+## Quality first (THEMING.md section 0)
+A base set appears in OpenTTD's own graphics menu; treat a release as a responsibility, not a demo.
+- Start at version 0.x and call it work in progress until it holds up; never rush a public release.
+- Say openly that it was made with AI help.
+- Every change is looked at in game (1x 8bpp, 1x 32bpp, 4x, every replaced climate) before it ships.
+- Every area gets an independent in-game review against master and OpenGFX before merging; fix what it finds.
+- Nothing may look worse than the OpenGFX sprite it replaces; otherwise keep OpenGFX's.
+
 ## Setup (once per machine)
 - Python venv with NML 0.9+, Pillow and numpy: `python3 -m venv .venv && .venv/bin/pip install nml pillow numpy`.
 - `grfid` and `grfcodec`: `apt install grfcodec`, or without root `apt-get download grfcodec && dpkg-deb -x grfcodec_*.deb x`
@@ -30,6 +38,7 @@ their job and model live), the alignment rules, the test tools and the pitfalls.
    `palettize.py --pnml` and `climate_pnml.py`.
 
 ## Never
+- Publish a first version as 1.0, or publish anything nobody has reviewed in game.
 - Run `render.py` on painted ids (terrain, water, foundations): use their generators (see THEMING.md §1).
 - Paint company colour (magenta) without `cc=True` on the job.
 - Test with an old bundle folder: delete `*-2026*/` bundles first.

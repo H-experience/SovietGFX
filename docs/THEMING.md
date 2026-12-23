@@ -10,6 +10,31 @@ models where the shapes must change.
 This file is the map. Read it before touching anything: it took a long night of trial and error to learn,
 and every pitfall below cost hours.
 
+## 0. Quality and responsibility (read this first)
+
+A base set is not a mod hidden in a forum thread: once it is on BaNaNaS it shows up in the game's own
+**base graphics menu**, next to OpenGFX. Many players see it, and with AI tools anyone can now generate one
+overnight. That makes quality your responsibility, not an optional extra. What we learned with SovietGFX:
+
+- **Don't rush the first release.** SovietGFX 1.0 went out after one night of work; players found cut-off
+  sprites, inconsistent storey heights, too-bright roofs, mis-facing signals, flickering tiles and junction
+  artefacts within hours. Start at **0.x**, label it work in progress, and only call it 1.0 when it holds up.
+  BaNaNaS never lets a version number go down again.
+- **Be open about how it was made.** Say plainly in the description, the README and your posts that the
+  set was made with AI help and how. Hiding it costs far more trust than saying it.
+- **AI output needs human control.** Nothing ships that nobody has looked at in game: play it, zoom in at 4x,
+  look at 8bpp too, in every climate you replace. "Let it run overnight" gives you a first draft, not a release.
+- **Independent review before every merge.** Have a separate reviewer (another agent or a person) check each
+  area in game against master and OpenGFX, with the critic mindset of a skeptical long-time player. In 1.2 the
+  reviewers caught a branch that didn't build from git, an 8bpp regression and a flickering bulldozer that the
+  authors had all called done.
+- **Nothing worse than OpenGFX.** If a sprite isn't clearly better than the OpenGFX one it replaces, keep
+  OpenGFX's. A half-finished replacement is worse than none.
+- **Listen and fix.** Take player feedback seriously, answer it, fix what is right, and say what you can't fix
+  (engine limits) and why. Keep a backlog (docs/BACKLOG.md) and section 9 of this file honest.
+- **Respect the OpenTTD team and community.** Keep the GPL and the OpenGFX credits, follow BaNaNaS rules,
+  and if the developers set rules for base sets or AI-made content, follow them.
+
 ## 1. How the build works
 
 ```
