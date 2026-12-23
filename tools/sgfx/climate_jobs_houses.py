@@ -17,6 +17,9 @@ def add_jobs(add):
     def ground(sid, **kw):
         add(sid, "climate_town", args=dict(kind="north_ground", **kw), alpha=200)
 
+    def paved(sid):     # paved forecourt: the plain concrete ground, exactly as 1420 (no aliased joints)
+        add(sid, "terrain_ground", args=dict(mat="concrete", slope=0), alpha=128)
+
     # ---- sub-arctic ---------------------------------------------------------------------------
     F = (3.5, 2.5, 12.0, 13.5)
     # house 0x25/0x26 (houses before 1960): wooden two-storey houses, no construction stages
@@ -38,15 +41,15 @@ def add_jobs(add):
     stages((4430, 4431, 4432), "finnish_house")
     one(4433, "finnish_house", snow=True)
     # 0x32/0x33 tall office 1966 (0x32 also sub-tropical): office block behind fins
-    ground(4434, style="paved", pipes=False, seed=5)
+    paved(4434)
     stages((4435, 4436, 4437), "admin9")
     one(4574, "admin9", snow=True)
-    # 0x34/0x35 tall office 1970: 12-storey striped tower on piles
-    ground(4438, style="paved", seed=6)
+    # 0x34/0x35 tall office 1970: 9-storey striped point block on piles
+    ground(4438, style="yard", foot=(3.0, 3.0, 13.0, 13.0), seed=6)
     stages((4439, 4440, 4441), "polar_tower")
     one(4575, "polar_tower", snow=True)
-    # 0x36/0x37 tall office 1974 (0x36 also sub-tropical): hotel tower
-    ground(4442, style="paved", pipes=False, seed=7)
+    # 0x36/0x37 tall office 1974 (0x36 also sub-tropical): 12-storey residential tower on a shop podium (no hotel sign)
+    ground(4442, style="yard", foot=(1.5, 1.5, 14.0, 14.5), pipes=False, seed=7)
     stages((4443, 4444, 4445), "hotel_tower")
     one(4576, "hotel_tower", snow=True)
     # 0x38/0x39 houses: log izba (v0/1) and plastered barrack (v2/3)
@@ -59,13 +62,13 @@ def add_jobs(add):
     stages((4454, 4455, 4456), "izba_north", v="barak")
     one(4457, "izba_north", v="barak", snow=True)
     # 0x3A/0x3B shops and offices: Univermag; 4459 = stage 0 site, 4460 = stages 1-2
-    ground(4458, style="paved", seed=10)
+    paved(4458)
     ground(4459, style="site", foot=(2.0, 2.0, 13.5, 14.0), pipes=False, seed=10)
     one(4460, "trading_house", 2)
     one(4461, "trading_house")
     one(4578, "trading_house", snow=True)
     # 0x3C/0x3D church slot: Palace of Culture
-    ground(4462, style="paved", seed=11)
+    paved(4462)
     ground(4463, style="site", foot=(2.0, 1.5, 12.0, 14.5), pipes=False, seed=11)
     one(4464, "dk", 2)
     one(4465, "dk")
@@ -93,13 +96,13 @@ def add_jobs(add):
     # 0x48/0x49 tall office 1978: 4480 + 4481 = stage 0 (site, piles), 4483 ground, 4482 = stages 1-2
     ground(4480, style="site", pipes=False, seed=15)
     one(4481, "north_pit", 0, seed=1)
-    ground(4483, style="paved", seed=16)
+    ground(4483, style="yard", foot=(3.5, 3.0, 13.0, 12.5), seed=16)
     one(4482, "color_tower", 2)
     one(4484, "color_tower")
     one(4585, "color_tower", snow=True)
     # 0x4A-0x4D tall office 1967, 2 x 1 tiles: the long slab; 4487/4488 = stage 0, 4489/4490 = stages 1-2
     for part, g, p0, s, b, bs in (((0, 0), 4485, 4487, 4489, 4491, 4586), ((1, 0), 4486, 4488, 4490, 4492, 4587)):
-        ground(g, style="paved", seed=17 + part[0])
+        ground(g, style="yard", seed=17 + part[0])
         one(p0, "north_pit", 0, seed=part[0])
         one(s, "long_slab", 2, part=part)
         one(b, "long_slab", part=part)
@@ -136,6 +139,6 @@ def add_jobs(add):
     add(TROPIC + 1455, "monuments", args=dict(kind="fountain", stage=3), test=True)
 
     # Grounds of two temperate houses that the sub-tropics (0x1E) and the sub-arctic (0x24) build too
-    # and that were still OpenGFX's plain concrete: master's paved forecourt (models/town.py ground).
+    # and that were still OpenGFX's plain concrete: the plain concrete ground, as 1420.
     for sid in (1540, 1542, 1544, 1562, 1564):
-        add(sid, "town", args=dict(kind="ground", style="paved"), alpha=200)
+        paved(sid)

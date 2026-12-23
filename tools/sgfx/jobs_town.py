@@ -9,6 +9,12 @@ Sprite ids, offsets and bounding boxes: OpenTTD 16 src/table/town_land.h.
 
 def add_town(house, add):
     def ground(sid, **kw):
+        if kw.get("style") == "paved":
+            # paved lots are exactly the shared concrete ground 1420 (SPR_CONCRETE_GROUND): the old
+            # slab plate with 6 cm joints aliased into a checker and its alpha=200 cut stair-stepped
+            # against the road (owner bug fzdzpk/fhaxo8)
+            add(sid, "terrain_ground", args=dict(mat="concrete", slope=0), alpha=128)
+            return
         add(sid, "town", args=dict(kind="ground", **kw), alpha=200)
 
     def one(sid, kind, stage=3, **kw):
@@ -25,7 +31,7 @@ def add_town(house, add):
     one(1525, "stalinka", stage=1, v="shop")
     ground(1526, style="dirt", foot=F)
     one(1527, "stalinka", stage=2, v="shop")
-    ground(1528, style="paved")
+    ground(1528, style="garden", foot=F)
     one(1529, "stalinka", v="shop")
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
@@ -36,11 +42,11 @@ def add_town(house, add):
 
     # office block 1957 (house 1, box 14 x 16): polyclinic
     house((1426, 1427, 1428), "polyclinic")
-    ground(1429, style="paved")
+    ground(1429, style="garden", foot=(1.5, 1.5, 11.5, 14.5))
     # tall office block 1963 (house 0, box 14 x 14): administration block, var 1 research institute
     house((1421, 1422, 1423), "ministry", v="admin")
     one(1425, "ministry", v="nii")
-    ground(1424, style="paved")
+    ground(1424, style="garden", foot=(1.5, 1.5, 12.0, 12.5))
     # office block 1951 (house 13): Stalinist corner house with a spire
     house((1458, 1459, 1460), "stalin_corner")
     # shops and offices 1930-1960 (houses 14-16, offset boxes)
@@ -63,6 +69,12 @@ def add_town(house, add):
     one(1565, "tower")
     # cinema (house 39)
     one(4405, "cinema")
+    ground(4404, style="paved")
+    # OpenGFX's grounds under the 9-storey block, the tile tower, the palace and the spire: lawns
+    ground(1534, style="garden", foot=(3.0, 1.0, 13.0, 15.0))
+    ground(1550, style="garden", foot=(3.5, 3.5, 12.5, 12.5))
+    ground(1552, style="garden", foot=(0.8, 2.0, 13.0, 14.0))
+    ground(1437, style="garden", foot=(1.5, 1.0, 13.5, 15.0))
 
     # stadiums (houses 20-23 and 32-35, 2 x 2): ground = pitch and track, building = stands
     PARTS = ((0, 0), (0, 1), (1, 0), (1, 1))
