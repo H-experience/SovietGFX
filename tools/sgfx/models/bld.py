@@ -5,7 +5,9 @@ close to DOS palette entries so they survive the conversion to 8 bit.
 """
 import random
 
+import bpy
 import kit
+from models import site
 from models import roofs
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
@@ -192,12 +194,24 @@ def yard(foot, paths=(), trees=(), bushes=(), hedges=(), seed=1, edge=0.35, stri
 def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, balconies=(), balc="#8c4c40",
                plinth="#686868", roof="#585858", machine=True, pitch=3.0, vjoints=True, win_w=1.4, crane_at=None):
     """A prefabricated panel block (Khrushchyovka, 9- or 12-storey)."""
-    built = floors if stage >= 2 else max(1, floors // 4)
-    w = mat(wall, tex="panel") if stage == 3 else mat(RAW, tex="panel")
+    built = floors if stage >= 2 else max(2, floors // 3)
+    w = mat(wall, tex="panel")
     box(x0, y0, 0, x1, y1, 0.9, mat(plinth))
+    if stage < 3:                                          # the building site (models/site.py)
+        from models import site
+        top = site.shell(x0, y0, x1, y1, 0.9, built, fh, wall=wall, tex="panel", pitch=pitch, win_w=win_w, seed=floors)
+        site.scaffold("y", x0, y0, x1, y1, 0.0, min(top - 2 * fh, 0.9 + 4 * fh), fh=fh, u=(0.0, 0.62), seed=floors)
+        site.yard(x0, y0, x1, y1, tex="panel", seed=floors)
+        if crane_at:
+            before = set(bpy.data.objects)
+            crane(crane_at[0], crane_at[1], top + 5, jib=8)
+            for o in bpy.data.objects:                     # stands on the ground also beside a house on piles
+                if o not in before:
+                    o["site_ground"] = 1
+        return
     top = 0.9 + built * fh
     box(x0, y0, 0.9, x1, y1, top, w)
-    windows(x0, y0, x1, y1, 0.9, built, fh, glz(glass if stage == 3 else HOLE), w=win_w, h=1.45, sill=0.75, pitch=pitch)
+    windows(x0, y0, x1, y1, 0.9, built, fh, glz(glass), w=win_w, h=1.45, sill=0.75, pitch=pitch)
     if stage == 3:
         bands(x0, y0, x1, y1, 0.9, built, fh, mat(joint), t=0.18, out=0.04)
         if vjoints:
@@ -237,12 +251,6 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
             box(x1, c - 1.0, 0.9, x1 + 0.05, c + 1.0, 0.9 + 2.2, mat("#5c3c20"))
             box(x1, c - 1.3, 3.1, x1 + 1.4, c + 1.3, 3.3, mat(CONCRETE))
             box(x1, c - 1.3, 3.3, x1 + 1.4, c + 1.3, 3.34, mat(PATCH, tex="roof"))
-    elif stage == 2:
-        box(x0, y0, top, x1, y1, top + 0.3, mat(RAW))
-    if stage < 3:
-        scaffold(x0, y0, x1, y1, 0.9, top, seed=floors + stage)
-    if stage < 3 and crane_at:
-        crane(crane_at[0], crane_at[1], top + 5, jib=8)
 
 
 def scaffold(x0, y0, x1, y1, z0, top, seed=0):
@@ -346,17 +354,24 @@ def brick_khrushchyovka(stage=3):
     x0, y0, x1, y1 = 2.5, 1.5, 13.0, 14.5
     shop = FH_SHOP - 0.6
     floors = 4
-    built = floors if stage >= 2 else 1
-    wall = mat("#c8c0b0", tex="brick") if stage == 3 else mat(RAW, tex="panel")
+    if stage < 3:
+        from models import site
+        box(x0, y0, 0, x1, y1, 0.3, mat(RAW, tex="panel"))
+        zs = site.shell(x0, y0, x1, y1, 0.3, 1, shop - 0.3, tex="panel", wall=RAW, pitch=2.2, win_w=1.7, win_h=2.0,
+                        sill=0.5, seed=3, n_open=0) if stage == 2 else 0.3
+        top = site.shell(x0, y0, x1, y1, zs, floors if stage == 2 else 2, FH, wall="#c8c0b0", tex="brick", pitch=2.7,
+                         seed=4)
+        site.scaffold("y", x0, y0, x1, y1, 0.0, top - FH, u=(0.0, 1.0), seed=4)
+        site.yard(x0, y0, x1, y1, tex="brick", seed=4)
+        crane(1.2, 1.2, top + 6, jib=8)
+        return
+    built = floors
+    wall = mat("#c8c0b0", tex="brick")
     box(x0, y0, 0, x1, y1, shop, mat("#6c6c68") if stage == 3 else mat(RAW))
     top = shop + built * FH
     box(x0, y0, shop, x1, y1, top, wall)
     windows(x0, y0, x1, y1, shop, built, FH, glz(GLASS if stage == 3 else HOLE), w=1.3, h=1.45, sill=0.85,
-            pitch=2.7, frame=mat("#e0dcd0") if stage == 3 else None)
-    if stage < 3:
-        box(x0, y0, top, x1, y1, top + 0.3, mat(RAW))
-        crane(1.2, 1.2, top + 6, jib=8)
-        return
+            pitch=2.7, frame=mat("#e0dcd0"))
     for fl in range(1, built):                                      # stacked balconies
         lived_in_balcony("y", 5.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 2)
         lived_in_balcony("y", 10.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 5)
@@ -795,15 +810,22 @@ def tile_tower(stage=3):
     floors = 12
     built = floors if stage >= 2 else 3
     shop_h = 4.0
+    if stage < 3:
+        from models import site
+        box(x0, y0, 0, x1, y1, 0.3, mat(RAW, tex="panel"))
+        site.shell(x0, y0, x1, y1, 0.3, 1, shop_h - 0.3, wall=RAW, pitch=3.0, win_w=2.2, win_h=2.2, sill=0.5, seed=5,
+                   n_open=0)
+        top = site.shell(x0, y0, x1, y1, shop_h, built, fh, wall="#d0d0cc", pitch=2.25, win_w=1.25, seed=6)
+        site.scaffold("y", x0, y0, x1, y1, 0.0, min(top - 2 * fh, shop_h + 3 * fh), u=(0.0, 0.7), seed=6)
+        site.yard(x0, y0, x1, y1, seed=6)
+        crane(1.2, 1.2, top + 5)
+        return
     wall = mat("#d0d0cc", tex="panel") if stage == 3 else mat(RAW, tex="panel")
     box(x0, y0, 0, x1, y1, shop_h, mat("#585c60"))
     top = shop_h + built * fh
     box(x0, y0, shop_h, x1, y1, top, wall)
     windows(x0, y0, x1, y1, shop_h, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.25, h=1.45, sill=0.8,
             pitch=2.25)
-    if stage < 3:
-        crane(1.2, 1.2, top + 5)
-        return
     bands(x0, y0, x1, y1, shop_h, built, fh, mat("#c8c4bc"), t=0.15, out=0.03)
     for fl in range(1, built):                        # loggia stacks in the middle of both faces
         z = shop_h + fl * fh
@@ -835,6 +857,70 @@ def tile_tower(stage=3):
          trees=((1.8, 14.6, "birch", 10.5), (14.6, 1.8, "lime", 9.0)), bushes=((1.6, 1.6, 0.9), (2.0, 8.0, 0.8)))
 
 
+def _podium(x0, y0, x1, y1, z0, z1, conc):
+    """The office tower's podium: a glazed ground floor between concrete piers (the institute's entrance under a
+    canopy on +X, a bookshop beside it, more windows on +Y), a sign band, and a second floor of paired windows
+    with sun-shade ribs."""
+    from models.town import put
+    zf = z0 + 3.1                                             # underside of the sign band
+    zs = zf + 0.65
+    dark, mull = mat("#2c3238", tex="flat"), mat("#a8aaa4", tex="flat")
+    g, gs = glz("#4c6078"), glz("#607890")
+    pier = mat("#b8b2a6", tex="panel")
+    box(x0, y0, z0, x1 - 0.35, y1 - 0.35, z1, dark)
+    for face, a, b, w in (("x", y0, y1, x1), ("y", x0, x1, y1)):
+        n = 5 if face == "x" else 4
+        st = (b - a) / n
+        P = lambda u0, u1, za, zb, d0, d1, m: put(face, x0, y0, x1, y1, u0, u1, za, zb, d0, d1, m)
+        for i in range(n):
+            u0, u1 = a + st * i + 0.25, a + st * (i + 1) - 0.25
+            um = (u0 + u1) / 2
+            entry = face == "x" and i == 3
+            if not entry:                                     # shop window: stall riser, two panes, a transom
+                P(u0 - 0.24, u1 + 0.24, z0, z0 + 0.4, -0.34, -0.12, mat("#6c6860", tex="panel"))
+                for p, q in ((u0, um - 0.04), (um + 0.04, u1)):
+                    P(p, q, z0 + 0.45, z0 + 2.25, -0.34, -0.26, gs)
+                    P(p, q, z0 + 2.35, zf, -0.34, -0.26, g)
+            # second floor: a strip of windows with a spandrel under it
+            P(u0 - 0.24, u1 + 0.24, zs, zs + 0.7, -0.34, -0.04, conc)
+            for k in range(3):
+                p, q = u0 + (u1 - u0) * k / 3, u0 + (u1 - u0) * (k + 1) / 3
+                P(p + 0.04, q - 0.04, zs + 0.72, z1 - 0.02, -0.34, -0.25, g)
+                P(q - 0.05, q + 0.05, zs + 0.7, z1 - 0.01, -0.34, -0.1, mull)
+        for i in range(n + 1):                                # piers through both floors
+            u = min(max(a + st * i, a + 0.25), b - 0.25)
+            if face == "y" and i == n:
+                continue                                      # the corner pier belongs to the +X face
+            P(u - 0.25, u + 0.25, z0, zf, -0.34, 0.05, pier)
+            P(u - 0.16, u + 0.16, zs, z1 - 0.005, -0.34, 0.08, pier)
+        P(a, b - (0.0 if face == "x" else 0.36), zf, zs, -0.35, 0.02, mat("#8c887c", tex="panel"))
+    st = (y1 - y0) / 5
+    # goods in the windows of the bookshop
+    for k, c in enumerate(("#a85c48", "#c8a050", "#4c7c84", "#c8c0a8", "#8c9c70", "#a85c48")):
+        u = y0 + 0.6 + k * 1.2 + (0.25 if k > 1 else 0) + (0.25 if k > 3 else 0)
+        put("x", x0, y0, x1, y1, u, u + 0.7, z0 + 0.5, z0 + 1.0 + 0.35 * (k % 2), -0.26, -0.24, mat(c, tex="flat"))
+    put("x", x0, y0, x1, y1, y0 + 0.5, y0 + 3 * st - 0.4, zf - 0.18, zs + 0.12, 0.02, 0.12, mat("#7c3c30", tex="flat"))
+    text("КНИГИ", x1 + 0.12, y0 + 1.6, zf - 0.06, 0.74, mat("#e8dcc0", tex="flat"), face="x", width=4.4, depth=0.05)
+    # the institute's entrance: glazed doors, steps, a canopy on two posts, name plates
+    e0, e1 = y0 + 3 * st + 0.25, y0 + 4 * st - 0.25
+    em = (e0 + e1) / 2
+    put("x", x0, y0, x1, y1, e0, e1, z0, zf, -0.34, -0.3, mat("#8c8470", emit=0.1, tex="flat"))
+    for p, q in ((e0 + 0.08, em - 0.05), (em + 0.05, e1 - 0.08)):
+        put("x", x0, y0, x1, y1, p, q, z0 + 0.1, z0 + 2.15, -0.3, -0.26, gs)
+        put("x", x0, y0, x1, y1, p, q, z0 + 2.3, zf - 0.1, -0.3, -0.26, g)
+    put("x", x0, y0, x1, y1, em - 0.05, em + 0.05, z0, zf, -0.3, -0.2, mull)
+    put("x", x0, y0, x1, y1, e0, e1, z0 + 2.15, z0 + 2.3, -0.3, -0.2, mull)
+    for k in range(3):
+        box(x1 + 0.52, e0 - 0.4 + 0.06 * k, 0, x1 + 1.7 - k * 0.35, e1 + 0.4 - 0.06 * k, 0.2 * (k + 1) + 0.01, mat(("#98948a", "#a4a094", "#b0aca0")[k], tex="panel"))
+    box(x1 + 0.03, e0 - 0.7, zf - 0.32, x1 + 2.3, e1 + 0.7, zf - 0.05, conc)
+    box(x1 + 0.13, e0 - 0.6, zf - 0.05, x1 + 2.2, e1 + 0.6, zf - 0.01, mat(PATCH, tex="roof"))
+    for c in (e0 - 0.45, e1 + 0.3):
+        box(x1 + 1.95, c, 0, x1 + 2.1, c + 0.15, zf - 0.33, mat("#8c908c", metal=0.4, tex="flat"))
+    for k in range(2):
+        put("x", x0, y0, x1, y1, e1 + 0.32, e1 + 0.68 - 0.05, z0 + 1.2 + k * 0.6, z0 + 1.65 + k * 0.6, 0.05, 0.08,
+            mat(("#2c3c5c", "#7c3c30")[k], tex="flat"))
+
+
 def modern_office(stage=3, ox=-2.0):
     """Late-Soviet administration tower (1977): concrete fins, ribbon glazing, a glass podium,
     the state emblem on the crown. ox: the house table puts this sprite 2 m along x."""
@@ -843,26 +929,27 @@ def modern_office(stage=3, ox=-2.0):
     x0, y0, x1, y1 = X(5.0), 3.5, X(13.5), 12.5
     pod = 7.0
     box(X(2.5), 1.0, 0, X(14.5), 15.0, 0.6, mat("#8c8c88"))
-    if stage == 3:
-        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod - 0.6, mat("#3c4c64", rough=0.15, tex="flat"))   # glass podium
-        for i in range(8):
-            c = 1.5 + i * 13.0 / 7
-            box(X(14.0), c - 0.15, 0.6, X(14.2), c + 0.15, pod - 0.6, mat("#a0a0a0", metal=0.5))
-        cap(X(2.8), 1.3, X(14.3), 14.7, pod - 0.6, h=0.9, m_wall=fin)
-        tar_roof(X(3.1), 1.6, X(14.0), 14.4, pod - 0.6, seed=17)
-    else:
-        box(X(3.0), 1.5, 0.6, X(14.0), 14.5, pod, mat(RAW, tex="panel"))
+    if stage < 3:
+        from models import site
+        site.shell(X(3.0), 1.5, X(14.0), 14.5, 0.6, 2, (pod - 0.6) / 2, wall=RAW, tex="panel", pitch=2.8, win_w=2.0, win_h=1.9,
+                   sill=0.6, seed=77, n_open=0)
+        box(X(3.3), 1.8, pod - 0.03, X(13.7), 14.2, pod + 0.05, mat("#b8b4a8", tex="panel"))
+        top = site.shell(x0, y0, x1, y1, pod, 6 if stage == 2 else 2, FH_PUBLIC, wall="#d0ccc4", tex="panel", pitch=1.5,
+                         win_w=1.0, win_h=1.9, sill=0.6, seed=78, frame=True)
+        site.yard(X(3.0), 1.5, X(14.0), 14.5, tex="panel", seed=77, area=(ox, 0.0, 16.0 + ox, 16.0))
+        crane(X(2.0) + 0.6, 1.2, top + 5)
+        return
+    _podium(X(3.0), 1.5, X(14.0), 14.5, 0.6, pod - 0.6, fin)
+    cap(X(2.8), 1.3, X(14.3), 14.7, pod - 0.6, h=0.9, m_wall=fin)
+    tar_roof(X(3.1), 1.6, X(14.0), 14.4, pod - 0.6, seed=17)
     floors = 6                     # low enough that offices do not outgrow the housing
     fh = FH_PUBLIC
-    built = floors if stage >= 2 else 3
+    built = floors
     top = pod + built * fh
-    box(x0, y0, pod, x1, y1, top, glass if stage == 3 else mat(RAW, tex="panel"))
+    box(x0, y0, pod, x1, y1, top, glass)
     for fl in range(built + 1):                                                 # ribbon spandrels
         z = pod + fl * fh
         box(x0 - 0.05, y0 - 0.05, z - 0.45, x1 + 0.1, y1 + 0.1, z + 0.45, fin)
-    if stage < 3:
-        crane(X(2.0), 1.2, top + 5)
-        return
     for i in range(7):                                                          # vertical fins
         c = y0 + i * (y1 - y0) / 6
         box(x1, c - 0.18, pod, x1 + 0.7, c + 0.18, top + 3.0, fin)
@@ -874,8 +961,8 @@ def modern_office(stage=3, ox=-2.0):
     box(x1 + 0.7, y0 + 0.5, top + 0.9, x1 + 0.8, y1 - 0.5, top + 2.1, mat("#2c4c8c", tex="flat"))
     text("ГИПРОГОР", x1 + 0.8, y0 + 1.2, top + 1.12, 0.85, mat("#e8e4d8", tex="flat"), face="x", width=y1 - y0 - 2.4,
          depth=0.04)
-    box(X(7.5), 6.0, top + 3.0, X(10.5), 10.0, top + 5.5, fin)                  # machine room
-    tar_roof(X(7.4), 5.9, X(10.6), 10.1, top + 5.5, seed=19, t=0.15)
+    from models import roofs
+    roofs.machine_room(X(7.5), 6.0, X(10.5), 10.0, top + 3.0, 2.5, mat("#b8b4a8", tex="panel"), seed=19)
     rod(X(9.0), 8.0, top + 5.5, X(9.0), 8.0, top + 12.0, 0.08, mat("#c0c0c0", metal=0.7))   # radio mast
     for k in range(3):
         rod(X(8.4), 8.0, top + 8.0 + k * 1.3, X(9.6), 8.0, top + 8.0 + k * 1.3, 0.03, mat("#c0c0c0", metal=0.7))
@@ -886,5 +973,6 @@ KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=k
              stalin_spire=stalin_spire, stalin_house=stalin_house, izba=izba, village=village, palace=palace)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)

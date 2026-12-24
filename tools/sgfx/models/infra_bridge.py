@@ -10,7 +10,9 @@ Heads sit at the tile's north corner at the tile's base height.
 """
 import math
 import bpy
+from mathutils import Vector
 import kit
+from models import site
 from kit import box, cyl, mat, rod, limb
 from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind, A, B, ASPHALT
 from models.infra_bld import Frame
@@ -102,11 +104,10 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
         return
     if road:
         F.box(t0, A, -0.02, t1, B, 0.0, gmat(ASPHALT))
-        for k in range(3):
-            a = 2.5 + k * 8.0 - 8.0
-            for s in (a, a + 8.0):
-                if t0 <= s <= t1 - 3.0:
-                    F.box(s, 7.92, 0.0, s + 3.0, 8.08, 0.006, gmat("#c8c8bc", "flat"))
+        for k in range(4):                      # each dash once: two boxes in one place render black
+            s = 2.5 + (k - 1) * 8.0
+            if t0 <= s <= t1 - 3.0:
+                F.box(s, 7.92, 0.0, s + 3.0, 8.08, 0.006, gmat("#c8c8bc", "flat"))
         F.box(t0, 1.2, -0.02, t1, A, 0.18, mat("#8e8c84", tex="panel"))      # footpaths
         F.box(t0, B, -0.02, t1, 14.8, 0.18, mat("#8e8c84", tex="panel"))
     else:
@@ -211,32 +212,96 @@ def truss(F, v, front, h0=5.6, h1=5.6, col=STEEL):
             limb((a[0], a[1], hh(ta)), (b[0], b[1], hh(tb)), 0.05, 0.05, ms, n=4, smooth=False)
 
 
-def tube(F, v, front, h0, h1):
-    """Tubular steel bowstring: a big tube from h0 to h1 (eased), hangers down to the deck."""
+def swept(pts, r, m, n=12):
+    """One round tube swept through pts (mitred rings, smooth sides): no joints or beads. The ends stay open:
+    they run into the next piece or a foot, and caps caught the light as bright bands at every tile joint."""
+    P = [Vector(p) for p in pts]
+    verts, faces = [], []
+    side = None
+    for i, p in enumerate(P):
+        d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        if side is None:                                   # the tube lies in a vertical plane: a fixed side vector
+            side = d.cross(Vector((0, 0, 1))).normalized()
+        up = side.cross(d).normalized()
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            verts.append(p + side * (r * math.cos(a)) + up * (r * math.sin(a)))
+    for i in range(len(P) - 1):
+        for k in range(n):
+            a, b = i * n + k, i * n + (k + 1) % n
+            faces.append((a, b, b + n, a + n))
+    ob = kit.mesh(verts, faces, m, "tube")
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    return ob
+
+
+# The tubular arch. The north and south pieces are the two halves of one arch: it springs from a bearing block
+# at deck level T_FOOT from the bridge's end and is level when it reaches the next tile, so it meets the other
+# half (bridges of two middle tiles) or the straight crown of the repeating middle pieces (longer ones).
+T_FOOT, FOOT_Z, CROWN = 0.9, 0.55, 8.0
+TUBE_R = 0.36
+
+
+def tube_z(t, piece):
+    """Height of the tube's axis over the deck at t (0..16) of a piece; None before the foot."""
+    if piece == "middle":
+        return CROWN
+    d = t if piece == "north" else TILE - t                 # distance from the bridge's end
+    if d < T_FOOT:
+        return None
+    a = min(1.0, (d - T_FOOT) / (TILE - T_FOOT))
+    return FOOT_Z + (CROWN - FOOT_Z) * (1 - (1 - a) ** 2)
+
+
+def tube(F, v, front, piece):
+    """Tubular steel arch: one swept tube, its foot fixed on the deck, straight hangers every 2 m."""
     ms = mat("#7c8484", rough=0.45, metal=0.6, tex="metal")
-    hh = lambda t: h0 + (h1 - h0) * (0.5 - 0.5 * math.cos(math.pi * min(max(t, 0.0), TILE) / TILE))
-    n = 12
-    pts = []
-    for i in range(n + 1):
-        t = -OV + (TILE + 2 * OV) * i / n
-        x, y = F.pt(t, v)
-        pts.append((x, y, hh(t)))
-    for p0, p1 in zip(pts, pts[1:]):
-        limb(p0, p1, 0.38, 0.38, ms, n=8, smooth=True)
-    for k in range(8):
+    md = mat("#565e60", rough=0.6, metal=0.4, tex="metal")
+    if piece == "middle":
+        ts = [-OV] + [k * 2.0 for k in range(9)] + [TILE + OV]
+    else:
+        n = 28
+        ts = [T_FOOT + (TILE - T_FOOT) * i / n for i in range(n + 1)] + [TILE + OV]
+        if piece == "south":
+            ts = [TILE - t for t in reversed(ts)]
+    pt = lambda t, z: (*F.pt(t, v), z)
+    zz = lambda t: tube_z(min(max(t, 0.0), TILE), piece)
+    swept([pt(t, zz(t)) for t in ts], TUBE_R, ms)
+    # the tie girder at deck level that takes the arch's thrust
+    # (it stops short of the tile's edge at the bridge's end: nothing may stick out into the head's tile)
+    F.box(0.12 if piece == "north" else -OV, v - 0.16, 0.0,
+          TILE - 0.12 if piece == "south" else TILE + OV, v + 0.16, 0.42, md)
+    if piece != "middle":                                  # bearing block and base plate under the foot
+        c = T_FOOT if piece == "north" else TILE - T_FOOT
+        F.box(c - 0.75, v - 0.5, -0.5, c + 0.75, v + 0.5, 0.45, mat(CONCRETE, tex="panel"))
+        F.box(c - 0.55, v - 0.42, 0.45, c + 0.55, v + 0.42, 0.62, md)
+    for k in range(8):                                     # hangers with their sockets
         t = k * 2.0 + 1.0
-        if hh(t) > 1.2:
-            x, y = F.pt(t, v)
-            limb((x, y, 0.3), (x, y, hh(t)), 0.06, 0.06, ms, n=4, smooth=False)
-    if front:
+        z = zz(t)
+        if z is None or z < 1.9:
+            continue
+        x, y = F.pt(t, v)
+        rod(x, y, 0.4, x, y, z - TUBE_R * 0.8, 0.055, ms)
+        F.box(t - 0.12, v - 0.2, 0.42, t + 0.12, v + 0.2, 0.75, md)
+        F.box(t - 0.14, v - 0.1, z - TUBE_R - 0.28, t + 0.14, v + 0.1, z - TUBE_R * 0.7, md)
+    if front:                                              # wind bracing between the two arches
         for k in range(4):
             t = k * 4.0 + 2.0
-            if hh(t) > 5.0:
-                a, b = F.pt(t, 0.9), F.pt(t, 15.1)
-                limb((a[0], a[1], hh(t)), (b[0], b[1], hh(t)), 0.12, 0.12, ms, n=6, smooth=False)
+            z = zz(t)
+            if z is None or z < 5.4:
+                continue
+            a, b = F.pt(t, 0.6), F.pt(t, 15.4)
+            limb((a[0], a[1], z), (b[0], b[1], z), 0.15, 0.15, ms, n=8)
 
 
-PROFILE = {"north": (2.6, 8.0), "middle": (8.0, 8.0), "south": (8.0, 2.6)}
+PROFILE = {"north": (2.6, 8.0), "middle": (8.0, 8.0), "south": (8.0, 2.6)}       # cantilever truss heights
 
 
 def arch(F, v):
@@ -339,7 +404,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
             truss(F, 0.6, False, *PROFILE[piece], col="#6c645c")
         elif style == "tubular":
             F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
-            tube(F, 0.6, False, *PROFILE[piece])
+            tube(F, 0.6, False, piece)
     elif part == "front":
         parapet(F, 15.1, wood=wood)
         if style == "girder":
@@ -351,7 +416,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
         elif style == "cantilever":
             truss(F, 15.4, True, *PROFILE[piece], col="#6c645c")
         elif style == "tubular":
-            tube(F, 15.4, True, *PROFILE[piece])
+            tube(F, 15.4, True, piece)
     elif part == "pillar" and wood:
         # one level of a timber trestle bent: three posts and an X brace
         mw = mat("#5c4430", tex="wood")
@@ -454,5 +519,6 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     shade(new_objs(before), side_x=BR_SIDE_X, side_y=BR_SIDE_Y)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)
