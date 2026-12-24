@@ -22,6 +22,10 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 **Landscape and water**
 - Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change (THEMING.md section 4).
 - Long dark bands remain on some slopes at 1x.
+- Boulders (arctic) and rocks (desert) repeat on large rocky fields; the hedge strip round fields is flat.
+- Thin snow: the game keeps roads, track, plots and houses free of snow one level below the snow line, where the ground already
+  gets the quarter and half stages. Olive road verges still show there; keep those stages dark.
+- The intercontinental airport shows two green grass triangles outside temperate (old; probably sprites 94013 and 94014).
 - Airport lawns have a hard, straight edge against the landscape.
 
 **Industries, airports, docks**
@@ -35,6 +39,11 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Every platform tile has the same pavilion and furniture. A station has few tile types, so make the pavilion smaller or spread the parts over them.
 - The wooden bridge has trestles, but still a wide, plain deck.
 - Bridge pylon against a house roof: a few flickering pixels.
+- **First: monorail and maglev junctions** (owner, 24 Dec 2026). Where the two straight-on-tile tracks cross (an X on screen) the
+  junction is good. Where beams straight up or across the screen meet the diagonal ones it is bad: the beams just lie over each other,
+  with cut ends and no proper crossing. Give all junction overlays a cast crossing piece like the good one.
+- Monorail and maglev: a small gap can remain between flat track and the front of a foundation (only slope track runs on past the
+  tile's edge; longer flat pieces stuck out as spikes at curves).
 - Monorail and maglev: beams that run straight up the screen look like pillars, for example in front of a depot door.
 
 **Vehicles**

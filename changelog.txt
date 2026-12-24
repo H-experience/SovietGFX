@@ -1,5 +1,5 @@
-SovietGFX 1.2 (Dec 2026)
-------------------------
+SovietGFX 1.2 (24 Dec 2026)
+---------------------------
 A big round of fixes and new sprites, mostly from player feedback. Thank you to everyone who posted
 screenshots, bugs and ideas!
 - Towns: felt, gravel and bitumen on flat roofs, slate and painted iron on pitched ones; storey heights that match;
@@ -21,6 +21,7 @@ screenshots, bugs and ideas!
 - Small things: rail and road waypoints, snowy locks, tram track that looks like track, signals whose types can be
   told apart, breakdown smoke you can see, explosions, a Soviet airship and submarines (the UFOs still come), toolbar
   icons and airport previews that show our own buildings
+- One-way path signals: the no-entry board hangs only on the back, as on the original signals
 - Two country road bends are no longer much darker than the road
 - Fewer black corners and flickering pixels
 - Tip: the side signals stand on is your own setting ("Show signals")

@@ -25,6 +25,8 @@ to match.
 
 **Industry and transport**
 
+![Steel mill](docs/screenshots/12-steel-mill.jpg)
+
 | | | |
 |---|---|---|
 | ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
