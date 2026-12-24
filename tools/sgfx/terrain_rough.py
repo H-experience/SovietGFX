@@ -240,8 +240,8 @@ def sunlight(n, up):
     return (0.10 + 0.40 * sky + 0.62 * lam) * (0.55 + 0.45 * G.sstep(0.0, 0.45, up))
 
 
-STONE, STONE_DK, STONE_PINK = G.col("#908e83"), G.col("#5d5d59"), G.col("#8c7c70")
-LICHEN, OCHRE, MOSS = G.col("#a9ab92"), G.col("#a08c4e"), G.col("#5c6a37")
+STONE, STONE_DK, STONE_PINK = G.col("#827f74"), G.col("#504f4b"), G.col("#7f7064")
+LICHEN, OCHRE, MOSS = G.col("#989a80"), G.col("#a08c4e"), G.col("#5c6a37")
 
 
 def boulder(cv, rng, x, y, r, tall):
@@ -323,10 +323,10 @@ def log(cv, rng, x, y, ang, length, r):
         row = np.floor(s / 0.42)
         band = (_hash3(row.astype(np.int64), 0, 0, seed + 1) > -0.5) * (np.abs(s / 0.42 - row - 0.5) < 0.17)
         band = band * (vnoise(np.stack([row, n[..., 2] * 1.2, n[..., 1] * 1.2], -1), 1.0, seed + 3) > -0.12)
-        c = G.mix(np.broadcast_to(G.col("#aeaa9c"), p.shape), np.broadcast_to(G.col("#3a3631"), p.shape), band)
+        c = G.mix(np.broadcast_to(G.col("#a39f90"), p.shape), np.broadcast_to(G.col("#45403a"), p.shape), band)
         end = np.abs(n @ ax) > 0.75
         c = np.where(end[..., None], G.col("#a68a62"), c)
-        c = G.mix(c, MOSS, 0.7 * G.sstep(0.25, 0.0, up - 0.1 * vnoise(p, 3.0, seed + 2)))
+        c = G.mix(c, MOSS, 0.7 * G.sstep(0.3, 0.05, up - 0.12 * vnoise(p, 3.0, seed + 2)))
         return c * sunlight(n, up + 0.1)[..., None]
     trace(cv, x, y, length / 2 + 0.4, 1.4, sdf, colour)
 
@@ -397,8 +397,8 @@ def scene(name, k):
         return it
     if name == "rough4":
         off = lambda x, y: abs(y - TRACK(x))
-        it = [("log", 6.6, 5.2, (0.42, 6.4, 0.27))]
-        it += _tufts(rng, 26, (GREEN, OLIVE, STRAW), (0.4, 0.85), (0.2, 0.45), (8, 20), 1.3, taken=[(5.2, 4.6, 1.6), (8.0, 5.9, 1.6)],
+        it = [("log", 5.8, 5.4, (-0.5, 5.4, 0.24))]
+        it += _tufts(rng, 26, (GREEN, OLIVE, STRAW), (0.4, 0.85), (0.2, 0.45), (8, 20), 1.3, taken=[(4.3, 6.2, 1.3), (7.4, 4.6, 1.3)],
                      where=lambda x, y: 0.7 if off(x, y) < 0.35 or off(x, y) > 1.9 else 0.0)
         return it
     if name in ("rocks", "rocksb"):
@@ -416,10 +416,10 @@ SEEDS = {"rough0": 0, "rough1": 1, "rough2": 2, "rough3": 3, "rough4": 4, "rocks
 # flat rocky tiles, made by hand: (x, y, radius, height). The two sets alternate like a chess board, so each has its
 # stones where the other has grass, and neither has them in the middle, where they would line up in rows.
 FLAT_STONES = {
-    "rocks": [(4.6, 11.4, 1.6, 1.15), (11.4, 10.2, 1.05, 0.75), (8.0, 4.6, 1.25, 0.9), (2.6, 13.2, 0.55, 0.4), (12.6, 3.4, 0.5, 0.35),
-              (13.4, 12.4, 0.35, 0.25), (3.0, 6.6, 0.4, 0.3), (10.4, 7.2, 0.45, 0.3), (8.2, 9.2, 0.3, 0.2)],
-    "rocksb": [(12.0, 5.6, 1.75, 1.2), (4.2, 4.4, 0.95, 0.7), (8.6, 12.6, 1.2, 0.8), (13.4, 9.0, 0.6, 0.45), (10.0, 3.6, 0.5, 0.35),
-               (4.0, 9.4, 0.5, 0.35), (12.6, 13.6, 0.4, 0.3), (6.4, 7.4, 0.35, 0.25), (6.6, 13.4, 0.35, 0.25)],
+    "rocks": [(4.9, 11.2, 2.1, 1.75), (11.6, 10.4, 1.3, 1.0), (8.2, 4.7, 1.55, 1.2), (2.3, 13.6, 0.55, 0.4), (12.8, 3.4, 0.6, 0.45),
+              (13.6, 12.8, 0.4, 0.3), (3.0, 6.4, 0.5, 0.35), (10.7, 7.4, 0.45, 0.3), (7.8, 9.0, 0.35, 0.25)],
+    "rocksb": [(11.7, 5.4, 2.25, 1.9), (4.4, 4.6, 1.2, 0.95), (8.8, 12.3, 1.5, 1.1), (13.5, 9.6, 0.65, 0.5), (9.0, 3.0, 0.5, 0.35),
+               (3.6, 9.2, 0.6, 0.45), (12.8, 13.4, 0.45, 0.3), (6.6, 7.8, 0.4, 0.3), (6.2, 13.5, 0.4, 0.3)],
 }
 
 
@@ -430,11 +430,11 @@ def stones(name, k):
     others = stones("rocks", k) if name == "rocksb" else ()     # the tiles next door: keep out of line with them, too
     away = lambda a, b: math.hypot(*(abs((u - v + T / 2) % T - T / 2) for u, v in zip(a[:2], b[:2])))
     out = []
-    for n, lo, hi in ((1, 1.3, 1.8), (int(rng.integers(1, 3)), 0.8, 1.2), (6, 0.3, 0.6)):
+    for n, lo, hi in ((1, 1.6, 2.1), (int(rng.integers(1, 3)), 1.0, 1.4), (5, 0.35, 0.65)):
         for _ in range(n):
             for _try in range(400):
                 r = rng.uniform(lo, hi)
-                h = r * rng.uniform(0.62, 0.78)
+                h = r * rng.uniform(0.7, 0.86)
                 x, y = rng.uniform(1, 15, 2)
                 gap = 4.6 - _try / 150 if lo > 0.5 else 0
                 if fits(x, y, 1.25 * r, h) and all(away((x, y), q) > max(1.15 * (r + q[2]), gap * (q[2] > 0.7)) for q in out) \
@@ -497,12 +497,12 @@ def ground(name, k=0):
     elif name == "rough4":
         d = Y - np.vectorize(TRACK)(X)
         ends = G.sstep(0.2, 4.0, X + 0.7 * n1) * G.sstep(0.2, 4.0, T - X + 0.7 * n1)      # it is lost in the grass both ways
-        sand = G.mix(G.col("#85745a"), G.col("#9c8c6a"), 0.5 + 0.3 * n1 + 0.15 * n2)
+        sand = G.mix(G.col("#7b6e52"), G.col("#918462"), 0.5 + 0.3 * n1 + 0.15 * n2)
         patch = G.sstep(3.0, 1.0, np.abs(d) + 0.6 * n1 + 0.25 * n2) * ends
         a = G.mix(a, sand, patch * 0.6 * (1 - 0.6 * G.sstep(0.55, 0.2, np.abs(d))))
         for s in (-0.95, 0.95):                                     # two ruts, with damp earth in them
             rut = G.sstep(0.62, 0.22, np.abs(d - s) + 0.09 * n1 + 0.05 * n2) * ends
-            a = G.mix(a, sand * 0.93, rut * 0.9)
+            a = G.mix(a, sand * 0.93, rut * 0.8)
             a = G.mix(a, G.col("#6e5b3f"), G.sstep(0.28, 0.08, np.abs(d - s - 0.12)) * ends * 0.6)
             h = h * (1 - rut) - 0.06 * rut
     else:                                                           # thin stony earth round the boulders
