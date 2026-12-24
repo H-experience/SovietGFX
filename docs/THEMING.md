@@ -439,6 +439,10 @@ E
   filled up, with full snow's own texture between the last gaps: a closed grey cover of its own drew a hard band round every hilltop.
   Regrowing land (bare1, bare2 and the climate copies) uses the same method (`terrain_gen.even_field`, `REGROW`): the stages differ in their mean
   colour, the patches have soft edges and never show pure soil or pure grass.
+- **Rough and rocky land** (`terrain_rough.py`) is `grass()` plus single plants, stones and a log drawn at their height; each keeps clear of the tile edge by its
+  own size (`fits`). After changing `grass()`, repaint them (`terrain_gen.py rough0 rough1 rough2 rough3 rough4 rocks rocksb`). OpenTTD draws 4000, 4019 and 4020 twice
+  as often as 4021 and 4022. Rocky land alternates with a second set (4042-4060), switched on in `extra-rocks.pnml` for the temperate climate only. A landscape NewGRF
+  that replaces 4023-4041 but not 4042-4060 would get half of our rocks between its own: add its id to the list in that file.
 - **Slope light:** lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and asphalt infra_post.LIT_CAP_*), and the shade has a
   soft floor (`shade_floor`): the steepest slope keeps about 0.68 of the flat tile's screen brightness, the others lie in order above it
   (0.75, 0.80, 0.90), so hills read without black wedges. `infra_tunnel._light` repeats the formula, because Blender's Python can't import it.
