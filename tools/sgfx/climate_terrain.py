@@ -304,7 +304,7 @@ SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their 
     0.75: (0.98, 0.9, 1.0, 0.9),
 }
 SNOW_FIELD = dict(seed=906, bands=((3.0, 6.0, 0.9), (6.0, 11.0, 0.5), (11.0, 22.0, 0.3)), aniso=1.0, ang=-0.62)
-STRAW, SNOW_THIN = col("#a08f48"), col("#ecf0f4")
+STRAW, SNOW_THIN = col("#968c62"), col("#ecf0f4")
 # waves per tile from, to; along the tile's directions?; most rms of OKLab lightness; of a and b
 SNOW_BUDGET = ((0.0, 1.9, None, 0.0014, 0.0008), (1.9, 4.0, True, 0.0025, 0.0010), (1.9, 4.0, False, 0.0120, 0.0060),
                (4.0, 8.0, True, 0.0070, 0.0040), (4.0, 8.0, False, 0.0330, 0.0150), (8.0, 48.0, True, 0.0090, 0.0050))
@@ -392,7 +392,7 @@ def snow(frac):
     ga = mix(ga, STRAW * lum, np.full(t.shape, 0.75 * straw))
     a = mix(ga, sa, t)
     tip, tone = snow_tips()
-    a = mix(a, STRAW * tone[..., None], tip * (0.35 + 0.55 * straw) * sstep(0.0, 0.5, t))
+    a = mix(a, STRAW * tone[..., None], tip * (0.30 + 0.38 * straw) * sstep(0.0, 0.5, t))
     h = gh * (1 - 0.6 * t) + sh * t * 0.22 + 0.04 * tip
     return calm_waves(a, h), h
 
@@ -483,7 +483,7 @@ class Strokes:
         return mix(a, k, m * amount), m
 
 
-def even_points(seed, n):
+def spread_points(seed, n):
     """n points spread evenly but without a lattice over the torus (best of several candidates)."""
     rng = np.random.default_rng(seed)
     P = np.zeros((n, 2))
@@ -531,7 +531,7 @@ def feather_grass(a, keep, n=380, seed=221, size=1.0):
     """Tufts of feather grass, all leaning a little with the wind, at fixed places wherever keep(x, y) allows."""
     st = Strokes()
     rng = np.random.default_rng(seed)
-    pts = even_points(seed, n)
+    pts = spread_points(seed, n)
     for x, y in pts[np.argsort(pts.sum(1))]:
         s = size * rng.uniform(0.7, 1.25)
         c = col(rng.choice(FEATHER))
@@ -643,7 +643,7 @@ def bush(st, rng, x, y, r, kind):
                ramp[int(light * 4)] * rng.uniform(0.9, 1.1), 0.26, rng.uniform(-0.1, 0.1))
 
 
-ROUGH = {   # variant: (saxaul, camel thorn, big tufts, bare ground): 0, 1 and 2 come twice as often, 0 is on every slope
+ROUGH_STEPPE = {   # variant: (saxaul, camel thorn, big tufts, bare ground): 0, 1 and 2 come twice as often, 0 is on every slope
     0: (0, 5, 26, 0.35), 1: (2, 2, 20, 0.55), 2: (1, 6, 34, 0.25), 3: (3, 3, 16, 0.7), 4: (0, 3, 14, 0.0)}
 
 
@@ -653,7 +653,7 @@ def rough_steppe(variant=0):
     a, h = steppe()
     X, Y = grid()
     rng = np.random.default_rng(400 + variant)
-    nsax, nthorn, ntuft, bare = ROUGH[variant]
+    nsax, nthorn, ntuft, bare = ROUGH_STEPPE[variant]
     inside = TG._interior(X, Y, 1.4)
     sa, sh = sand()
     b = sstep(0.0, 1.5, noise(401 + variant, 3.0, 8.0)) * inside * bare
