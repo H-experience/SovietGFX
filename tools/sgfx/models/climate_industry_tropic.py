@@ -386,7 +386,7 @@ def water_tower(stage=3):
         cyl(X, Y, 25.7, 25.9, 1.35, mat(CONC_D, tex="panel"), n=16)
         rod(X, Y, 25.9, X, Y, 28.6, 0.07, dk)
         rod(X - 0.6, Y, 27.4, X + 0.6, Y, 27.4, 0.05, dk)
-        kit.blinker(X, Y, 28.7, 0.32, "red_a")             # obstruction light
+        kit.blinker(X, Y, 28.7, 0.52, "red_a")             # obstruction light
         n = 24
         for k in range(n):                                # railing on the rim, two bays gone
             if k in (3, 11):
