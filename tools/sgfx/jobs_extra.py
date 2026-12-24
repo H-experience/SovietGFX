@@ -86,7 +86,7 @@ def add_jobs(add):
 
     # road waypoints (extra-road-waypoints.pnml, same part order as the stops): 91920-91923
     for k, part in enumerate(("Y_W", "Y_E", "X_W", "X_E")):
-        add(91920 + k, "extra_road", args=dict(kind="waypoint", part=part), extra=("extra-road-waypoints.pnml", k))
+        add(91920 + k, "extra_road", args=dict(kind="waypoint", part=part), cc=True, extra=("extra-road-waypoints.pnml", k))
 
     # concrete foundations, made in 2D by tools/sgfx/extra_found.py (not render.py): base 990-1003 and the
     # temperate inclined / half-tile ones of extra-foundations.pnml (sprites 0-89) as 92000-92089

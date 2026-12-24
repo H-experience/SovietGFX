@@ -82,19 +82,30 @@ def dt_stop(part="X_W", bus=True, seed=0):
 
 @kind
 def waypoint(part="X_W"):
-    """Road waypoint: a row of striped concrete bollards along the road side and a kilometre post."""
+    """Road waypoint: a gravel lay-by along the road side with striped concrete bollards and a blue road sign,
+    with a strip of company colour under it. (Bollards alone, one pixel each, could not be found at 1x.)"""
     before = set(bpy.data.objects)
     g, origin = STRIPS[part]
     F = Sub(Frame("SW"), g)
     white, black = mat("#e4e2da", tex="flat"), mat("#262626", tex="flat")
-    for k in range(8):
-        x, y = F.pt(1.2 + k * 1.95, 2.4)
-        cyl(x, y, 0.0, 0.55, 0.17, white, n=8, r1=0.15)
-        cyl(x, y, 0.55, 0.75, 0.15, black, n=8)
-        cyl(x, y, 0.75, 0.95, 0.15, white, n=8, r1=0.12)
-    x, y = F.pt(14.6, 1.6)
-    box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, 1.6, white)
-    box(x - 0.22, y - 0.22, 1.1, x + 0.22, y + 0.22, 1.45, black)
+    F.box(0.4, 0.5, 0.0, 15.6, 2.9, 0.05, gmat("#8c7c62", "gravel"))
+    F.box(0.4, 0.4, 0.0, 15.6, 0.56, 0.09, gmat("#6e6250", "gravel"))
+    for k in range(6):
+        u = 1.3 + k * 2.68
+        x, y = F.pt(u, 0.95)
+        cyl(x, y, 0.0, 0.6, 0.2, white, n=8, r1=0.18)
+        cyl(x, y, 0.6, 0.85, 0.18, black, n=8)
+        cyl(x, y, 0.85, 1.1, 0.18, white, n=8, r1=0.14)
+    # the sign stands across the road's direction, so one of its faces is always towards the viewer
+    u, v = 8.0, 1.6
+    pole = mat("#77776f", rough=0.5, metal=0.4, tex="metal")
+    for dv in (-0.75, 0.75):
+        x, y = F.pt(u, v + dv)
+        cyl(x, y, 0.0, 4.1, 0.09, pole, n=6)
+    F.box(u - 0.07, v - 1.35, 2.35, u + 0.07, v + 1.35, 4.15, white)
+    F.box(u - 0.1, v - 1.18, 2.52, u + 0.1, v + 1.18, 3.98, mat("#2350a0", tex="flat", emit=0.001))
+    F.box(u - 0.13, v - 0.8, 3.1, u + 0.13, v + 0.8, 3.4, white)
+    F.box(u - 0.09, v - 1.35, 1.7, u + 0.09, v + 1.35, 2.2, mat("#ff00ff", tex="flat"))
     _shift(new_objs(before), -origin[0], -origin[1])
 
 
