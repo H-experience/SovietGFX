@@ -34,7 +34,7 @@ STATIC = {
     3709: (3736, "explosions: ours are 16 and 12 different frames of rolling fire already"),
 }
 # OpenGFX's are static, ours glow: checked as well
-OURS = (1457, 2092, 2119, 2121, 2124, 94012)         # eternal flame, furnace peep doors, steel shop, helistation pad
+OURS = (1457, 2092, 2119, 2121, 2124, 2346, 94012)   # eternal flame, furnace peep doors, steel shop, water tower, helistation pad
 
 
 def index_of(code, phase):

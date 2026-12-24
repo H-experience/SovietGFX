@@ -6,6 +6,7 @@ kok-saghyz (Soviet rubber dandelion) plantation; plus the cotton kolkhoz and the
 tropic climate grf replaces.
 """
 import math
+import kit
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall, stack,
                              slogan, fence, tank, roof_letters, wheel, _rand, _speckle, TILE,
@@ -385,7 +386,7 @@ def water_tower(stage=3):
         cyl(X, Y, 25.7, 25.9, 1.35, mat(CONC_D, tex="panel"), n=16)
         rod(X, Y, 25.9, X, Y, 28.6, 0.07, dk)
         rod(X - 0.6, Y, 27.4, X + 0.6, Y, 27.4, 0.05, dk)
-        ball(X, Y, 28.7, 0.2, mat(RED, tex="flat"))
+        kit.blinker(X, Y, 28.7, 0.32, "red_a")             # obstruction light
         n = 24
         for k in range(n):                                # railing on the rim, two bays gone
             if k in (3, 11):
