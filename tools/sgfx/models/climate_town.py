@@ -10,7 +10,7 @@ import random
 import bpy
 import kit
 from kit import box, cyl, gable, hip, mat, windows, bands, text, rod
-from models import town, bld, roofs
+from models import town, bld, roofs, site
 from models.town import (kind, gkind, put, door, shopfront, loggia, pilasters, faces_box, cornice, parapet_roof,
                          antenna, chimney, scaffold, block, raw_top, wins, ribbon, roof_bits, stage_crane, TRIM,
                          DARK, ROOF, DOOR, GRASS, PAVE, DIRT, ASPHALT)
@@ -170,8 +170,10 @@ def lift(objs, dz):
 def on_piles(x0, y0, x1, y1, h, fn):
     """Build fn() (a model standing on z = 0) raised by h on piles over a dark crawl space."""
     before = set(bpy.data.objects)
+    site.LIFT[0] = h
     fn()
-    lift([o for o in bpy.data.objects if o not in before and o.type == "MESH"], h)
+    site.LIFT[0] = 0.0
+    lift([o for o in bpy.data.objects if o not in before and o.type == "MESH" and not o.get("site_ground")], h)
     box(x0 + 0.5, y0 + 0.5, 0, x1 - 0.5, y1 - 0.5, h, mat(CRAWL, tex="flat"))
     m = mat(PILE, tex="panel")
     for face, (a, b) in (("x", (y0, y1)), ("y", (x0, x1))):
@@ -413,8 +415,7 @@ def long_slab(stage=3):
             for c in (6.8, 17.8, 23.3):
                 canopy("y", x0, y0, x1, y1, c, 3.0, "#d8a440")
             for mx in (8.0, 23.0):
-                box(mx - 1.6, 6.0, top, mx + 1.6, 10.0, top + 2.4, mat("#d0c8b4", tex="panel"))
-                tar_roof(mx - 1.7, 5.9, mx + 1.7, 10.1, top + 2.4, seed=int(mx), t=0.15)
+                roofs.machine_room(mx - 1.6, 6.0, mx + 1.6, 10.0, top, 2.4, mat("#d0c8b4", tex="panel"), seed=int(mx))
     on_piles(x0, y0, x1, y1, hp, body)
 
 
@@ -423,6 +424,10 @@ def admin9(stage=3):
     """1966 office block (also in the south): 9 storeys of white concrete behind vertical fins,
     a glazed ground floor and a flat roof with a plant room."""
     x0, y0, x1, y1, fh, n, z0 = 2.5, 2.5, 13.5, 13.5, FH_PUBLIC, 9, 1.0
+    if stage < 3:
+        site.house(x0, y0, x1, y1, z0, n if stage == 2 else 3, fh, "#c8c8c0", pitch=2.2, win_w=1.6, win_h=1.6, sill=0.7,
+                   frame=True, crane=(1.2, 1.2, 6, "y", 8))
+        return
     built = n if stage >= 2 else 3
     box(x0, y0, 0, x1, y1, z0, mat("#6c6c6c" if stage == 3 else RAW))
     top = z0 + built * fh
@@ -442,14 +447,8 @@ def admin9(stage=3):
                 put(face, x0, y0, x1, y1, c - 0.12, c + 0.12, z0 + fh, top, 0.0, 0.7, mat("#e0e0d8", tex="panel"))
         dark_canopy(x1, 6.0, x1 + 2.2, 10.0, z0 + fh - 0.2, z0 + fh + 0.1)      # entrance canopy
         parapet(x0, y0, x1, y1, top, mat("#b8b8b0"))
-        box(5.0, 5.0, top, 10.0, 9.0, top + 2.8, mat("#b8b8b0", tex="panel"))
-        tar_roof(4.9, 4.9, 10.1, 9.1, top + 2.8, seed=33, t=0.15)
+        roofs.machine_room(5.0, 5.0, 10.0, 9.0, top, 2.8, mat("#b8b8b0", tex="panel"), seed=33)
         roof_bits(x0, y0, x1, y1, top + 0.5, seed=9, vents=3, ants=1)
-    else:
-        box(x0, y0, z0, x1, y1, top, mat(RAW, tex="panel"))
-        windows(x0, y0, x1, y1, z0, built, fh, glz(HOLE), w=1.6, h=1.6, sill=0.7, pitch=2.2)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.2, 1.2, top + 6, jib=8)
 
 
 @kind
@@ -458,6 +457,15 @@ def hotel_tower(stage=3):
     loggia stacks on a two-storey shop podium. No sign: a town's one hotel is hotel_north."""
     x0, y0, x1, y1, fh, n, z0 = 4.0, 2.5, 12.0, 13.5, FH_PUBLIC, 12, 0.8
     built = n if stage >= 2 else 4
+    if stage < 3:
+        box(1.5, 1.5, 0, 14.0, 14.5, z0, mat(RAW, tex="panel"))
+        site.shell(1.5, 1.5, 14.0, 14.5, z0, 2, 2.8, wall=RAW, pitch=3.0, win_w=2.2, win_h=1.7, sill=0.6, seed=3, n_open=0)
+        top = site.shell(x0, y0, x1, y1, z0 + 5.6, built, fh, wall="#c8b494", pitch=2.4, win_w=1.3, win_h=1.5, sill=0.7,
+                         seed=5)
+        box(x1 + 0.02, 1.8, z0 + 5.58, 13.7, 14.2, z0 + 5.7, mat("#b8b4a8", tex="panel"))
+        site.yard(1.5, 1.5, 14.0, 14.5, seed=5)
+        crane(1.2, 1.2, top + 5, jib=8)
+        return
     # podium
     box(1.5, 1.5, 0, 14.0, 14.5, z0, mat("#6c6c6c" if stage == 3 else RAW))
     box(1.5, 1.5, z0, 14.0, 14.5, z0 + 5.6, mat("#bcb4a4", tex="panel") if stage == 3 else mat(RAW, tex="panel"))
@@ -471,10 +479,6 @@ def hotel_tower(stage=3):
     top = zt + built * fh
     box(x0, y0, zt, x1, y1, top, mat("#c8b494", tex="panel") if stage == 3 else mat(RAW, tex="panel"))
     windows(x0, y0, x1, y1, zt, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.3, h=1.5, sill=0.7, pitch=2.4)
-    if stage < 3:
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.2, 1.2, top + 5, jib=8)
-        return
     bands(x0, y0, x1, y1, zt, built, fh, mat("#9c9080"), t=0.15, out=0.04)
     for fl in range(built):
         z = zt + fl * fh
@@ -484,8 +488,7 @@ def hotel_tower(stage=3):
         put("x", x0, y0, x1, y1, 7.0, 9.4, z - 0.1, z + 0.05, 0, 1.0, mat("#e8e4dc"))
         put("x", x0, y0, x1, y1, 7.0, 9.4, z, z + 1.0, 0.9, 1.05, mat("#4c8458"))
     parapet(x0, y0, x1, y1, top, mat("#e8e4dc"))
-    box(6.0, 6.0, top, 10.0, 10.0, top + 2.6, mat("#c8b494", tex="panel"))
-    tar_roof(5.9, 5.9, 10.1, 10.1, top + 2.6, seed=34, t=0.15)
+    roofs.machine_room(6.0, 6.0, 10.0, 10.0, top, 2.6, mat("#c8b494", tex="panel"), seed=34)
 
 
 # ---------------------------------------------------------------- older town
@@ -535,8 +538,10 @@ def brick_duplex(stage=3):
     x0, y0, x1, y1, fh, z0 = 3.0, 2.5, 12.5, 13.5, FH_PUBLIC, 0.9
     wall = "#9c5444"
     if stage == 1:
-        top = block(x0, y0, x1, y1, 2, fh, wall, 1, tex="brick", plinth_h=z0)
-        raw_top(x0, y0, x1, y1, top)
+        site.house(x0, y0, x1, y1, z0, 1, fh, wall, tex="brick", win_w=1.1, win_h=1.5, pitch=2.3)
+        return
+    if stage == 2:
+        site.house(x0, y0, x1, y1, z0, 2, fh, wall, tex="brick", win_w=1.1, win_h=1.5, pitch=2.3)
         return
     box(x0, y0, 0, x1, y1, z0, mat("#6c6460" if stage == 3 else RAW, tex="panel"))
     top = z0 + 2 * fh
@@ -545,10 +550,6 @@ def brick_duplex(stage=3):
     fr = mat("#e0dcd0") if stage == 3 else None
     for face in ("x", "y"):
         wins(face, x0, y0, x1, y1, z0, 2, fh, g, w=1.1, h=1.5, sill=0.8, pitch=2.3, frame=fr)
-    if stage == 2:
-        scaffold(x0, y0, x1, y1, 0, top)
-        raw_top(x0, y0, x1, y1, top)
-        return
     faces_box(x0, y0, x1, y1, z0 + fh - 0.05, z0 + fh + 0.15, mat("#e0dcd0"), out=0.08)
     cornice(x0, y0, x1, y1, top, mat("#e0dcd0"), out=0.3, h=0.35)
     for c in (5.2, 10.8):
@@ -572,7 +573,7 @@ def finnish_house(stage=3):
     box(x0, y0, 0, x1, y1, z0, mat("#5c5c58", tex="panel"))
     top = z0 + FH_VILLAGE
     if stage == 1:
-        box(x0, y0, z0, x1, y1, z0 + 1.2, mat("#a08c6c", tex="wood"))
+        site.shell(x0, y0, x1, y1, z0, 1, FH_VILLAGE, tex="wood")
         return
     box(x0, y0, z0, x1, y1, top, mat(wall, tex="wood") if stage == 3 else mat("#a08c6c", tex="wood"))
     g = glz(GLASS if stage == 3 else HOLE)
@@ -643,10 +644,10 @@ def izba_north(stage=3, v="log"):
     x0, y0, x1, y1, z0, h = 3.5, 3.0, 12.0, 13.0, 0.6, FH_VILLAGE
     wall = "#c0b49c"
     if stage == 1:
-        top = block(x0, y0, x1, y1, 1, 1.4, wall, 1, plinth_h=z0)
-        raw_top(x0, y0, x1, y1, top)
+        site.house(x0, y0, x1, y1, z0, 1, FH_VILLAGE, wall, tex="wood")
         return
-    top = block(x0, y0, x1, y1, 1, h, wall, stage, plinth="#5c5c58", plinth_h=z0, win_w=1.1, win_h=1.4,
+    top = block(x0, y0, x1, y1, 1, h, "#a08c6c" if stage == 2 else wall, 3, tex="wood" if stage == 2 else "plaster",
+                plinth="#5c5c58", plinth_h=z0, win_w=1.1, win_h=1.4,
                 pitch=2.4, frame="#7c5c44")
     if stage == 2:
         roofs.roof(x0, y0, x1, y1, top, 2.2, cover="boards", fresh=True, along="y", over=0.3, seed=11,
@@ -768,19 +769,16 @@ def dk(stage=3):
     x0, y0, x1, y1, fh, z0 = 2.0, 1.5, 12.0, 14.5, 4.2, 1.2
     wall, trim = "#d8bc84", mat(TRIM)
     if stage == 1:
-        top = block(x0, y0, x1, y1, 2, fh, wall, 1, plinth_h=z0)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 1.0, top + 8, jib=8)
+        site.house(x0, y0, x1, y1, z0, 1, fh, wall, tex="plaster", pitch=2.5, win_h=2.6, crane=(1.0, 1.0, 8, "y", 8))
+        return
+    if stage == 2:
+        site.house(x0, y0, x1, y1, z0, 2, fh, wall, tex="plaster", pitch=2.5, win_h=2.6)
         return
     box(x0, y0, 0, x1, y1, z0, mat("#8c8478" if stage == 3 else RAW, tex="panel"))
     top = z0 + 2 * fh
     box(x0, y0, z0, x1, y1, top, mat(wall, tex="plaster") if stage == 3 else mat(RAW, tex="panel"))
     g = glz(GLASS if stage == 3 else HOLE)
     wins("y", x0, y0, x1, y1, z0, 2, fh, g, w=1.3, h=2.6, sill=0.8, pitch=2.5, frame=trim if stage == 3 else None, arch=True)
-    if stage == 2:
-        scaffold(x0, y0, x1, y1, 0, top)
-        raw_top(x0, y0, x1, y1, top)
-        return
     pilasters(x0, y0, x1, y1, z0, top, trim, pitch=2.5, w=0.45, out=0.14)
     # portico on +X
     c, w = 8.0, 9.0
@@ -809,14 +807,12 @@ def hotel_north(stage=3):
     the name on the roof."""
     x0, y0, x1, y1, fh, z0, n = 2.0, 2.0, 13.0, 30.0, FH_PUBLIC, 0.8, 6
     built = n if stage >= 2 else 2
+    if stage < 3:
+        site.house(x0, y0, x1, y1, z0, built, fh, "#d8d8d0", pitch=2.8, win_w=1.7, win_h=1.4, frame=True,
+                   crane=(1.0, 16.0, 6, "y", 9))
+        return
     box(x0, y0, 0, x1, y1, z0, mat("#6c6c6c" if stage == 3 else RAW))
     top = z0 + fh + (built - 1) * fh
-    if stage < 3:
-        box(x0, y0, z0, x1, y1, top, mat(RAW, tex="panel"))
-        windows(x0, y0, x1, y1, z0, built, fh, glz(HOLE), w=1.6, h=1.4, sill=0.8, pitch=2.4)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 16.0, top + 6, jib=9)
-        return
     box(x0 + 0.6, y0, z0, x1 - 0.6, y1, z0 + fh, mat("#3c3c40", tex="flat"))
     ribbon("x", x0, y0, x1 - 0.6, y1, z0 + 0.2, fh - 0.5, glz(GLASS2), mull_pitch=2.0)
     box(x0, y0, z0 + fh, x1, y1, top, mat("#d8d8d0", tex="panel"))
@@ -832,8 +828,7 @@ def hotel_north(stage=3):
     for c in (12.4, 19.6):
         box(x1 + 2.3, c - 0.15, 0, x1 + 2.6, c + 0.15, z0 + fh - 0.3, mat("#3c3c3c"))
     parapet(x0, y0, x1, y1, top, mat("#b8b8b0"))
-    box(5.0, 13.0, top, 10.0, 18.0, top + 2.6, mat("#d8d8d0", tex="panel"))
-    tar_roof(4.9, 12.9, 10.1, 18.1, top + 2.6, seed=36, t=0.15)
+    roofs.machine_room(5.0, 13.0, 10.0, 18.0, top, 2.6, mat("#d0d0c8", tex="panel"), seed=36)
     text("ГОСТИНИЦА «СЕВЕР»", x1 - 0.8, 6.0, top + 0.5, 1.5, mat("#d84838", emit=0.5, tex="flat"), face="x", width=20.0)
     roof_bits(x0, y0, x1, y1, top + 0.5, seed=12, vents=4, ants=2)
 
@@ -843,19 +838,12 @@ def modern_store(stage=3):
     """1963 shops and offices (also in the south): a three-storey modernist trade house with a glass
     ground floor, ribbon windows, a mosaic panel on the end wall and big letters."""
     x0, y0, x1, y1, fh, z0 = 1.5, 2.0, 13.5, 14.0, FH_PUBLIC, 0.5
-    if stage == 1:
-        top = block(x0, y0, x1, y1, 1, fh, "#c8c8c0", 1, tex="panel", plinth_h=z0)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 1.0, top + 10, jib=8)
+    if stage < 3:
+        site.house(x0, y0, x1, y1, z0, 1 if stage == 1 else 3, fh, "#c8c8c0", pitch=2.6, win_w=2.0, win_h=1.6, frame=True,
+                   crane=(1.0, 1.0, 10 if stage == 1 else 6, "y", 8))
         return
     box(x0, y0, 0, x1, y1, z0, mat("#6c6c6c" if stage == 3 else RAW))
     top = z0 + 3 * fh
-    if stage == 2:
-        box(x0, y0, z0, x1, y1, top, mat(RAW, tex="panel"))
-        windows(x0, y0, x1, y1, z0, 3, fh, glz(HOLE), w=2.0, h=1.6, sill=0.8, pitch=2.6)
-        raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 1.0, top + 6, jib=8)
-        return
     box(x0 + 0.5, y0 + 0.5, z0, x1 - 0.5, y1 - 0.5, z0 + fh, mat("#3c3c40", tex="flat"))
     for face in ("x", "y"):
         ribbon(face, x0, y0, x1 - 0.5, y1 - 0.5, z0 + 0.2, fh - 0.4, glz(GLASS2), mull_pitch=2.0)

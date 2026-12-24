@@ -82,63 +82,130 @@ ROOF_Z = 6.75
 EDGE = 0.1
 
 
-def roof(F, tile="a", glass=False):
-    """Shallow concrete barrel vault spanning the tile; the middle strip is glazed (glass sprite)."""
-    mc = mat("#a8a49a", tex="panel")
-    mg = mat("#7c8894", rough=0.15, tex="glass")
-    n = 16
-    rise = 1.6
-    pts = []
-    for i in range(n + 1):
-        w = EDGE + (TILE - 2 * EDGE) * i / n
-        t = (w - 8.0) / (8.0 - EDGE)
-        pts.append((w, ROOF_Z + 0.4 + rise * (1 - t * t)))
+GUT = 0.85                    # the vault springs from behind a gutter this wide on both eaves
+SKY0, SKY1 = 5.9, 10.1        # the glazed strip along the ridge
+STEEL_R, STEEL_D = "#50565a", "#3e4346"
+
+
+def vault_z(w):
+    """Height of the roof skin at w: a shallow arch between the gutters."""
+    t = (w - 8.0) / (8.0 - GUT)
+    return ROOF_Z + 0.5 + 1.6 * (1 - t * t)
+
+
+def skin(F, u0, u1, w0, w1, m, lift=0.0, th=0.1, step=1.0):
+    """A strip of the vault between u0..u1 and w0..w1, th thick, its top lift + th over the skin line."""
+    import bmesh
+    n = max(1, math.ceil((w1 - w0) / step - 1e-6))
+    ws = [w0 + (w1 - w0) * i / n for i in range(n + 1)]
+    verts, faces = [], []
+    for w in ws:
+        z = vault_z(w) + lift
+        for u, zz in ((u0, z), (u1, z), (u1, z + th), (u0, z + th)):
+            verts.append((*F.pt(u, w), zz))
     for i in range(n):
-        (wa, za), (wb, zb) = pts[i], pts[i + 1]
-        middle = 6.0 <= (wa + wb) / 2 <= 10.0
-        if glass != middle:
-            continue
-        m = mg if middle else mc
-        th = 0.08 if middle else 0.28
-        # a sloped panel between the two profile points, as a thin prism
-        verts = []
-        for (u, w, z) in ((EDGE, wa, za), (TILE - EDGE, wa, za), (TILE - EDGE, wb, zb), (EDGE, wb, zb)):
-            x, y = F.pt(u, w)
-            verts.append((x, y, z))
-        top = [(x, y, z + th) for x, y, z in verts]
-        faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-        ob = kit.mesh(verts + top, faces, m, "vault")
-        if F.d == "x":
-            import bmesh
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-            bm.to_mesh(ob.data)
-            bm.free()
-        else:
-            import bmesh
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-            bm.to_mesh(ob.data)
-            bm.free()
+        for k in range(4):
+            a, c = i * 4 + k, i * 4 + (k + 1) % 4
+            faces.append((a, c, c + 4, a + 4))
+    faces += [(3, 2, 1, 0), tuple(n * 4 + k for k in range(4))]
+    ob = kit.mesh(verts, faces, m, "skin")
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+# What fills each pane of the glazed strip: "." clear (the glass sprite: OpenTTD darkens what lies under it, so
+# trains and platforms show through), "s" clean glass with the sky in it, "d" dirty, "n" a new pane, "t" a pane
+# replaced by a tin sheet, "p" by plywood. Rows: across the ridge (rear eave side first); columns: along the track.
+PANES = {"a": ("ss....dd........", ".sss...d....ss..", "..ss..n.....sss.", "..........t...s."),
+         "b": ("...ss.....dd....", ".dd..sss........", "....ps......n...", "s........ss...ss")}
+PANE = {"s": "#586772", "d": "#5c5e52", "n": "#74848e", "t": "#7e817e", "p": "#74603f"}
+
+
+def roof(F, tile="a", glass=False):
+    """A steel train-shed roof over one track: a shallow vault of standing-seam sheets on steel ribs every 4 m,
+    a glazed strip along the ridge, gutters on both eaves with the company-colour fascia outside them.
+    glass=True: only the clear panes (the glass sprite); everything else is in the roof sprite."""
+    rnd = random.Random(7 if tile == "a" else 23)
+    rows = PANES[tile]
+    pw = (SKY1 - SKY0 - 0.5) / len(rows)
+    a0, a1 = EDGE, TILE - EDGE
+    pane = lambda k, r: (max(k + 0.05, a0), min(k + 0.95, a1), SKY0 + 0.25 + r * pw + 0.04, SKY0 + 0.25 + (r + 1) * pw - 0.04)
     if glass:
-        # glazing bars
-        for k in range(9):
-            u = k * 2.0
-            u = min(max(u, EDGE + 0.05), TILE - EDGE - 0.05)
-            F.box(u - 0.05, 6.0, ROOF_Z + 1.9, u + 0.05, 10.0, ROOF_Z + 2.1, mat("#3c3c3c", tex="flat"))
+        mg = mat("#7c8894", rough=0.15, tex="flat")
+        for r, row in enumerate(rows):
+            for k, c in enumerate(row):
+                if c == ".":
+                    # (reaches under the glazing bars' edges, so no bright gap shows between glass and bar)
+                    u0, u1, w0, w1 = pane(k, r)
+                    skin(F, max(u0 - 0.02, a0), min(u1 + 0.02, a1), w0 - 0.02, w1 + 0.02, mg, lift=0.2, th=0.04)
         return
-    # edge beams on the pillar lines, ribs, company-colour fascia
-    F.box(EDGE, 0.3, ROOF_Z, TILE - EDGE, 1.1, ROOF_Z + 0.5, mc)
-    F.box(EDGE, 14.9, ROOF_Z, TILE - EDGE, 15.7, ROOF_Z + 0.5, mc)
-    F.box(EDGE, EDGE, ROOF_Z + 0.25, TILE - EDGE, EDGE + 0.1, ROOF_Z + 0.55, mat(CC, tex="flat"))
-    F.box(EDGE, TILE - EDGE - 0.1, ROOF_Z + 0.25, TILE - EDGE, TILE - EDGE, ROOF_Z + 0.55, mat(CC, tex="flat"))
-    ribs = (2.0, 10.0) if tile == "a" else (6.0, 14.0)
-    for u in ribs:
-        for i in range(n):
-            (wa, za), (wb, zb) = pts[i], pts[i + 1]
-            F.box(u - 0.18, min(wa, wb), min(za, zb) - 0.35, u + 0.18, max(wa, wb), max(za, zb), mc)
+    ms = mat(STEEL_R, rough=0.6, metal=0.4, tex="metal")
+    md = mat(STEEL_D, rough=0.6, metal=0.4, tex="metal")
+    # the sheets: 1 m wide, three lengths up each slope, each with its own weathering
+    tones = ["#7f837f"] * 6 + ["#777b78"] * 4 + ["#888c88"] * 3 + ["#75706a", "#7a6a5e"]
+    for w0, w1 in ((GUT, SKY0), (SKY1, TILE - GUT)):
+        L = (w1 - w0) / 3
+        for k in range(16):
+            u0, u1 = max(k + 0.0, a0), min(k + 1.0, a1)
+            for j in range(3):
+                upper = j == (2 if w0 < 8 else 0)                # next to the glazing: engine soot
+                c = rnd.choice(tones) if not upper else rnd.choice(("#6b6d69", "#666764", "#70726d"))
+                skin(F, u0, u1, w0 + j * L, w0 + (j + 1) * L, mat(c, rough=0.75, metal=0.15, tex="metal"),
+                     lift=0.004 * ((k + j) % 2))
+            if k:                                                 # standing seam
+                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#686c69", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
+                     step=1.7)
+    # one replaced sheet, still bright, and a rust run below a leaking lap
+    q = 3 if tile == "a" else 11
+    skin(F, q + 0.06, q + 0.94, 11.8, 13.6, mat("#a0a4a2", rough=0.5, metal=0.3, tex="metal"), lift=0.1, th=0.03)
+    q = 9 if tile == "a" else 5
+    skin(F, q + 0.25, q + 0.7, 12.4, 15.0, mat("#7c5c48", rough=0.9, tex="roof"), lift=0.1, th=0.02)
+    # steel ribs every 4 m from gutter to gutter, over the glazing too (half a rib on each tile border)
+    for u in (0.0, 4.0, 8.0, 12.0, 16.0):
+        skin(F, max(u - 0.17, a0), min(u + 0.17, a1), GUT - 0.1, TILE - GUT + 0.1, ms, lift=0.06, th=0.3)
+    # the glazed strip: curbs, glazing bars every metre, purlins between the rows, the ridge bar
+    for w in (SKY0, SKY1):
+        skin(F, a0, a1, w - 0.14, w + 0.25 if w == SKY0 else w + 0.14, md, lift=0.0, th=0.38) if w == SKY0 else \
+            skin(F, a0, a1, w - 0.25, w + 0.14, md, lift=0.0, th=0.38)
+    for k in range(1, 16):
+        skin(F, k - 0.05, k + 0.05, SKY0 + 0.25, SKY1 - 0.25, md, lift=0.18, th=0.12)
+    for r in range(1, len(rows)):
+        w = SKY0 + 0.25 + r * pw
+        t = 0.09 if r == 2 else 0.045
+        skin(F, a0, a1, w - t, w + t, ms if r == 2 else md, lift=0.18, th=0.2 if r == 2 else 0.12)
+    for r, row in enumerate(rows):
+        for k, c in enumerate(row):
+            if c != ".":
+                u0, u1, w0, w1 = pane(k, r)
+                skin(F, u0, u1, w0, w1, mat(PANE[c], rough=0.3 if c in "sn" else 0.8, tex="flat" if c in "sn" else "metal"),
+                     lift=0.2, th=0.05)
+    # a plank walkway for the glaziers along the lower side of the glazing
+    for k in range(4):
+        skin(F, k * 4 + 0.25, k * 4 + 3.75, SKY1 + 0.45, SKY1 + 0.95, mat("#6e6250", tex="wood"), lift=0.22, th=0.06)
+    # gutters: an open trough with lips behind the fascia, a rain hopper where the pillar's downpipe starts
+    mg = mat("#767a78", rough=0.6, metal=0.3, tex="metal")
+    for g0, g1 in ((EDGE + 0.1, GUT), (TILE - GUT, TILE - EDGE - 0.1)):
+        F.box(a0, g0, ROOF_Z, a1, g1, ROOF_Z + 0.3, mat("#30322f", tex="flat"))
+        F.box(a0, g0, ROOF_Z + 0.3, a1, g0 + 0.09, ROOF_Z + 0.56, mg)
+        F.box(a0, g1 - 0.09, ROOF_Z + 0.3, a1, g1, ROOF_Z + 0.56, mg)
+        for u in (4.0, 12.0):
+            F.box(u - 0.35, g0 + 0.12, ROOF_Z + 0.3, u + 0.35, g1 - 0.12, ROOF_Z + 0.4, mat("#4c4238", tex="flat"))
+    # company-colour fascia, exactly where it always was
+    F.box(a0, EDGE, ROOF_Z + 0.25, a1, EDGE + 0.1, ROOF_Z + 0.55, mat(CC, tex="flat"))
+    F.box(a0, TILE - EDGE - 0.1, ROOF_Z + 0.25, a1, TILE - EDGE, ROOF_Z + 0.55, mat(CC, tex="flat"))
+    # a drip flashing over the fascia's top edge: only its face shows, a thin line as before
+    F.box(a0, EDGE, ROOF_Z + 0.55, a1, EDGE + 0.12, ROOF_Z + 0.62, mg)
+    F.box(a0, TILE - EDGE - 0.12, ROOF_Z + 0.55, a1, TILE - EDGE, ROOF_Z + 0.62, mg)
+    if tile == "b":                                               # smoke ventilators on the rear slope
+        for u in (6.0, 10.0):
+            x, y = F.pt(u, 4.2)
+            z = vault_z(4.2)
+            cyl(x, y, z, z + 0.75, 0.24, mg, n=10)
+            cyl(x, y, z + 0.75, z + 0.95, 0.4, ms, n=10, r1=0.12)
 
 
 def vokzal(F, axis, rnd):
