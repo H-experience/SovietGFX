@@ -643,6 +643,8 @@ different brightness, and no texture finer than a pixel.
   on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all (docs/design/ROOF_RESEARCH.md).
+- **Loose material is matte and broken.** Coal, ore and rubble heaps come from `industry_coal.loose_heap()` / `stockpile()`: tipped loads at the angle of repose
+  (37 degrees), a crumbly surface, angular pieces that get bigger towards the foot, dust on the yard, no sheen. Any gloss, metre-wide facet or ball makes coal look like plastic.
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
 - **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
