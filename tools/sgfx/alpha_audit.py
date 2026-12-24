@@ -40,4 +40,5 @@ def main():
             print("%6d  ours-only %5d  ogfx-only %5d  (ours %5d, ogfx %5d)" % (sid, only_ours, only_og, int(A.sum()), int(O.sum())))
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

@@ -6,6 +6,7 @@ sprite of its slope from the set starting at FIRST_ID (our sprites/soviet output
 32bpp z2/z4 at zoom 2/4), so seams between tiles and slopes can be checked. --mix=ID paints a
 checkerboard-ish patch with a second set (e.g. grass next to rough land).
 """
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 import numpy as np
 from PIL import Image

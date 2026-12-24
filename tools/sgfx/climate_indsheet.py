@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """climate_indsheet.py OUT.png [--climate arctic|tropic] [--z N] LAYOUT[:STAGE[:FRAME]] ... - indsheet.py, but in
 the given climate our climate-grf sprites (ARCTIC / TROPIC + base id) stand in for the base sprites."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))

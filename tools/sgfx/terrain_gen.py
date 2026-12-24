@@ -792,6 +792,9 @@ def main():
             remap8(int(a))
         return
     want = set(sys.argv[1:])
+    G = [j for j in jobs.JOBS if j["model"] == "terrain_ground"]
+    import sgfx_env
+    sgfx_env.known(want, (j["id"] for j in G), (j["args"]["mat"] for j in G))
     todo = [j for j in jobs.JOBS if j["model"] == "terrain_ground" and
             (not want or str(j["id"]) in want or j["args"]["mat"] in want)]
     done = []
@@ -802,7 +805,7 @@ def main():
         print("painted", j["id"], j["args"], flush=True)
     if not done:
         return
-    py = os.path.join(ROOT, ".venv", "bin", "python")
+    py = sys.executable
     subprocess.run([py, os.path.join(HERE, "palettize.py"), RDIR] + [str(j["id"]) for j, *_ in done],
                    check=True, stdout=subprocess.DEVNULL)
     for j, rgba, xo, yo in done:
@@ -815,5 +818,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     sys.modules["terrain_gen"] = sys.modules["__main__"]       # terrain_rough / terrain_fields use this very module
     main()

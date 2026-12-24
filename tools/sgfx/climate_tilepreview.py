@@ -2,6 +2,7 @@
 """climate_tilepreview.py OUT.png ID_A ID_B ... [--z 1|2] [--n 12] - flat ground sprites laid as a map:
 a band per id (from the first id at the top-left to the last at the bottom-right), so tile repeats
 and the transitions between densities show as in game."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

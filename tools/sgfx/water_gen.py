@@ -903,6 +903,8 @@ SETS = os.path.join(WDIR, "sets.json")
 
 def main():
     want = set(sys.argv[1:])
+    import sgfx_env
+    sgfx_env.known(want, BASE_SHORE, ("4061", "sea", "shore", "extra", "riverwater", "rocks", "river", "canal"))
     for sid, k in BASE_SHORE.items():
         if not want or str(sid) in want or "shore" in want:
             write_base(sid, k)
@@ -932,4 +934,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

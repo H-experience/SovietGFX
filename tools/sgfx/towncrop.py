@@ -3,6 +3,7 @@
 
 Built-up = pixels that are neither grass, water, nor the black void, in a coarse grid.
 """
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 

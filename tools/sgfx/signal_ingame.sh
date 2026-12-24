@@ -5,12 +5,12 @@
 # 4x shot (OUT_PREFIX-<type>-big.png) of each type's area. SIDE: right (default) or left
 # (construction.train_signal_side); SEMAPHORES=1 builds semaphores. Works with any base set
 # (compare with OpenGFX: ~/GameDev/SovietGFX/qa/mp/opengfx).
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); SIDE=${3:-right}; SEM=${4:-0}; YEAR=1990
 SIDEV=$([ "$SIDE" = left ] && echo 0 || echo 2); ROADV=$([ "$SIDE" = left ] && echo left || echo right)
 SEMB=$([ "$SEM" = 1 ] && echo 2100 || echo 1950)
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai"
 ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"

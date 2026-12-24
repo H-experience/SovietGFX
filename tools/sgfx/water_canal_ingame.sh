@@ -5,10 +5,10 @@
 # "0 1 2 3 4 5": 4x in .. 8x out) two "screenshot viewport" a month apart (palette animation in another
 # state): OUT_PREFIX-z<L>a.png / -z<L>b.png, as water_ingame.sh (compare with water_diff.py).
 # Env: BLITTER (default 32bpp-anim), CLIMATE (temperate, arctic, tropic), TILE (default the canal yard).
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); ZOOMS=${3:-0 1 2 3 4 5}
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 TILE=${TILE:-$((44 * 128 + 49))}
 SEED=12345
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
@@ -17,7 +17,7 @@ ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"
 SETNAME=$(grep -h -m1 '^name' "$SET_DIR"/*.obg | sed 's/^name *= *//')
 cp -r "$HERE/trams_ai" "$H/ai/TramTest"
 # test-only tram NewGRF (default bus graphics): the AI needs a tram type for the rest of its yard
-(cd "$HERE/trams_testgrf" && "$HERE/../../.venv/bin/nmlc" --grf "$H/newgrf/tramtest.grf" tramtest.nml >/dev/null)
+(cd "$HERE/trams_testgrf" && nmlc --grf "$H/newgrf/tramtest.grf" tramtest.nml >/dev/null)
 cat > "$H/openttd.cfg" <<CFG
 [game_creation]
 landscape = ${CLIMATE:-temperate}

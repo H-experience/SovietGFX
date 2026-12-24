@@ -52,7 +52,6 @@ def ground_layer(gid):
 # ------------------------------------------------------------------ junction track layers
 
 PIECES = ("x", "y", "upper", "lower", "left", "right")       # overlay drawing order (rail_cmd.cpp)
-BLENDER = os.path.expanduser("~/.local/opt/blender-4.3.2-linux-x64/blender")
 _layers = {}
 
 
@@ -75,10 +74,7 @@ def layers(rdir):
     if not (os.path.exists(sf) and open(sf).read() == stamp and
             all(os.path.exists(os.path.join(ldir, "%s_%s.png" % (l, p))) for p in PIECES for l in "SR")):
         os.makedirs(ldir, exist_ok=True)
-        lock = os.path.join(ROOT, "qa", ".blender.lock")
-        env = dict(os.environ, SGFX_GPU=os.environ.get("SGFX_GPU", "OPTIX"))
-        subprocess.run(["flock", lock, BLENDER, "-b", "-P", os.path.join(HERE, "track_layers.py"), "--", ldir],
-                       check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([os.path.join(HERE, "blend.sh"), os.path.join(HERE, "track_layers.py"), ldir], check=True, stdout=subprocess.DEVNULL)
         open(sf, "w").write(stamp)
     for p in PIECES:
         _layers[p] = tuple(Image.open(os.path.join(ldir, "%s_%s.png" % (l, p))).convert("RGBA") for l in "SR")
@@ -414,6 +410,8 @@ def main():
         return
     rdir, odir = sys.argv[1], sys.argv[2]
     only = set(sys.argv[3:])
+    import sgfx_env
+    sgfx_env.known(only, (j["id"] for j in jobs.JOBS))
     os.makedirs(odir, exist_ok=True)
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only:
@@ -425,4 +423,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

@@ -412,7 +412,7 @@ def main():
             have = {"o2" in e[2] for e in lst}
             if len(have) > 1:      # _alts writes a block's out levels only if every sprite has them
                 print("WARNING: set %s mixes sprites with and without water: no out levels for it" % key)
-    py = os.path.join(ROOT, ".venv", "bin", "python")
+    py = sys.executable
     import water_gen, climate_water
     water_gen.write_extra_pnml(json.load(open(os.path.join(WDIR, "sets.json"))))
     if os.path.exists(climate_water.SETS):
@@ -422,4 +422,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

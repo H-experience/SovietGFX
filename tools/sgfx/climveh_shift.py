@@ -4,6 +4,7 @@
 OpenGFX draws its vehicle (same horizontal centre, same bottom edge). --write adds it to
 climveh_shift.json (climate_jobs_vehicles reads it); then re-render and run again: every
 direction should end within 0.5 px."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

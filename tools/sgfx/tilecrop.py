@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tilecrop.py GIANT.png MAPSIZE X0 Y0 X1 Y1 OUT.png [SCALE] - crop the part of a giant screenshot that
 shows tiles X0..X1, Y0..Y1 (plus 6 tiles of headroom above for tall buildings and hills)."""
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 

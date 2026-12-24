@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/tree_embed_scan.py -- OUT.json [MODEL ...]
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/tree_embed_scan.py OUT.json [MODEL ...]
 
 Builds (does not render) every job that is not a tree or a vehicle and records which ones plant
 landscape trees through models/treeplace.py: {id: [[species, h, snow, stage], ...]}. Lists the
@@ -37,3 +37,4 @@ for job in jobs.JOBS:
         res[job["id"]] = dict(model=job["model"], args=job.get("args", {}), trees=list(log))
 json.dump(dict(trees=res, errors=errs), open(out, "w"), indent=1, default=str)
 print("SCAN", len(res), "with trees,", len(errs), "errors", flush=True)
+print("ALL DONE", flush=True)

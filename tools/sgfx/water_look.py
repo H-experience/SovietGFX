@@ -6,6 +6,7 @@ water_preview.py's island (or, with --edges, its river / canal channel), but the
 32bpp: the frame colour at the pixel's brightness, as AdjustBrightness does). DIR: a sprites/soviet
 style directory (default sprites/soviet), e.g. one written by water_gen.py with WG_OUT set.
 """
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 import numpy as np
 from PIL import Image

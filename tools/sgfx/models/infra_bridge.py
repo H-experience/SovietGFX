@@ -88,6 +88,28 @@ def shear(objs, F, z0, z1, t_of):
         o.data.update()
 
 
+def cut_at_edge(objs, F, z=0.0, over=0.06):
+    """Cut the track where the camera sees the tile's outer edge (t = 0): along the plane through that edge and the line of
+    sight. The neighbour's own sprite ends there too, so straight track runs on without a gap, and a diagonal piece is not
+    covered by the ramp's rails. z: height of the ground at that edge. over: how far it may reach past the edge, in metres (a quarter pixel, against a hairline)."""
+    import bmesh
+    x0, y0 = F.pt(-over, 0.0)
+    x1, y1 = F.pt(-over, 1.0)
+    edge = Vector((x1 - x0, y1 - y0, 0.0))
+    sight = Vector((-1.0, -1.0, -math.sqrt(2.0) / math.tan(math.radians(60))))      # the camera of render.py (60 deg, 0, 135 deg)
+    n = edge.cross(sight)
+    xi, yi = F.pt(1.0, 0.0)
+    if n.dot(Vector((xi - x0, yi - y0, 0.0))) > 0:             # n points away from the head
+        n = -n
+    for o in objs:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x0, y0, z), plane_no=n, clear_outer=True)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+
+
 def t_func(axis, rev):
     if axis == "x":
         return (lambda x, y: TILE - x) if rev else (lambda x, y: x)
@@ -99,7 +121,8 @@ WOOD = "#6c543c"
 
 def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, track_t0=None):
     """Deck at top z = 0: slab, track or road, kerbs. Built flat (shear it for ramps). track_t0: the
-    track (ballast, sleepers, rails) starts there instead, past the deck's end (bridge heads)."""
+    track (ballast, sleepers, rails) starts there instead, past the deck's end (bridge heads).
+    Returns the objects of that track."""
     tt = t0 if track_t0 is None else min(t0, track_t0)
     mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
     F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mc)
@@ -119,14 +142,17 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
                 if t0 - 0.3 <= t <= t1 + 0.3:
                     F.box(max(t - 0.2, t0), 8 - SLEEPER_LEN / 2, BH - 0.12, min(t + 0.2, t1), 8 + SLEEPER_LEN / 2, BH + 0.08,
                           mat("#4a3a2c", tex="wood"))
+            before = set(bpy.data.objects)
             if tt < t0:                    # the plain track leading on (concrete sleepers on ballast)
                 prism_ballast(F, tt, t0)
                 plain_sleepers(F, tt, t0)
+            track_rails(F, tt, t1)
+            track = new_objs(before)
             for sgn in (-1, 1):
                 c = 8 + sgn * GAUGE / 2
                 F.box(t0, c - 0.2, -0.02, t1, c + 0.2, BH - 0.12, mat("#5c4430", tex="wood"))
-            track_rails(F, tt, t1)
-        return
+            return track
+        return []
     if road:
         F.box(t0, A, -0.02, t1, B, 0.0, gmat(ASPHALT))
         for k in range(4):                      # each dash once: two boxes in one place render black
@@ -139,11 +165,15 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
         # the plain track's own geometry (infra_rail.py: ballast profile, sleeper pitch and size, rail
         # gauge and heights over the deck top), so rails run on and off the bridge without a step
         F.box(t0, 4.4, -0.02, t1, 11.6, 0.03, gmat(BALLAST, "gravel"))         # gravel trough bed
+        before = set(bpy.data.objects)
         prism_ballast(F, tt, t1)
         plain_sleepers(F, tt, t1)
         track_rails(F, tt, t1)
+        track = new_objs(before)
         F.box(t0, 1.2, -0.02, t1, 4.4, 0.12, mat("#8e8c84", tex="panel"))      # service walkways
         F.box(t0, 11.6, -0.02, t1, 14.8, 0.12, mat("#8e8c84", tex="panel"))
+        return track
+    return []
 
 
 def plain_sleepers(F, t0, t1):
@@ -530,7 +560,7 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     tf = t_func(axis, south)
     # The head is a sortable sprite drawn after the neighbouring tile's ground sprite: anything past
     # the outer tile edge or below the ground there would cover the plain track or road it joins.
-    deck_surface(F, road, 0.0, 16.5, wood=wood, track_t0=-1.4)
+    track = deck_surface(F, road, 0.0, 16.5, wood=wood, track_t0=-1.4)
     parapet(F, 0.9, 0.0, 16.5, wood=wood)
     parapet(F, 15.1, 0.0, 16.5, wood=wood)
     deck = new_objs(before)
@@ -550,6 +580,7 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
             o.data.update()
     else:
         shear(deck, F, 0.0, LEVEL, tf)
+    cut_at_edge(track, F, LEVEL if sloped else 0.0)
     # substructure: side walls under the deck edges down to the ground, abutment at the bridge end
     mc = mat("#5c4430", tex="wood") if wood else mat(CONCRETE2, tex="panel")
     from models.infra_tunnel import prism

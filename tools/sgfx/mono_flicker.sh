@@ -2,10 +2,10 @@
 # mono_flicker.sh SAVE OUT_PREFIX X Y [ZOOM] [SHOTS]   (env SET_DIR = bundle)
 # flicker_ingame.sh on a saved game: loads SAVE with the bundle, scrolls to tile X,Y at ZOOM
 # (0 = 4x, 2 = 1x) and, once a month, takes the viewport / full render pair; flicker_diff.py compares.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SAVE=$(realpath "$1"); OUT=$(realpath -m "$2"); TX=$3; TY=$4; ZOOM=${5:-2}; SHOTS=${6:-4}
 [ "$ZOOM" = 2 ] && FULL=normal || FULL=big
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 SET=$(realpath ${SET_DIR:?})
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts"

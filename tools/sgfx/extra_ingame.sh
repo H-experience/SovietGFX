@@ -3,10 +3,10 @@
 # Like ingame.sh, but starts the ExtraTest AI (tools/sgfx/extra_ai), which builds a yard with
 # every track, road, depot, stop, station and signal piece at tile (40, 30), waits four months
 # and takes OUT_PREFIX-big.png (fully zoomed in on the yard, 32bpp) and OUT_PREFIX-giant.png.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); YEAR=${3:-1985}; SEED=${4:-12345}
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 TILE=${TILE:-$((42 * 128 + 52))}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai"

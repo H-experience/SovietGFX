@@ -3,6 +3,7 @@
 sprite, the world shift (x, y) in metres that puts ours where OpenGFX draws its vehicle: same horizontal centre and
 same bottom edge (where the wheels meet the road). Without it some vehicles drive in the wrong lane in some
 directions. --write adds the result to tools/sgfx/veh_shift.json (jobs_vehicles.py reads it); then re-render."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """climate_tileat.py GIANT.png MAPSIZE PX PY [HEIGHT_PX] - tile index under pixel (PX, PY) of a giant shot
 (roughly: height above sea level shifts it; pass the hill height in pixels if you know it)."""
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]); M = int(sys.argv[2]); px, py = float(sys.argv[3]), float(sys.argv[4])

@@ -35,10 +35,7 @@ def layers(rdir):
     names = ["%s_%s_%s.png" % (rt, l, p) for rt in ("mono", "monodark", "maglev") for l in "STDCGE" for p in PIECES]
     if not (os.path.exists(sf) and open(sf).read() == stamp and all(os.path.exists(os.path.join(ldir, n)) for n in names)):
         os.makedirs(ldir, exist_ok=True)
-        lock = os.path.join(P.ROOT, "qa", ".blender.lock")
-        env = dict(os.environ, SGFX_GPU=os.environ.get("SGFX_GPU", "OPTIX"))
-        subprocess.run(["flock", lock, P.BLENDER, "-b", "-P", os.path.join(HERE, "mono_layers.py"), "--", ldir],
-                       check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([os.path.join(HERE, "blend.sh"), os.path.join(HERE, "mono_layers.py"), ldir], check=True, stdout=subprocess.DEVNULL)
         open(sf, "w").write(stamp)
     for rt in ("mono", "monodark", "maglev"):
         for p in PIECES:
@@ -150,6 +147,8 @@ def process(job, rdir, odir):
 def main():
     rdir, odir = sys.argv[1], sys.argv[2]
     only = set(sys.argv[3:])
+    import sgfx_env
+    sgfx_env.known(only, (j["id"] for j in jobs.JOBS))
     os.makedirs(odir, exist_ok=True)
     for job in jobs.JOBS:
         if job["model"] != "infra_mono" or (only and str(job["id"]) not in only):
@@ -160,4 +159,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

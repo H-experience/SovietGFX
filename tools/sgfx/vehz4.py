@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """vehz4.py OUT.png FIRSTID [FIRSTID ...]: our 4x zoom 32bpp sprites (directions NE, E, SE, S, W),
 one vehicle per row, company colour masks shown in a blue ramp."""
+import sgfx_env; sgfx_env.help(__doc__)
 import os, sys
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

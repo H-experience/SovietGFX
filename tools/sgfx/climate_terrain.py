@@ -831,6 +831,9 @@ def dither_pattern(sid, rgba, xo, yo, mult=0.5, max_chroma=40, min_chroma=0, hue
 def main():
     import jobs
     want = set(sys.argv[1:])
+    G = [j for j in jobs.JOBS if j["model"] == "climate_ground"]
+    import sgfx_env
+    sgfx_env.known(want, (j["id"] for j in G), (j["args"]["mat"] for j in G))
     todo = [j for j in jobs.JOBS if j["model"] == "climate_ground" and
             (not want or str(j["id"]) in want or j["args"]["mat"] in want)]
     done = []
@@ -841,7 +844,7 @@ def main():
         print("painted", j["id"], j["args"], flush=True)
     if not done:
         return
-    py = os.path.join(ROOT, ".venv", "bin", "python")
+    py = sys.executable
     subprocess.run([py, os.path.join(HERE, "palettize.py"), TG.RDIR] + [str(j["id"]) for j, *_ in done],
                    check=True, stdout=subprocess.DEVNULL)
     for j, rgba, xo, yo in done:
@@ -859,4 +862,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

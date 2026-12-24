@@ -7,13 +7,13 @@
 # is moving, a sprite paints outside what OpenTTD expects: flicker. flicker_diff.py compares the pairs.
 # Env: MODE=2 for the monorail / maglev / bridge / bus scene, YEAR (default 1985; MODE=2 wants 2050).
 # ZOOM: 0 = 4x in, 1 = 2x in, 2 = normal (default). Centre DX,DY relative to the AI's base (default 16,8).
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); ZOOM=${3:-2}; SHOTS=${4:-4}; C=${5:-16,8}
 # zoomto sets the viewport zoom (zoom_min/max alone left it at 1x). The full render of a zoomed-in view is
 # "screenshot big" (the same area at the most zoomed-in level, which zoom_min = ZOOM makes this one).
 [ "$ZOOM" = 2 ] && FULL=normal || FULL=big
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai"
 ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"

@@ -3,13 +3,13 @@
 # With TILE (a tile index): 32bpp blitter, scroll there and take a "big" (fully zoomed-in) shot.
 # Runs OpenTTD 16 offscreen (SDL, no window, no sound) in a throwaway data dir: a new 128x128
 # map where every town is a city, takes a giant screenshot and stops. OUT.png is the full shot.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 # Like ingame.sh, but env LANDSCAPE=arctic|tropic (default arctic), TERRAIN (terrain_type 0..4,
 # default 2), SNOWLINE (snow_line_height, default 4), SNOWCOV / DESERTCOV (snow_coverage /
 # desert_coverage in %, default 40 / 50), TOWNS (number_towns 0..3, default 1),
 # INDUSTRIES (industry_density 0..5, default 4 = normal), MAPX/MAPY (default 7).
 SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=${4:-1985}; SEED=${5:-12345}; TILE=${6:-}
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts"
 ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"

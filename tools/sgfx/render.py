@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/render.py -- OUTDIR [ID ...]
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/render.py OUTDIR [ID ...]
 
 Renders every job in jobs.JOBS (or only the given sprite ids) to OUTDIR/<id>.png as RGBA at
 SS times the game resolution. The world origin (the tile's north corner, or a vehicle's
@@ -44,7 +44,7 @@ def setup():
     sc.view_settings.look = "None"
     sc.view_settings.exposure = 0.0
     sc.render.threads_mode = "FIXED"
-    sc.render.threads = 14
+    sc.render.threads = int(os.environ.get("SGFX_THREADS") or 14)
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
@@ -121,18 +121,31 @@ def render(job, outdir):
     bpy.ops.render.render(write_still=True)
 
 
+PAINTED = ("terrain_ground", "water_painted", "climate_ground", "extra_found")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     outdir, only = argv[0], {a for a in argv[1:]}
     os.makedirs(outdir, exist_ok=True)
+    bad = only - {str(j["id"]) for j in jobs.JOBS} - {j["model"] for j in jobs.JOBS}
+    if bad:
+        raise SystemExit("unknown ids or models: " + " ".join(sorted(bad)))
     setup()
+    n = 0
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only and job["model"] not in only:
             continue
         if job.get("lot_copy"):           # another climate's copy of a lot: same render (lots.py)
             continue
+        if job["model"] in PAINTED:
+            if only:
+                raise SystemExit("%s is painted (%s), not rendered: use tools/sgfx/render.sh" % (job["id"], job["model"]))
+            continue
         render(job, outdir)
+        n += 1
         print("rendered", job["id"], flush=True)
+    print("ALL DONE rendered", n, flush=True)
 
 
 main()

@@ -133,6 +133,7 @@ def write_extra():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     sys.path.insert(0, HERE)
     write()
     write_extra()

@@ -3,10 +3,10 @@
 # The monorail / maglev tunnel portals (and a level crossing two tiles in front of each) in game: a hilly random map, tunnels built by monoai/portals.nut
 # at natural sites on plain and on snow / desert ground along both axes, a 1x and a 4x screenshot of
 # each (a calendar month apart: about a minute each): OUTPREFIX-<monorail|maglev>-<snow|plain>-<axis>-<a|b>-<1x|4x>.png (a, b: the two ends).
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2")
 HERE=$(cd "$(dirname "$0")" && pwd)
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); pid=; trap '[ -n "$pid" ] && kill -9 $pid 2>/dev/null; rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai/SgfxMono"
 ln -s "$SET_DIR" "$H/baseset/sovietgfx"

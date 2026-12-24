@@ -3,6 +3,7 @@
 OpenGFX's and print the world shift (x, y) per sprite that puts ours where OpenGFX draws its ship:
 same horizontal centre and same bottom edge. Add the result to the shift already in the job
 (jobs_rail.SHIP_SHIFT) and re-render."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sheet, jobs_rail

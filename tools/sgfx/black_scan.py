@@ -5,6 +5,7 @@ in the 4x sprites of the industries, objects, airports and docks (default) or of
 Faces of two overlapping boxes in the same plane shade pure black in Cycles (each hides the light from the other);
 models/industry.py decoplanar() moves them apart. Real dark things (tyres, coal, openings) come out lighter than this.
 Prints "id count share kind" sorted by count, then the totals. --dir compares another tree (e.g. an old z4 folder)."""
+import sgfx_env; sgfx_env.help(__doc__)
 import os, sys
 import numpy as np
 from PIL import Image

@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/track_layers.py -- OUTDIR
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/track_layers.py OUTDIR
 
 Renders the two layers of every junction overlay piece (models/infra_rail.py track parts
 "osleepers" and "orails") to OUTDIR/S_<piece>.png and OUTDIR/R_<piece>.png, with render.py's
@@ -37,3 +37,4 @@ def main():
 
 
 main()
+print("ALL DONE", flush=True)

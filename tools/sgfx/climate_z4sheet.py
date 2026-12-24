@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """climate_z4sheet.py OUT.png ID ... [--cols N] [--z 1|2|4] [--bg R,G,B] - our sprites (sprites/soviet/zN) in a grid, origin aligned."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """climate_paths.py MODEL|ID ... - the generated files (png, z1/z2/z4, meta) of those jobs that exist,
 one per line: for `git add $(climate_paths.py climate_town)`."""
+import sgfx_env; sgfx_env.help(__doc__)
 import glob, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))

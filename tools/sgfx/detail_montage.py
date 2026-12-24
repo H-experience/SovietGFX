@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """detail_montage.py OUT.png [--z 1|4] [--bg RRGGBB] ID [ID ...] - our 32bpp sprites side by side (labelled),
 for the detail audit. Climate ids (100000+/200000+) work too."""
+import sgfx_env; sgfx_env.help(__doc__)
 import os, sys
 from PIL import Image, ImageDraw
 

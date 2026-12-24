@@ -5,10 +5,10 @@
 # map and takes, for each spot, a 4x shot (OUT_PREFIX-<spot>-big.png, 32bpp, 5120 x 3200) and a 1x
 # shot (OUT_PREFIX-<spot>.png). CLIMATE: temperate (default), arctic (snow line lowered, the yard
 # lies on snow) or tropic.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); CLIMATE=${3:-temperate}; YEAR=${4:-1990}
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai"
 ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"

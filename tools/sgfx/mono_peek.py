@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """mono_peek.py OUT.png DIR ID... - crop composites (4x canvases from infra_post / mono_post) around the
 tile and lay them side by side at 4x, with a 1x (box-downsampled, nearest blown up 4x) copy below."""
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 out, d, ids = sys.argv[1], sys.argv[2], sys.argv[3:]

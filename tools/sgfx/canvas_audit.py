@@ -50,6 +50,7 @@ def committed():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     out = renders(sys.argv[1]) if len(sys.argv) > 1 else committed()
     for b in out:
         print(*b)

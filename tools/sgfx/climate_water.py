@@ -220,6 +220,9 @@ def write_pnml(sets):
 
 def main():
     want = set(sys.argv[1:])
+    import sgfx_env
+    sgfx_env.known(want, ("shore", "extra", "coast", "river", "canal", "landrocks", "desertrocks"),
+                   ("river_" + v for v in RIVER_LANDS), ("canal_" + v for v in ("tundra", "snow", "steppe", "desert")))
     do = lambda k: not want or k in want
     sets = json.load(open(SETS)) if os.path.exists(SETS) else {}
     if do("shore"):
@@ -238,8 +241,9 @@ def main():
         sets["desertrocks"] = land_rocks(0, "tropic")
     json.dump(sets, open(SETS, "w"))
     write_pnml(sets)
-    subprocess.run([os.path.join(ROOT, ".venv", "bin", "python"), os.path.join(HERE, "climate_pnml.py")], check=True)
+    subprocess.run([sys.executable, os.path.join(HERE, "climate_pnml.py")], check=True)
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

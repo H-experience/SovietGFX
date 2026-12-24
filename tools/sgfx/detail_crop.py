@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """detail_crop.py GIANT.png OUT.png TX TY [R] [SCALE] - crop a giant 1x screenshot round map tile (TX, TY)
 (R tiles each way, default 4) and enlarge it SCALE times (nearest, default 2) for viewing."""
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")

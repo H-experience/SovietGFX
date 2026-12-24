@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """towntile.py GIANT.png MAPSIZE - tile index of the densest built-up spot of a giant screenshot."""
+import sgfx_env; sgfx_env.help(__doc__)
 import sys
 from PIL import Image
 

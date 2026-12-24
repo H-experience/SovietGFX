@@ -9,10 +9,10 @@
 # (also OUT_PREFIX-nm<L>.png, a full render of the same area, zoom and tick as z<L>a: link vp<L> to z<L>a
 # and run flicker_diff.py; use BLITTER=32bpp-optimized, which does not animate the palette, and give ONE
 # zoom level in ZOOMS, 0..2 only: OpenTTD caps zoom_min at normal, so out levels have no fresh render).
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); TILE=$3; SEED=${4:-4242}; ZOOMS=${5:-0 1 2 3 4 5}
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 ZMIN=0
 # FLICKER=1: the full render is "screenshot big" (the main viewport's area drawn afresh at zoom_min), so

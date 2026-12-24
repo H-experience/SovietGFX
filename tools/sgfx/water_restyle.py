@@ -68,5 +68,6 @@ def restyle(sid):
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     for a in sys.argv[1:]:
         restyle(a)

@@ -450,6 +450,8 @@ def main():
         return
     renderdir = sys.argv[1]
     only = set(sys.argv[2:])
+    import sgfx_env
+    sgfx_env.known(only, (j["id"] for j in jobs.JOBS))
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only:
             continue
@@ -481,4 +483,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

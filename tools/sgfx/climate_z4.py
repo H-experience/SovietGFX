@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """climate_z4.py OUT.png ITEM ... [--z 4|2] - our 32bpp sprites (GND+BLD stacks) side by side, origins aligned."""
+import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

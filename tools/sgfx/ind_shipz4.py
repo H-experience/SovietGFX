@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """ind_shipz4.py OUT.png FIRSTID [...] [--z 1|2|4]: our ship sprites, all 8 directions per row, on sea blue."""
+import sgfx_env; sgfx_env.help(__doc__)
 import os, sys
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """extra_sprites.py [FILE [SHEET.png]] - the real sprites of the extra grf, numbered as jobs' extra=(FILE, n).
 
-Parses sgfxe_extra.nml (made by `make`; run from the repo root with .venv/bin/python) the way
+Parses sgfxe_extra.nml (makes it first if there is none) the way
 scripts/nmlc_override.py counts: per sprites/extra/<FILE>, real sprites in file order, recolour sprites
 not counted. Without FILE: sprite counts per file. With FILE: one line per sprite (n, png, x, y, w, h,
 xrel, yrel). With SHEET.png also a contact sheet of them, 4x enlarged, numbered, red dot = origin.
 """
-import os, sys
+import os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -18,6 +18,8 @@ from nml.actions import real_sprite
 
 
 def extra_sprites():
+    if not (os.path.exists("custom_tags.txt") and os.path.exists("sgfxe_extra.nml")):       # fresh clone: a few seconds
+        subprocess.run(["make", "-s", "custom_tags.txt", "sgfxe_extra.nml"], check=True, stdout=subprocess.DEVNULL)
     generic.print_info = lambda *a, **k: None
     grfstrings.read_extra_commands("custom_tags.txt")
     grfstrings.read_lang_files("lang", "english.lng")
@@ -66,6 +68,7 @@ def sheet(sprites, path, z=4):
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     allx = extra_sprites()
     if len(sys.argv) < 2:
         for f, l in sorted(allx.items()):

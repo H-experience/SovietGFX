@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/tree_species_render.py -- OUTDIR SPEC...
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/tree_species_render.py OUTDIR SPEC...
 
 Renders single trees for a species contact sheet (tree_species_sheet.py), without jobs:
 SPEC = species[:stage[:flags[:seed]]] with flags any of s (snow), a (autumn), t (street); output OUTDIR/<SPEC>.png
@@ -28,3 +28,4 @@ for spec in argv[1:]:
     bpy.context.scene.render.filepath = os.path.join(out, spec.replace(":", "_") + ".png")
     bpy.ops.render.render(write_still=True)
     print("rendered", spec, flush=True)
+print("ALL DONE", flush=True)

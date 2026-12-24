@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/limb_axis_scan.py -- OUT.json [MODEL ...]
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/limb_axis_scan.py OUT.json [MODEL ...]
 
 Builds (does not render) every job and records each kit.limb / kit.rod call whose axis runs along
 world Y (|d.y| >= 0.95 |d|) and checks, right after kit.limb returns, that the object really spans
@@ -72,3 +72,4 @@ for job in jobs.JOBS:
     res[job["id"]] = dict(model=job["model"], n_y=len(log), bad=bad)
 json.dump(res, open(out, "w"), indent=1, default=str)
 print("SCAN", len(res), "jobs with Y-axis limbs,", sum(1 for v in res.values() if v.get("bad")), "with broken ones", flush=True)
+print("ALL DONE", flush=True)

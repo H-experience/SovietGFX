@@ -4,9 +4,9 @@
 # With TILE (a tile index): 32bpp blitter, scroll there and take a "big" (fully zoomed-in) shot.
 # Runs OpenTTD 16 offscreen (SDL, no window, no sound) in a throwaway data dir: a new 128x128
 # map where every town is a city, takes a giant screenshot and stops. OUT.png is the full shot.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=${4:-1985}; SEED=${5:-12345}; TILE=${6:-}
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/game"
 cp -r "$(dirname "$(realpath "$0")")/showcase_gs" "$H/game/showcase"

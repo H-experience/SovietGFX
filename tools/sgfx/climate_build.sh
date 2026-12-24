@@ -1,6 +1,7 @@
 #!/bin/bash
 # climate_build.sh - make the bundle (one build at a time in this worktree, via a lock) and print
 # the bundle directory. Regenerates the pnml files first.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -eu
 cd "$(dirname "$0")/../.."
 .venv/bin/python tools/sgfx/palettize.py --pnml >/dev/null

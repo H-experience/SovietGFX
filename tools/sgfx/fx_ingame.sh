@@ -2,9 +2,9 @@
 # fx_ingame.sh (env LANDSCAPE=temperate|arctic|tropic, SHOTS=6) BASESET_DIR GRAPHICS_SET_NAME OUTPREFIX YEAR SEED TILE
 # Like climate_ingame_ind.sh with a TILE, but takes SHOTS fully zoomed-in 32bpp shots of TILE, one per game
 # month (OUTPREFIX-1.png ...), so short-lived effects (smoke, sparks) get caught at least once.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); NAME=$2; OUT=$(realpath -m "$3"); YEAR=$4; SEED=$5; TILE=$6; SHOTS=${SHOTS:-6}
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/game"
 cp -r "$(dirname "$(realpath "$0")")/showcase_gs" "$H/game/showcase"

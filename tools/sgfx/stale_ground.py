@@ -209,5 +209,6 @@ def find(rev):
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     a = sys.argv[1:]
     sys.exit(1 if (find(a[1]) if a[:1] == ["--find"] else check(a[0] if a else None)) else 0)

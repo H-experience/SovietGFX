@@ -42,5 +42,6 @@ def compare(fa, fb, n=50):
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     r = compare(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 50)
     print("  ".join("%s %.4f" % kv if isinstance(kv[1], float) and abs(kv[1]) < 1 else "%s %.1f" % kv for kv in r.items()))

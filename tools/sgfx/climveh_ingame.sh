@@ -7,10 +7,10 @@
 # lorries full-load, so the loaded sprites show). When it is done, one game month apart, a 1x
 # "screenshot" (OUTPREFIX-N-1x.png) and a 4x "screenshot big" (OUTPREFIX-N-4x.png) centred on each
 # DX,DY (tiles from the AI's base corner) and on each industry stop. Offscreen, silent, no window.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); YEAR=$3; PLAN=$(realpath "$4"); shift 4
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 SEED=${SEED:-12345}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai/SgfxClimVeh"

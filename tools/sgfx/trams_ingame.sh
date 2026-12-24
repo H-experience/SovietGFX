@@ -3,10 +3,10 @@
 # Like ingame.sh, but loads a test tram NewGRF (tools/sgfx/trams_testgrf) and starts the TramTest AI
 # (tools/sgfx/trams_ai), which builds tram lines, canals, locks and aqueducts at tile (40, 30), waits
 # a few months and takes OUT_PREFIX-big.png (fully zoomed in on the yard, 32bpp) and OUT_PREFIX-giant.png.
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); YEAR=${3:-1985}; SEED=${4:-12345}
 HERE=$(dirname "$(realpath "$0")")
-OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
 TILE=${TILE:-$((37 * 128 + 52))}
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai"
@@ -14,7 +14,7 @@ ln -s "$SET_DIR" "$H/baseset/$(basename "$SET_DIR")"
 cp -r "$HERE/trams_ai" "$H/ai/TramTest"
 # test-only tram NewGRF (default bus graphics): the game has no tram type without tram vehicles
 mkdir -p "$H/newgrf"
-(cd "$HERE/trams_testgrf" && "$HERE/../../.venv/bin/nmlc" --grf "$H/newgrf/tramtest.grf" tramtest.nml >/dev/null)
+(cd "$HERE/trams_testgrf" && nmlc --grf "$H/newgrf/tramtest.grf" tramtest.nml >/dev/null)
 cat > "$H/openttd.cfg" <<CFG
 [game_creation]
 starting_year = $YEAR

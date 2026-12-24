@@ -169,6 +169,8 @@ def buoy():
 def main():
     outdir = sys.argv[1]
     only = set(sys.argv[2:])
+    import sgfx_env
+    sgfx_env.known(only, (j["id"] for j in jobs.JOBS if j["model"] == "extra_found"))
     os.makedirs(outdir, exist_ok=True)
     allx, base = extra_sprites.extra_sprites(), infra_sprites.sprites()
     for job in jobs.JOBS:
@@ -183,4 +185,5 @@ def main():
 
 
 if __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

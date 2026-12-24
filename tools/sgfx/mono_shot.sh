@@ -1,8 +1,8 @@
 #!/bin/bash
 # shot.sh SAVE OUT.png TILE_X TILE_Y [ZOOM]   load SAVE with the r12 SovietGFX bundle offscreen (1920x1080), screenshot centred on the tile
+. "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SAVE=$(realpath "$1"); OUT=$(realpath -m "$2"); TX=$3; TY=$4; Z=${5:-2}
-OTTD=$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd
 SET=$(realpath ${SET_DIR:?})
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts"

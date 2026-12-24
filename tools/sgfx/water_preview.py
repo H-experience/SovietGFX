@@ -143,4 +143,5 @@ def edges(out, style, z=4):
 if __name__ == "__main__" and sys.argv[1] == "--edges":
     edges(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 4)
 elif __name__ == "__main__":
+    import sgfx_env; sgfx_env.help(__doc__)
     main()

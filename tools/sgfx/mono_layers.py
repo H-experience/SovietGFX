@@ -1,4 +1,4 @@
-"""Run inside Blender: blender -b -P tools/sgfx/mono_layers.py -- OUTDIR
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/mono_layers.py OUTDIR
 
 Renders the three layers of every junction overlay piece of both rail types (models/infra_mono.py track
 parts "S": the guideway with its top held out, "T": the top only, "D": its shadow on the ground) to OUTDIR/<rt>_<S|T|D>_<piece>.png
@@ -38,3 +38,4 @@ def main():
 
 
 main()
+print("ALL DONE", flush=True)

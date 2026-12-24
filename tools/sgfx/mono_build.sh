@@ -1,21 +1,19 @@
 #!/bin/bash
-# mono_build.sh [ID|MODEL ...] - monorail / maglev sprites (jobs_mono.py): render (Blender, one at a time
-# via the lock; the junction overlays are not rendered, mono_post.py composes them from layers),
-# composite (mono_post.py), palettize, finer junction notches at 2x / 4x, climate pnml lists.
-# No arguments: every infra_mono job.
-set -e
-cd "$(dirname "$0")/../.."
-mkdir -p qa/r qa/rc
-read -r RENDER IDS < <(.venv/bin/python -c "
+# mono_build.sh [ID|A-B ...] - monorail and maglev sprites (jobs_mono.py): render, composite (mono_post.py; the junction overlays
+# are composed from layers, not rendered), palettize, finer junction notches at 2x / 4x, climate pnml lists.
+# No arguments: all of them. A step of rebuild_all.sh and render.sh.
+set -euo pipefail
+. "$(dirname "$(realpath "$0")")/env.sh"
+cd "$ROOT"; mkdir -p qa/r qa/rc
+IDS=$(python3 tools/sgfx/rebuild_plan.py mono $([ $# = 0 ] || echo --ids "$@"))
+[ -n "$IDS" ] || { echo "no monorail or maglev sprite: $*" >&2; exit 1; }
+RENDER=$(python3 -c "
 import sys; sys.path.insert(0,'tools/sgfx'); import jobs
-a=set(sys.argv[1:]); js=[j for j in jobs.JOBS if j['model']=='infra_mono' and (not a or str(j['id']) in a)]
-r=[str(j['id']) for j in js if j.get('args',{}).get('parts')!='overlay']
-print(','.join(r) or '-', ' '.join(str(j['id']) for j in js))" "$@")
-if [ "$RENDER" != "-" ]; then
-    flock qa/.blender.lock env SGFX_GPU=${SGFX_GPU:-OPTIX} ~/.local/opt/blender-4.3.2-linux-x64/blender -b -P tools/sgfx/render.py -- qa/r ${RENDER//,/ } 2>&1 | grep -E "Error|Traceback|line [0-9]" || true
-fi
-.venv/bin/python -W ignore tools/sgfx/mono_post.py qa/r qa/rc $IDS | tail -1
-.venv/bin/python -W ignore tools/sgfx/palettize.py qa/rc $IDS | tail -1
-.venv/bin/python -W ignore tools/sgfx/infra_post.py --zooms qa/rc $IDS | tail -1
-.venv/bin/python -W ignore tools/sgfx/bridge_joints.py
-.venv/bin/python tools/sgfx/climate_pnml.py | tail -1
+print(*[j['id'] for j in jobs.JOBS if str(j['id']) in sys.argv[1:] and j.get('args',{}).get('parts')!='overlay'])" $IDS)
+[ -z "$RENDER" ] || tools/sgfx/blend.sh tools/sgfx/render.py qa/r $RENDER
+python3 -W ignore tools/sgfx/mono_post.py qa/r qa/rc $IDS | tail -1
+python3 -W ignore tools/sgfx/palettize.py qa/rc $IDS | tail -1
+python3 -W ignore tools/sgfx/infra_post.py --zooms qa/rc $IDS | tail -1
+python3 -W ignore tools/sgfx/bridge_joints.py
+python3 tools/sgfx/palettize.py --pnml            # the two steps above change sizes after palettize wrote the list
+python3 tools/sgfx/climate_pnml.py | tail -1
