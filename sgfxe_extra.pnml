@@ -25,6 +25,7 @@
 #include "sprites/extra/extra-openttd-recolour.pnml"
 #include "sprites/extra/extra-road-waypoints.pnml"
 #include "sprites/extra/extra-overlay-rocks.pnml"
+#include "sprites/extra/extra-rocks.pnml"
 #include "sprites/extra/extra-bridge-decks.pnml"
 
 #include "sprites/extra/extra-plus-canals.pnml"
