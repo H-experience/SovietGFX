@@ -507,9 +507,15 @@ G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per wor
 # ground the lit side may go. Softly compressed, before the crest and toe creases, so the edges between
 # levels stay as marked as on the other grounds. climate_terrain.py sets the snow entries.
 LIT_CAP = {}
+# the lit side of snow is so near white that crest and toe drew a lattice of tile outlines over it: strength of the
+# creases there, by the material's LIT_CAP (roads and track on snow pass the same cap, so they follow)
+CAP_CREASE = {}
 # material -> (strength, colour factor of the streaks): wind streaks that only show on its slopes, so a
 # capped slope still differs from the flat ground beside it
 SLOPE_STREAKS = {}
+# material -> the materials its slopes pass through, one per height level, starting with itself: the snow stages of
+# climate_terrain.py, whose tiles one level up carry the next density. At any height all slopes show the same mix.
+HEIGHT_LEVELS = {}
 EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
 
 
@@ -563,18 +569,19 @@ def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None, shade=SHADE_MAX):
     x = np.asarray(x, float)
     y = np.asarray(y, float)
     zx, zy = slope_grad(k, x, y)
+    calm = np.where(out > 1.02, CAP_CREASE.get(cap, 1.0), 1.0)
     for dist, (ox, oy) in EDGES:
         rise = (zx * ox + zy * oy) / G_ONE          # +1: one level up towards this edge
         band = 1 - sstep(0.0, CREASE_W, dist(x, y))
         amt = np.where(rise > 0, CREST * rise, TOE * rise)
-        out = out * (1 + np.clip(amt, -0.2, 0.2) * band)
+        out = out * (1 + np.clip(amt, -0.2, 0.2) * band * calm)
     # convex (ridge) or concave (valley) fold
     if we:
         c = (hw + he) / 2 - (hn + hs) / 2
     else:
         c = (hn + hs) / 2 - (hw + he) / 2
     c = np.clip(c / 8.0, -1, 1)
-    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))))
+    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))) * calm)
     return out
 
 
@@ -627,6 +634,28 @@ def leaf_light(c, shade, amt=1.0):
 _lit_cache = {}
 
 
+def lit_texture(name, amb):
+    if name not in _lit_cache:
+        a, hf = material(name)
+        if "@" in name:                          # hard light on the blocks only: the grass between them as next door
+            amb = AMBIENT + (amb - AMBIENT) * sstep(0.18, 0.32, hf)
+        _lit_cache[name] = a * micro_light(hf, amb)[..., None]
+    return _lit_cache[name]
+
+
+def level_colour(name, k, x, y):
+    """Shaded colour of a HEIGHT_LEVELS material on slope k: between the stages by the height over the tile's foot."""
+    stages = HEIGHT_LEVELS[name]
+    z = np.clip(height_z(k, x, y) / 8.0, 0, len(stages) - 1)
+    out = 0.0
+    for i, m in enumerate(stages):
+        w = np.clip(1 - np.abs(z - i), 0, 1)
+        if w.any():
+            c = sample(lit_texture(m, AMB.get(m, AMBIENT)), x, y) * slope_light(k, x, y, cap=LIT_CAP.get(m))[..., None]
+            out = out + w[..., None] * c * slope_streaks(m, k, x, y)
+    return out
+
+
 def paint(name, k, aa=3):
     """RGBA (4x) of material `name` on slope sprite k, exactly OpenGFX's outline."""
     m, xo, yo = mask1x(k)
@@ -634,12 +663,7 @@ def paint(name, k, aa=3):
     amb = AMB.get(name, AMBIENT)
     if name in ROCKY:
         name = "%s@%d" % (name, k)
-    if name not in _lit_cache:
-        a, hf = material(name)
-        if "@" in name:                          # hard light on the blocks only: the grass between them as next door
-            amb = AMBIENT + (amb - AMBIENT) * sstep(0.18, 0.32, hf)
-        _lit_cache[name] = a * micro_light(hf, amb)[..., None]
-    lit = _lit_cache[name]
+    lit = lit_texture(name, amb)
     # parallax: boulders, bushes and ricks stand up from the ground (a flat painting of a dome
     # reads as a crater). Raised points show higher on screen; march down each pixel's ray.
     pop = np.clip(material(name)[1] - 0.15, 0, None) / Z_M
@@ -664,6 +688,9 @@ def paint(name, k, aa=3):
                     x = np.where(hit, xt, x)
                     y = np.where(hit, yt, y)
                     found |= hit
+            if k and name in HEIGHT_LEVELS:
+                acc += level_colour(name, k, x, y)
+                continue
             bare = BARE.get(name, 0.0)
             shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare, LIT_CAP.get(name),
                                 SHADE_MAX - BARE_FLOOR * bare)

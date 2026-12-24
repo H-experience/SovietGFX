@@ -453,12 +453,19 @@ E
   (`infra_post.fill_notches`, run by `infra_post.py --zooms`). Only ever add pixels: smoothing the foundations by removing some made them flicker.
 - **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome, haystack) turns into
   a pattern. Judge a 20 x 20 field at 1x first, then hills. The opposite fails too: detail finer than a 1x pixel
-  averages out, and white crumbs on olive came out as concrete grey. Quarter, half and three-quarter snow therefore differ from the sedge
-  in hue more than in brightness (straw-olive against bluish white), in soft drifts of one field spread evenly over the tile
-  (climate_terrain.SNOW_LOOK, snow_field); sharper or bolder patches turned into camouflage in game. Three-quarter snow is that field nearly
-  filled up, with full snow's own texture between the last gaps: a closed grey cover of its own drew a hard band round every hilltop.
+  averages out, and white crumbs on olive came out as concrete grey; sharp or bold patches turned into camouflage, and a closed grey
+  three-quarter cover drew a hard band round every hilltop. What works (climate_terrain.py): closed,
+  clean bluish-white drifts of a quarter to an eighth of a tile with warm straw tips standing out of them, so that the two differ in hue and
+  the mean is a warm white, not grey (`SNOW_LOOK`); slow waves held to a budget, least for those that line up from tile to tile (`calm_waves`, `SNOW_BUDGET`); and a snow cover that follows the *height* on slopes
+  (`terrain_gen.HEIGHT_LEVELS`): the foot of a slope has its own density, its top edge the next one, as the tiles above have, so the snow line has no
+  edges above the first quarter. River banks take the same mix (`water_gen.land_at`).
+  On the sunlit side of snow the crest and toe lines of slopes drew a white lattice of tile outlines: `terrain_gen.CAP_CREASE` weakens them there.
+- **Boulders on rocky tundra** are terrain_rough's, darker and with snow on their backs (`climate_terrain.boulder_layer`). The overlays for rocks
+  under snow (`climate_water.py landrocks`) come from the same function: change both together. Many small stones with white tops read as litter at 1x.
   Regrowing land (bare1, bare2 and the climate copies) uses the same method (`terrain_gen.even_field`, `REGROW`): the stages differ in their mean
   colour, the patches have soft edges and never show pure soil or pure grass.
+- **Lines from nowhere:** a repeated tile also repeats every chance row of plants: along the tile edges and straight up, down or across the screen such a
+  row runs on through the whole map as a line. `climate_terrain.even_light` takes out those rows and all waves longer than a quarter tile.
 - **Rough and rocky land** (`terrain_rough.py`) is `grass()` plus single plants, stones and a log drawn at their height; each keeps clear of the tile edge by its
   own size (`fits`). After changing `grass()`, repaint them (`terrain_gen.py rough0 rough1 rough2 rough3 rough4 rocks rocksb`). OpenTTD draws 4000, 4019 and 4020 twice
   as often as 4021 and 4022. Rocky land alternates with a second set (4042-4060), switched on in `extra-rocks.pnml` for the temperate climate only. A landscape NewGRF
