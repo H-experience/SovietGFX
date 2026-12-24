@@ -3,7 +3,7 @@
 SovietGFX is a base graphics set for OpenTTD that turns the game into a grey, worn, late-Soviet
 country: prefab panel blocks, Stalinist towers, slogans, kolkhoz fields, birch forests, cracked
 asphalt, Soviet signals and catenary, industries, Soviet trains, lorries, ships and aircraft.
-About 4000 sprites are redrawn from 3D models and painted tiles, in 32bpp with 4x zoom plus 8bpp
+About 4900 sprites are redrawn from 3D models and painted tiles, in 32bpp with 4x zoom plus 8bpp
 versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork of
 [OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
 to match.
@@ -18,6 +18,21 @@ to match.
 | ![Station at full zoom](docs/screenshots/08-stations-4x-detail.jpg) | |
 
 Screenshots from real games on our servers and a single-player map, with SovietGFX 1.1 (32bpp, 4x zoom on the close-ups).
+
+What it covers:
+
+- **Towns:** panel blocks, Stalinist houses, wooden village houses, shops with lettered signs, monuments,
+  building sites. Flat roofs are bitumen, pitched ones slate or painted iron. The sub-arctic gets a
+  northern city, the sub-tropics a Central Asian one.
+- **Landscape:** steppe grass, tundra, snow and desert, rocks, kolkhoz fields with shelter belts, and forests of
+  birch, oak, pine, spruce and larch with some autumn colour.
+- **Industries:** all of them in the three climates, plus airports, docks and company headquarters.
+- **Transport:** roads, railway, trams, bridges, tunnels, canals and stations; monorail and maglev on concrete
+  guideways, as the Soviet Union might have built them.
+- **Vehicles:** Soviet road vehicles, trains, ships and aircraft, including the lorries, wagons and
+  locomotives that only appear in the sub-arctic and sub-tropics.
+
+Toyland and the user interface stay OpenGFX's. The [changelog](changelog.txt) lists what is new in each version.
 
 It is its own base set (shortname `SOVG`, files `sovietgfx.obg` and `sgfx*.grf`),
 so it installs next to OpenGFX without replacing it.
@@ -46,6 +61,11 @@ Copy the built `sovietgfx-<version>` folder (or the `.tar`) into OpenTTD's
 `baseset` directory, e.g. `~/.local/share/openttd/baseset/` on Linux,
 `Documents\OpenTTD\baseset` on Windows, `~/Documents/OpenTTD/baseset` on macOS.
 Then in OpenTTD open **Game Options > Base graphics** and pick **SovietGFX**.
+
+**Signals on the wrong side of the track?** That is your own OpenTTD setting, not part of the graphics: look for
+**Show signals** in the settings (left, on the driving side, or right; older versions call it "Show signals on the
+drive side"). Soviet railways had them on the right: choose "On the right", or right-hand road traffic with signals
+on the driving side.
 
 ## License
 

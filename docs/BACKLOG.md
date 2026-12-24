@@ -1,15 +1,51 @@
-# SovietGFX backlog (owner notes, after 1.1)
+# SovietGFX backlog
 
-- **Pumpjacks** (oil wells, 2173-2179 and climate copies) need a redesign.
-- **Freshly landscaped land:** on cleared / bare dirt tiles (3924-3942 and the slope variants) elevation changes are
-  hard to see; once grass grows back it gets better. Give the dirt slope shading / feel for slopes like the grown
-  grass has. Owner screenshots: https://files.catbox.moe/7w198n.png (bad), https://files.catbox.moe/5suezk.png (better),
-  https://files.catbox.moe/8h5wif.png (good).
-- **Junctions** need more work: https://files.catbox.moe/a85hkn.png
-- Everything in docs/THEMING.md section 9 (not verified in game, known small flaws).
-- **Wall mosaics** (cinema / Dom Byta / shops, models/town.py): currently random coloured squares that read as noise
-  (https://files.catbox.moe/ft6lb0.png). Make real Soviet mosaic motifs (cosmonaut and rocket, workers, sun with
-  wheat ears, a dove) in tile colours. The plain red sign boards over the canopy should carry lettering (КИНО, ДОМ БЫТА, ...).
+What is finished is in `changelog.txt`. What a base set can't do is in docs/THEMING.md section 12; what was never checked in game is in section 9.
+
+## 1.3: the three goals
+
+1. **Readability at 1x.** Go through every area at 1x first, next to OpenGFX: is each thing recognisable, and does it stand out from its ground?
+2. **8bpp colours.** Check every group and climate against 32bpp (`depth_table.py`, `depth_compare.py`, then in game).
+3. **Consistency.** Bring the average models up to the best ones (steel mill, power station, open pits, apartment blocks) instead of polishing those further.
+
+Before that: an independent review of the last rebuilds of 1.2 (THEMING.md section 9), then a third round of the whole-set critic.
+
+## 1.3: open points from the 1.2 reviews
+
+**Towns**
+- A Stalinist town hall with columns and a spire still appears in towns of a few hundred people.
+- Some sub-arctic houses have bare roofs above the snow line (a slate-roofed two-storey house, a five-storey brick block).
+- Squares in big towns are still large and paved.
+
+**Landscape and water**
+- Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change (THEMING.md section 4).
+- Long dark bands remain on some slopes at 1x.
+- Airport lawns have a hard, straight edge against the landscape.
+- Aqueduct heads show a row of green grass teeth between the two water surfaces at 4x (old).
+
+**Industries, airports, docks**
+- Red flags: two or three on one coal mine.
+- "... - РОДИНЕ!" slogans are still on the steel mill and the diamond mine; vary them, and give the mine a plain name.
+- Airport fences flicker at 4x (single pixels at tile corners): cut fences and pads to the exact tile diamond.
+- Flicker test with traffic right beside the steel mill, which is much taller than its bounding box.
+- Runway and helipad lights are static; OpenGFX's blink.
+
+**Track, stations, bridges**
+- Every platform tile has the same pavilion and furniture. A station has few tile types, so make the pavilion smaller or spread the parts over them.
+- The wooden bridge has trestles, but still a wide, plain deck.
+- Bridge pylon against a house roof: a few flickering pixels.
+- Monorail and maglev: beams that run straight up the screen look like pillars, for example in front of a depot door.
+
+**Vehicles**
+- Road vehicles have no contact shadow; aircraft do.
+- The diesel locomotives look alike at 1x: give some a cream or yellow band. Tu-154 and Il-62 are hard to tell apart at 1x.
+- Cargo ship hatch covers are entirely in company colour, which glows for a bright company.
+
+**Tools**
+- `rebuild_all.sh` doesn't build the monorail and maglev junction overlays; it should call `mono_build.sh`. Its last step also hides a failed build.
+- Bring the check savegame scripts (THEMING.md section 0.2) into the repo.
+- A flicker test scene with town houses and buses.
+- `black_scan.py --all` still finds dark spots on aqueduct heads, drive-through stops and three steam locomotives: look at them and fix what isn't meant.
 
 ## Future: SovietSFX (a base sounds set)
 A matching base **sound** set (https://bananas.openttd.org/package/base-sounds), client-only like SovietGFX:
@@ -18,17 +54,7 @@ door sounds, Aeroflot-era jet and propeller aircraft, tram bells, station chimes
 ambience. Only our own recordings/synthesis or properly licensed (CC0/CC-BY) sounds; GPL-compatible, same release
 path as SovietGFX (obs file, BaNaNaS "Base Sounds").
 
-## Future: buildings-only NewGRF (asked for on the OpenTTD Discord)
+## Future: buildings-only NewGRF (requested by players)
 Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
 (Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
-- **Stadiums** (town stadium tiles 1483-1486 / 1558-1561, models/town.py stadium): remove the coloured box
-  "spectators" on the stands; vanilla stadiums are empty too (https://files.catbox.moe/vm60id.png).
-- **Docks** (2727-2732, models/industry_airport.py / industry_objects.py docks): need more detail
-  (https://files.catbox.moe/r6ibz4.png): bollards, fenders, cranes with detail, crates and containers, quay edge,
-  lighting, rail/road access.
-- **Oil tanker ship** (in game "MPS Oil Tanker", our Volgoneft, ships.py, 3669-3700 range): looks weird from the back
-  (https://files.catbox.moe/buic2w.png): check the stern views (all 8 directions) on vehsheet/railsheet --ships.
-- **Company statue** (2632, monuments.company_statue): needs much more love (https://files.catbox.moe/qbmhxr.png);
-  the statue itself should be bigger. A proper monumental worker (or worker and kolkhoz woman) figure on a
-  stepped granite plinth with the company colour banner/relief, flowers, a small square.
