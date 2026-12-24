@@ -3,12 +3,12 @@
 terrain_gen.paint() paints the ground; this module gives it two things per material:
 * a ground texture: grass() exactly as next door, with soft patches laid on it (worn earth, wet peat, contact shadows).
   Whatever grass() looks like, the tile edges stay grass, so any two of these tiles, or one and plain grass, join;
-* a scene: single plants (blades, leaves, flowers), boulders and a birch log, drawn in screen space at their true height,
+* a scene: single plants (blades, leaves, flowers) and boulders, drawn in screen space at their true height,
   back to front. Nothing with an outline is cut by the tile edge: things keep clear of it by their own size (fits()), and
   between them the grass runs through, so neither a diamond nor a lattice of bare edges shows.
 
 OpenTTD draws flat rough land by position: rough0, 1 and 2 on two tiles in eight each, rough3 and 4 on one each. The
-calm ones (tussocks, meadow, willow scrub) are the common ones, the ones the eye remembers (bog, track with a birch log)
+calm ones (tussocks, meadow, willow scrub) are the common ones, the ones the eye remembers (bog, old wheel track)
 the rare ones. Slopes have one sprite each: tussocks and a little scrub, scattered differently on every slope.
 Rocky land has two sets (rocks, rocksb), on alternating tiles: see sprites/extra/extra-rocks.pnml.
 """
@@ -296,43 +296,6 @@ def boulder(cv, rng, x, y, r, tall):
     trace(cv, x, y, max(rad[0], rad[1]), tall, sdf, colour)
 
 
-def log(cv, rng, x, y, ang, length, r):
-    """A fallen birch: white bark with dark bands, one broken end, a stub of a branch."""
-    ax = np.array([math.cos(ang), math.sin(ang), 0.02])
-    ax /= np.linalg.norm(ax)
-    bv = np.array([-ax[1], ax[0], 1.1])
-    bv /= np.linalg.norm(bv)
-    b0 = ax * length * 0.12 + np.array([0, 0, r * 0.8])
-    seed = int(rng.integers(1 << 20))
-    c0 = np.array([0, 0, r * 0.72])
-
-    def sdf(p):
-        q = p - c0
-        s = np.clip(q @ ax, -length / 2, length / 2)
-        rr = r * (1 - 0.35 * (s / length + 0.5))
-        w = q - s[..., None] * ax
-        w[..., 2] += 0.10 * np.cos(s * 0.9)
-        along = np.abs(q @ ax) - length / 2
-        d = np.maximum(np.linalg.norm(w, axis=-1) - rr, along + 0.12 * vnoise(p, 5.0, seed))
-        q = p - b0
-        s = np.clip(q @ bv, 0, 0.75)
-        return np.minimum(d, np.linalg.norm(q - s[..., None] * bv, axis=-1) - r * 0.3) * 0.9
-
-    def colour(p, n, up):
-        s = (p - c0) @ ax
-        row = np.floor(s / 0.42)
-        band = (_hash3(row.astype(np.int64), 0, 0, seed + 1) > -0.5) * (np.abs(s / 0.42 - row - 0.5) < 0.17)
-        band = band * (vnoise(np.stack([row, n[..., 2] * 1.2, n[..., 1] * 1.2], -1), 1.0, seed + 3) > -0.12)
-        c = G.mix(np.broadcast_to(G.col("#a39f90"), p.shape), np.broadcast_to(G.col("#45403a"), p.shape), band)
-        end = np.abs(n @ ax) > 0.75
-        c = np.where(end[..., None], G.col("#a68a62"), c)
-        c = G.mix(c, MOSS, 0.7 * G.sstep(0.3, 0.05, up - 0.12 * vnoise(p, 3.0, seed + 2)))
-        return c * sunlight(n, up + 0.1)[..., None]
-    trace(cv, x, y, length / 2 + 0.4, 1.4, sdf, colour)
-
-
-# ------------------------------------------------------------------ the scenes: lists of (kind, x, y, arguments)
-
 def _spots(rng, n, half, high, gap, taken=(), where=None):
     """Up to n places at least `gap` apart (from `taken` (x, y, r) too), as near to the tile edges as their size allows.
     where(x, y) = how likely a place is kept, 0..1."""
@@ -397,10 +360,9 @@ def scene(name, k):
         return it
     if name == "rough4":
         off = lambda x, y: abs(y - TRACK(x))
-        it = [("log", 5.8, 5.4, (-0.5, 5.4, 0.24))]
-        it += _tufts(rng, 26, (GREEN, OLIVE, STRAW), (0.4, 0.85), (0.2, 0.45), (8, 20), 1.3, taken=[(4.3, 6.2, 1.3), (7.4, 4.6, 1.3)],
-                     where=lambda x, y: 0.7 if off(x, y) < 0.35 or off(x, y) > 1.9 else 0.0)
-        return it
+        # (no log or other single object: two such tiles side by side showed it twice)
+        return _tufts(rng, 26, (GREEN, OLIVE, STRAW), (0.4, 0.85), (0.2, 0.45), (8, 20), 1.3,
+                      where=lambda x, y: 0.7 if off(x, y) < 0.35 or off(x, y) > 1.9 else 0.0)
     if name in ("rocks", "rocksb"):
         st = stones(name, k)
         it = [("stone", x, y, (r, h)) for x, y, r, h in st]
@@ -464,12 +426,6 @@ def _soft(name, k):
             r, amt, sh = a[0] * 1.25, 0.45, 0.35 * a[1]
         elif kind == "stone":
             r, amt, sh = a[0] * 1.18, 0.55, 0.45 * a[1]
-        elif kind == "log":
-            c, s = math.cos(a[0]), math.sin(a[0])
-            u, v = (X - x + 0.2) * c + (Y - y + 0.1) * s, -(X - x + 0.2) * s + (Y - y + 0.1) * c
-            d = np.hypot(np.maximum(np.abs(u) - a[1] / 2, 0), v)
-            out = np.maximum(out, 0.55 * G.sstep(0.95, 0.2, d))
-            continue
         else:
             continue
         d = np.hypot(X - x + sh, Y - y + 0.35 * sh) / r             # it falls away from the sun
@@ -525,8 +481,6 @@ def draw(name, k, rgb4, xo, yo):
             bush(cv, rng, x, y, *a)
         elif kind == "stone":
             boulder(cv, rng, x, y, *a)
-        elif kind == "log":
-            log(cv, rng, x, y, *a)
         else:
             flower(cv, rng, x, y, kind)
     s = np.array(cv.im).astype(float).reshape(h4, AA, w4, AA, 4)
