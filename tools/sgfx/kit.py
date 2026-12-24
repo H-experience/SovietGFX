@@ -9,6 +9,7 @@ import bpy
 from mathutils import Vector
 
 TILE = 16.0
+LOT = False           # render.py: this job stands on the landscape's own ground (lots_spec.py), draw no lawn and no soil
 _mats = {}
 _tex_of = {}
 

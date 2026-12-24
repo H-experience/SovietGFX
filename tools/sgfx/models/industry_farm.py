@@ -24,26 +24,6 @@ def hay(x, y, r=1.4, h=2.2):
     cone(x, y, h * 0.6, h, r, m, n=12)
 
 
-@gkind
-def farm_ground(v="yard", seed=1):
-    """Kolkhoz grounds: muddy yard with tyre tracks (yard), the office's lawn and path (office),
-    trampled cattle yard (cattle)."""
-    from models.industry import ground
-    z = 0.002
-    A, B = -1.0, TILE + 1.0
-    if v == "office":
-        box(A, A, 0, B, B, z, mat("#56702c", tex="roof"))
-        box(A, 6.0, 0, B, 10.5, z + 0.001, mat("#8c8a84", tex="panel"))          # paved path to the door
-        _speckle(0.5, 0.5, 15.5, 15.5, 8, ("#6c7c38", "#4c6024"), seed, z=z + 0.0008, s=(0.8, 2.0))
-        return
-    ground(style="farmyard", seed=seed)
-    tm = mat("#4c3c24", tex="roof")
-    for (a, b) in ((5.0, 5.8), (9.5, 10.3)):          # tyre tracks along x
-        box(A, a, 0, B, b, z + 0.0012, tm)
-    if v == "cattle":
-        _speckle(1.0, 1.0, 15.0, 15.0, 16, ("#3c3020", "#4c3c24"), seed + 2, z=z + 0.0015, s=(0.6, 1.8))
-
-
 @kind
 def kolkhoz_office():
     """Kolkhoz board (pravlenie) over two tiles along y: a two-storey ochre house with a portico,

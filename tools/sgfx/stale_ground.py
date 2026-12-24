@@ -9,6 +9,7 @@ identical to that old ground: a stale copy shows old pixels and hardly any new o
 compared by averaged colour (only with REV).
 --find REV: look for unknown dependents. Every sprite of the set is compared with every ground sprite as it was in REV;
 whatever still has a good share of REV's exact pixels, although that ground has changed since, is listed.
+Plots, yards and lawns (lots_spec.py) are composed again in memory and compared exactly (lots.py --check).
 Exit code 1 if anything is stale.
 """
 import io, json, os, subprocess, sys
@@ -78,7 +79,7 @@ def ground_ids():
 
 def known():
     out = [(j["id"], j["ground"]) for j in jobs.JOBS if "ground" in j and not is_portal(j)]
-    return out + [(s, grass_half.GRASS) for s in (94013, 94014, *grass_half.REGRASS)]
+    return out + [(s, grass_half.GRASS) for s in (94013, 94014)]
 
 
 # ground under each set of water edges (climate_water.VARIANTS, water_gen): first sprite of the ground set
@@ -171,6 +172,7 @@ def check(rev):
     print("  now   old   sprite  ground zoom")
     for r in rows[:25]:
         print("%5.3f %5.3f  %6d  %6d  %s %s" % r)
+    bad += subprocess.run([sys.executable, os.path.join(HERE, "lots.py"), "--check"]).returncode
     return bad + (portals(rev) + banks(rev) if rev else 0)
 
 

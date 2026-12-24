@@ -22,31 +22,21 @@ def add_town(house, add):
 
     # flats 1935 (house 27): var 0 brick Stalinka, var 2 plaster Stalinka with a Gastronom
     F = (2.0, 2.0, 13.2, 13.2)
-    ground(1519, style="dirt", foot=F, walls=F + (1.2,))
-    ground(1520, style="dirt", foot=F)
     one(1521, "stalinka", stage=2, v="brick")
-    ground(1522, style="garden", foot=F, bushes=((14.8, 3.0), (3.0, 14.8)))
     one(1523, "stalinka", v="brick")
-    ground(1524, style="dirt", foot=F)
     one(1525, "stalinka", stage=1, v="shop")
-    ground(1526, style="dirt", foot=F)
     one(1527, "stalinka", stage=2, v="shop")
-    ground(1528, style="garden", foot=F)
     one(1529, "stalinka", v="shop")
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
-    ground(1447, style="garden", foot=(3.0, 2.5, 12.8, 13.0))
     # small block of flats 1968 (house 2, 12 x 12 box)
     house((1430, 1431, 1432), "smallflats")
-    ground(1433, style="garden", foot=(1.2, 1.0, 10.6, 11.0), bushes=((13.0, 4.0), (5.0, 13.2)))
 
     # office block 1957 (house 1, box 14 x 16): polyclinic
     house((1426, 1427, 1428), "polyclinic")
-    ground(1429, style="garden", foot=(1.5, 1.5, 11.5, 14.5))
     # tall office block 1963 (house 0, box 14 x 14): administration block, var 1 research institute
     house((1421, 1422, 1423), "ministry", v="admin")
     one(1425, "ministry", v="nii")
-    ground(1424, style="garden", foot=(1.5, 1.5, 12.0, 12.5))
     # office block 1951 (house 13): Stalinist corner house with a spire
     house((1458, 1459, 1460), "stalin_corner")
     # shops and offices 1930-1960 (houses 14-16, offset boxes)
@@ -56,7 +46,6 @@ def add_town(house, add):
     # shops and offices up to 1955 (house 29): finished only, the ground is the paved lot
     ground(1536, style="paved")
     one(1537, "gastronom_corner")
-    ground(1538, style="paved")
     one(1539, "constructivist", v="pink")
     # hotel 1959 (houses 7 + 8, 1 x 2 tiles)
     for part, ids in (((0, 0), (1448, 1449, 1450)), ((0, 1), (1451, 1452, 1453))):
@@ -70,11 +59,6 @@ def add_town(house, add):
     # cinema (house 39)
     one(4405, "cinema")
     ground(4404, style="paved")
-    # OpenGFX's grounds under the 9-storey block, the tile tower, the palace and the spire: lawns
-    ground(1534, style="garden", foot=(3.0, 1.0, 13.0, 15.0))
-    ground(1550, style="garden", foot=(3.5, 3.5, 12.5, 12.5))
-    ground(1552, style="garden", foot=(0.8, 2.0, 13.0, 14.0))
-    ground(1437, style="garden", foot=(1.5, 1.0, 13.5, 15.0))
 
     # stadiums (houses 20-23 and 32-35, 2 x 2): ground = pitch and track, building = stands
     PARTS = ((0, 0), (0, 1), (1, 0), (1, 1))

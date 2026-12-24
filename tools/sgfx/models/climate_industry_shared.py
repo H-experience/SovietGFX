@@ -1,5 +1,6 @@
 """Industries the sub-arctic and sub-tropical climates share (the same base sprites in both): the food
 processing combine and the second bank. No snow and no sun screens here: neutral late-Soviet."""
+import kit
 import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall, stack,
@@ -183,8 +184,8 @@ def bank2_square(stage=3):
         box(bx, by, 0.4, bx + 2.0, by + 0.5, 0.5, mat("#7c6448", tex="wood"))
         for xx in (bx + 0.2, bx + 1.7):
             box(xx, by, 0, xx + 0.1, by + 0.5, 0.4, mat(STEEL_D))
-    # lawns with fir trees in the corners
-    box(12.0, 12.0, 0.05, 15.5, 15.5, 0.12, mat("#56702c", tex="roof"))
+    # a planted bed with a fir (no lawn: two climates use this sprite)
+    box(12.0, 12.0, 0.05, 15.5, 15.5, 0.12, mat("#6a5a44", tex="roof"))
     from models.industry_vehicles import tree
     tree(13.8, 13.8, "spruce", h=4.2, seed=3)
 
@@ -219,7 +220,7 @@ def bank2(stage=3):
 
 @ckind(ground=True)
 def bank2_ground(v=0):
-    """Granite paving of the bank's two tiles (v = 1: the building's, with a strip of lawn)."""
+    """Granite paving of the bank's two tiles (v = 1: the building's, with a planted bed)."""
     box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.01, mat("#8c8884", tex="panel"))
     jm = mat("#6c6864", tex="flat")
     for k in range(0, 5):
@@ -227,4 +228,7 @@ def bank2_ground(v=0):
         box(c - 0.04, G0 - 1, 0.01, c + 0.04, G1 + 1, 0.012, jm)
         box(G0 - 1, c - 0.04, 0.01, G1 + 1, c + 0.04, 0.012, jm)
     if v:
-        box(G0, 15.0, 0.012, G1, G1, 0.02, mat("#56702c", tex="roof"))
+        from models.treeplace import shrub
+        box(G0, 15.0, 0.012, G1, G1, 0.02, mat("#6a5a44", tex="roof"))
+        for k in range(9):
+            shrub(0.9 + k * 1.75, 15.45, r=0.5, h=0.6, seed=k)

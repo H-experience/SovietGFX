@@ -67,7 +67,6 @@ def add_jobs(add):
     for sid, age in ((2072, 0), (2073, 1), (2074, 2), (2075, 3)):
         b(sid, "forest_trees", 3, 0, 0, age=age)
     b(2076, "forest_felled", 3, 0, 0)
-    g(2077, kind="forest_floor")
 
     # ---- oil refinery (gfx 18-23), industry colour on the tanks and pipes
     for sid, st in ((2078, 0), (2079, 1), (2080, 3)):
@@ -137,17 +136,11 @@ def add_jobs(add):
     g(2149, kind="factory_ground", v="yard", seed=7, cc=True)
 
     # ---- kolkhoz (gfx 33-38): office over two tiles, cowshed, machine yard, silage towers, grain dryer
-    g(2106, kind="farm_ground", v="office", seed=1)
-    g(2107, kind="farm_ground", v="office", seed=2)
     b(2108, "kolkhoz_office", 3, 0, 0, part=(0, 0), cc=True)
     b(2109, "kolkhoz_office", 3, 0, 0, part=(0, 1), cc=True)
-    g(2110, kind="farm_ground", v="cattle", seed=3)
     b(2111, "cow_shed", 3, 0, 0, cc=True)
-    g(2112, kind="farm_ground", v="yard", seed=4)
     b(2113, "machine_yard", 3, 0, 0)
-    g(2114, kind="farm_ground", v="yard", seed=5)
     b(2115, "silage_towers", 3, 0, 0)
-    g(2116, kind="farm_ground", v="yard", seed=6)
     b(2117, "grain_dryer", 3, 0, 0)
 
     # ---- Gosbank (gfx 58-59, two tiles along x)
@@ -157,7 +150,6 @@ def add_jobs(add):
     g(2183, kind="paved")
 
     # ---- oil wells (gfx 29-32): the pad and six pumpjack phases
-    g(2173, kind="well_pad")
     for k, sid in enumerate(range(2174, 2180)):
         b(sid, "pumpjack", 3, 0, 0, phase=k)
 

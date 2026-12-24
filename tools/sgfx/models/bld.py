@@ -154,7 +154,6 @@ def flat_roof(x0, y0, x1, y1, z, m_wall=None, h=0.5, seed=0, gravel=False):
 
 
 # ---- greenery round the houses ------------------------------------------------------------------
-LAWN, LAWN2, KERB, WALK = "#4a7430", "#5a803a", "#8c8a84", "#77756e"
 LEAVES = ("#3c5c20", "#46682a", "#35521c", "#507030")
 
 
@@ -182,33 +181,11 @@ def hedge(x0, y0, x1, y1, h=0.9, seed=0):
         treeplace.shrub(cx, cy, 0.0, max(0.55, w * 0.75), seed=seed + i, h=h)
 
 
-def yard(foot, paths=(), trees=(), bushes=(), hedges=(), seed=1, edge=0.35, strip=0.8, lawn=True, area=None):
-    """Greenery on a house plot, drawn with the building (it also covers OpenGFX's concrete ground):
-    a lawn over the tile (inset by edge from the tile border), a concrete strip round the walls
-    (foot = x0, y0, x1, y1; strip wide), paths [(x0, y0, x1, y1)] from the doors to the street,
-    shrubs [(x, y[, r])], hedges [(x0, y0, x1, y1)] and trees [(x, y, species, h)] (models/treeplace.py).
+def yard(trees=(), bushes=(), hedges=(), seed=1):
+    """Greenery on a house plot, drawn with the building: shrubs [(x, y[, r])], hedges [(x0, y0, x1, y1)] and trees
+    [(x, y, species, h)] (models/treeplace.py). The lawn, the strip round the walls and the paths are not rendered: they are
+    in lots_spec.py and made of the landscape's own ground (lots.py).
     Every coordinate is in the tile's own metres, before build()'s dx/dy/part shift."""
-    import random
-    rnd = random.Random(seed)
-    z = 0.004
-    ax0, ay0, ax1, ay1 = area or (0.0, 0.0, kit.TILE, kit.TILE)       # the plot (several tiles: area=)
-    A, B = edge, kit.TILE - edge
-    if lawn:
-        box(ax0 + A, ay0 + A, 0, ax1 - edge, ay1 - edge, z, mat(LAWN, tex="roof"))
-        for k in range(5):                                  # worn and greener patches
-            px, py = ax0 + A + rnd.random() * (ax1 - ax0 - 2 * A - 3), ay0 + A + rnd.random() * (ay1 - ay0 - 2 * A - 3)
-            box(px, py, z, px + 1.5 + rnd.random() * 2, py + 1.2 + rnd.random() * 2, z + 0.0004 * (k + 1),
-                mat(LAWN2 if k % 2 else "#5a5a3c", tex="roof"))
-        X0, Y0, X1, Y1 = ax0 + A, ay0 + A, ax1 - edge, ay1 - edge
-        for (a0, b0, a1, b1) in ((X0, Y0, X1, Y0 + 0.12), (X0, Y1 - 0.12, X1, Y1), (X0, Y0 + 0.12, X0 + 0.12, Y1 - 0.12),
-                                 (X1 - 0.12, Y0 + 0.12, X1, Y1 - 0.12)):
-            box(a0, b0, 0, a1, b1, 0.12, mat(KERB, tex="panel"))       # kerb stones round the lawn
-    if foot:
-        x0, y0, x1, y1 = foot
-        box(max(ax0, x0 - strip), max(ay0, y0 - strip), 0, min(ax1, x1 + strip), min(ay1, y1 + strip),
-            z + 0.003, mat(WALK, tex="panel"))
-    for i, (a0, b0, a1, b1) in enumerate(paths):        # each a little higher: no coplanar faces
-        box(a0, b0, 0, a1, b1, z + 0.004 + 0.002 * i, mat(WALK, tex="panel"))
     for hd in hedges:
         hedge(*hd, seed=seed)
     for i, b in enumerate(bushes):
@@ -385,7 +362,7 @@ def khrushchyovka(stage=3, wall="#bcae8c", joint="#7c7468", green=True):
     slab_block(3.0, 1.5, 12.5, 14.5, 5, FH, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#5c98a0",
                machine=False, crane_at=(1.5, 1.5))
     if stage == 3 and green:
-        yard((3.0, 1.5, 12.5, 14.5), paths=((12.5, 7.0, 15.7, 9.0),), seed=2,
+        yard(seed=2,
              trees=((14.4, 2.6, "birch", 9.5), (14.3, 13.4, "lime", 8.0), (1.4, 15.0, "poplar", 12.0)),
              bushes=((13.7, 5.2, 0.8), (13.8, 10.9, 0.9), (9.8, 15.3, 0.6), (5.5, 15.3, 0.7)))
 
@@ -439,7 +416,7 @@ def brick_khrushchyovka(stage=3):
     ant = mat("#606060", metal=0.6)
     rod(7.0, 7.5, top, 7.0, 7.5, top + 2.4, 0.04, ant)
     rod(6.2, 7.5, top + 2.2, 7.8, 7.5, top + 2.2, 0.03, ant)
-    yard((x0, y0, x1, y1), paths=((13.0, 0.5, 15.7, 15.7), (0.5, 14.5, 15.7, 15.7)), seed=4, lawn=True,
+    yard(seed=4,
          trees=((1.2, 15.0, "lime", 9.0), (15.0, 0.9, "birch", 9.5)),
          bushes=((1.4, 3.0, 0.7), (1.4, 8.0, 0.8)))
 
@@ -450,7 +427,7 @@ def panel9(stage=3):
                balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#c08434", spandrel="#b88c4c", crane_at=(1.2, 1.2))
     if stage == 3:
         roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, PLINTH + 9 * FH + 0.5)
-        yard((3.0, 1.0, 13.0, 15.0), paths=((13.0, 3.0, 15.7, 4.6), (13.0, 11.4, 15.7, 13.0)), seed=5,
+        yard(seed=5,
              trees=((14.6, 8.0, "birch", 10.0), (1.5, 15.2, "poplar", 13.0), (14.8, 15.0, "lime", 8.5)),
              bushes=((14.0, 1.4, 0.8), (14.0, 6.3, 0.7), (14.0, 10.0, 0.7), (8.0, 15.4, 0.6)))
 
@@ -459,7 +436,7 @@ def panel12(stage=3):
     slab_block(3.0, 3.0, 13.0, 13.0, 12, FH, "#bcbcb8", "#68788c", stage=stage,
                balconies=(("y", 5.5), ("y", 10.5), ("x", 8.0)), balc="#3c5888", crane_at=(1.2, 1.2))
     if stage == 3:
-        yard((3.0, 3.0, 13.0, 13.0), paths=((13.0, 7.2, 15.7, 8.8),), seed=6,
+        yard(seed=6,
              trees=((14.6, 2.0, "birch", 10.0), (14.4, 14.4, "lime", 9.0), (2.0, 14.6, "birch", 11.0)),
              bushes=((14.2, 5.0, 0.8), (14.2, 11.2, 0.8), (6.0, 14.4, 0.7), (10.5, 14.4, 0.7)))
 
@@ -591,7 +568,7 @@ def house_of_soviets(stage=3, ox=-1.0):
     _star((tx0 + tx1) / 2, (ty0 + ty1) / 2, tz + 9.7, 0.7, mat("#d01818", rough=0.2, emit=0.4, tex="flat"), depth=0.3)
     box(X(4.0), 3.0, top + 0.5, X(4.1), 3.1, top + 7.5, mat("#d8d8d8"))           # flag pole and the red flag
     box(X(4.0), 3.1, top + 6.0, X(4.06), 5.0, top + 7.4, mat("#c40000", tex="flat"))
-    yard(None, lawn=False, seed=13, trees=((15.0, 1.6, "spruce", 8.0), (15.0, 14.4, "spruce", 8.0)),
+    yard(seed=13, trees=((15.0, 1.6, "spruce", 8.0), (15.0, 14.4, "spruce", 8.0)),
          bushes=((14.6, 3.0, 0.6), (14.6, 13.0, 0.6)))
     from models.monuments import flowers
     flowers(14.0, 5.0, 15.4, 11.0)
@@ -646,7 +623,7 @@ def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True,
          mezz=False):
     roof, trim, wall = IZBA[v]
     if green and stage == 3:                       # lilacs along the street fence, a birch at the back
-        yard(None, lawn=False, seed=ord(v), bushes=((14.4, 2.2, 0.8), (14.4, 13.8, 0.9), (13.0, 15.0, 0.6)),
+        yard(seed=ord(v), bushes=((14.4, 2.2, 0.8), (14.4, 13.8, 0.9), (13.0, 15.0, 0.6)),
              trees=((1.8, 14.6, "birch", 9.5),) if v in "ace" else ((14.6, 15.0, "lime", 8.0),))
     built = wall_h if stage >= 2 else 1.1
     box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
@@ -712,7 +689,7 @@ VILLAGE_GREEN = {   # shrubs by the street fence and a tree in the corner of the
 def village(k="long", stage=3):
     kind = k
     if stage == 3:
-        yard(None, lawn=False, seed=len(k), **VILLAGE_GREEN[k])
+        yard(seed=len(k), **VILLAGE_GREEN[k])
     if kind == "long":            # long log house (pyatistenok) with carved window frames and a tin roof
         x0, y0, x1, y1 = 5.0, 2.0, 12.0, 14.0
         h = FH_VILLAGE if stage >= 2 else 1.0
@@ -821,7 +798,7 @@ def palace(stage=3):
          face="x", width=7.2, depth=0.04)
     # the square in front: paving, two flower beds, lime trees, benches
     box(x1 + 2.6, 0.5, 0, 15.6, 15.5, 0.01, mat("#8c8a84", tex="panel"))
-    yard(None, lawn=False, seed=8, trees=((14.6, 1.6, "lime", 9.0), (14.6, 14.4, "lime", 9.5)),
+    yard(seed=8, trees=((14.6, 1.6, "lime", 9.0), (14.6, 14.4, "lime", 9.5)),
          bushes=((12.0, 0.9, 0.7), (12.0, 15.1, 0.7)))
     from models.monuments import flowers, bench
     flowers(13.6, 5.0, 15.2, 7.4)
@@ -895,8 +872,7 @@ def tile_tower(stage=3):
             yy = ay - 0.9 + k * 0.45
             rod(ax - 0.35 + k * 0.04, yy, top + 4.6, ax + 0.35 - k * 0.04, yy, top + 4.6, 0.02, ant)
     roof_slogan("МИРУ - МИР!", x1 - 0.2, y0 + 0.4, y1 - 0.4, top + 0.5)
-    yard((x0, y0, x1, y1), paths=((x1, 0.5, 15.7, 15.7), (0.5, y1, 15.7, 15.7)), seed=7, strip=0.5,
-         trees=((1.8, 14.6, "birch", 10.5), (14.6, 1.8, "lime", 9.0)), bushes=((1.6, 1.6, 0.9), (2.0, 8.0, 0.8)))
+    yard(seed=7, trees=((1.8, 14.6, "birch", 10.5), (14.6, 1.8, "lime", 9.0)), bushes=((1.6, 1.6, 0.9), (2.0, 8.0, 0.8)))
 
 
 def _podium(x0, y0, x1, y1, z0, z1, conc):

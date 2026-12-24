@@ -1,5 +1,6 @@
 """Airports in the Aeroflot style: PAG concrete-slab aprons and runways, the terminal with the big sign,
 the control tower (KDP), concourse, hangars, radar, windsock and the concrete airfield fence."""
+import kit
 import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, NOCLIP, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
@@ -100,6 +101,8 @@ def _line(f, m, region, z, w=0.08, n=34):
 
 
 def grass(region=None, seed=2, full=False):
+    if kit.LOT:                  # the landscape's own grass (lots.py)
+        return
     gm = mat(GRASS, tex="flat")
     if region is None or full:
         box(A, A, 0, B, B, Z * 0.8, gm)
