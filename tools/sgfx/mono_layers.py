@@ -1,7 +1,8 @@
 """Run inside Blender: blender -b -P tools/sgfx/mono_layers.py -- OUTDIR
 
-Renders the two layers of every junction overlay piece of both rail types (models/infra_mono.py track
-parts "S": the guideway with its top held out, "T": the top only, "D": its shadow on the ground) to OUTDIR/<rt>_<S|T>_<piece>.png,
+Renders the three layers of every junction overlay piece of both rail types (models/infra_mono.py track
+parts "S": the guideway with its top held out, "T": the top only, "D": its shadow on the ground) to OUTDIR/<rt>_<S|T|D>_<piece>.png
+("monodark": the monorail with the dark edges of the sub-arctic),
 with render.py's camera, light and canvas. mono_post.py composes the overlays and the junction grounds
 from them; it starts this script itself when the layers are missing or stale.
 """
@@ -23,15 +24,15 @@ def main():
     outdir = sys.argv[sys.argv.index("--") + 1]
     os.makedirs(outdir, exist_ok=True)
     g["setup"]()
-    for rt in ("mono", "maglev"):
+    for name, rt, dark in (("mono", "mono", False), ("monodark", "mono", True), ("maglev", "maglev", False)):
         for piece in infra_mono.PIECES:
             for layer in "STD":
                 kit.reset()
                 for o in list(bpy.data.objects):
                     if o.type == "MESH":
                         bpy.data.objects.remove(o, do_unlink=True)
-                infra_mono.build("track", rt=rt, tracks=(piece,), parts=layer)
-                bpy.context.scene.render.filepath = os.path.join(outdir, "%s_%s_%s.png" % (rt, layer, piece))
+                infra_mono.build("track", rt=rt, tracks=(piece,), parts=layer, dark=dark)
+                bpy.context.scene.render.filepath = os.path.join(outdir, "%s_%s_%s.png" % (name, layer, piece))
                 bpy.ops.render.render(write_still=True)
                 print("rendered layer", rt, layer, piece, flush=True)
 

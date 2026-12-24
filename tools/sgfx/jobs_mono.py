@@ -75,7 +75,8 @@ def add_jobs(add):
                 if tbl is not None and not in_climate(tbl, ov + k):
                     continue
                 add(pre + ov + k, "infra_mono", test=pre > 0,
-                    args=dict(kind="track", rt=rt, tracks=(t,), parts="overlay", seed=ov + k), mask=GRASS, keep_above=True)
+                    args=dict(kind="track", rt=rt, tracks=(t,), parts="overlay", seed=ov + k,
+                              **({"dark": True} if pre == ARCTIC and rt == "mono" else {})), mask=GRASS, keep_above=True)
         # track: temperate grass, snow (base grf, the arctic above the snow line), arctic tundra,
         # tropical steppe and desert
         track_set(rt, tr, None, GRASS, False, lambda s: s)

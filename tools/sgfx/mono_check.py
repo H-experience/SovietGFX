@@ -3,7 +3,11 @@
 combination of the monorail and the maglev, stacked from the composites (mono_post.py) as
 rail_cmd.cpp DrawTrackBits() draws them. Per combination:
   covered  pixels of a present piece's beam top that something drawn later hides (must be 0)
-  phantom  cut-out body bits of absent pieces in the junction ground that stay visible
+  phantom  pixels of the junction ground sprite that are not the plain ground (anything a shared ground
+           holds of a piece shows where that piece isn't built) and that no overlay covers (must be 0)
+  open     pixels cut out of a present piece's flank (its notch under the tops of earlier pieces) where
+           no earlier piece is present: the ground shows through there (a hair line at the joints)
+  shade    the same for the shadows on the ground
 --sheet writes a contact sheet of all combinations (1x-sized crops of the 4x canvases, 2x enlarged).
 """
 import os, sys
@@ -16,8 +20,6 @@ import mono_post as M
 import track_sheet as T
 
 BIT = {"x": T.X, "y": T.Y, "upper": T.UPPER, "lower": T.LOWER, "left": T.LEFT, "right": T.RIGHT}
-GROUND_PIECES = {0: ("y", "lower", "left"), 1: ("y", "upper", "right"), 2: ("x", "lower", "right"),
-                 3: ("x", "upper", "left"), 4: M.PIECES}
 OFF = {"mono": 82, "maglev": 164}
 
 
@@ -34,6 +36,8 @@ def main():
     suffix = "" if blk == P.SS else "@%d" % blk
     L = M.layers(rdir)
     tile = P.ground_layer(3981).getchannel("A")
+    plain = P.ground_layer(3981).convert("RGB")
+    v_all = "--all" in sys.argv
     crops = []
     total = 0
     for rt, off in OFF.items():
@@ -43,7 +47,7 @@ def main():
             t.putalpha(ImageChops.multiply(t.getchannel("A"), tile))
             tops[p] = t
         comp = {}
-        bad = phant = 0
+        bad = phant = opened = shade = 0
         for bits in range(1, 64):
             spr = T.sprites_for(bits)
             name = "+".join(T.NAMES[b] for b in (T.X, T.Y, T.UPPER, T.LOWER, T.LEFT, T.RIGHT) if bits & b)
@@ -69,22 +73,28 @@ def main():
                 core = ImageChops.lighter(core, tops[p].getchannel("A").point(lambda v: 255 if v > 250 else 0))
             diff = ImageChops.difference(F.convert("RGB"), G.convert("RGB")).convert("L").point(lambda v: 255 if v > 6 else 0)
             diff = ImageChops.multiply(diff, core)
-            gid = spr[0][0] - 1018
-            absent = [p for p in GROUND_PIECES[gid] if p not in present]
-            ph = Image.new("L", F.size, 0)
-            for p in absent:
-                ph = ImageChops.lighter(ph, ImageChops.multiply(L[rt, p][0].getchannel("A"), M.notch(rdir, rt, p, blk)))
             cover = Image.new("L", F.size, 0)
             for sid, _ in spr[1:]:
                 cover = ImageChops.lighter(cover, comp[sid + off].getchannel("A").point(lambda v: 255 if v > 128 else 0))
-            ph = ImageChops.multiply(ph.point(lambda v: 255 if v > 128 else 0), ImageChops.invert(cover))
-            ph = ImageChops.multiply(ph, tile)
-            c, f = count(diff), count(ph)
+            free = ImageChops.multiply(ImageChops.invert(cover), tile)
+            ph = ImageChops.difference(comp[spr[0][0] + off].convert("RGB"), plain).convert("L").point(lambda v: 255 if v > 4 else 0)
+            ph = ImageChops.multiply(ph, free)
+            hole = Image.new("L", F.size, 0)
+            shad = Image.new("L", F.size, 0)
+            for p in present:
+                hole = ImageChops.lighter(hole, ImageChops.multiply(L[rt, p][0].getchannel("A"), M.notch(rdir, rt, p, blk)))
+                shad = ImageChops.lighter(shad, ImageChops.multiply(L[rt, p][2].getchannel("A"), M.full_notch(rdir, rt, p, blk)))
+            half = lambda m: ImageChops.multiply(m.point(lambda v: 255 if v > 128 else 0), free)
+            hole = half(hole)
+            shad = ImageChops.multiply(half(shad), ImageChops.invert(hole))
+            c, f, o, s = count(diff), count(ph), count(hole), count(shad)
             bad += c
             phant += f
-            if c or f:
-                print("%-6s %-16s covered %5d  phantom %5d" % (rt, name, c, f))
-        print("%s: covered top pixels %d, phantom pixels %d" % (rt, bad, phant))
+            opened += o
+            shade += s
+            if v_all or c or f or o or s:
+                print("%-6s %-16s covered %5d  phantom %5d  open %5d  shade %5d" % (rt, name, c, f, o, s))
+        print("%s: covered top pixels %d, phantom pixels %d, open flank pixels %d, shadow gaps %d" % (rt, bad, phant, opened, shade))
         total += bad
     print("total covered top pixels:", total)
     if sheet_out:

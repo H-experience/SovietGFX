@@ -15,7 +15,7 @@ Jobs: `tools/sgfx/jobs_mono.py` (model `infra_mono`, `models/infra_mono.py`); bu
 |---|---|---|---|---|
 | Junction overlays X, Y, N, S, E, W (SINGLE_*) | 1087-1092 | 1169-1174 | 1005-1010 | composed from S/T layers (mono_post.py) |
 | Plain pieces Y, X, N, S, E, W, X+Y | 1093-1099 | 1175-1181 | 1011-1017 | combined track + ground |
-| Junction grounds (edge NE / SW / NW / SE free, all) | 1100-1104 | 1182-1186 | 1018-1022 | beds of the class + cut-out body bits |
+| Junction grounds (edge NE / SW / NW / SE free, all) | 1100-1104 | 1182-1186 | 1018-1022 | the plain ground only (MONO_DESIGN.md section 2) |
 | Sloped pieces (slopes 8,4,1,2,14,7,11,13,12,6,3,9) | 1105-1116 | 1187-1198 | 1023-1034 | also used on half-tile foundations |
 | Pairs N+S, W+E | 1117-1118 | 1199-1200 | 1035-1036 | |
 | The 26 track sprites on snow (snow_offset 26) | 1119-1144 | 1201-1226 | 1037-1062 | arctic above the snow line |

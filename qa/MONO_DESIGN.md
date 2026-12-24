@@ -32,7 +32,7 @@ diagonal piece alone sits on its triangular half of the tile. Sheet of the first
 | Option | Junction ground | Connection clarity | Cost |
 |---|---|---|---|
 | A. Bed (gravel / footing strip) + beam, like the railway | beds of the whole class: triangles, hexagons | poor: phantom beds look like track | done (first draft) |
-| B. **Beam on piers over the plain ground, no bed** | plain ground (+ tiny cut-out beam bits) | the beam is the only mark; ends visible | chosen |
+| B. **Beam on piers over the plain ground, no bed** | plain ground, nothing else | the beam is the only mark; ends visible | chosen |
 | C. Bed only under its own piece, in the overlay | impossible: a later overlay's bed would cover earlier beams (draw order) | - | - |
 | D. Low contrast bed (grass-coloured) + beam | still triangles, only fainter; wrong colour on snow / desert / tundra | medium | |
 
@@ -44,11 +44,22 @@ Chosen: **B**. Details that make connections readable:
   as the level-crossing barriers), so the joint is not cut away.
 - Expansion joints (dark lines on the top) at both tile edges and in the middle of straight pieces: the
   joint pattern repeats along a connected line and stops at a loose end.
-- No bed: only the beam, its piers and its shadow, so junction grounds are the plain ground sprite. The
-  shadow (cast away from the sun, cut to the tile) is a third layer of each overlay (D), drawn only where
-  no earlier piece of the tile lies, so it never darkens another beam. The cut-out beam-flank bits of the overlays (`mono_post.py`, so no flank of a later piece ever
-  covers the top of an earlier beam: 0 covered pixels in all 126 combinations, `mono_check.py`) are a
-  few pixels each.
+- **Junction grounds are the plain ground, nothing else.** A junction ground is shared by up to 26
+  combinations, so whatever it holds of a piece also shows on tiles where that piece isn't built. The first
+  version put cut-out flank bits there; the review found them in game as grey wedges, floating footings and
+  dark ticks beside the beams (7162 px mono, 6149 px maglev at 4x over all combinations, up to 533 px on one
+  tile; this file used to call them "a few pixels each", which was wrong). They are gone (0 px).
+- **Haunched beams instead of cut-out bits.** A later overlay's flank must not cover the top of an earlier
+  beam, so that part of the flank is cut out of the overlay (`mono_post.py`, the notch). If the earlier piece
+  isn't built, the notch stays open and the ground shows through. The beams are therefore deep only over
+  their piers and thin (0.3 m) at the tile edges and in the middle of straight tiles, exactly where pieces
+  meet or cross (`infra_mono.haunch`): the open notch is a hair line under the top edge. `mono_check.py`
+  counts it honestly as "open" (see section 6). Beam tops covered by something drawn later: 0 px.
+- Shadows: one pool under each haunch, the same in the plain sprites and in the overlays, none at the joints
+  (there it would lie under the tile's other pieces and come out in scraps). W and E pieces, which run
+  straight up the screen, have **no shadow in any sprite**: it falls beside the beam, across the other pieces
+  of the tile, so the overlays could only draw it in blocks with gaps.
+- Dark steel edge angles along both top edges: the outline of the beam on snow and pale sand.
 - Piers every 8 m on straight pieces (4 m from each edge), one in the middle of diagonals: they give the
   height and are never inside another piece's beam footprint in any combination.
 
@@ -86,10 +97,10 @@ Mock and test sheets (built sprites, `tools/sgfx/mono_check.py --sheet`, `tools/
 | | Railway (ours) | Monorail | Maglev |
 |---|---|---|---|
 | Ground | ballast bed, sleepers, rails | plain ground, square concrete footings | plain ground, square concrete footings |
-| Structure | - | deep narrow precast beam (1.25 m wide, 1.25 m deep, top 2.1 m up) on **Y piers** 0.85 m high with square footings | wide flat deck (2.4 m, 0.3 m slab) on a 1.3 m box girder and **T piers** 0.9 m high (top 1.75 m up), after TP-05 / Yerevan |
+| Structure | - | narrow precast beam (1.25 m wide, haunched: 1.25 m deep over the piers, 0.3 m at the joints, top 2.1 m up) on **Y piers** 0.85 m high with square footings | wide flat deck (2.4 m, 0.3 m slab) on a haunched 1.3 m box girder and **T piers** 0.9 m high (top 1.75 m up), after TP-05 / Yerevan |
 | Top | rails | two dark rubber-tyre wear lanes, joints | dark linear-motor reaction rail along the middle, white edge lines, joints |
 | Flanks | - | steel power rails, formwork panel joints every 4 m, rain streaks | dark steel levitation rails under the wings, panel joints, rain streaks |
-| Stations | Stalin-era vokzal, barrel-vault train shed | brutalist: high platforms (1.6 m, the cars' floor), massive columns with flared capitals, flat coffered concrete canopy with a glazed lantern, concrete hall with vertical fins, a mosaic panel and red rooftop letters МОНОРЕЛЬС | the same with МАГНИТОПЛАН and a blue mosaic |
+| Stations | Stalin-era vokzal, barrel-vault train shed | brutalist: high platforms (1.6 m, the cars' floor), massive columns with flared capitals, flat coffered concrete canopy with a glazed lantern, concrete hall with vertical fins, a mosaic panel and red rooftop letters МОНОРЕЛЬС | own form: folded-plate concrete canopy (four folds per tile), V columns with blue tiled plinths, a low blue platform screen with door gaps, a dark terrazzo band, blue tiled fascias; МАГНИТОПЛАН and a blue mosaic on the hall |
 | Depots | brick shed | the same shed in light ribbed panels (no brick) | the same |
 
 The vehicles (rail_future.py) keep their alignment: they are drawn with the railway's rail-head height;
@@ -98,8 +109,10 @@ behind a train.
 
 Bridges, tunnels and crossings carry the same beam: bridge decks get the guideway on piers standing on
 the deck, the heads run it on past the outer edge exactly as the plain piece (THEMING section 8: bridge
-heads continue the track); tunnel portals start it at the outer tile edge; level crossings ramp the
-beam down at the road edges into a flush steel plate with hazard stripes, barriers as on the railway.
+heads continue the track); tunnel portals start it at the outer tile edge; at level
+crossings the guideway goes down to the road over the verge and on across it as a flush, paler concrete slab
+with the same wear lanes (or reaction rail) and dark steel edges, so one ribbon runs from tile edge to tile
+edge. (The first version's steel plate lay under the asphalt and was never visible.) Barriers as on the railway.
 
 ## 5. In-game check (check save "A Monorail + maglev (temperate 2030)", copied to qa/mono/save/A.sav)
 
@@ -108,5 +121,15 @@ Screenshots with `tools/sgfx/mono_shot.sh` (the coordinator's shot.sh with SET_D
 `conn_maglev_1x`, `conn_mono_4x`, `conn_mono_8bpp_1x` (connection test patch), `real_1x`, `real_4x`,
 `halftile_4x`, `bridge_4x`, `maglev_bridge_4x`, `tunnel_4x`, `maglev_tunnel_4x`, `crossing_4x`,
 `maglev_cross_4x`, `depot_4x`, `train_mono_4x`, `train_maglev_4x` (trains on the guideways, aligned).
-Flicker (`tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, viewport vs full render with trains running):
-results in `qa/mono/fl/result.txt`.
+Flicker: `tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, results and what the non-zero lines are in
+`qa/mono/flicker_result.txt`.
+
+@@RESULTS@@
+## 7. Limits of the engine
+
+- **Two pieces of one tile that meet at an edge with nothing beyond it** (X+E, Y+S, ...) still look like a
+  sharp corner of one line. OpenTTD draws a piece with the same sprite whether or not the neighbour tile has
+  track, so the sprite can't show a dead end, and anything drawn there (end cap, gap) also shows in every
+  real connection. Tried: wide dark joint plates at the tile edges. The V looked the same at 1x and hardly
+  different at 4x, so the plain joint line stayed. Normal rail and OpenGFX have the same case.
+- The open notches (section 2) can't be filled: no sprite is drawn only when the earlier piece is absent.

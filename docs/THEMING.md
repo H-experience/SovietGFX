@@ -320,6 +320,9 @@ travel direction backwards. Check every slot side by side with OpenGFX in game (
 **Junctions.** A rail tile is one combined ground sprite plus rails-only overlays drawn on top. An overlay must
 never draw sleepers over a rail of a track drawn earlier: move those sleeper pixels into the junction ground
 sprites. `track_sheet.py` / `track_check.py` check all 63 flat combinations (0 covered rail pixels).
+A junction ground is shared by many combinations, so whatever it holds of a piece also shows where that piece
+isn't built. For raised track (monorail, maglev) keep it empty and shape the beam so the overlays need no
+help: thin where pieces meet or cross, deep only over the piers (`infra_mono.haunch`, `mono_check.py`).
 
 **Bridges and crossings** use the plain track's exact geometry (`ballast()`, `sleepers_rails()`), never a copy.
 Bridge heads continue the track past the tile edge.

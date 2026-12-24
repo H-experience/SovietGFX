@@ -4,10 +4,10 @@ bridge and tunnel sprites of these two rail types (OpenTTD's base sprites 1087-1
 
 Late-Soviet futurism to go with the ER200 / rail_future.py stock:
 
-  monorail  a pre-stressed concrete beam (ALWEG style) on short piers every 8 m, over a bed of grey
-            crushed stone; rubber-tyre wear lanes on the beam top, steel power rails on its flanks
-  maglev    a wide concrete T guideway (Transrapid style) with dark steel stator packs under its
-            wings, on a continuous web and a concrete strip footing with expansion joints
+  monorail  a narrow precast concrete straddle beam (ALWEG style) on Y piers every 8 m, haunched (thin at
+            the joints), over the plain ground; wear lanes on top, steel power rails on its flanks
+  maglev    a wide flat concrete deck on a haunched box girder and T piers, the linear motor's dark
+            reaction rail along the middle of the top
 
 The vehicles (rail_future.py) are built with their rail head at z = 0 and line up with the plain
 track's rail heads (infra_rail.py: BH + 0.28 above the ground); their skirts start 0.18 m above that.
@@ -15,10 +15,10 @@ The guideway tops lie higher (TOP), inside the skirts: the trains straddle the b
 ahead of and behind them, and their alignment on screen stays the plain track's.
 
 Track pieces run between tile-edge midpoints as in infra_rail.py and are draped over the slope.
-Junctions: OpenTTD draws a junction ground (beds of all the pieces that may lie there) and then one
+Junctions: OpenTTD draws a junction ground (here the plain ground, nothing of any piece) and then one
 overlay per piece in the order X, Y, Upper, Lower, Left, Right. An overlay drawn later must not paint
 its beam's flank over the top of a beam drawn earlier: the overlays are composed by mono_post.py from
-two layers per piece, "T" (the beam top) and "S" (everything else, with the top as a holdout).
+three layers per piece, "T" (the beam top), "S" (the body, with the top as a holdout) and "D" (shadow).
 """
 import importlib
 import math
@@ -45,12 +45,12 @@ PIECES = R.PIECES
 # no ballast or bed, the guideway on piers over the plain ground, so the beam alone shows where track is.
 GEO = {
     # monorail: a deep, narrow precast straddle beam (ALWEG-like) on short Y piers
-    "mono": dict(top=2.1, hw=0.62, bottom=0.85, side="#a29e94", top_c="#a6a298", wear="#66645e",
-                 pier="#96928a"),
+    "mono": dict(top=2.1, hw=0.62, bottom=0.85, thin=0.3, side="#a29e94", top_c="#a6a298", wear="#66645e",
+                 pier="#96928a", edge="#55534e", edge_w=0.12),
     # maglev (after the TP-05 / Yerevan guideway): a wide flat deck on a box girder and T piers, dark steel
     # levitation rails under the deck wings, the linear motor's reaction rail along the middle of the top
     "maglev": dict(top=1.75, hw=1.2, deck=0.3, box_hw=0.66, box_lo=0.9, side="#aaa69c", top_c="#aca89e",
-                   wear="#44464a", pier="#9a968c"),
+                   wear="#44464a", pier="#9a968c", edge="#55534e", edge_w=0.12),
 }
 PIER_PITCH = 8.0          # piers at 4 m and 12 m along straight pieces (every tile), mid-way on diagonals
 TILE_BOX = (0.0, 0.0, TILE, TILE)
@@ -121,6 +121,7 @@ class Run:
         self.L = math.hypot(ux, uy)
         self.u = (ux / self.L, uy / self.L)
         self.n = (-self.u[1], self.u[0])
+        self.vertical = abs(self.u[0] - self.u[1]) < 1e-6      # along the view: left and right pieces
 
     def at(self, t, s=0.0):
         return (self.a[0] + self.u[0] * t + self.n[0] * s, self.a[1] + self.u[1] * t + self.n[1] * s)
@@ -150,6 +151,81 @@ def prism(pts, z0, z1, m, name="prism", top=False):
     bm.to_mesh(o.data)
     bm.free()
     return o
+
+
+# The beams are haunched: deep over the piers, only a thin slab at the tile edges and in the middle of a
+# straight tile, the places where pieces of one tile meet or cross. There a later overlay's flank would
+# lie on the top of an earlier beam and has to be cut out (mono_post.py); on a thin slab that cut is a
+# hair line, so nothing needs to be put back into the shared junction grounds (no phantom bits).
+HAUNCH = {"straight": (1.0, 2.5), "diagonal": (1.7, 3.9)}      # (thin up to, full depth from) this far from a joint
+
+
+def haunch(t, L, phase=0.0):
+    """0 (thin slab) .. 1 (full depth) at t along a run. Diagonals (L != TILE, not on a bridge) have
+    their joints at both ends, everything else every 8 m of the tile."""
+    if abs(L - TILE / math.sqrt(2)) < 0.01:
+        d, (a, b) = min(t, L - t), HAUNCH["diagonal"]
+    else:
+        m = (t + phase) % PIER_PITCH
+        d, (a, b) = min(m, PIER_PITCH - m), HAUNCH["straight"]
+    return min(1.0, max(0.0, (d - a) / (b - a)))
+
+
+def haunch_breaks(L, phase=0.0):
+    """The distances along a run where the underside changes slope (with the ends, run past them)."""
+    out = {-2.0, L + 2.0}
+    if abs(L - TILE / math.sqrt(2)) < 0.01:
+        a, b = HAUNCH["diagonal"]
+        out |= {a, b, L - b, L - a}
+    else:
+        a, b = HAUNCH["straight"]
+        k = math.floor((-2.0 + phase) / PIER_PITCH)
+        while k * PIER_PITCH - phase < L + 2.0 + b:
+            j = k * PIER_PITCH - phase
+            out |= {t for t in (j - b, j - a, j + a, j + b) if -2.0 < t < L + 2.0}
+            k += 1
+    return sorted(out)
+
+
+def haunch_spans(L, phase=0.0):
+    """[(t0, t1)] of the deep parts of a run (half way up the haunches)."""
+    if abs(L - TILE / math.sqrt(2)) < 0.01:
+        m = sum(HAUNCH["diagonal"]) / 2
+        return [(m, L - m)]
+    m = sum(HAUNCH["straight"]) / 2
+    out = []
+    j = math.floor(phase / PIER_PITCH) * PIER_PITCH - phase
+    while j < L:
+        t0, t1 = max(0.0, j + m), min(L, j + PIER_PITCH - m)
+        if t1 - t0 > 0.2:
+            out.append((t0, t1))
+        j += PIER_PITCH
+    return out
+
+
+def girder(run, h0, h1, zlow, z1, m, name, phase=0.0, closed=True):
+    """A strip of the beam between the offsets h0 and h1 with the haunched underside zlow(k) (k from
+    haunch()), up to z1, as one prism per straight bit of the underside."""
+    br = haunch_breaks(run.L, phase)
+    if not run.clip:
+        br = sorted({min(run.L, max(0.0, t)) for t in br})
+    for t0, t1 in zip(br, br[1:]):
+        pts = [run.at(t0, h0), run.at(t1, h0), run.at(t1, h1), run.at(t0, h1)]
+        if run.clip:
+            pts = clip_poly(pts, run.clip)
+        o = prism(pts, 0.0, z1, m, name)
+        if o is None:
+            continue
+        for v in o.data.vertices:
+            if v.co.z < z1 - 1e-6:
+                t = (v.co.x - run.a[0]) * run.u[0] + (v.co.y - run.a[1]) * run.u[1]
+                v.co.z = zlow(haunch(min(t1 - 1e-4, max(t0 + 1e-4, t)), run.L, phase))
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(o.data)
+        bm.free()
 
 
 def flat(pts, z, m, name):
@@ -189,9 +265,10 @@ def _pier(run, t, rt, z, zb):
         prism(run.band(-0.85, 0.85, t - 0.32, t + 0.32), zb - 0.12, zb, mp, "pcap")
 
 
-def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=True, shadow=True):
+def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=True, shadow=True,
+             phase=0.0):
     """One straight run of guideway from a to b, cut to `clip` (None: exactly a..b). piers: distances
-    along a..b. k: index of the piece in a multi-piece sprite (keeps coplanar faces apart).
+    along a..b. phase: where along the tile a lies (haunches). k: index of the piece in a multi-piece sprite (keeps coplanar faces apart).
     Returns (body objects, top objects)."""
     g = GEO[rt]
     run = Run(a, b, clip)
@@ -200,19 +277,20 @@ def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=
     before = set(bpy.data.objects)
     mside = mat(g["side"], tex="panel")
     mj = mat("#6a6760", tex="flat")
+    zlo = g["bottom"] if rt == "mono" else g["box_lo"]
     if rt == "mono":
-        z0 = g["bottom"]
-        prism(run.band(-hw, hw), zk + z0, zk + gt, mside, "beam")
-        # formwork panel joints down the flanks every 4 m, a weathered drip band along the bottom
-        for t in range(-4, int(run.L) + 8, 4):
-            for s in (-1, 1):
-                prism(run.band(s * hw - 0.012, s * hw + 0.012, t - 0.04, t + 0.04), zk + z0 + 0.03, zk + gt - 0.05, mj, "fjoint")
+        thin = zk + gt - g["thin"]
+        low = lambda h: thin + (zk + zlo - thin) * h
+        girder(run, -hw, hw, low, zk + gt, mside, "beam", phase)
         for s in (-1, 1):
-            prism(run.band(s * (hw + 0.006) - 0.006, s * (hw + 0.006) + 0.006), zk + z0, zk + z0 + 0.1,
-                  mat("#7c786e", tex="panel"), "drip")
+            w = s * (hw + 0.006)
+            # a weathered drip band along the haunched bottom edge
+            girder(run, w - 0.006, w + 0.006, low, zk + gt - g["thin"] * 0.5, mat("#8a867c", tex="panel"), "drip", phase)
             # steel power / guide rail on the flank under the running surface
-            prism(run.band(s * (hw + 0.04) - 0.03, s * (hw + 0.04) + 0.03), zk + gt - 0.2, zk + gt - 0.11,
+            w = s * (hw + 0.04)
+            prism(run.band(w - 0.03, w + 0.03), zk + gt - 0.2, zk + gt - 0.09,
                   mat("#3a3c3c", rough=0.5, metal=0.5, tex="metal"), "prail")
+        wlo, whi = hw + 0.012, zk + gt - 0.2
     else:
         wz = gt - g["deck"]
         prism(run.band(-hw, hw), zk + wz, zk + gt, mside, "deck")
@@ -220,17 +298,17 @@ def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=
         for s in (-1, 1):
             prism(run.band(s * (hw - 0.02) - 0.16 * s, s * (hw - 0.02)), zk + wz - 0.1, zk + wz,
                   mat("#2c2e30", rough=0.45, metal=0.6, tex="metal"), "levrail")
-        prism(run.band(-g["box_hw"], g["box_hw"]), zk + g["box_lo"], zk + wz, mat("#9a968c", tex="panel"), "box")
-        for t in range(-4, int(run.L) + 8, 4):
-            for s in (-1, 1):
-                prism(run.band(s * hw - 0.012, s * hw + 0.012, t - 0.04, t + 0.04), zk + wz + 0.02, zk + gt - 0.02, mj, "fjoint")
-    # weathering: dark rain streaks down the visible flanks under every panel joint
-    zlo = g["bottom"] if rt == "mono" else g["box_lo"]
-    wlo, whi = (hw, zk + gt - 0.1) if rt == "mono" else (g["box_hw"], zk + gt - g["deck"])
-    for t in range(-4, int(run.L) + 8, 4):
+        low = lambda h: zk + wz - 0.01 + (g["box_lo"] - wz + 0.01) * h
+        girder(run, -g["box_hw"], g["box_hw"], low, zk + wz, mat("#9a968c", tex="panel"), "box", phase)
+        wlo, whi = g["box_hw"], zk + gt - g["deck"]
+    # weathering: formwork joints and dark rain streaks down the deep parts of the flanks
+    for t in range(int(run.L) + 1):
+        if haunch(t, run.L, phase) < 0.999 or haunch(t + 0.5, run.L, phase) < 0.999 or (t + int(phase)) % 2:
+            continue
         for s in (-1, 1):
-            prism(run.band(s * wlo - 0.008, s * wlo + 0.008, t + 0.05, t + 0.5), zk + zlo, whi - 0.15,
+            prism(run.band(s * wlo - 0.008, s * wlo + 0.008, t + 0.05, t + 0.45), zk + zlo, whi - 0.1,
                   mat("#77736a", tex="panel"), "streak")
+            prism(run.band(s * wlo - 0.012, s * wlo + 0.012, t - 0.04, t + 0.04), zk + zlo + 0.03, whi, mj, "fjoint")
     zb = zk + zlo
     for t in piers:
         if 0.6 < t < run.L - 0.6:
@@ -246,7 +324,10 @@ def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=
     else:                     # the linear motor's reaction rail, white edge lines
         flat(run.band(-0.2, 0.2), zt, gmat(g["wear"], "flat"), "gtop_rail")
         for s in (-1, 1):
-            flat(run.band(s * (hw - 0.16), s * (hw - 0.08)), zt, gmat("#c8c6bc", "flat"), "gtop_line")
+            flat(run.band(s * (hw - 0.32), s * (hw - 0.22)), zt, gmat("#c8c6bc", "flat"), "gtop_line")
+    for s in (-1, 1):         # dark steel edge angles: the outline of the beam on snow and pale sand
+        e = s * (hw - g["edge_w"] / 2)
+        flat(run.band(e - g["edge_w"] / 2, e + g["edge_w"] / 2), zt + 0.0005, gmat(g["edge"], "flat"), "gtop_edge")
     if joints:
         # expansion joints across the top where the beams meet at the tile edges (and half way)
         for t in ([0.0, run.L / 2, run.L] if abs(run.L - TILE) < 0.01 else [0.0, run.L]):
@@ -255,16 +336,21 @@ def guideway(a, b, rt, z=0.0, layer="all", piers=(), k=0, clip=TILE_BOX, joints=
     # the beam's shadow on the ground (no shadow catcher in the renders): the footprint of the beam
     # moved away from the sun, from its underside to its top; cut to the tile as the beam
     b3 = set(bpy.data.objects)
-    if shadow:
-        zl, zh = zlo, gt
-        foot = []
-        for h in (zl, zh):
-            for q in Run(a, b, None).band(-hw, hw, -0.0 if clip else 0.0, Run(a, b, None).L):
-                foot.append((q[0] - SUN[0] * h, q[1] - SUN[1] * h))
-        sh = hull(foot)
-        if clip:
-            sh = clip_poly(sh, clip)
-        flat(sh, z + 0.012, gmat("#33352e", "flat"), "shadow")
+    # (none for the pieces that run up the screen: their shadow falls beside the beam, across the tile's
+    # other pieces, so the junction overlays could only draw it in chopped blocks)
+    if shadow and not run.vertical:
+        full = Run(a, b, None)
+        # one pool of shadow under every haunch: none at the joints, where it would lie under the other
+        # pieces of a junction and come out in scraps
+        for t0, t1 in haunch_spans(run.L, phase):
+            foot = []
+            for h in (zlo, gt):
+                for q in full.band(-hw, hw, t0, t1):
+                    foot.append((q[0] - SUN[0] * h, q[1] - SUN[1] * h))
+            sh = hull(foot)
+            if clip:
+                sh = clip_poly(sh, clip)
+            flat(sh, z + 0.012, gmat("#33352e", "flat"), "shadow")
     shad = new_objs(b3, baked=False)
     _layer(body, "body", layer)
     _layer(top, "top", layer)
@@ -296,10 +382,14 @@ def track(rt="mono", tracks=("x",), slope=0, parts="all", seed=0, cover=None):
     drape(new_objs(before), slope)
 
 
+CROSS_WIDE = {"mono": 0.5, "maglev": 0.2}    # the slab across the road is this much wider on both sides
+CROSS_TOP = "#bcb8ac"                        # and paler than the beam, to stand out from the asphalt
+
+
 @kind
 def crossing(rt="mono", axis="x", closed=False, town=False, seed=0, cover=None):
-    """Level crossing (rail axis x; y is mirrored): the Y road, the guideway ramping down at both road
-    edges into a flush steel plate across the carriageway (the vehicles' skirts clear it), barriers."""
+    """Level crossing (rail axis x; y is mirrored): the Y road, the guideway going down to the road on
+    both verges and across it as a flush concrete slab (the vehicles' skirts clear it), barriers."""
     from models.infra import road, A, B
     before = set(bpy.data.objects)
     road(bits=5, slope=0, town=town, seed=seed + 40)
@@ -308,35 +398,63 @@ def crossing(rt="mono", axis="x", closed=False, town=False, seed=0, cover=None):
         road_cover(cover, 5, seed + 40, town)
     g = GEO[rt]
     yc = 8.0
-    x0, x1 = A - 0.35, B + 0.35          # the plate over the road
-    # the guideway up to the ramps on both sides (bed and piers as the plain piece)
-    for (a, b) in (((0.0, yc), (x0 - 1.6, yc)), ((x1 + 1.6, yc), (16.0, yc))):
-        guideway(a, b, rt, 0.0, piers=(), clip=None, joints=False)
-    # ramps: the beam's top slopes down to the road surface over 1.6 m
-    mside = mat(g["side"], tex="panel")
+    x0, x1 = A - 0.1, B + 0.1            # the slab over the road
     gt, hw = g["top"], g["hw"]
-    for (xa, xb) in ((x0 - 1.6, x0), (x1 + 1.6, x1)):
-        verts = [(xa, yc - hw, 0.0), (xa, yc + hw, 0.0), (xa, yc + hw, gt), (xa, yc - hw, gt),
-                 (xb, yc - hw, 0.0), (xb, yc + hw, 0.0), (xb, yc + hw, 0.06), (xb, yc - hw, 0.06)]
-        faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (3, 2, 6, 7), (0, 3, 7, 4)]
-        o = kit.mesh(verts, faces, mside, "ramp")
-        import bmesh
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm.to_mesh(o.data)
-        bm.free()
-        shade([o], side_x=0.62, side_y=0.74)
-    # flush steel plate with hazard-striped edges across the carriageway
-    mp = gmat("#4c4e50", "asphalt")
-    poly([(x0, yc - hw - 0.2), (x1, yc - hw - 0.2), (x1, yc + hw + 0.2), (x0, yc + hw + 0.2)], 0.035, mp, "plate")
+    # The slab stands a little over the road, with asphalt aprons up to it on both sides (as the railway's
+    # crossing deck), and the ramps take the whole verge: flatter than 39 degrees, or the ramp on the
+    # viewer's side turns its top away and the line looks cut there.
+    zs = 0.42
+    xr = 0.1                             # the ramps start here, at full height at the tile edge
+    # the guideway goes down to the road over the whole verge and on across it as a flush concrete slab
+    # of the same make: same top, wear lanes (or reaction rail) and dark edges, so one ribbon runs
+    # through from tile edge to tile edge
+    prof = [(-0.0, gt), (xr, gt), (x0, zs), (x1, zs), (16.0 - xr, gt), (16.0, gt)]
+    mside = mat(g["side"], tex="panel")
+    before_b = set(bpy.data.objects)
+    for (xa, za), (xb, zb) in ((prof[0], prof[1]), (prof[1], prof[2]), (prof[3], prof[4]), (prof[4], prof[5])):
+        o = prism([(xa, yc - hw), (xb, yc - hw), (xb, yc + hw), (xa, yc + hw)], 0.0, 1.0, mside, "ramp")
+        for v in o.data.vertices:
+            if v.co.z > 0.5:
+                v.co.z = za if abs(v.co.x - xa) < 1e-4 else zb
+        o.data.update()
+    shade(new_objs(before_b, baked=False), side_x=0.5, side_y=0.64)
+
+    def ribbon(y0, y1, dz, col, tex, name, wide=0.0):
+        """A strip along the whole profile (a little wider on the road if asked)."""
+        for i, ((xa, za), (xb, zb)) in enumerate(zip(prof, prof[1:])):
+            w = wide if i == 2 else 0.0
+            ya, yb = yc + y0 - w * (y0 < 0), yc + y1 + w * (y1 > 0)
+            m = R.Mesh(gmat(CROSS_TOP if i == 2 and name == "gtop" else col, tex), name)
+            m.quad((xa, ya, za + dz), (xb, ya, zb + dz), (xb, yb, zb + dz), (xa, yb, za + dz))
+            m.done()
+
+    w = hw + CROSS_WIDE[rt]
+    ma = R.Mesh(gmat("#525250", "asphalt"), "apron")
     for s in (-1, 1):
-        n = int((x1 - x0) / 0.6)
-        for i in range(n):
-            col = "#c8a020" if i % 2 == 0 else "#202020"
-            ya, yb = (yc + s * (hw + 0.2), yc + s * (hw + 0.45))
-            poly([(x0 + i * 0.6, min(ya, yb)), (x0 + (i + 1) * 0.6, min(ya, yb)), (x0 + (i + 1) * 0.6, max(ya, yb)),
-                  (x0 + i * 0.6, max(ya, yb))], 0.036, gmat(col, "flat"), "hazard")
+        ya, yb = yc + s * w, yc + s * (w + 1.3)
+        q = [(x0, ya, zs), (x1, ya, zs), (x1, yb, 0.07), (x0, yb, 0.07)]
+        ma.quad(*(q if s > 0 else q[::-1]))
+        for x in (x0, x1):
+            ma.quad((x, ya, zs), (x, yb, 0.07), (x, yb, 0.0), (x, ya, 0.0))
+    ma.done()
+    ribbon(-hw, hw, 0.004, g["top_c"], "concrete", "gtop", wide=CROSS_WIDE[rt])
+    if rt == "mono":
+        for s in (-1, 1):
+            ribbon(min(s * 0.16, s * 0.34), max(s * 0.16, s * 0.34), 0.008, g["wear"], "concrete", "lane")
+    else:
+        ribbon(-0.2, 0.2, 0.008, g["wear"], "flat", "lane")
+    for s in (-1, 1):
+        # steel edge angles; on the road they stand at the edge of the wider slab
+        for i, ((xa, za), (xb, zb)) in enumerate(zip(prof, prof[1:])):
+            e = hw + (CROSS_WIDE[rt] if i == 2 else 0.0)
+            ya, yb = sorted((yc + s * e, yc + s * (e - g["edge_w"])))
+            m = R.Mesh(gmat(g["edge"], "flat"), "edge")
+            m.quad((xa, ya, za + 0.009), (xb, ya, zb + 0.009), (xb, yb, zb + 0.009), (xa, yb, za + 0.009))
+            m.done()
+    for i in range(1, 4):                # joints between the precast slabs
+        x = x0 + (x1 - x0) * i / 4
+        poly([(x - 0.05, yc - w), (x + 0.05, yc - w), (x + 0.05, yc + w), (x - 0.05, yc + w)], zs + 0.01,
+             gmat("#55534e", "flat"), "sjoint")
     # barriers: as on the plain railway (infra_rail.py)
     for (py, face) in ((3.0, -1), (13.0, 1)):
         for (px, d) in ((A - 0.9, 1), (B + 0.9, -1)):
@@ -358,7 +476,7 @@ def _frame_guideway(rt, F, t0, t1, z=0.0):
         if t >= t0:
             ps.append(t - t0)
         t += PIER_PITCH
-    return guideway(a, b, rt, z, piers=ps, clip=None, joints=False)
+    return guideway(a, b, rt, z, piers=ps, clip=None, joints=False, phase=t0)
 
 
 def _bridge_deck(rt):
@@ -482,6 +600,89 @@ def _sign(F, axis, u0, u1, w, z, txt, m_board, m_txt, h=0.7):
         kit.text(txt, w + 0.07, u0 + 0.12, z + 0.16, h * 0.55, m_txt, face="x", depth=0.03, width=u1 - u0 - 0.24)
 
 
+def loft(F, lo, hi, m, name="loft"):
+    """A solid between two (u, w, z) quads given in the same order (bottom and top)."""
+    verts = [(*F.pt(u, w), z) for u, w, z in lo] + [(*F.pt(u, w), z) for u, w, z in hi]
+    n = len(lo)
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    o = kit.mesh(verts, faces, m, name)
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
+# The maglev's own dress (visible at 1x): a folded-plate concrete canopy across the tracks on V columns
+# instead of the monorail's flat slab on square ones, a low platform screen in blue glazing along the
+# edge, a dark terrazzo band down the platform.
+BLUE, BLUE_D = "#3f78b4", "#28507c"
+
+
+def _screen(F, edge, s, z):
+    """Platform screen along the edge (s: +1 rear platform, -1 front): a concrete plinth, blue glazed
+    panels between concrete posts, gaps for the doors."""
+    w0, w1 = sorted((edge - s * 0.12, edge - s * 0.34))
+    mc = mat("#b0aca2", tex="panel")
+    mb = mat(BLUE, rough=0.3, tex="flat")
+    for a, b in ((0.0, 3.2), (4.8, 11.2), (12.8, TILE)):
+        F.box(a, w0, z, b, w1, z + 0.22, mc)
+        F.box(a, w0 + 0.05, z + 0.22, b, w1 - 0.05, z + 0.86, mb)
+        F.box(a, w0, z + 0.86, b, w1, z + 0.96, mc)
+        k = a
+        while k < b - 0.1:
+            F.box(k, w0 - 0.01, z, k + 0.16, w1 + 0.01, z + 1.0, mc)
+            k += 1.6
+        F.box(b - 0.16, w0 - 0.01, z, b, w1 + 0.01, z + 1.0, mc)
+
+
+def _v_columns(F, w, z0, zt):
+    """V columns: two raking legs from one plinth up to the canopy, a blue tiled plinth band."""
+    mc, md = mat("#b0aca2", tex="panel"), mat("#8c887e", tex="panel")
+    for u in (4.0, 12.0):
+        F.box(u - 0.7, w - 0.5, z0, u + 0.7, w + 0.5, z0 + 0.45, md)
+        F.box(u - 0.72, w - 0.52, z0 + 0.45, u + 0.72, w + 0.52, z0 + 0.7, mat(BLUE, tex="flat"))
+        for k in (-1, 1):
+            a, b = u + k * 0.05, u + k * 0.6
+            c, d = u + k * 2.0, u + k * 2.75
+            lo = [(a, w - 0.36, z0 + 0.7), (b, w - 0.36, z0 + 0.7), (b, w + 0.36, z0 + 0.7), (a, w + 0.36, z0 + 0.7)]
+            hi = [(c, w - 0.45, zt), (d, w - 0.45, zt), (d, w + 0.45, zt), (c, w + 0.45, zt)]
+            loft(F, lo, hi, mc, "vleg")
+
+
+FOLDS = 4                  # folds per tile, so neighbouring roof tiles join in a valley
+
+
+def _folded_canopy(F, IS):
+    """Folded-plate canopy: triangular concrete folds across the platforms (open over the track, where
+    the lantern glass lies), a sawtooth gable towards the viewer, blue tiles and the company colour
+    on the fascia."""
+    E, Z = IS.EDGE, IS.ROOF_Z
+    lit, dark = mat("#b6b2a8", tex="panel"), mat("#76736c", tex="panel")
+    mc, md = mat("#aaa69c", tex="panel"), mat("#8c887e", tex="panel")
+    p = (TILE - 2 * E) / FOLDS
+    zv, zr, th = Z + 0.75, Z + 1.95, 0.22
+    for w0, w1 in ((E, 6.2), (9.8, TILE - E)):
+        for i in range(FOLDS):
+            u0 = E + i * p
+            um = u0 + p / 2
+            for (ua, za, ub, zb, m) in ((u0, zv, um, zr, dark), (um, zr, u0 + p, zv, lit)):
+                loft(F, [(ua, w0, za - th), (ub, w0, zb - th), (ub, w1, zb - th), (ua, w1, za - th)],
+                     [(ua, w0, za), (ub, w0, zb), (ub, w1, zb), (ua, w1, za)], m, "fold")
+            F.box(um - 0.07, w0, zr - 0.03, um + 0.07, w1, zr + 0.04, md)          # ridge joint
+    # edge beams on the column lines, lantern upstands along the track
+    for w0, w1 in ((E, 1.1), (14.9, TILE - E)):
+        F.box(E, w0, Z, TILE - E, w1, Z + 0.75, mc)
+    for w0 in (6.0, 9.8):
+        F.box(E, w0, Z + 0.55, TILE - E, w0 + 0.2, Z + 1.35, mc)
+    # fascia: a band of blue tiles with the company colour over it
+    for wa, wb in ((TILE - E - 0.06, TILE - E + 0.03), (E - 0.03, E + 0.06)):
+        F.box(E, wa, Z + 0.08, TILE - E, wb, Z + 0.4, mat(BLUE, tex="flat"))
+        F.box(E, wa, Z + 0.48, TILE - E, wb, Z + 0.7, mat(CC, tex="flat"))
+
+
 def _platform(F, axis, side, rnd, IS, rt, furniture=True, stairs=False):
     """The rail platform, then the Soviet metro dress: a yellow tactile strip along the edge, formwork
     joints down the platform face, a concrete-framed name board, and (stairs) a stair well down to the
@@ -492,7 +693,10 @@ def _platform(F, axis, side, rnd, IS, rt, furniture=True, stairs=False):
     s = 1 if side == "rear" else -1
     z = PLAT
     F.box(0, min(edge - s * 0.95, edge - s * 0.6), z, TILE, max(edge - s * 0.95, edge - s * 0.6), z + 0.012,
-          gmat("#d8b030", "flat"))
+          gmat("#d8b030" if rt == "mono" else "#d8d4c8", "flat"))
+    if rt == "maglev":
+        F.box(0, (w0 + w1) / 2 - 0.9, z, TILE, (w0 + w1) / 2 + 0.9, z + 0.008, gmat("#6e7a88", "concrete"))
+        _screen(F, edge, s, z)
     for k in range(0, 9):                                                 # joints on the platform face
         F.box(k * 2.0 - 0.03, edge - 0.02, 0.1, k * 2.0 + 0.03, edge + 0.02, z - 0.18, mat("#6c6a64", tex="flat"))
     mid = (w0 + w1) / 2
@@ -540,7 +744,9 @@ def _columns(F, axis, side, rnd, IS, rt):
     mc = mat("#a8a49a", tex="panel")
     md = mat("#8c887e", tex="panel")
     zt = IS.ROOF_Z
-    for u in (4.0, 12.0):
+    if rt == "maglev":
+        _v_columns(F, w, PLAT, zt - 0.3)
+    for u in (4.0, 12.0) if rt == "mono" else ():
         F.box(u - 0.4, w - 0.4, PLAT, u + 0.4, w + 0.4, zt - 0.9, mc)
         for k in (-1, 1):                                             # formwork grooves up the shaft
             F.box(u + k * 0.4 - 0.02, w - 0.42, PLAT + 0.5, u + k * 0.4 + 0.02, w + 0.42, zt - 1.0, md)
@@ -573,6 +779,8 @@ def _canopy(F, tile, glass, IS, rt):
             u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
             F.box(u - 0.06, 6.2, Z + 1.15, u + 0.06, 9.8, Z + 1.25, mat("#3c3c3c", tex="flat"))
         return
+    if rt == "maglev":
+        return _folded_canopy(F, IS)
     # the slab (open over the lantern), deep fascia beams along both edges, downstand ribs across
     F.box(E, E, Z + 0.75, TILE - E, 6.2, Z + 1.05, mc)
     F.box(E, 9.8, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mc)
@@ -625,6 +833,8 @@ def _hall(F, axis, rt, rnd, IS):
     # cantilevered roof slab, deep fascia
     F.box(u0 - 0.2, w0, z0 + H - 0.9, u1 + 0.2, w1 + 1.4, z0 + H, mc)
     F.box(u0 - 0.2, w1 + 1.2, z0 + H - 1.2, u1 + 0.2, w1 + 1.4, z0 + H, md)
+    if rt == "maglev":                                                  # blue tiled fascia
+        F.box(u0 - 0.2, w1 + 1.4, z0 + H - 1.1, u1 + 0.2, w1 + 1.43, z0 + H - 0.15, mat(BLUE, tex="flat"))
     # roof: slab joints, a parapet coping, vents
     for k in range(1, 8):
         F.box(u0 + k * 1.85 - 0.04, w0 + 0.1, z0 + H, u0 + k * 1.85 + 0.04, w1 + 1.3, z0 + H + 0.03, md)
@@ -683,5 +893,12 @@ def station(rt="mono", axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
             o.data.update()
 
 
-def build(kind, **kw):
+# The monorail beam has the same light grey as snow in the 8bpp palette: darker, wider edge angles on snow
+# and in the whole sub-arctic (its junction overlays are shared by tundra and snow tiles). The maglev's
+# deck is wide and has white lines, it keeps one set of edges everywhere.
+MONO_EDGE = {False: ("#55534e", 0.12), True: ("#2c2a28", 0.19)}
+
+
+def build(kind, dark=False, **kw):
+    GEO["mono"]["edge"], GEO["mono"]["edge_w"] = MONO_EDGE[bool(dark or kw.get("cover") in ("snow", "tundra"))]
     KINDS[kind](**kw)
