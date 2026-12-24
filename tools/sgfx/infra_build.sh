@@ -17,4 +17,4 @@ python3 -W ignore tools/sgfx/infra_post.py qa/r qa/rc $IDS | tail -1
 python3 -W ignore tools/sgfx/palettize.py qa/rc $IDS | tail -1
 python3 -W ignore tools/sgfx/infra_post.py --zooms qa/rc $IDS | tail -1
 python3 -W ignore tools/sgfx/bridge_joints.py
-python3 tools/sgfx/palettize.py --pnml            # the two steps above change sizes after palettize wrote the list
+python3 tools/sgfx/palettize.py --pnml            # the steps above change sizes after palettize wrote the list
