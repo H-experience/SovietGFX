@@ -8,6 +8,7 @@ keys       no visible key colour, company magenta or water cyan (more than 8 px)
 links      every relative link and every tools/ path in the documentation exists
 index      docs/TOOLS.md matches the scripts (tool_index.py)
 private    no home folder, e-mail address, token or webhook in the files of the repository
+glow       every sprite that OpenGFX animates (flames, lamps) has animated pixels too, in 8bpp and all 32bpp masks (glow.py)
 qa         no test pictures in git
 """
 import sgfx_env; sgfx_env.help(__doc__)
@@ -110,7 +111,12 @@ def qa():
     return ["in git: " + f for f in git("ls-files", "qa")]
 
 
-CHECKS = dict(lists=lists, files=files, ids=ids, keys=keys, links=links, index=index, private=private, qa=qa)
+def glow():
+    import glow as G
+    return G.check()
+
+
+CHECKS = dict(lists=lists, files=files, ids=ids, keys=keys, links=links, index=index, private=private, glow=glow, qa=qa)
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:

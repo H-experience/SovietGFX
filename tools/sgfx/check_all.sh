@@ -21,7 +21,7 @@ import ast, glob
 X
 return $r; }
 
-for c in lists files ids links index private qa; do run $c $P/set_check.py $c; done
+for c in lists files ids links index private glow qa; do run $c $P/set_check.py $c; done
 run syntax syntax
 run redraw $P/redraw_scan.py
 run canvas canvas

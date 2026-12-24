@@ -217,7 +217,9 @@ def _rim_lights(r, z, n, lit, cols, size, phase=0.0):
         a = 2 * math.pi * (k + phase) / n
         c = cols[k % len(cols)]
         m = mat(c, emit=5.0, tex="flat") if lit else mat("#4a4a3c", 0.4, tex="flat")
-        ball(r * math.cos(a), r * math.sin(a), z, size, m, n=8)
+        ob = ball(r * math.cos(a), r * math.sin(a), z, size, m, n=8)
+        if lit:                                               # yellow ones run round the rim, red ones blink in turn
+            kit.glow(ob, "lamp%d" % (k % 4) if c == "#ffd23c" else "red_a" if k % 4 < 2 else "red_b", 1.2)
 
 
 @kind

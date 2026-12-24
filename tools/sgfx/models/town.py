@@ -1233,6 +1233,9 @@ def cinema(stage=3):
     tar_roof(hx1, hy0 + 0.3, fx1 + 0.3, hy1 - 0.3, 7.0, seed=72, t=0.05)
     for c in (hy0 + 0.8, (hy0 + hy1) / 2, hy1 - 0.8):
         cyl(fx1, c, 0.6, 6.4, 0.18, mat("#d8d8d8"), n=8)
+    for k in range(8):                         # running lights under the slab's edge
+        c = hy0 + 1.0 + k * (hy1 - hy0 - 2.0) / 7
+        kit.glow(kit.ball(fx1 + 0.35, c, 6.1, 0.24, trim, n=8), "fire", 1.15, only=True, axis=(0, 1, 0), wave=5.5)
     # film posters on stands by the door
     for c, col in ((hy0 + 1.8, "#c45024"), (hy1 - 1.8, "#2c58a0")):
         box(fx1 + 0.8, c - 0.7, 0.4, fx1 + 0.9, c + 0.7, 2.6, mat(col, tex="flat"))

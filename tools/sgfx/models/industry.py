@@ -204,6 +204,11 @@ def _build_kind(kind, stage=3, part=None, dx=0, dy=0, **kw):
     ox, oy = (0, 0) if kind in NOCLIP else (px * TILE, py * TILE)
     if ox or oy:
         _shift(objs, -ox, -oy)
+    if stage < 3 and not takes_stage:                          # nothing burns on a building site yet
+        for o in objs:
+            if "glow" in o:
+                bpy.data.objects.remove(o, do_unlink=True)
+        objs = _objs(before)
     if stage < 3 and not takes_stage and kind not in GROUNDS:
         construct(objs, stage)
         objs = _objs(before)
