@@ -53,6 +53,7 @@ def use(variant):
     """Point water_gen's cached land / sand / globals at a climate variant."""
     v = VARIANTS[variant]
     W._lit.clear()
+    W.LAND = v["land"]
     a, h = TG.material(v["land"])
     W._lit["grass"] = a * TG.micro_light(h, TG.AMB.get(v["land"], TG.AMBIENT))[..., None]
     sa, sh = W.sand()

@@ -126,7 +126,7 @@ scripts/nmlc_override.py   ← wraps NML's compiler (Makefile.config: NML := pyt
    • the FINISH:   tools/sgfx/finish.py, applied to every image NML opens under sprites/soviet/ (committed files
                    never change): the 8bpp sprite is re-coloured from the 32bpp 1x sprite (OKLab nearest colour,
                    so both blitters show the same colours; buildings, vehicles and trees stay flat with no dither,
-                   near-greys take a neutral entry, only painted ground and water get a same-hue light/dark
+                   near-greys take a neutral entry, only painted ground and water get a regular tint/grey
                    dither), ground tiles get smooth 2x/4x outlines,
                    and company-colour sprites lose the lavender fringe round CC panels at 1x/2x
    • climate grfs: sgfxc_arctic.pnml / sgfxh_tropical.pnml end with #include sprites/soviet/{arctic,tropic}.pnml
@@ -363,7 +363,7 @@ E
 - **Untracked sprite files:** new ids make new files in `sprites/soviet/{png,z1,z2,z4,meta}`. If they aren't committed, the build works for
   you and for nobody else. Before calling a branch done: `git status --short sprites/`, then build a clean clone.
 - **NML cache:** NML caches by file time only. nmlc_override clears `.nmlcache` by itself when `finish.VERSION`
-  or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py. `make -j` starts several
+  or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py (the grfs depend on that file, so `make` rebuilds them). `make -j` starts several
   compilers at once, and they raced on that stamp; it is now written to a temporary file and renamed. Do the same for
   anything else the wrapper writes.
 - **GIMP:** if `gimp-console` is installed, OpenGFX's Makefile regenerates its `*.gimp.png` sources and breaks
@@ -403,6 +403,9 @@ E
   along every line. 1.2's new snow needed this twice. Only *full* snow (4550-4568) is baked into track, roads, crossings and tunnel
   portals; the game draws those as fully snowed at any density. Quarter, half and three-quarter snow are baked into the river banks only
   (`climate_water.py river_snowquarter river_snowhalf river_snowthree`).
+  A change of `slope_light()` also shades roads, track and plates on slopes (`infra_post.slope_shade`), shores and banks.
+  Prove that nothing is left: `stale_ground.py REV` compares every baked copy with today's ground at 1x, 2x and 4x, and `stale_ground.py --find REV`
+  looks through *all* sprites for pixels of the grounds as they were in commit REV.
 - **Tunnel portals show the ground sprites themselves.** `infra_tunnel.surface()` maps the painted ground sprite (3981, 4550 and the climate copies, plus the slope)
   onto the hillside, the cutting floor and the mound. After repainting a ground, *render* the portals of that climate again; compositing is not enough.
 - **Bridge colours come from the game.** OpenTTD draws bridge types 3, 5, 7, 8, 11 and 12 with the recolour sprites 796-801 (`sprites/base/base-0775-recolor.pnml`), which
@@ -430,10 +433,19 @@ E
   (`infra_post.fill_notches`, run by `infra_post.py --zooms`). Only ever add pixels: smoothing the foundations by removing some made them flicker.
 - **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome, haystack) turns into
   a pattern. Judge a 20 x 20 field at 1x first, then hills. The opposite fails too: detail finer than a 1x pixel
-  averages out, and white crumbs on olive came out as concrete grey. Quarter and half snow therefore differ from the sedge
-  in hue more than in brightness (straw-olive against bluish white), in soft drifts spread evenly over the tile
-  (climate_terrain.SNOW_LOOK, snow_field); sharper or bolder patches turned into camouflage in game. Lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and
-  asphalt infra_post.LIT_CAP_*). Climate ground has its own 8bpp classes in finish.py (olive ramp, snow, thin snow).
+  averages out, and white crumbs on olive came out as concrete grey. Quarter, half and three-quarter snow therefore differ from the sedge
+  in hue more than in brightness (straw-olive against bluish white), in soft drifts of one field spread evenly over the tile
+  (climate_terrain.SNOW_LOOK, snow_field); sharper or bolder patches turned into camouflage in game. Three-quarter snow is that field nearly
+  filled up, with full snow's own texture between the last gaps: a closed grey cover of its own drew a hard band round every hilltop.
+  Regrowing land (bare1, bare2 and the climate copies) uses the same method (`terrain_gen.even_field`, `REGROW`): the stages differ in their mean
+  colour, the patches have soft edges and never show pure soil or pure grass.
+- **Slope light:** lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and asphalt infra_post.LIT_CAP_*), and the shade has a
+  soft floor (`shade_floor`): the steepest slope keeps about 0.68 of the flat tile's screen brightness, the others lie in order above it
+  (0.75, 0.80, 0.90), so hills read without black wedges. `infra_tunnel._light` repeats the formula, because Blender's Python can't import it.
+- **8bpp of ground** (`finish._solve_ground`): the hue is fixed first (only palette entries near the colour's own hue, no blue-greys), then a regular
+  4 x 4 dither of two entries, usually one tinted and one grey of the same lightness, meets lightness and chroma. Nearest colour alone turned tundra
+  mustard, ploughed soil slate and green fields teal. Water edges use it too, and the untouched ground round roads and track gets exactly the
+  tile's own indices (`on_ground`).
 
 ## 7. Releasing on BaNaNaS (the in-game content list)
 

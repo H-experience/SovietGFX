@@ -81,6 +81,16 @@ def reeds():
 
 
 _lit = {}
+LAND = "grass"             # the ground material on the land side (climate_water.use sets the others)
+
+
+def land_at(k, x, y):
+    """The land at world (x, y) as its own ground sprite shows it, before the slope's light."""
+    return sample(lit("grass"), x, y) * TG.slope_streaks(LAND, k, x, y)
+
+
+def land_light(k, x, y):
+    return TG.slope_light(k, x, y, cap=TG.LIT_CAP.get(LAND))[..., None]
 
 
 def lit(name):
@@ -121,7 +131,7 @@ def paint_shore(k, aa=3):
     m, xo, yo = TG.mask1x(k)
     h1, w1 = m.shape
     w4, h4 = w1 * SS, h1 * SS
-    g, s, r = lit("grass"), lit("sand"), lit("reeds")
+    s, r = lit("sand"), lit("reeds")
     clump = _lit["clump"]
     en = edge_noise()
     jj, ii = np.mgrid[0:h4, 0:w4].astype(float)
@@ -135,9 +145,8 @@ def paint_shore(k, aa=3):
             x, y = TG.screen_to_world(k, sx, sy)
             z = TG.height_z(k, x, y)
             e = z + 0.45 * sample(en, x, y) * sstep(0.0, 1.2, z)
-            light = TG.slope_light(k, x, y)[..., None]
-            land = sample(g, x, y)
-            land = mix(sample(s, x, y), land, sstep(SAND1, GRASS1, e))
+            light = land_light(k, x, y)
+            land = mix(sample(s, x, y), land_at(k, x, y), sstep(SAND1, GRASS1, e))
             land = mix(MUD + sample(s, x, y) * 0.25, land, sstep(W0 + 0.1, MUD1 + 0.3, e))
             # reeds standing in clumps along the waterline
             def want(cx, cy):
@@ -390,13 +399,10 @@ def write_zooms(name, outdir, rgb4, water4, wb4, cover4, xo, yo, foam4=None, sti
     return info
 
 
-def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chroma=None, foam4=None, still=None):
+def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, foam4=None, still=None):
+    """The land gets the ground tiles' own 8bpp colours (finish.quantise, same pattern at the same screen spot)."""
+    import finish as F
     P = _pal()
-    mc = max_chroma or TG.MAX_CHROMA
-    allowed = [i for i in range(256) if i not in P.NOT_FOR_ART and i not in P.CC
-               and math.hypot(P.PLAB[i][1], P.PLAB[i][2]) < mc]
-    pal = np.array(P.PAL, dtype=float).reshape(256, 3)[allowed]
-    plab = np.array([P.lab(tuple(c)) for c in pal])
     cov = _rs(cover4.astype(float), SS)
     rgb = _rs(rgb4 * cover4[..., None], SS) / np.maximum(cov, 1e-6)[..., None]
     h, w = cov.shape
@@ -409,11 +415,8 @@ def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, strength=7.0, max_chr
         sm &= (wat & ~fz) if water4.any() else ~opq
         rgb = np.where(sm[..., None], sc, rgb)
     jj, ii = np.mgrid[0:h, 0:w]
-    d = TG.BAYER[(jj + yo) % 4, (ii + xo) % 4]
-    rgbd = np.clip(rgb + d[..., None] * strength, 0, 255)
-    lab = np.array([P.lab(tuple(c)) for c in rgbd.reshape(-1, 3)])
-    dist = ((lab[:, None, :] - plab[None, :, :]) ** 2).sum(-1)
-    idx = np.array(allowed)[dist.argmin(1)].reshape(h, w)
+    idx = F.quantise(rgb.round().clip(0, 255).astype(np.uint8).reshape(-1, 3), (ii + xo).reshape(-1), (jj + yo).reshape(-1),
+                     "snowground" if LAND.startswith("snow") else "ground").reshape(h, w)
     widx = water_index(h, w, xo, yo, 1)
     widx = np.where(fz, np.where(widx % 2 == 0, 222, 223), widx)
     idx = np.where(wat & ~sm, widx, idx)
@@ -548,7 +551,6 @@ def paint_edge(style, k, piece, aa=3):
     m, xo, yo = TG.mask1x(k)
     h1, w1 = m.shape
     w4, h4 = w1 * SS, h1 * SS
-    g = lit("grass")
     en = edge_noise()
     if style == "river":
         s, r = lit("sand"), lit("reeds")
@@ -571,12 +573,12 @@ def paint_edge(style, k, piece, aa=3):
             sx = (ii + (a_ + 0.5) / aa) / SS + xo - 1.0
             sy = (jj + (b_ + 0.5) / aa) / SS + yo
             x, y = TG.screen_to_world(k, sx, sy)
-            light = TG.slope_light(k, x, y)[..., None]
+            light = land_light(k, x, y)
             dep = bank_depth(piece, x, y)
             if style == "river":
                 nz = sample(rn, x, y)
                 f = B + 0.8 * nz - dep            # > 0 inside the bank; 0 = waterline
-                land = sample(g, x, y)
+                land = land_at(k, x, y)
                 # wet meadow: darker, lusher grass towards the water, then a band of mud
                 land = mix(land, land * WETGRASS, sstep(2.6, 0.8, f))
                 land = mix(MUD + sample(s, x, y) * 0.3, land, sstep(0.05, 1.0, f))
@@ -612,7 +614,7 @@ def paint_edge(style, k, piece, aa=3):
                 col_top = sample(cb, x, y)
                 # kerb: a lighter edge stone along the water, weedy verge along the land side
                 col_top = mix(col_top, col_top * 1.18, (f < 0.35) * 1.0)
-                col_top = mix(col_top, mix(sample(g, x, y), col_top, np.full(f.shape, 0.4)), (dep < 0.25) * 1.0)
+                col_top = mix(col_top, mix(land_at(k, x, y), col_top, np.full(f.shape, 0.4)), (dep < 0.25) * 1.0)
                 # wall face: darker, wet stain near the water, rust streaks from the kerb
                 depth_in_wall = (B - bank_depth(piece, xw, yw))            # 0 at kerb .. grows downwards
                 streak = noise(305, 20.0, 60.0, aniso=8.0, along=(1, 1))

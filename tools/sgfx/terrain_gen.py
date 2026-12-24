@@ -124,6 +124,29 @@ def smooth(a, f):
     return np.real(np.fft.ifft2(np.fft.fft2(a) * np.exp(-(kx ** 2 + ky ** 2) / f ** 2)))
 
 
+def _band(seed, lo, hi, aniso, ang):
+    """Periodic noise around lo..hi cycles per tile without the 1-cycle waves, stretched by aniso along ang."""
+    wn = np.random.default_rng(seed).standard_normal((N, N))
+    kx, ky = _freq()
+    ka = kx * math.cos(ang) + ky * math.sin(ang)
+    kb = -kx * math.sin(ang) + ky * math.cos(ang)
+    k = np.maximum(np.sqrt((ka * aniso) ** 2 + (kb / aniso ** 0.3) ** 2), 1e-6)
+    filt = np.exp(-(np.log(k / math.sqrt(lo * hi)) / math.log(hi / lo) * 1.7) ** 2) * (np.hypot(kx, ky) > 1.5)
+    f = np.real(np.fft.ifft2(np.fft.fft2(wn) * filt))
+    return f / f.std()
+
+
+def even_field(seed, bands, aniso=1.0, ang=0.0):
+    """A field to threshold for patches (snow, regrowing grass) on a ground that repeats on every tile: evened out in
+    number and boldness over the tile (local mean and contrast are equalised), so that a hundred tiles
+    side by side show no spot that stands out in each. bands: (from, to, weight) in cycles per tile."""
+    f = sum(w * _band(seed + 31 * i, lo, hi, aniso, ang) for i, (lo, hi, w) in enumerate(bands))
+    for _ in range(6):
+        f = f - smooth(f, 2.2)
+        f = f / np.sqrt(np.maximum(smooth(f * f, 2.2), 1e-3))
+    return f / f.std()
+
+
 def grid():
     g = (np.arange(N) + 0.5) * T / N
     return np.meshgrid(g, g, indexing="ij")
@@ -196,29 +219,28 @@ def soil(wet=0.0, calm=1.0):
     return a, h
 
 
-def grass_amount():
-    """Where grass comes back first on cleared land: low = first."""
-    return 0.75 * noise(31, 3.0) + 0.45 * noise(32, 8.0, 20.0) + 0.15 * noise(33, 30.0, 60.0)
+# Cleared land growing over (critic 4, M4: one bold patch of soil per tile stood on every tile and read as leopard
+# skin). The patches lie in an evened-out field, as the snow does (even_field), with soft edges, and neither side is
+# pure: REGROW = {0: (0.05, 0.9, 0.0, 0.35), 1: (0.36, 1.4, 0.12, 0.70), 2: (0.66, 1.4, 0.40, 0.98)}
+# patches. So the stages differ in their mean colour (brown, olive brown, dull green) more than in their pattern.
+REGROW = {0: (0.05, 0.9, 0.0, 0.35), 1: (0.36, 1.4, 0.12, 0.70), 2: (0.66, 1.4, 0.40, 0.98)}
 
 
-def regrowth(frac):
+def regrow_field():
+    """Where grass comes back first on cleared land: high = first (all climates, all stages)."""
+    g = noise(32, 22.0, 60.0)
+    return even_field(631, ((3.0, 5.5, 0.8), (5.5, 11.0, 0.6)), 1.15, 2.1) + 0.8 * g
+
+
+def regrowth(frac, grassf=None, soilf=None):
     """Cleared land with frac (0, 1/3, 2/3) of it grown over."""
-    ga, gh = grass()
-    sa, sh = soil(calm=0.5)     # a little more low-frequency colour (review L10); the stronger slope shading still reads
-    if frac <= 0:
-        # freshly cleared: dark soil, a few surviving tufts and tyre ruts
-        amt = grass_amount()
-        t = sstep(2.0, 2.4, amt)
-        a, h = mix(sa, ga, t), sh * (1 - t) + gh * t
-        return a, h
-    q = np.quantile(grass_amount(), 1 - frac)
-    amt = grass_amount()
-    t = sstep(q - 0.18, q + 0.18, amt)
-    a = mix(sa, ga, t)
-    # sparse young grass over the soil near the edge of the patches
-    young = sstep(q - 0.6, q, amt) * (1 - t) * 0.45
-    a = mix(a, mix(ga, col("#6f7344"), np.full(t.shape, 0.4)), young)
-    return a, sh * (1 - t) + gh * t
+    ga, gh = (grassf or grass)()
+    sa, sh = soilf() if soilf else soil(calm=0.5)     # a little more low-frequency colour (review L10); the slope shading still reads
+    share, soft, lo, hi = REGROW[round(frac * 3)]
+    f = regrow_field()
+    q = np.quantile(f, 1 - share)
+    t = lo + (hi - lo) * sstep(q - soft, q + soft, f)
+    return mix(sa, ga, t), sh * (1 - t) + gh * t
 
 
 # features that sit inside the tile (rough/rocky): placed away from the edges so they never get
@@ -490,7 +512,8 @@ def _shift(a, sx, sy):
 BARE = {"bare0": 1.0, "bare1": 0.75, "bare2": 0.5, "a_bare1": 0.75, "a_bare2": 0.5,
         "t_bare1": 0.75, "t_bare2": 0.5}
 BARE_GAIN = 0.6           # extra slope gain at full bareness
-RILL_DEPTH = 0.22
+RILL_DEPTH = 0.18
+BARE_FLOOR = 0.045        # the rills take light, too: a little less shade under them, so the steepest stays near 0.67
 
 
 def _rills():
@@ -545,7 +568,20 @@ def _plane_rel(k, x, y):
     return np.where(rel < 0, 0.6 * rel, rel)         # overcast: slopes facing away stay readable
 
 
-def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None):
+# ... and the shade stops short of black (critic 4, M2: the steepest slopes stood at 0.58 of the flat brightness and
+# read as black wedges in fields). Soft limit on the light lost: the gentle shades keep their value, the
+# steep ones are pressed together, still in order, so every slope direction has its own tone: screen
+# brightness about 0.90, 0.80, 0.76 and 0.70 of the flat tile. infra_tunnel._light has the same formula.
+SHADE_MAX, SHADE_P = 0.63, 4.0
+
+
+def shade_floor(out, most=SHADE_MAX):
+    """Light factor out with its loss below 1 (flat ground) limited to `most`."""
+    d = np.maximum(0.0, 1.0 - out)
+    return np.where(out < 1, 1.0 - d / (1.0 + (d / most) ** SHADE_P) ** (1 / SHADE_P), out)
+
+
+def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None, shade=SHADE_MAX):
     """Shading of the slope's planes at (x, y) relative to flat ground. A slope sprite is two
     triangles; shading each one flat drew hard-edged dark triangles that read as cast shadows (art
     critic: "slope shading draws hard-edged dark bands"), so the two planes blend softly across the
@@ -563,7 +599,7 @@ def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None):
     t = sstep(-FOLD_SOFT, FOLD_SOFT, d)
     rel = ra * (1 - t) + rb * t
     rel = np.where(rel > 0, LIT_BOOST * rel, rel)   # sunlit slopes gain as much as shaded ones lose (OpenGFX-like)
-    out = 1.0 + gain * rel
+    out = shade_floor(1.0 + gain * rel, shade)
     if cap:
         out = np.where(out > 1, 1 + cap * np.tanh((out - 1) / cap), out)
     if not k:
@@ -602,6 +638,18 @@ def sample(tex, x, y):
         fu, fv = fu[..., None], fv[..., None]
     return (tex[i0, j0] * (1 - fu) * (1 - fv) + tex[i1, j0] * fu * (1 - fv) +
             tex[i0, j1] * (1 - fu) * fv + tex[i1, j1] * fu * fv)
+
+
+def slope_streaks(name, k, x, y):
+    """Colour factor (..., 3) of a material's wind streaks on slope k (SLOPE_STREAKS); 1.0 if it has none."""
+    if not k or name not in SLOPE_STREAKS:
+        return 1.0
+    amt, tint = SLOPE_STREAKS[name]
+    zx, zy = slope_grad(k, x, y)
+    rx, ry = _streaks()
+    gx, gy = np.abs(zx), np.abs(zy)
+    st = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / (gx + gy + 1e-9)
+    return 1 + (np.array(tint) - 1) * (amt * st * np.clip((gx + gy) / G_ONE, 0, 1))[..., None]
 
 
 _lit_cache = {}
@@ -645,7 +693,8 @@ def paint(name, k, aa=3):
                     y = np.where(hit, yt, y)
                     found |= hit
             bare = BARE.get(name, 0.0)
-            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare, LIT_CAP.get(name))
+            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare, LIT_CAP.get(name),
+                                SHADE_MAX - BARE_FLOOR * bare)
             if bare and k:
                 rx, ry = _rills()
                 zx, zy = slope_grad(k, x, y)
@@ -657,12 +706,7 @@ def paint(name, k, aa=3):
                 shade = shade * (1 - RILL_DEPTH * bare * steep * rill)
             c = sample(lit, x, y) * shade[..., None]
             if k and name in SLOPE_STREAKS:
-                amt, tint = SLOPE_STREAKS[name]
-                zx, zy = slope_grad(k, x, y)
-                rx, ry = _streaks()
-                gx, gy = np.abs(zx), np.abs(zy)
-                st = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / (gx + gy + 1e-9)
-                c = c * (1 + (np.array(tint) - 1) * (amt * st * np.clip((gx + gy) / G_ONE, 0, 1))[..., None])
+                c = c * slope_streaks(name, k, x, y)
             acc += c
     rgb = lin2srgb(acc / (aa * aa))
     alpha = np.kron(m, np.ones((SS, SS))) * 255

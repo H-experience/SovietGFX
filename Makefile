@@ -312,7 +312,7 @@ custom_tags.txt: Makefile.vcs
 	$(_V) echo "NEWGRF_VERSION :$(NEWGRF_VERSION)" >> $@
 	$(_V) echo "DAYS_SINCE_2K  :$(REPO_DAYS_SINCE_2000)" >> $@
 
-%.grf: %.nml $(LNG_FILES) custom_tags.txt | Makefile.gfx $(GFX_FILES)
+%.grf: %.nml $(LNG_FILES) custom_tags.txt scripts/nmlc_override.py tools/sgfx/finish.py | Makefile.gfx $(GFX_FILES)
 	$(_E) "[NML] $@"
 ifeq ($(NML),)
 	$(_E) "No NML compiler found!"

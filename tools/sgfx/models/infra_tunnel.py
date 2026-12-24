@@ -145,9 +145,12 @@ def _light(nx, ny, nz, cap):
     rel = (nx * 1.0 + ny * 0.35 + nz * 1.25) / s / (1.25 / s) - 1.0
     rel = 0.6 * rel if rel < 0 else 1.5 * rel
     out = 1.0 + 4.4 * rel
-    if cap and out > 1:
+    if out < 1:                                     # terrain_gen.shade_floor (SHADE_MAX, SHADE_P)
+        d = 1 - out
+        out = 1 - d / (1 + (d / 0.63) ** 4) ** 0.25
+    elif cap:
         out = 1 + cap * math.tanh((out - 1) / cap)
-    return min(1.5, max(0.5, out))
+    return min(1.5, out)
 
 
 def surface(F, sid, hgt, base, u0, u1, v0, v1, shade=lambda u, v: 1.0, keep=None, step=0.25, relight=True):
