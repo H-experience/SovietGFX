@@ -15,7 +15,7 @@ to match.
 | Temperate | Sub-arctic | Sub-tropical |
 |---|---|---|
 | ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with stadium at the snow line](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
-| ![Village with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | |
+| ![Village with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | ![Desert city, whole view](docs/screenshots/14-desert-city-1x.jpg) |
 
 **At normal zoom**
 
@@ -27,11 +27,12 @@ to match.
 
 ![Steel mill](docs/screenshots/12-steel-mill.jpg)
 
-| | | |
-|---|---|---|
-| ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
+| | |
+|---|---|
+| ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) |
+| ![Monorail station](docs/screenshots/13-monorail-station.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
 
-Screenshots taken in the game with SovietGFX 1.2 (32bpp). Click one to see it at full size.
+Screenshots taken in the game with SovietGFX 1.2.1 (32bpp). Click one to see it at full size.
 
 **How it is made:** the 3D models are Python scripts for Blender, written with an AI coding assistant (Claude Code).
 The sprites are rendered from those models or painted by scripts, not by an image generator. A person directs the
