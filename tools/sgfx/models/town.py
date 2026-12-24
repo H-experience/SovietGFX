@@ -612,13 +612,13 @@ def stalinka(stage=3, v="brick"):
     if stage == 1:
         top = block(x0, y0, x1, y1, floors, fh, wall, 1, tex=tex, plinth_h=z0)
         raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 14.5, top + 9, jib_dir="x", jib=-7)
+        crane(1.7, 14.5, top + 9, jib_dir="x", jib=7, back=1.9)
         return
     if stage == 2:
         top = block(x0, y0, x1, y1, floors, fh, wall, 2, tex=tex, plinth_h=z0, pitch=2.2, win_w=1.2, win_h=1.8, sill=0.7)
         scaffold(x0, y0, x1, y1, 0, top)
         raw_top(x0, y0, x1, y1, top)
-        crane(1.0, 14.5, top + 6, jib_dir="x", jib=-7)
+        crane(1.7, 14.5, top + 6, jib_dir="x", jib=7, back=1.9)
         return
     shop = v == "shop"
     built = floors
@@ -805,12 +805,12 @@ def ministry(stage=3, v="admin"):
     if stage == 1:
         top = block(x0, y0, x1, y1, floors, fh, "#c8c8c8", 1, tex="panel", plinth_h=z0)
         raw_top(x0, y0, x1, y1, top)
-        crane(14.5, 1.0, top + 12, jib_dir="y", jib=7)
+        crane(14.2, 1.0, top + 12, jib_dir="y", jib=7, back=2.2)
         return
     if stage == 2:
         top = block(x0, y0, x1, y1, floors, fh, "#c8c8c8", 2, tex="panel", plinth_h=z0, pitch=2.0)
         raw_top(x0, y0, x1, y1, top)
-        crane(14.5, 1.0, top + 6, jib_dir="y", jib=7)
+        crane(14.2, 1.0, top + 6, jib_dir="y", jib=7, back=2.2)
         return
     top = z0 + floors * fh
     if v == "admin":
@@ -870,7 +870,7 @@ def stalin_corner(stage=3):
         raw_top(x0, y0, x1, y1, top)
         if stage == 2:
             scaffold(x0, y0, x1, y1, 0, top)
-        crane(15.2, 1.0, top + (8 if stage == 1 else 6), jib_dir="y", jib=7)
+        crane(14.8, 1.2, top + (8 if stage == 1 else 6), jib_dir="y", jib=7, back=1.9)
         return
     trim = mat(TRIM)
     top = z0 + floors * fh
@@ -920,7 +920,7 @@ def constructivist(stage=3, v="grey"):
         top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.0, win_w=1.5, win_h=1.4)
         raw_top(x0, y0, x1, y1, top)
         if stage == 1:
-            crane(x0 - 0.5 if x0 > 1 else 0.6, y1 + 1.0 if y1 < 14.5 else 15.2, top + 9, jib_dir="x", jib=-6)
+            crane(1.7, y1 + 1.0 if y1 < 14.5 else 15.2, top + 9, jib_dir="x", jib=7, back=1.9)
         return
     top = z0 + floors * fh
     box(x0, y0, 0, x1, y1, z0, mat("#5c5c5c"))
@@ -1024,7 +1024,7 @@ def stalin_arch(stage=3):
         raw_top(x0, y0, x1, y1, top)
         if stage == 2:
             scaffold(x0, y0, x1, y1, 0, top)
-        crane(1.2, 15.5, top + (12 if stage == 1 else 5), jib_dir="x", jib=-5)
+        crane(2.4, 15.45, top + (12 if stage == 1 else 5), jib_dir="x", jib=6, back=1.7)
         return
     trim = mat(TRIM)
     top = z0 + floors * fh
@@ -1204,7 +1204,7 @@ def admin85(stage=3):
         top = block(x0, y0, x1, y1, floors, fh, "#d8d8d0", stage, tex="panel", plinth_h=z0, pitch=1.4, win_w=1.0,
                     win_h=1.9)
         raw_top(x0, y0, x1, y1, top)
-        crane(14.8, 1.0, top + (12 if stage == 1 else 5), jib_dir="y", jib=8)
+        crane(14.6, 1.1, top + (12 if stage == 1 else 5), jib_dir="y", jib=8, back=2.0)
         return
     top = z0 + floors * fh
     box(x0, y0, 0, x1, y1, z0, mat("#8c8c8c"))

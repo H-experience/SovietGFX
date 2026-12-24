@@ -77,6 +77,23 @@ def size(w, h):
         sc.camera.data.ortho_scale = max(w, h) / PX_PER_M
 
 
+_boxes = {}
+
+
+def redraw_box(sid):
+    """(least, greatest y - x in metres) for a sprite of the house, industry and object tables: what OpenTTD redraws
+    when the tile changes (redraw_scan.py, tile_boxes.json), a hair less for the soft edge; None for other sprites."""
+    if not _boxes:
+        import json
+        _boxes.update(json.load(open(os.path.join(HERE, "tile_boxes.json"))))
+    e = _boxes.get(str(sid % 100000)) if sid < 300000 else None
+    if not e:
+        return None
+    # 2 px per metre at 1x; the origin is drawn one pixel right of the corner (palettize.py), at (dx, dy) of the table
+    at = [2 * (dy - dx) for dx, dy in e["at"]]
+    return (-32 + 0.3 - 1 - min(at)) / 2.0, (32 - 0.3 - 1 - max(at)) / 2.0
+
+
 def render(job, outdir):
     kit.reset()
     size(*jobs.canvas(job))
@@ -84,6 +101,10 @@ def render(job, outdir):
     objs_before = set(bpy.data.objects)
     model.build(**job.get("args", {}))
     parts = [o for o in bpy.data.objects if o not in objs_before and o.type == "MESH"]
+    box = redraw_box(job["id"])
+    if box:                               # houses, industries, objects: nothing may lean out of the redrawn area
+        from models import treeplace
+        treeplace.keep_in_tile(parts, *box)
     if "dir" in job:                      # vehicles are built driving towards +X, centred on the origin
         vx, vy = DIRS[job["dir"]]
         ang = math.atan2(vy, vx)

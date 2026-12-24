@@ -106,7 +106,33 @@ def clean_paint(im):
 
 def render_of(job, renderdir):
     im = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
-    return clean_paint(im) if job.get("paint") else im
+    return trim_tile(job["id"], clean_paint(im) if job.get("paint") else im)
+
+
+_boxes = {}
+
+
+def trim_tile(sid, im):
+    """Houses, industries and objects: drop the soft edge that spills over the tile's own 64 px columns, where the game
+    does not redraw when the tile changes (redraw_scan.py). This is for fractions of a pixel; whatever sticks out
+    further is moved in the model (treeplace.keep_in_tile, bld.crane back=), so more than a pixel gets a warning."""
+    if not _boxes:
+        _boxes.update(json.load(open(os.path.join(HERE, "tile_boxes.json"))))
+    e = _boxes.get(str(int(sid) % 100000)) if int(sid) < 300000 else None
+    if not e:
+        return im
+    at = [2 * (dy - dx) for dx, dy in e["at"]]
+    o = im.width // 2 - SS                                     # the sprite origin (convert(): W // 2 - 1)
+    l, r = o + (-32 - min(at)) * SS, o + (33 - max(at)) * SS
+    box = im.convert("RGBA").getchannel("A").getbbox()
+    if not box or (box[0] >= l and box[2] <= r):
+        return im
+    if max(l - box[0], box[2] - r) > SS:
+        print("WARNING: sprite %s leaves the redrawn area by %.2f px, cut off" % (sid, max(l - box[0], box[2] - r) / SS))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    part = (max(l, 0), 0, min(r, im.width), im.height)
+    out.paste(im.convert("RGBA").crop(part), part[:2])
+    return out
 
 
 def masked(job):

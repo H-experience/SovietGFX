@@ -332,6 +332,8 @@ embedded trees left towns nearly without colour.
 | `track_check.py`, `mono_check.py` | all 63 flat track combinations: covered rail or beam pixels, bits of track that isn't there (both must be 0 for monorail / maglev) |
 | `flicker_ingame.sh`, `ind_flicker.sh`, `mono_flicker.sh` + `flicker_diff.py` | partial against full redraw (section 8) |
 | `overhang_audit.py`, `bbox_audit.py`, `alpha_audit.py`, `canvas_audit.py` | pixels outside OpenGFX's sprite or the bounding box; sprites cut off by the render canvas |
+| `redraw_scan.py` | house, industry and object sprites wider than the area the game redraws when their tile changes (section 8); must be 0 |
+| `bridge_joints.py --check` | pixels a bridge joint has in two sprites, which flicker (must be 0; the bridge build scripts clear them) |
 | `black_scan.py` | near-black pixels: faces in one plane, closed cuts (section 4) |
 | `depth_table.py`, `depth_compare.py` | how far 8bpp is from 32bpp, per sprite group or for two shots of one view |
 | `tree_embed_scan.py` | which sprites contain landscape trees and must be re-rendered when the trees change |
@@ -469,6 +471,12 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   `flicker_diff.py` must report 0 differing pixels, as OpenGFX does. ZOOM 0 / 1 really zooms the view
   (`zoomto`) and compares it with `screenshot big`. Its scene has no town houses: for those, use a town with buses. A few differences
   come from trees that have just grown; look at each one before you call it that.
+- **A slice of the old sprite stays behind when a house changes stage.** A changed tile redraws only its own 64 columns, 200 px up and 48 px down
+  (at 1x, `MarkTileDirtyByTile`). Trees, crane jibs and fences must not stick out sideways: `render.py` slides plants inwards
+  (`treeplace.keep_in_tile`), `palettize.py` cuts the soft edge and warns above 1 px, and `redraw_scan.py` checks every such sprite.
+- Bridge joints: the engine can't sort a front girder against the southern ramp or the next far girder. The overlap that closes the
+  seams flickered there, so `bridge_joints.py` gives every shared pixel to one sprite.
+- A ground sprite is drawn before all buildings: whatever stands on it must stay inside its own diamond on screen (an HQ flag was cut off by the wing).
 - Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
 - Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
   worse than OpenGFX in the same scene.
@@ -538,6 +546,7 @@ Water pixels all animate up close (section 4).
 - Faint sleeper bits on some junction tiles where neither of the overlapping tracks is built. Monorail and maglev have none, but
   a hair-thin gap in the beam instead (qa/MONO_DESIGN.md).
 - Airport fences flicker at 4x: single pixels at tile corners. A bridge pylon against a house roof does the same.
+- The foot of a catenary pylon on a sloped bridge head flickers at 4x while a train passes (OpenGFX's does too: the engine sorts it either way).
 - River rapids lose their foam at 4x zoomed out; at 8x out the sea shows a faint repeating pattern (old water and OpenGFX do too).
 - 8bpp blitter only: thin poles vanish at the alpha cut.
 - Some original engines have no OpenGFX slot for a Soviet counterpart (TEM2, VL8, VL80, ChS2).
@@ -570,6 +579,9 @@ different brightness, and no texture finer than a pixel.
   Not one colour for all (qa/ROOF_RESEARCH.md).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
+- **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
+  slim, and the side towards the viewer glazed. Judge it with a train under the roof, on both axes.
+- **One street tree per climate.** The game has a single roadside tree sprite, with and without snow around it: no snow on the arctic one.
 - **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
   the connection patch and a blind test (section 0).
 - **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy

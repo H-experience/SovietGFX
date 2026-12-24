@@ -74,9 +74,10 @@ def glz(c):
     return _CALM[c]
 
 
-def crane(x, y, top, jib_dir="y", jib=9.0):
+def crane(x, y, top, jib_dir="y", jib=9.0, back=3.0):
     """A KB-type tower crane in faded orange-red: lattice mast, the cab, a jib with its tie bars to the
-    tower head, the counter-jib with its concrete counterweight."""
+    tower head, the counter-jib (back metres long) with its concrete counterweight. Near the west and east corners
+    of a tile the counter-jib must stay inside the redrawn area (redraw_scan.py): shorten it there."""
     m = mat(CRANE, rough=0.7)
     lat = mat("#8c4420", tex="flat")
     box(x - 0.45, y - 0.45, 0, x + 0.45, y + 0.45, top, m)
@@ -89,18 +90,18 @@ def crane(x, y, top, jib_dir="y", jib=9.0):
     rod(x, y, top + 2.0, x, y, top + 4.0, 0.12, m)                                           # tower head
     sg = 1.0 if jib > 0 else -1.0                                     # the counter-jib points the other way
     if jib_dir == "y":
-        box(x - 0.35, min(y - 3.0 * sg, y + jib), top, x + 0.35, max(y - 3.0 * sg, y + jib), top + 0.8, m)
-        box(x - 0.8, min(y - 3.0 * sg, y - 1.6 * sg), top - 1.2, x + 0.8, max(y - 3.0 * sg, y - 1.6 * sg), top,
+        box(x - 0.35, min(y - back * sg, y + jib), top, x + 0.35, max(y - back * sg, y + jib), top + 0.8, m)
+        box(x - 0.8, min(y - back * sg, y - (back - 1.4) * sg), top - 1.2, x + 0.8, max(y - back * sg, y - (back - 1.4) * sg), top,
             mat("#686460", tex="panel"))                                                     # counterweight
         rod(x, y, top + 4.0, x, y + jib * 0.7, top + 0.8, 0.05, lat)
-        rod(x, y, top + 4.0, x, y - 2.8 * sg, top + 0.8, 0.05, lat)
+        rod(x, y, top + 4.0, x, y - (back - 0.2) * sg, top + 0.8, 0.05, lat)
         rod(x, y + jib * 0.6, top, x, y + jib * 0.6, top - 5.0, 0.02, mat("#3c3c3c", tex="flat"))   # hook rope
     else:
-        box(min(x - 3.0 * sg, x + jib), y - 0.35, top, max(x - 3.0 * sg, x + jib), y + 0.35, top + 0.8, m)
-        box(min(x - 3.0 * sg, x - 1.6 * sg), y - 0.8, top - 1.2, max(x - 3.0 * sg, x - 1.6 * sg), y + 0.8, top,
+        box(min(x - back * sg, x + jib), y - 0.35, top, max(x - back * sg, x + jib), y + 0.35, top + 0.8, m)
+        box(min(x - back * sg, x - (back - 1.4) * sg), y - 0.8, top - 1.2, max(x - back * sg, x - (back - 1.4) * sg), y + 0.8, top,
             mat("#686460", tex="panel"))
         rod(x, y, top + 4.0, x + jib * 0.7, y, top + 0.8, 0.05, lat)
-        rod(x, y, top + 4.0, x - 2.8 * sg, y, top + 0.8, 0.05, lat)
+        rod(x, y, top + 4.0, x - (back - 0.2) * sg, y, top + 0.8, 0.05, lat)
         rod(x + jib * 0.6, y, top, x + jib * 0.6, y, top - 5.0, 0.02, mat("#3c3c3c", tex="flat"))
 
 
