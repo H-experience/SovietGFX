@@ -76,6 +76,43 @@ def is_magenta(r, g, b):
 CC_LUM = sorted(CC, key=lambda i: sum(PAL[3 * i:3 * i + 3]))
 
 
+# Painted bridge steel (jobs with paint=True), rendered magenta like company colour: OpenTTD recolours the ramp
+# 0x46-0x4F by bridge type (PALETTE_TO_STRUCT_*, sprites/base/base-0775-recolor.pnml)
+PAINT_RAMP, PAINT_MID = range(0x46, 0x50), 0x4A
+PAINT_REF = 235        # as CC_REF, but darker: old paint, not a fresh coat
+
+
+def paint_by_light(v):
+    """The ramp step whose own red is the one that brightness v gives the middle step in 32bpp."""
+    v = v * 128 // PAINT_REF
+    return min(PAINT_RAMP, key=lambda i: abs(PAL[3 * i] - v))
+
+
+def clean_paint(im):
+    """The render's anti-aliased pixels between painted steel and something else are lavender: make each one either
+    paint (at least half of it is) or what is beside it (the green channel, which the paint does not have)."""
+    import numpy as np
+    a = np.asarray(im.convert("RGBA")).copy()
+    r, g, b = (a[..., i].astype(int) for i in range(3))
+    m = (r + b) // 2
+    tint = (a[..., 3] > 0) & (r - g > 6) & (b - g > 6) & (abs(r - b) < 0.35 * np.maximum(r, b))
+    paint = tint & (g < 0.5 * m)
+    a[..., 1][paint] = 0
+    for i in (0, 2):
+        a[..., i][paint] = np.maximum(m, 14)[paint]
+        a[..., i][tint & ~paint] = g[tint & ~paint]
+    return Image.fromarray(a, "RGBA")
+
+
+def render_of(job, renderdir):
+    im = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
+    return clean_paint(im) if job.get("paint") else im
+
+
+def masked(job):
+    return job.get("cc") or job.get("paint")
+
+
 def cc_by_light(r, g, b):
     """Pick a step of the 8-step company colour ramp from how lit the magenta is."""
     v = max(r, b) / 255.0
@@ -123,12 +160,12 @@ def downsample(im):
 
 
 def convert(job, renderdir):
-    src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
+    src = render_of(job, renderdir)
     small = downsample(src)
     W, H = small.size                      # the job's canvas (jobs.canvas): origin at (W/2, H/2)
-    votes = magenta_votes(src) if job.get("cc") else {}
+    votes = magenta_votes(src) if masked(job) else {}
     allowed = [i for i in range(256) if i not in NOT_FOR_ART and (job.get("cc") or i not in CC)]
-    near_all = nearest_factory([i for i in allowed if i not in CC])
+    near_all = nearest_factory([i for i in allowed if i not in CC and not (job.get("paint") and i in PAINT_RAMP)])
     out = Image.new("P", small.size, 0)
     out.putpalette(PAL)
     sp, op = small.load(), out.load()
@@ -139,7 +176,7 @@ def convert(job, renderdir):
                 continue
             if (x, y) in votes:
                 v = votes[x, y]
-                op[x, y] = cc_by_light(v, 0, v)
+                op[x, y] = paint_by_light(v) if job.get("paint") else cc_by_light(v, 0, v)
             else:
                 op[x, y] = near_all((r, g, b))
     bbox = out.point(lambda v: 255 if v else 0).getbbox()
@@ -180,12 +217,12 @@ def hires(job, src):
     src = src.convert("RGBA")
     W, H = src.width // SS, src.height // SS      # the job's canvas, as in convert()
     mag = Image.new("L", src.size, 0)
-    if job.get("cc"):
+    if masked(job):
         sp, mp = src.load(), mag.load()
         for y in range(src.height):
             for x in range(src.width):
                 r, g, b, a = sp[x, y]
-                if a > 127 and is_magenta(r, g, b):
+                if a > (23 if job.get("paint") else 127) and is_magenta(r, g, b):
                     mp[x, y] = 255
     out = {}
     for z, _ in ZOOMS:
@@ -203,17 +240,18 @@ def hires(job, src):
         base = os.path.join(OUT, "z%d" % z)
         os.makedirs(base, exist_ok=True)
         has_mask = False
-        if job.get("cc"):
+        if masked(job):
             mask = Image.new("P", spr.size, 0)
             mask.putpalette(PAL)
             mk, sp2, mm = mask.load(), spr.load(), m.crop(bbox).load()
             for y in range(spr.height):
                 for x in range(spr.width):
-                    if mm[x, y] >= 102 and sp2[x, y][3]:
+                    # (paint: of what is opaque there, so thin hangers against the sky do not stay magenta)
+                    if sp2[x, y][3] and mm[x, y] >= (102 * sp2[x, y][3] // 255 if job.get("paint") else 102):
                         r, g, b, a = sp2[x, y]
-                        v = max(0, min(255, max(r, b) * 128 // CC_REF))
+                        v = max(0, min(255, max(r, b) * 128 // (PAINT_REF if job.get("paint") else CC_REF)))
                         sp2[x, y] = (v, v, v, a)
-                        mk[x, y] = CC_MID
+                        mk[x, y] = PAINT_MID if job.get("paint") else CC_MID
                         has_mask = True
             if has_mask:
                 mask.save(os.path.join(base, "%s_m.png" % job["id"]), transparency=0)
@@ -394,7 +432,7 @@ def main():
             if job.get("extra"):           # ("extra-signals.pnml", n): n-th real sprite of sprites/extra/<file>
                 e = job["extra"]               # or a list of such pairs: the same sprite in several places
                 m["extra"] = [e[0], int(e[1])] if isinstance(e[0], str) else [[f, int(n)] for f, n in e]
-            src = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
+            src = render_of(job, renderdir)
             for z, info in hires(job, src).items():
                 m["z%d" % z] = list(info)
             if job.get("rect"):

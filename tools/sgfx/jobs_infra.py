@@ -150,11 +150,11 @@ def add_jobs(add):
     for tile, ids in SUS.items():
         rx, ry, ox, oy, fx, fy, px, py = ids
         for sid, axis, road in ((rx, "x", False), (ry, "y", False), (ox, "x", True), (oy, "y", True)):
-            add(sid, "infra_bridge", args=dict(kind="bridge_mid", axis=axis, road=road, style="suspension", part="rear", tile=tile))
-        add(fx, "infra_bridge", args=dict(kind="bridge_mid", axis="x", style="suspension", part="front", tile=tile))
-        add(fy, "infra_bridge", args=dict(kind="bridge_mid", axis="y", style="suspension", part="front", tile=tile))
-        add(px, "infra_bridge", args=dict(kind="bridge_mid", axis="x", part="pillar"))
-        add(py, "infra_bridge", args=dict(kind="bridge_mid", axis="y", part="pillar"))
+            add(sid, "infra_bridge", args=dict(kind="bridge_mid", axis=axis, road=road, style="suspension", part="rear", tile=tile), paint=True)
+        add(fx, "infra_bridge", args=dict(kind="bridge_mid", axis="x", style="suspension", part="front", tile=tile), paint=True)
+        add(fy, "infra_bridge", args=dict(kind="bridge_mid", axis="y", style="suspension", part="front", tile=tile), paint=True)
+        add(px, "infra_bridge", args=dict(kind="bridge_mid", axis="x", part="pillar", tile=tile))
+        add(py, "infra_bridge", args=dict(kind="bridge_mid", axis="y", part="pillar", tile=tile))
 
     # cantilever (steel truss, deepest over the piers) and tubular steel bridges: per piece
     # (rail X, rail Y, road X, road Y, front X, front Y, pillar X, pillar Y); 0 = no sprite
@@ -167,9 +167,9 @@ def add_jobs(add):
         for piece, ids in pieces.items():
             rx, ry, ox, oy, fx, fy, px, py = ids
             for sid, axis, road in ((rx, "x", False), (ry, "y", False), (ox, "x", True), (oy, "y", True)):
-                add(sid, "infra_bridge", args=dict(kind="bridge_mid", axis=axis, road=road, style=style, part="rear", piece=piece))
-            add(fx, "infra_bridge", args=dict(kind="bridge_mid", axis="x", style=style, part="front", piece=piece))
-            add(fy, "infra_bridge", args=dict(kind="bridge_mid", axis="y", style=style, part="front", piece=piece))
+                add(sid, "infra_bridge", args=dict(kind="bridge_mid", axis=axis, road=road, style=style, part="rear", piece=piece), paint=True)
+            add(fx, "infra_bridge", args=dict(kind="bridge_mid", axis="x", style=style, part="front", piece=piece), paint=True)
+            add(fy, "infra_bridge", args=dict(kind="bridge_mid", axis="y", style=style, part="front", piece=piece), paint=True)
             if px:
                 add(px, "infra_bridge", args=dict(kind="bridge_mid", axis="x", part="pillar"))
                 add(py, "infra_bridge", args=dict(kind="bridge_mid", axis="y", part="pillar"))
