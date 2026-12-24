@@ -51,6 +51,11 @@ Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa
 
 **Tools**
 - A flicker test scene with town houses and buses.
+- Climate lorries were rendered before their last change of scale: 3622 comes out 2 px longer when re-rendered. Re-render all of
+  them once (models climate_vehicles) and look at the lanes. A re-render of one sprite of each other kind matched the committed files.
+- Scripts that look unneeded, kept until the owner decides: the old names of `render.sh` (`climate_infra_build.sh`,
+  `climate_render.sh`, `detail_render.sh`, `ind_rp.sh`, `town_render.sh`, `trams_build.sh`), `climate_build.sh`, `mono_shot.sh`
+  (`saveshot.sh` does it), `water_restyle.py`, `water_zoomtest.py`.
 - `black_scan.py --all` still finds dark spots on drive-through stops and three steam locomotives: look at them and fix what isn't meant.
 
 ## Future: SovietSFX (a base sounds set)
@@ -64,3 +69,9 @@ path as SovietGFX (obs file, BaNaNaS "Base Sounds").
 Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
 (Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
+
+## For the next changelog
+- Rail bridges: the ramp's track ends at the tile edge, so diagonal track in front of a bridge is no longer covered
+- Coal, ore and scrap heaps: loose, matte material instead of smooth shiny cones; the same for coal in lorries, wagons and tenders
+- Company colour reaches the faint edge pixels at the largest zoom
+- Monorail and maglev: three diagonal pieces keep their lowest pixel rows at the larger zooms
