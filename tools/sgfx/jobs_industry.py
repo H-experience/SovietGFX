@@ -175,6 +175,10 @@ def add_jobs(add):
         fx(2055 + k, "psspark", k, alpha=60)    # power station switchyard flashovers
     for k in range(4):
         fx(3737 + k, "breakdown", k)            # broken-down vehicles
+    for k in range(16):
+        fx(3709 + k, "boom_large", k)           # explosions: crashes, disasters
+    for k in range(12):
+        fx(3725 + k, "boom_small", k)
 
     # ---- objects: TV transmitter, lighthouse
     b(2601, "transmitter", 3, 7, 7)

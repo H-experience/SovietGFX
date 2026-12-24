@@ -13,6 +13,7 @@ build(kind=..., frame=k): kinds
   diesel     3073-3078  diesel exhaust
   breakdown  3737-3740  a broken-down vehicle's smoke (4-frame loop)
   espark     3084-3089  electric train pantograph sparks
+  boom_large 3709-3724  large explosion; boom_small 3725-3736 small explosion
   psspark    2055-2060  power station switchyard flashovers (child sprites of 2054)
 
 Run as a script for a preview sheet without Blender: python3 models/effects.py OUT.png
@@ -255,16 +256,107 @@ def diesel(frame):
 
 
 def breakdown(frame):
-    """Broken-down vehicle: dark smoke rolling up from the bonnet; 4-frame loop."""
-    cv = Canvas(50, 50, 10, 42)
+    """Broken-down vehicle: thick black smoke rolling up from the bonnet; 4-frame loop. It tells the player
+    that a vehicle stands still, so it stays opaque and near black to the end (a thinning grey wisp was
+    invisible at 1x) and breaks up into balls, whose lighter rims also show it on asphalt."""
+    cv = Canvas(60, 60, 12, 50)
     N = 6
     for k in reversed(range(N)):
-        t = ((k / N) + frame / 4.0) % 1.0
-        x, y = 6 + 12 * t ** 1.4, -3 - 24 * t
-        r = 2.0 + 5.5 * t
-        a = 0.95 * min(1.0, t / 0.08) * (1 - t) ** 1.1
-        puff(cv, x, y, r, a, "#6c6a66", "#262624", seed=51 + k, lumps=4 + int(3 * t), rough=0.5)
+        t = ((k / N) + frame / (4.0 * 1.0)) % 1.0
+        side = (1 if k % 2 else -1) * 1.6 * math.sin(math.pi * t)
+        x, y = 1.5 + 19 * t ** 1.15 + side, -2 - 27 * t ** 0.95
+        r = 2.6 + 3.9 * math.sin(math.pi * min(1.0, 0.18 + t * 0.62))
+        a = min(1.0, t / 0.05) * min(1.0, (1.0 - t) / 0.16)
+        puff(cv, x, y, r, a, "#5e5c58", "#0d0d0c", seed=51 + k, lumps=6, rough=0.34, spread=0.5)
     return cv
+
+
+# ---------------------------------------------------------------- explosions
+
+FIRE = ((0.00, "#1c1814"), (0.16, "#4a2a18"), (0.30, "#a8320c"), (0.46, "#ee6a10"), (0.62, "#ffa51e"), (0.78, "#ffdc58"),
+        (0.92, "#fff6c8"), (1.01, "#ffffff"))
+
+
+def _ramp(t):
+    out = np.zeros(t.shape + (3,))
+    t = np.clip(t, 0, 1)
+    for (t0, c0), (t1, c1) in zip(FIRE, FIRE[1:]):
+        m = (t >= t0) & (t < t1)
+        f = ((t - t0) / (t1 - t0))[..., None]
+        out = np.where(m[..., None], hexc(c0) * (1 - f) + hexc(c1) * f, out)
+    return out
+
+
+def _sample(field, x, y):
+    """Bilinear, wrapping."""
+    h, w = field.shape
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    a = field[y0 % h, x0 % w] * (1 - fx) + field[y0 % h, (x0 + 1) % w] * fx
+    b = field[(y0 + 1) % h, x0 % w] * (1 - fx) + field[(y0 + 1) % h, (x0 + 1) % w] * fx
+    return a * (1 - fy) + b * fy
+
+
+def explosion(frame, frames, R1, seed, embers):
+    """A fireball in `frames` steps: white flash, rolling orange fire that swells and cools through red into
+    sooty smoke, which thins out and drifts up. One noise field is stretched outwards with the ball and slides
+    slowly, so the same billows can be followed from frame to frame."""
+    t = (frame + 0.5) / frames
+    size = int(R1 * 2.7) // 2 * 2 + 8
+    cv = Canvas(size, size, size / 2, size / 2)
+    n = cv.w
+    rng = np.random.default_rng(seed)
+    F = _fbm(512, 512, 34.0, rng, octaves=5)
+    G = _fbm(512, 512, 60.0, rng, octaves=4)
+    F = (F - F.min()) / (F.max() - F.min())
+    G = (G - G.min()) / (G.max() - G.min())
+    grow = 0.70 + 0.30 * (1 - math.exp(-5.0 * t))                 # fast at first
+    R = R1 * SS * grow
+    rise = 0.16 * R1 * SS * t ** 1.3
+    ys, xs = np.mgrid[0:n, 0:n] + 0.5
+    X, Y = (xs - cv.ox) / R, (ys - cv.oy + rise) / R
+    rr = np.hypot(X, Y)
+    k = 78.0
+    big = _sample(G, X * k + 250 + 14 * t, Y * k + 240 + 34 * t)
+    fine = _sample(F, X * k * 1.25 + 256 - 10 * t, Y * k * 1.25 + 230 + 46 * t)
+    edge = 0.90 + 0.44 * (big - 0.5) + 0.36 * (fine - 0.5)                # lumpy outline
+    d = np.clip((edge - rr) / 0.26, 0, 1)                               # 0 outside .. 1 inside
+    # heat: core hotter than rim, billows hotter than the gaps, all cooling with time
+    heat = (1.38 - 1.85 * t ** 0.72) + (0.40 + 1.3 * math.exp(-9.0 * t)) * (d - 0.65) - 0.42 * math.exp(-9.0 * t) + 0.85 * (fine - 0.5) + 0.35 * (big - 0.5) - 0.18 * rr
+    col = _ramp(heat)
+    lam = np.clip(0.5 - 0.4 * Y - 0.25 * X + 1.0 * (fine - 0.5), 0, 1)        # the smoke is lit from above
+    smoke = hexc("#23211f") * (1 - lam[..., None]) + hexc("#85807a") * lam[..., None]
+    cold = np.clip((0.26 - heat) / 0.16, 0, 1)[..., None]
+    col = col * (1 - cold) + smoke * cold
+    a = d * d * (3 - 2 * d)
+    # late frames: the smoke tears open and thins
+    tear = np.clip((t - 0.42) / 0.58, 0, 1)
+    a = a * np.clip(1.3 - 1.7 * tear ** 1.6 * (0.45 + 1.1 * (1 - fine)), 0, 1)
+    cv.over(np.clip(col, 0, 1), a, 0, 0)
+    if t < 0.16:                                                       # the flash
+        glow(cv, 0, 0, R1 * (0.5 - 1.3 * t), "#fff4c0", 0.8 - 3.5 * t)
+    for _ in range(embers):                                            # burning bits thrown out, falling back
+        ang, v = rng.random() * 2 * math.pi, 0.75 + 0.6 * rng.random()
+        life = 0.45 + 0.45 * rng.random()
+        if t > life:
+            continue
+        dist = R1 * v * (1 - math.exp(-3.2 * t))
+        x, y = math.cos(ang) * dist, math.sin(ang) * dist * 0.85 + 0.55 * R1 * t * t
+        if math.hypot(x, y) < R1 * grow * 0.5:
+            continue
+        f = 1 - t / life
+        glow(cv, x, y, 0.55 + 0.35 * f, "#ff9a28", 0.95 * min(1.0, 0.35 + f))
+    return cv
+
+
+def boom_large(frame):
+    """EV_EXPLOSION_LARGE, 16 frames (3709-3724), 47 px across like OpenGFX's."""
+    return explosion(frame, 16, 23.0, 77, 26)
+
+
+def boom_small(frame):
+    """EV_EXPLOSION_SMALL, 12 frames (3725-3736), 28 px across."""
+    return explosion(frame, 12, 14.0, 8, 12)
 
 
 SPARK, SPARK_CORE = "#5ab4ff", "#f4faff"
@@ -326,7 +418,7 @@ def psspark(frame):
 
 
 KINDS = dict(chimney=chimney, smoke=smoke, steam=steam, diesel=diesel, breakdown=breakdown, espark=espark,
-             psspark=psspark)
+             psspark=psspark, boom_large=boom_large, boom_small=boom_small)
 
 
 def paint(kind, frame=0):
@@ -392,7 +484,7 @@ def build(kind, frame=0, **_):
 if __name__ == "__main__":
     import sys
     from PIL import Image
-    rows = [("chimney", 8), ("smoke", 5), ("steam", 5), ("diesel", 6), ("breakdown", 4), ("espark", 6), ("psspark", 6)]
+    rows = [("chimney", 8), ("smoke", 5), ("steam", 5), ("diesel", 6), ("breakdown", 4), ("espark", 6), ("psspark", 6), ("boom_large", 16), ("boom_small", 12)]
     tiles = []
     for k, n in rows:
         row = []
