@@ -299,6 +299,44 @@ def model_of(sid):
     return _models.get(str(sid))
 
 
+_tunnels = None
+
+
+def tunnel_earth(sid):
+    """For a tunnel portal, the class of the ground its earth is made of (it shows the ground sprites, so its earth
+    must get their 8bpp colours); None for anything else."""
+    global _tunnels
+    if _tunnels is None:
+        _tunnels = {}
+        try:
+            import jobs
+            for j in jobs.JOBS:
+                a = j.get("args", {})
+                if "infra_tunnel" in (j["model"], a.get("model")):
+                    cover = a.get("cover")
+                    _tunnels[str(j["id"])] = "ground" if not cover else "snowground" if cover == "snow" else "cground"
+        except ImportError:
+            pass
+    return _tunnels.get(str(sid))
+
+
+# The game recolours 0x46-0x4F on most bridges by bridge type: the nearest browns outside that ramp.
+OFF_PAINT = np.arange(256)
+OFF_PAINT[0x46:0x50] = (0x68, 0x68, 0x70, 0x71, 0x7B, 0x73, 0x74, 0x75, 0x76, 0x77)
+_bridges = None
+
+
+def is_bridge(sid):
+    global _bridges
+    if _bridges is None:
+        try:
+            import jobs
+            _bridges = {str(j["id"]) for j in jobs.JOBS if "infra_bridge" in (j["model"], j.get("args", {}).get("model"))}
+        except ImportError:
+            _bridges = set()
+    return str(sid) in _bridges
+
+
 def sprite_class(sid):
     model = model_of(sid)
     if model in ("cground", "lightsnow", "snowground"):
@@ -368,6 +406,16 @@ def requant8(sid, im):
                         new[sel] = quantise(px[sel, :3], xs[sel] + xo, ys[sel] + yo, k)
         else:
             new = quantise(px[:, :3], xs + xo, ys + yo, cls)
+            earth = tunnel_earth(sid)
+            if earth:
+                lab = oklab(px[:, :3].astype(float))
+                c, hue = np.hypot(lab[:, 1], lab[:, 2]), np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+                # greener or browner than concrete, or anything lying in the snow
+                sel = (c > 0.022) & (hue > 60) & (hue < 160) | (earth == "snowground") & (lab[:, 0] > 0.45)
+                if sel.any():
+                    new[sel] = quantise(px[sel, :3], xs[sel] + xo, ys[sel] + yo, earth)
+        if is_bridge(sid):                       # only the painted steel may lie on the ramp the game recolours
+            new = OFF_PAINT[new]
         idx[ys, xs] = new
     out = im.copy()                              # keeps the file's palette exactly (NML checks it)
     out.frombytes(np.ascontiguousarray(idx, np.uint8).tobytes())

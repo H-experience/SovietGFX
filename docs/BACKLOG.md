@@ -23,7 +23,6 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change (THEMING.md section 4).
 - Long dark bands remain on some slopes at 1x.
 - Airport lawns have a hard, straight edge against the landscape.
-- Aqueduct heads show a row of green grass teeth between the two water surfaces at 4x (old).
 
 **Industries, airports, docks**
 - Red flags: two or three on one coal mine.
@@ -47,7 +46,7 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - `rebuild_all.sh` doesn't build the monorail and maglev junction overlays; it should call `mono_build.sh`.
 - Bring the check savegame scripts (THEMING.md section 0.2) into the repo.
 - A flicker test scene with town houses and buses.
-- `black_scan.py --all` still finds dark spots on aqueduct heads, drive-through stops and three steam locomotives: look at them and fix what isn't meant.
+- `black_scan.py --all` still finds dark spots on drive-through stops and three steam locomotives: look at them and fix what isn't meant.
 
 ## Future: SovietSFX (a base sounds set)
 A matching base **sound** set (https://bananas.openttd.org/package/base-sounds), client-only like SovietGFX:

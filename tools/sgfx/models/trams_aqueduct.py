@@ -10,6 +10,7 @@ pixels into OpenTTD's animated water indices (8bpp) and water masks (32bpp) afte
 import bpy
 import kit
 from kit import mat
+from models import site
 from models.infra import TILE, LEVEL, new_objs
 from models.infra_bridge import BFrame, shear, t_func, concrete_beam, DECK_UP, CONCRETE, CONCRETE2, STEEL
 from models.infra_tunnel import prism
@@ -22,7 +23,7 @@ def kind(f):
     return f
 
 
-WATER_Z = -0.25           # water surface below the deck level
+WATER_Z = 0.0             # the canal's own level: any lower and the water ends short of the canal tile on screen
 WALL_TOP = 0.85
 
 
@@ -62,7 +63,7 @@ def railing(F, v, t0, t1, z):
         t += 2.0
 
 
-def trough(F, t0, t1):
+def trough(F, t0, t1, tw=None):
     """Deck-level trough (z = 0 = deck): floor, two walls, water, railings, walkway joints."""
     mc, mc2 = mat(CONCRETE, tex="panel"), mat(CONCRETE2, tex="panel")
     F.box(t0, 0.9, -0.9, t1, 15.1, -0.6, mc2)                       # floor slab
@@ -80,7 +81,7 @@ def trough(F, t0, t1):
             for v0, v1 in ((0.88, 2.32), (13.68, 15.12)):
                 F.box(t - 0.05, v0, -0.9, t + 0.05, v1, WALL_TOP + 0.01, mj)
         t += 8.0
-    F.box(t0, 2.3, -0.65, t1, 13.7, WATER_Z, water_mat())            # water
+    F.box(t0 if tw is None else tw, 2.3, -0.65, t1, 13.7, WATER_Z, water_mat())            # water
     railing(F, 1.05, t0, t1, WALL_TOP)
     railing(F, 14.95, t0, t1, WALL_TOP)
 
@@ -103,7 +104,7 @@ def aqueduct_head(axis="x", south=False):
     ground, abutment at the bridge end (t = 16)."""
     before = set(bpy.data.objects)
     F = BFrame(axis, rev=south)
-    trough(F, -0.3, 16.0)
+    trough(F, -0.3, 16.0, tw=-1.2)         # the water runs on over the canal tile's edge: no line of ground between them
     for o in new_objs(before):
         for vtx in o.data.vertices:
             vtx.co.z += LEVEL
@@ -115,7 +116,16 @@ def aqueduct_head(axis="x", south=False):
                   (15.0, v1, gz(15.0) - 0.3, LEVEL - 0.85), (0.0, v1, gz(0.0) - 0.3, LEVEL - 0.85)], mc, "wall")
     F.box(14.6, 0.9, gz(16.0) - 0.3, 16.0, 15.1, LEVEL - 0.85, mat(CONCRETE, tex="panel"))   # abutment
     F.box(15.6, 1.4, LEVEL - 1.5, 16.0, 14.6, LEVEL - 0.9, mat("#3c3c3c", tex="flat"))      # bearing shelf
+    # nothing may hang below the ground at the canal's end: it was painted over the canal tile as a dark line
+    tf = t_func(axis, south)
+    for o in new_objs(before):
+        for vtx in o.data.vertices:
+            t = tf(vtx.co.x, vtx.co.y)
+            if t < 4.0:
+                vtx.co.z = max(vtx.co.z, gz(max(t, 0.0)) - (0.04 if o.data.materials[0].name != "sgfx_water_key" else 0.02))
+        o.data.update()
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)

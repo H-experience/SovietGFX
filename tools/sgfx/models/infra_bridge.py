@@ -31,6 +31,31 @@ DECK_UP = 3 * LEVEL / 8          # deck top above the middle sprites' origin
 OV = 0.12
 CONCRETE, CONCRETE2 = "#aca89e", "#8c887e"
 STEEL = "#5c6466"
+# Painted steel of the bridges that OpenTTD recolours by type (jobs with paint=True): magenta here, palettize.py turns
+# it into the ramp 0x46-0x4F (red oxide) that PALETTE_TO_STRUCT_* map to another paint (docs/THEMING.md).
+PAINT = "#ff00ff"
+
+
+def paint_mat():
+    """PAINT that is magenta to the camera only: in other rays it is dull steel, or the deck beside it turns pink."""
+    m = bpy.data.materials.get("bridge_paint")
+    if m is None:
+        m = mat(PAINT, rough=0.6).copy()
+        m.name = "bridge_paint"
+        nt = m.node_tree
+        inp = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.inputs[6].default_value = (0.07, 0.07, 0.07, 1.0)
+        if inp.is_linked:
+            src = inp.links[0].from_socket
+            nt.links.remove(inp.links[0])
+            nt.links.new(src, mix.inputs[7])
+        else:
+            mix.inputs[7].default_value = tuple(inp.default_value)
+        nt.links.new(nt.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], mix.inputs["Factor"])
+        nt.links.new(mix.outputs[2], inp)
+    return m
 
 
 class BFrame(Frame):
@@ -180,22 +205,22 @@ def concrete_beam(F):
     F.box(-OV, 2.3, -2.5, TILE + OV, 13.7, -2.3, mc)
 
 
-def truss(F, v, front, h0=5.6, h1=5.6, col=STEEL):
+def truss(F, v, front, h0=5.6, h1=5.6, col="#a4aaa8"):
     """Steel Warren truss along t at v, panels of 4 m (continuous over tiles); the top chord
     runs from h0 (t = 0) to h1 (t = 16)."""
-    ms = mat(col, rough=0.55, metal=0.5, tex="metal")
+    ms = paint_mat() if col == PAINT else mat(col, rough=0.6, metal=0.2, tex="metal")
     H = max(h0, h1)
     hh = lambda t: h0 + (h1 - h0) * min(max(t, 0.0), TILE) / TILE
-    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], 0.3), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], 0.3), 0.18, 0.18, ms, n=4, smooth=False)
-    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], hh(-OV)), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], hh(TILE + OV)), 0.2, 0.2, ms, n=4, smooth=False)
+    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], 0.3), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], 0.3), 0.27, 0.27, ms, n=4, smooth=False)
+    limb((F.pt(-OV, v)[0], F.pt(-OV, v)[1], hh(-OV)), (F.pt(TILE + OV, v)[0], F.pt(TILE + OV, v)[1], hh(TILE + OV)), 0.28, 0.28, ms, n=4, smooth=False)
     for k in range(4):
         t0, t1 = k * 4.0, k * 4.0 + 4.0
         a = F.pt(t0, v)
         b = F.pt(t0 + 2.0, v)
         c = F.pt(t1, v)
-        limb((a[0], a[1], 0.3), (b[0], b[1], hh(t0 + 2.0)), 0.11, 0.11, ms, n=4, smooth=False)
-        limb((b[0], b[1], hh(t0 + 2.0)), (c[0], c[1], 0.3), 0.11, 0.11, ms, n=4, smooth=False)
-        limb((b[0], b[1], 0.3), (b[0], b[1], hh(t0 + 2.0)), 0.08, 0.08, ms, n=4, smooth=False)
+        limb((a[0], a[1], 0.3), (b[0], b[1], hh(t0 + 2.0)), 0.19, 0.19, ms, n=4, smooth=False)
+        limb((b[0], b[1], hh(t0 + 2.0)), (c[0], c[1], 0.3), 0.19, 0.19, ms, n=4, smooth=False)
+        limb((b[0], b[1], 0.3), (b[0], b[1], hh(t0 + 2.0)), 0.12, 0.12, ms, n=4, smooth=False)
     if front:
         # portal bracing on top, across the deck
         for k in range(4):
@@ -203,13 +228,13 @@ def truss(F, v, front, h0=5.6, h1=5.6, col=STEEL):
             if hh(t) < 4.8:
                 continue
             a, b = F.pt(t, 0.9), F.pt(t, 15.1)
-            limb((a[0], a[1], hh(t)), (b[0], b[1], hh(t)), 0.08, 0.08, ms, n=4, smooth=False)
+            limb((a[0], a[1], hh(t)), (b[0], b[1], hh(t)), 0.14, 0.14, ms, n=4, smooth=False)
         for k in range(2):
             ta, tb = k * 8.0 + 2.0, k * 8.0 + 6.0
             if min(hh(ta), hh(tb)) < 4.8:
                 continue
             a, b = F.pt(ta, 0.9), F.pt(tb, 15.1)
-            limb((a[0], a[1], hh(ta)), (b[0], b[1], hh(tb)), 0.05, 0.05, ms, n=4, smooth=False)
+            limb((a[0], a[1], hh(ta)), (b[0], b[1], hh(tb)), 0.09, 0.09, ms, n=4, smooth=False)
 
 
 def swept(pts, r, m, n=12):
@@ -246,7 +271,7 @@ def swept(pts, r, m, n=12):
 # at deck level T_FOOT from the bridge's end and is level when it reaches the next tile, so it meets the other
 # half (bridges of two middle tiles) or the straight crown of the repeating middle pieces (longer ones).
 T_FOOT, FOOT_Z, CROWN = 0.9, 0.55, 8.0
-TUBE_R = 0.36
+TUBE_R = 0.42
 
 
 def tube_z(t, piece):
@@ -262,7 +287,7 @@ def tube_z(t, piece):
 
 def tube(F, v, front, piece):
     """Tubular steel arch: one swept tube, its foot fixed on the deck, straight hangers every 2 m."""
-    ms = mat("#7c8484", rough=0.45, metal=0.6, tex="metal")
+    ms = paint_mat()
     md = mat("#565e60", rough=0.6, metal=0.4, tex="metal")
     if piece == "middle":
         ts = [-OV] + [k * 2.0 for k in range(9)] + [TILE + OV]
@@ -288,7 +313,7 @@ def tube(F, v, front, piece):
         if z is None or z < 1.9:
             continue
         x, y = F.pt(t, v)
-        rod(x, y, 0.4, x, y, z - TUBE_R * 0.8, 0.055, ms)
+        rod(x, y, 0.4, x, y, z - TUBE_R * 0.8, 0.08, ms)
         F.box(t - 0.12, v - 0.2, 0.42, t + 0.12, v + 0.2, 0.75, md)
         F.box(t - 0.14, v - 0.1, z - TUBE_R - 0.28, t + 0.14, v + 0.1, z - TUBE_R * 0.7, md)
     if front:                                              # wind bracing between the two arches
@@ -306,7 +331,7 @@ PROFILE = {"north": (2.6, 8.0), "middle": (8.0, 8.0), "south": (8.0, 2.6)}      
 
 def arch(F, v):
     """Steel arch rib over the deck with vertical hangers: one arch per tile."""
-    ms = mat("#8c9494", rough=0.5, metal=0.5, tex="metal")
+    ms = mat("#5c7488", rough=0.6, metal=0.1, tex="metal")
     n = 16
     H = 5.0
     pts = []
@@ -316,69 +341,70 @@ def arch(F, v):
         x, y = F.pt(t, v)
         pts.append((x, y, z))
     for p0, p1 in zip(pts, pts[1:]):
-        limb(p0, p1, 0.22, 0.22, ms, n=6, smooth=False)
+        limb(p0, p1, 0.34, 0.34, ms, n=6, smooth=False)
     for i in range(2, n - 1, 2):
         x, y, z = pts[i]
-        limb((x, y, 0.3), (x, y, z), 0.05, 0.05, ms, n=4, smooth=False)
+        limb((x, y, 0.3), (x, y, z), 0.1, 0.1, ms, n=4, smooth=False)
 
 
-# suspension: cable height above the deck at t = 0 and t = 16, and where a tower stands
-SUSP = {"A": (13.9, 3.2, 1.0), "B": (3.2, 13.9, 15.0), "C": (3.2, 13.9, 15.0), "D": (13.9, 3.2, None),
-        "E": (3.2, 3.2, None)}
+# Suspension bridge. The engine picks the middle pieces by their distance to the ends (tunnelbridge_cmd.cpp
+# CalcBridgePiece): A next to the north end, B next to the south end, C / D by turns between them, in the middle E
+# or, for total lengths 7, 11, 15, 19 ..., the plain concrete deck F (no pillars, no cable):
+#   3 A E B    4 A C D B    5 A C F D B    6 A C D C D B    7 A C D E C D B    9 A C D C F D C D B
+# So the pylons stand on the joints A|C, D|C, D|E, E|C, D|B, A|E, E|B and A|B (where the engine puts the pillars: the
+# south end of A and D, the north end of B and C, both ends of E), and the cable is down at the deck at the joints
+# C|D, C|F, F|D and at both ends. (The other way round, as before, the cables ended in the air on both sides of F.)
+# Each piece has its half of a pylon: (north end up?, south end up?).
+SUSP = {"A": (False, True), "B": (True, False), "C": (True, False), "D": (False, True), "E": (True, True)}
+SADDLE, LOW = 13.9, 0.3
+
+
+def cable_z(t, tile):
+    """Height of the main cable over the deck at t: a parabola from pylon top to deck level (E: a sag)."""
+    north, south = SUSP[tile]
+    a = min(1.0, max(0.0, t / TILE))
+    if north and south:
+        return SADDLE - 5.5 * 4 * a * (1 - a)
+    a = a if south else 1 - a
+    return LOW + (SADDLE - LOW) * a * a
 
 
 def suspension(F, v, tile, front):
-    h0, h1, tower = SUSP[tile]
-    ms = mat("#6c7070", rough=0.5, metal=0.6, tex="metal")
-    mc = mat("#b4b0a6", tex="panel")
-    # cable: a parabola sagging between the ends (its lowest point at the low end)
-    def ch(t):
-        a = t / TILE
-        if h0 > h1:
-            return h1 + (h0 - h1) * (1 - a) ** 2
-        if h1 > h0:
-            return h0 + (h1 - h0) * a ** 2
-        return h0
-    # the main cable runs over a saddle on the pylon top (critic: cables hung off the pylon sides
-    # like a hammock)
-    t_a = tower if tower is not None and tower < 8 else -OV
-    t_b = tower if tower is not None and tower > 8 else TILE + OV
-    n = 12
-    pts = []
-    for i in range(n + 1):
-        t = t_a + (t_b - t_a) * i / n
-        x, y = F.pt(t, v)
-        pts.append((x, y, 0.3 + ch(t)))
-    for p0, p1 in zip(pts, pts[1:]):
-        limb(p0, p1, 0.14, 0.14, ms, n=6, smooth=False)
-    k = math.ceil(t_a / 2.0)
-    while k * 2.0 < t_b:
-        t = k * 2.0
-        x, y = F.pt(t, v)
-        limb((x, y, 0.3), (x, y, 0.3 + ch(t)), 0.035, 0.035, ms, n=4, smooth=False)
-        k += 1
-    if tower is not None:
-        # concrete pylon leg on this side (the cross beams go with the front sprite)
-        # tapering concrete pylon leg with a cast saddle on top
-        # (review L6: the straight legs read as goal posts: a stronger taper, a plinth, a mid beam)
-        n = 6
-        for i in range(n):
-            z0, z1 = -2.5 + i * 16.7 / n, -2.5 + (i + 1) * 16.7 / n
-            w = 0.95 - 0.1 * i
-            F.box(tower - w, v - w, z0, tower + w, v + w, z1, mc)
-        F.box(tower - 1.15, v - 1.15, -2.5, tower + 1.15, v + 1.15, 1.0, mc)        # plinth at deck level
-        F.box(tower - 0.55, v - 0.45, 14.2, tower + 0.55, v + 0.45, 14.5, mat("#5c6060", rough=0.5, metal=0.5, tex="metal"))
+    ms = paint_mat()
+    md = mat("#565e60", rough=0.6, metal=0.4, tex="metal")
+    n = 24
+    ts = [-OV] + [TILE * i / n for i in range(n + 1)] + [TILE + OV]
+    swept([(*F.pt(t, v), cable_z(t, tile)) for t in ts], 0.24, ms)
+    for k in range(8):                                     # hangers at the plain sleepers' rhythm, mid-way between posts
+        t = k * 2.0 + 1.0
+        z = cable_z(t, tile)
+        if z > 1.8:
+            x, y = F.pt(t, v)
+            rod(x, y, 0.3, x, y, z, 0.07, ms)
+    for up, sgn, edge in ((SUSP[tile][0], 1, 0.0), (SUSP[tile][1], -1, TILE)):
+        if not up:
+            continue
+
+        def half(w, v0, z0, v1, z1, m):                    # a block of half length w, cut at the tile's edge
+            F.box(min(edge, edge + sgn * w), v0, z0, max(edge, edge + sgn * w), v1, z1, m)
+        k = 6
+        for i in range(k):                                 # riveted steel leg, tapering
+            z0, z1 = -2.5 + i * 16.3 / k, -2.5 + (i + 1) * 16.3 / k
+            w = 1.05 - 0.1 * i
+            half(w, v - w * 0.8, z0, v + w * 0.8, z1, ms)
+        half(1.3, v - 1.05, -2.5, v + 1.05, 0.9, mat("#b4b0a6", tex="panel"))        # concrete plinth
+        half(0.75, v - 0.55, 13.8, v + 0.55, 14.3, md)                               # saddle
         if front:
-            # one haunched portal beam under the saddles (not a goal post), the star in its middle
-            F.box(tower - 0.45, 0.6, 12.6, tower + 0.45, 15.4, 13.7, mc)
+            half(0.55, 0.6, 12.3, 15.4, 13.4, ms)                                    # portal beam with haunches
             for va, vb in ((0.6, 2.4), (13.6, 15.4)):
-                F.box(tower - 0.4, va, 11.6, tower + 0.4, vb, 12.6, mc)
-            F.box(tower - 0.1, 7.2, 12.85, tower + 0.1, 8.8, 13.45, mat("#c02818", tex="flat"))   # star plate
-            F.box(tower - 0.35, 0.6, 7.4, tower + 0.35, 15.4, 8.2, mc)                 # lower strut
+                half(0.5, va, 11.4, vb, 12.3, ms)
+            half(0.4, 0.6, 7.4, 15.4, 8.1, ms)                                       # lower strut
+            if edge == 0.0:                                # the half whose outside faces the viewer
+                F.box(0.5, 7.2, 12.5, 0.6, 8.8, 13.2, mat("#a8281c", tex="flat"))    # star plate
 
 
 @kind
-def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", piece="middle"):
+def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, piece="middle"):
     before = set(bpy.data.objects)
     F = BFrame(axis)
     wood = style == "wood"
@@ -401,7 +427,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
             suspension(F, 0.6, tile, False)
         elif style == "cantilever":
             F.box(-OV, 1.6, -1.6, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
-            truss(F, 0.6, False, *PROFILE[piece], col="#6c645c")
+            truss(F, 0.6, False, *PROFILE[piece], col=PAINT)
         elif style == "tubular":
             F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             tube(F, 0.6, False, piece)
@@ -414,7 +440,7 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
         elif style == "suspension":
             suspension(F, 15.4, tile, True)
         elif style == "cantilever":
-            truss(F, 15.4, True, *PROFILE[piece], col="#6c645c")
+            truss(F, 15.4, True, *PROFILE[piece], col=PAINT)
         elif style == "tubular":
             tube(F, 15.4, True, piece)
     elif part == "pillar" and wood:
@@ -429,8 +455,16 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile="A", pi
     elif part == "pillar":
         # one level of a pier: a column under each deck edge line (drawn at v = 12 and v = 3)
         mc = mat(CONCRETE2, tex="panel")
-        F.box(6.9, -1.0, -LEVEL, 9.1, 1.0, 0.0, mc)
-        F.box(6.7, -1.2, -0.45, 9.3, 1.2, 0.0, mat(CONCRETE, tex="panel"))
+        mh = mat(CONCRETE, tex="panel")
+        if tile is None:
+            F.box(6.9, -1.0, -LEVEL, 9.1, 1.0, 0.0, mc)
+            F.box(6.7, -1.2, -0.45, 9.3, 1.2, 0.0, mh)
+        else:                                              # suspension: half a pier under each half pylon
+            north, south = SUSP[tile]
+            for up, a, b, c in ((north, 0.0, 1.5, 1.7), (south, TILE, TILE - 1.5, TILE - 1.7)):
+                if up:
+                    F.box(min(a, b), -1.1, -LEVEL, max(a, b), 1.1, 0.0, mc)
+                    F.box(min(a, c), -1.3, -0.45, max(a, c), 1.3, 0.0, mh)
     objs = new_objs(before)
     if part == "front":
         _shift(objs, *((0.0, -12.0) if axis == "x" else (-12.0, 0.0)))

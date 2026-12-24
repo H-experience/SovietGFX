@@ -84,8 +84,10 @@ EDGE = 0.1
 
 
 GUT = 0.85                    # the vault springs from behind a gutter this wide on both eaves
-SKY0, SKY1 = 5.9, 10.1        # the glazed strip along the ridge
-STEEL_R, STEEL_D = "#50565a", "#3e4346"
+# The glazing covers the slope on the viewer's side. We look down at 39 degrees: a train on the track (w 6.5-9.5, up to
+# 4.5 m) shows through the roof at w 10-16, never through the ridge above it, where the glass used to be.
+SKY0, SKY1 = 8.3, 15.1
+STEEL_R, STEEL_D = "#666c70", "#50565a"
 
 
 def vault_z(w):
@@ -118,23 +120,44 @@ def skin(F, u0, u1, w0, w1, m, lift=0.0, th=0.1, step=1.0):
     return ob
 
 
-# What fills each pane of the glazed strip: "." clear (the glass sprite: OpenTTD darkens what lies under it, so
-# trains and platforms show through), "s" clean glass with the sky in it, "d" dirty, "n" a new pane, "t" a pane
-# replaced by a tin sheet, "p" by plywood. Rows: across the ridge (rear eave side first); columns: along the track.
-PANES = {"a": ("ss....dd........", ".sss...d....ss..", "..ss..n.....sss.", "..........t...s."),
-         "b": ("...ss.....dd....", ".dd..sss........", "....ps......n...", "s........ss...ss")}
-PANE = {"s": "#586772", "d": "#5c5e52", "n": "#74848e", "t": "#7e817e", "p": "#74603f"}
+# What fills each pane (2 m wide, three rows down the slope): "." clear (only the glass sprite: OpenTTD darkens what
+# lies under it, in 8bpp too), "s" with a little sky in it, "d" dusty, "t" a sheet of tin. Players must see whether a
+# train stands under the roof, so nearly all of them are clear, and s and d are mostly transparent (32bpp only).
+PANES = {"a": ("..s.....", "........", "......d."),
+         "b": (".....t..", ".s......", "........")}
+PANE = {"s": ("#a8bccc", 0.16), "d": ("#8a8878", 0.18)}
+
+
+def pane_mat(c):
+    if c == "t":
+        return mat("#868a87", rough=0.7, metal=0.2, tex="metal")
+    col, alpha = PANE[c]
+    name = "pane_" + c
+    m = bpy.data.materials.get(name)
+    if m is None:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        out, mix = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeMixShader")
+        a, b = nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeEmission")
+        b.inputs["Color"].default_value = (*kit.hexrgb(col), 1.0)
+        mix.inputs[0].default_value = alpha
+        nt.links.new(a.outputs[0], mix.inputs[1])
+        nt.links.new(b.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return m
 
 
 def roof(F, tile="a", glass=False):
     """A steel train-shed roof over one track: a shallow vault of standing-seam sheets on steel ribs every 4 m,
-    a glazed strip along the ridge, gutters on both eaves with the company-colour fascia outside them.
+    a glazed front slope, gutters on both eaves with the company-colour fascia outside them.
     glass=True: only the clear panes (the glass sprite); everything else is in the roof sprite."""
     rnd = random.Random(7 if tile == "a" else 23)
     rows = PANES[tile]
-    pw = (SKY1 - SKY0 - 0.5) / len(rows)
+    pw = (SKY1 - SKY0 - 0.35) / len(rows)
     a0, a1 = EDGE, TILE - EDGE
-    pane = lambda k, r: (max(k + 0.05, a0), min(k + 0.95, a1), SKY0 + 0.25 + r * pw + 0.04, SKY0 + 0.25 + (r + 1) * pw - 0.04)
+    pane = lambda k, r: (max(2 * k + 0.05, a0), min(2 * k + 1.95, a1), SKY0 + 0.25 + r * pw + 0.04, SKY0 + 0.25 + (r + 1) * pw - 0.04)
     if glass:
         mg = mat("#7c8894", rough=0.15, tex="flat")
         for r, row in enumerate(rows):
@@ -147,46 +170,44 @@ def roof(F, tile="a", glass=False):
     ms = mat(STEEL_R, rough=0.6, metal=0.4, tex="metal")
     md = mat(STEEL_D, rough=0.6, metal=0.4, tex="metal")
     # the sheets: 1 m wide, three lengths up each slope, each with its own weathering
-    tones = ["#7f837f"] * 6 + ["#777b78"] * 4 + ["#888c88"] * 3 + ["#75706a", "#7a6a5e"]
-    for w0, w1 in ((GUT, SKY0), (SKY1, TILE - GUT)):
-        L = (w1 - w0) / 3
+    tones = ["#929692"] * 6 + ["#8a8e8b"] * 4 + ["#9b9f9b"] * 3 + ["#88827b", "#8a786a"]
+    for w0, w1, rows_ in ((GUT, SKY0, 3),):                       # (the front slope is all glass, down to the gutter)
+        L = (w1 - w0) / rows_
         for k in range(16):
             u0, u1 = max(k + 0.0, a0), min(k + 1.0, a1)
-            for j in range(3):
-                upper = j == (2 if w0 < 8 else 0)                # next to the glazing: engine soot
-                c = rnd.choice(tones) if not upper else rnd.choice(("#6b6d69", "#666764", "#70726d"))
+            for j in range(rows_):
+                upper = rows_ == 3 and j == 2                     # next to the glazing: engine soot
+                c = rnd.choice(tones) if not upper else rnd.choice(("#7f827e", "#7a7c78", "#858782"))
                 skin(F, u0, u1, w0 + j * L, w0 + (j + 1) * L, mat(c, rough=0.75, metal=0.15, tex="metal"),
                      lift=0.004 * ((k + j) % 2))
             if k:                                                 # standing seam
-                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#686c69", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
+                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#7a7e7b", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
                      step=1.7)
     # one replaced sheet, still bright, and a rust run below a leaking lap
     q = 3 if tile == "a" else 11
-    skin(F, q + 0.06, q + 0.94, 11.8, 13.6, mat("#a0a4a2", rough=0.5, metal=0.3, tex="metal"), lift=0.1, th=0.03)
+    skin(F, q + 0.06, q + 0.94, 2.4, 4.2, mat("#a0a4a2", rough=0.5, metal=0.3, tex="metal"), lift=0.1, th=0.03)
     q = 9 if tile == "a" else 5
-    skin(F, q + 0.25, q + 0.7, 12.4, 15.0, mat("#7c5c48", rough=0.9, tex="roof"), lift=0.1, th=0.02)
+    skin(F, q + 0.25, q + 0.7, 1.0, 3.6, mat("#7c5c48", rough=0.9, tex="roof"), lift=0.1, th=0.02)
     # steel ribs every 4 m from gutter to gutter, over the glazing too (half a rib on each tile border)
     for u in (0.0, 4.0, 8.0, 12.0, 16.0):
-        skin(F, max(u - 0.17, a0), min(u + 0.17, a1), GUT - 0.1, TILE - GUT + 0.1, ms, lift=0.06, th=0.3)
-    # the glazed strip: curbs, glazing bars every metre, purlins between the rows, the ridge bar
+        skin(F, max(u - 0.14, a0), min(u + 0.14, a1), GUT - 0.1, TILE - GUT + 0.1, ms, lift=0.06, th=0.26)
+    # the glazed strip: curbs, glazing bars every 2 m, purlins between the rows
     for w in (SKY0, SKY1):
         skin(F, a0, a1, w - 0.14, w + 0.25 if w == SKY0 else w + 0.14, md, lift=0.0, th=0.38) if w == SKY0 else \
-            skin(F, a0, a1, w - 0.25, w + 0.14, md, lift=0.0, th=0.38)
-    for k in range(1, 16):
-        skin(F, k - 0.05, k + 0.05, SKY0 + 0.25, SKY1 - 0.25, md, lift=0.18, th=0.12)
+            skin(F, a0, a1, w - 0.1, w + 0.06, md, lift=0.0, th=0.3)
+    for k in range(2, 16, 2):
+        skin(F, k - 0.05, k + 0.05, SKY0 + 0.25, SKY1 - 0.1, md, lift=0.18, th=0.12)
     for r in range(1, len(rows)):
         w = SKY0 + 0.25 + r * pw
-        t = 0.09 if r == 2 else 0.045
-        skin(F, a0, a1, w - t, w + t, ms if r == 2 else md, lift=0.18, th=0.2 if r == 2 else 0.12)
+        skin(F, a0, a1, w - 0.05, w + 0.05, md, lift=0.18, th=0.12)
     for r, row in enumerate(rows):
         for k, c in enumerate(row):
             if c != ".":
                 u0, u1, w0, w1 = pane(k, r)
-                skin(F, u0, u1, w0, w1, mat(PANE[c], rough=0.3 if c in "sn" else 0.8, tex="flat" if c in "sn" else "metal"),
-                     lift=0.2, th=0.05)
-    # a plank walkway for the glaziers along the lower side of the glazing
+                skin(F, u0, u1, w0, w1, pane_mat(c), lift=0.2, th=0.05)
+    # a plank walkway for the glaziers along the ridge
     for k in range(4):
-        skin(F, k * 4 + 0.25, k * 4 + 3.75, SKY1 + 0.45, SKY1 + 0.95, mat("#6e6250", tex="wood"), lift=0.22, th=0.06)
+        skin(F, k * 4 + 0.25, k * 4 + 3.75, SKY0 - 0.95, SKY0 - 0.45, mat("#6e6250", tex="wood"), lift=0.22, th=0.06)
     # gutters: an open trough with lips behind the fascia, a rain hopper where the pillar's downpipe starts
     mg = mat("#767a78", rough=0.6, metal=0.3, tex="metal")
     for g0, g1 in ((EDGE + 0.1, GUT), (TILE - GUT, TILE - EDGE - 0.1)):
