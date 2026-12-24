@@ -635,7 +635,9 @@ FOLDS = 4                  # folds per tile, so neighbouring roof tiles join in 
 
 
 # The glazing lies on the viewer's side of the track, where the train shows through it (infra_station.py SKY0)
-LAN0, LAN1 = 8.4, 14.9
+# The next track's roof hides everything below a line that rises with its height (1.22 m across per metre up), so both
+# canopies lie as low as the roof's box allows (ROOF_Z) and their edge beams are slim: the train's side has to show.
+LAN0, LAN1 = 8.4, 15.35
 
 
 def _folded_canopy(F, IS):
@@ -646,25 +648,25 @@ def _folded_canopy(F, IS):
     lit, dark = mat("#b6b2a8", tex="panel"), mat("#76736c", tex="panel")
     mc, md = mat("#aaa69c", tex="panel"), mat("#8c887e", tex="panel")
     p = (TILE - 2 * E) / FOLDS
-    zv, zr, th = Z + 0.75, Z + 1.95, 0.22
-    for w0, w1 in ((E, LAN0), (TILE - E - 0.6, TILE - E)):
+    zv, zr, th = Z + 0.3, Z + 1.25, 0.22
+    for w0, w1 in ((E, LAN0), (LAN1, TILE - E)):
         for i in range(FOLDS):
             u0 = E + i * p
             um = u0 + p / 2
             if w0 == E:                      # the ribs that carry the glass on, along the ridge and the valley
-                F.box(um - 0.1, LAN0, zr - 0.16, um + 0.1, TILE - E - 0.6, zr + 0.02, mc)
-                F.box(max(u0 - 0.1, E), LAN0, zv - 0.2, u0 + 0.1, TILE - E - 0.6, zv, mc)
+                F.box(um - 0.1, LAN0, zr - 0.16, um + 0.1, LAN1, zr + 0.02, mc)
+                F.box(max(u0 - 0.1, E), LAN0, zv - 0.2, u0 + 0.1, LAN1, zv, mc)
             for (ua, za, ub, zb, m) in ((u0, zv, um, zr, dark), (um, zr, u0 + p, zv, lit)):
                 loft(F, [(ua, w0, za - th), (ub, w0, zb - th), (ub, w1, zb - th), (ua, w1, za - th)],
                      [(ua, w0, za), (ub, w0, zb), (ub, w1, zb), (ua, w1, za)], m, "fold")
             F.box(um - 0.07, w0, zr - 0.03, um + 0.07, w1, zr + 0.04, md)          # ridge joint
     # edge beams on the column lines, lantern upstands along the track
-    for w0, w1 in ((E, 1.1), (14.9, TILE - E)):
-        F.box(E, w0, Z, TILE - E, w1, Z + 0.75, mc)
+    for w0, w1 in ((E, 0.65), (LAN1, TILE - E)):
+        F.box(E, w0, Z, TILE - E, w1, Z + 0.5, mc)
     # fascia: a band of blue tiles with the company colour over it
     for wa, wb in ((TILE - E - 0.06, TILE - E + 0.03), (E - 0.03, E + 0.06)):
-        F.box(E, wa, Z + 0.08, TILE - E, wb, Z + 0.4, mat(BLUE, tex="flat"))
-        F.box(E, wa, Z + 0.48, TILE - E, wb, Z + 0.7, mat(CC, tex="flat"))
+        F.box(E, wa, Z + 0.02, TILE - E, wb, Z + 0.22, mat(BLUE, tex="flat"))
+        F.box(E, wa, Z + 0.26, TILE - E, wb, Z + 0.48, mat(CC, tex="flat"))
 
 
 def _platform(F, axis, side, rnd, IS, rt, furniture=True, stairs=False):
@@ -756,42 +758,36 @@ def _canopy(F, tile, glass, IS, rt):
     E, Z = IS.EDGE, IS.ROOF_Z
     mc = mat("#aaa69c", tex="panel")
     md = mat("#8c887e", tex="panel")
+    top = Z + 0.3                                                       # the slab, 0.3 thick
     if glass:
         mg = mat("#6c7a88", rough=0.15, tex="glass")
-        F.box(E, LAN0, Z + 1.05, TILE - E, LAN1, Z + 1.15, mg)
+        F.box(E, LAN0, Z + 0.3, TILE - E, LAN1, Z + 0.4, mg)
         return
     if rt == "maglev":
         return _folded_canopy(F, IS)
-    # the slab (open over the lantern), deep fascia beams along both edges, downstand ribs across
-    F.box(E, E, Z + 0.75, TILE - E, LAN0, Z + 1.05, mc)
-    F.box(E, LAN1, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mc)
-    for w0, w1 in ((E, 1.3), (LAN1 + 0.1, TILE - E)):
-        F.box(E, w0, Z, TILE - E, w1, Z + 1.3, mc)
-        F.box(E, w0, Z + 1.3, TILE - E, w1, Z + 1.36, md)               # coping
+    # the slab (open over the lantern), slim edge beams on the column lines
+    F.box(E, E, Z, TILE - E, LAN0, top, mc)
+    for w0, w1 in ((E, 0.8), (LAN1, TILE - E)):
+        F.box(E, w0, Z, TILE - E, w1, Z + 0.52, mc)
+        F.box(E, w0, Z + 0.52, TILE - E, w1, Z + 0.58, md)              # coping
     for k in range(1, 8):                                               # formwork lines on the fascias
         u = k * 2.0
-        F.box(u - 0.025, TILE - E - 0.02, Z + 0.05, u + 0.025, TILE - E + 0.01, Z + 1.28, md)
-        F.box(u - 0.025, E - 0.01, Z + 0.05, u + 0.025, E + 0.02, Z + 1.28, md)
-    # lantern upstands and their copings
-    for w0 in (LAN0 - 0.2,):
-        F.box(E, w0, Z + 0.75, TILE - E, w0 + 0.2, Z + 1.25, mc)
+        F.box(u - 0.025, TILE - E - 0.02, Z + 0.03, u + 0.025, TILE - E + 0.01, Z + 0.5, md)
+        F.box(u - 0.025, E - 0.01, Z + 0.03, u + 0.025, E + 0.02, Z + 0.5, md)
+    F.box(E, LAN0 - 0.2, Z + 0.02, TILE - E, LAN0, top + 0.18, mc)      # the upstand the glazing leans on
     for k in range(9):                                                  # glazing bars
         u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
-        F.box(u - 0.06, LAN0, Z + 1.0, u + 0.06, LAN1, Z + 1.16, mat("#54585a", tex="flat"))
-    F.box(E, 11.3, Z + 1.0, TILE - E, 11.4, Z + 1.14, mat("#54585a", tex="flat"))
-    ribs = (2.0, 6.0, 10.0, 14.0) if tile == "a" else (4.0, 8.0, 12.0)
-    for u in ribs:
-        F.box(u - 0.16, 1.3, Z + 0.3, u + 0.16, 14.7, Z + 0.75, mc)
-        # the rib shows on top as a raised joint strip
-        for w0, w1 in ((1.3, LAN0 - 0.2),):
-            F.box(u - 0.1, w0, Z + 1.05, u + 0.1, w1, Z + 1.09, md)
+        F.box(u - 0.06, LAN0, Z + 0.25, u + 0.06, LAN1, Z + 0.41, mat("#54585a", tex="flat"))
+    F.box(E, 11.6, Z + 0.26, TILE - E, 11.7, Z + 0.39, mat("#54585a", tex="flat"))
+    for u in (2.0, 6.0, 10.0, 14.0) if tile == "a" else (4.0, 8.0, 12.0):
+        F.box(u - 0.1, 0.8, top, u + 0.1, LAN0 - 0.2, top + 0.05, md)   # the ribs below show as raised joint strips
     # roof drains (dark) and water streaks down the fascia under them
     for u in (3.0, 13.0):
-        F.box(u - 0.15, TILE - E - 0.5, Z + 1.36, u + 0.15, TILE - E - 0.2, Z + 1.38, mat("#2c2c2a", tex="flat"))
-        F.box(u - 0.12, TILE - E, Z + 0.1, u + 0.12, TILE - E + 0.02, Z + 1.3, mat("#7a766c", tex="panel"))
+        F.box(u - 0.15, TILE - E - 0.4, Z + 0.58, u + 0.15, TILE - E - 0.15, Z + 0.6, mat("#2c2c2a", tex="flat"))
+        F.box(u - 0.12, TILE - E, Z + 0.04, u + 0.12, TILE - E + 0.02, Z + 0.5, mat("#7a766c", tex="panel"))
     # the company colour band along the fascia
-    F.box(E, TILE - E - 0.06, Z + 0.95, TILE - E, TILE - E + 0.03, Z + 1.15, mat(CC, tex="flat"))
-    F.box(E, E - 0.03, Z + 0.95, TILE - E, E + 0.06, Z + 1.15, mat(CC, tex="flat"))
+    F.box(E, TILE - E - 0.06, Z + 0.26, TILE - E, TILE - E + 0.03, Z + 0.48, mat(CC, tex="flat"))
+    F.box(E, E - 0.03, Z + 0.26, TILE - E, E + 0.06, Z + 0.48, mat(CC, tex="flat"))
 
 
 def _hall(F, axis, rt, rnd, IS):

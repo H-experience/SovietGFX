@@ -24,7 +24,9 @@ SNOW = "#e8ebee"
 TROPIC_MUTE = 0.45          # the southern colours below were picked for kit.grade(): mute them like it
 
 
-FROST = "#93a59d"            # thin snow on a small tree: full white cards turn to polka dots at 1x
+# one avenue spruce stands in snowy and in green streets: only a bluish bloom on the needles, since lighter cards read as
+# snow in summer and up close as white dots (final review)
+FROST = "#3f5a4e"
 
 
 def _snowm(col=SNOW):

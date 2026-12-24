@@ -15,3 +15,4 @@ fi
 .venv/bin/python -W ignore tools/sgfx/infra_post.py qa/r qa/rc $IDS | tail -1
 .venv/bin/python -W ignore tools/sgfx/palettize.py qa/rc $IDS | tail -1
 .venv/bin/python -W ignore tools/sgfx/infra_post.py --zooms qa/rc $IDS | tail -1
+.venv/bin/python -W ignore tools/sgfx/bridge_joints.py

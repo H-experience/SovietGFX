@@ -99,10 +99,10 @@ def hq_ground(size=0):
         c = k * 2.0
         box(c - 0.03, -1.0, z, c + 0.03, 33.0, z + 0.0005, jm)
         box(-1.0, c - 0.03, z, 33.0, c + 0.03, z + 0.0005, jm)
-    # lawns along the outer edges
+    # lawns along the outer edges, right to the rim: a strip of paving left there shows as white chips at the tile corners
     gm = mat("#4c6c2c", tex="roof")
-    box(29.0, 1.0, 0, 31.5, 31.0, z + 0.002, gm)
-    box(1.0, 29.0, 0, 29.0, 31.5, z + 0.002, gm)          # stops at the other lawn: coplanar overlap shades black
+    box(29.0, 1.0, 0, 33.0, 33.0, z + 0.002, gm)
+    box(1.0, 29.0, 0, 29.0, 33.0, z + 0.002, gm)          # stops at the other lawn: coplanar overlap shades black
     from models.treeplace import shrub
     for k, u in enumerate((3.0, 7.0, 11.0, 20.0, 24.0, 28.0)):
         shrub(30.2, u, r=0.8, seed=11 + k)
@@ -114,8 +114,8 @@ def hq_ground(size=0):
     cyl(24.0, 24.0, 0, 0.6, 2.6, mat(STONE, tex="plaster"), n=20)
     cyl(24.0, 24.0, 0.55, 0.62, 2.3, mat("#4c5c64", rough=0.1, tex="flat"), n=20)
     cyl(24.0, 24.0, 0.6, 1.6, 0.3, mat(STONE, tex="plaster"), n=10)
-    for k in range(3):
-        fx, fy = 18.5 + k * 2.6, 28.0
+    for k in range(3):                    # their tops too must stay inside the south tile on screen: the wings are drawn over it
+        fx, fy = 20.4 + k * 2.6, 28.0
         box(fx, fy, 0, fx + 0.1, fy + 0.1, 5.0, mat(STEEL, metal=0.5))
         box(fx + 0.1, fy, 4.0, fx + 1.4, fy + 0.06, 4.9, mat(CC if k != 1 else RED, tex="flat"))
 

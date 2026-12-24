@@ -353,10 +353,38 @@ def arch(F, v):
 #   3 A E B    4 A C D B    5 A C F D B    6 A C D C D B    7 A C D E C D B    9 A C D C F D C D B
 # So the pylons stand on the joints A|C, D|C, D|E, E|C, D|B, A|E, E|B and A|B (where the engine puts the pillars: the
 # south end of A and D, the north end of B and C, both ends of E), and the cable is down at the deck at the joints
-# C|D, C|F, F|D and at both ends. (The other way round, as before, the cables ended in the air on both sides of F.)
+# C|D, C|F, F|D. A and B stand only at the bridge's ends: there the side span runs nearly straight, as real ones do, into
+# an anchor block on the deck's edge, or its end would hang beside the bridge head as a hook in the air. F has no cable (other
+# bridges use it too), so C and D end theirs in a steel clamp on the deck edge; at C|D the two halves make one, like the
+# centre clamp of a real main span. (The other way round, as before, the cables ended in the air on both sides of F.)
 # Each piece has its half of a pylon: (north end up?, south end up?).
 SUSP = {"A": (False, True), "B": (True, False), "C": (True, False), "D": (False, True), "E": (True, True)}
 SADDLE, LOW = 13.9, 0.3
+ANCHOR_Z = -0.3              # where the side span's cable would reach the tile's edge, inside the anchor block
+
+
+def anchor(F, v, t):
+    """The concrete block at a bridge end (t = 0 or 16) that takes the main cable: a sloping face with the cable's
+    steel collar, on a foot reaching down beside the deck."""
+    mc, mh = mat(CONCRETE, tex="panel"), mat(CONCRETE2, tex="panel")
+    s = 1 if t < 8 else -1
+    p = lambda d: t + s * d
+    v0, v1 = v - 0.6, v + 0.55
+    prof = ((0.0, -1.5), (2.5, -1.5), (2.5, 0.75), (1.35, 1.75), (0.0, 1.75))
+    n = len(prof)
+    verts = [(*F.pt(p(d), vv), z) for vv in (v0, v1) for d, z in prof]
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    ob = kit.mesh(verts, faces, mc, "anchor")
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    F.box(min(p(0.0), p(1.4)), v0 - 0.04, 1.75, max(p(0.0), p(1.4)), v1 + 0.04, 1.93, mh)      # cap slab
+    tile = "A" if t < 8 else "B"
+    a, b = (F.pt(p(d), v) for d in (1.7, 2.45))                                                # the collar
+    limb((*a, cable_z(p(1.7), tile)), (*b, cable_z(p(2.45), tile)), 0.4, 0.4, mat("#565e60", rough=0.6, metal=0.4, tex="metal"), n=10)
 
 
 def cable_z(t, tile):
@@ -366,6 +394,8 @@ def cable_z(t, tile):
     if north and south:
         return SADDLE - 5.5 * 4 * a * (1 - a)
     a = a if south else 1 - a
+    if tile in "AB":
+        return ANCHOR_Z + (SADDLE - ANCHOR_Z) * (0.7 * a + 0.3 * a * a)
     return LOW + (SADDLE - LOW) * a * a
 
 
@@ -374,11 +404,21 @@ def suspension(F, v, tile, front):
     md = mat("#565e60", rough=0.6, metal=0.4, tex="metal")
     n = 24
     ts = [-OV] + [TILE * i / n for i in range(n + 1)] + [TILE + OV]
+    if tile in "AB":                                       # it ends in the anchor block
+        ts = [t for t in ts if (t if tile == "A" else TILE - t) > 1.3]
+        anchor(F, v, 0.0 if tile == "A" else TILE)
+    if tile in "CD":                                       # and here in the clamp
+        ts = [t for t in ts if 0.4 < t < TILE + OV and (tile == "D" or t < TILE - 0.4) or (tile == "C" and t <= 0.4)]
+        a, b = (TILE - 1.5, TILE) if tile == "C" else (0.0, 1.5)
+        F.box(a, v - 0.42, -0.35, b, v + 0.42, 0.72, md)
+        for u in (0.3, 0.75, 1.2):                         # its bolted straps
+            c = a + (u if tile == "D" else 1.5 - u)
+            F.box(c - 0.12, v - 0.5, -0.4, c + 0.12, v + 0.5, 0.86, mat("#6e777a", rough=0.6, metal=0.4, tex="metal"))
     swept([(*F.pt(t, v), cable_z(t, tile)) for t in ts], 0.24, ms)
     for k in range(8):                                     # hangers at the plain sleepers' rhythm, mid-way between posts
         t = k * 2.0 + 1.0
         z = cable_z(t, tile)
-        if z > 1.8:
+        if z > (3.2 if tile in "AB" else 1.8):
             x, y = F.pt(t, v)
             rod(x, y, 0.3, x, y, z, 0.07, ms)
     for up, sgn, edge in ((SUSP[tile][0], 1, 0.0), (SUSP[tile][1], -1, TILE)):
