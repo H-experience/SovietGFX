@@ -31,7 +31,7 @@ run lots $P/lots.py --check
 if [ $FAST = 1 ]; then skip stale-ground "left out by --fast"; skip key-colours "left out by --fast"
 else run stale-ground $P/stale_ground.py; run key-colours $P/set_check.py keys; fi
 [ -f qa/rc/1011.png ] && run track-junctions junctions track_check.py || skip track-junctions "needs composites: tools/sgfx/render.sh 1005-1036"
-[ -f qa/rc/1087.png ] && run mono-junctions junctions mono_check.py || skip mono-junctions "needs composites: tools/sgfx/mono_build.sh"
+[ -f qa/rc/1087.png ] && run mono-junctions junctions mono_check.py || skip mono-junctions "only after monorail or maglev changes: tools/sgfx/mono_build.sh, 15 minutes (testing.md)"
 wait
 bad=0
 for n in "${names[@]}"; do

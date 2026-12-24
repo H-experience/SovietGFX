@@ -68,7 +68,7 @@ Requirements: GNU make, gcc (used as C preprocessor), [NML](https://github.com/O
     make install    # copies the set into ~/.local/share/openttd/baseset/sovietgfx/
                     # (override with INSTALL_DIR=...)
 
-First `python3 -m venv .venv && .venv/bin/pip install nml pillow numpy`, then `. tools/sgfx/env.sh` (bash), which puts
+First `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `. tools/sgfx/env.sh` (bash), which puts
 `.venv/bin` and `~/.local/bin` first on PATH. `tools/sgfx/doctor.sh` says what is still missing. The first build takes about ten minutes.
 The replacement sprites live in `sprites/soviet/` and are spliced in by `scripts/nmlc_override.py`.
 They are made from Blender models and painted tiles in `tools/sgfx/`. How to change one, check it in the game, or build a

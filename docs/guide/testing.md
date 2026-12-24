@@ -59,7 +59,7 @@ that the sprites look good. The checks one by one:
 
 | Tool | Shows |
 |---|---|
-| `track_check.py`, `mono_check.py` | all 63 flat track combinations: covered rail or beam pixels, bits of track that isn't there (both must be 0 for monorail / maglev). They read the composites in `qa/rc`, which a fresh clone doesn't have: make them with `tools/sgfx/render.sh 1005-1036` and `tools/sgfx/mono_build.sh` |
+| `track_check.py`, `mono_check.py` | all 63 flat track combinations: covered rail or beam pixels, bits of track that isn't there (both must be 0 for monorail / maglev; its "cut" count is 32 in maglev, known and hardly visible: it must not grow). They read the composites in `qa/rc`, which a fresh clone doesn't have: make them with `tools/sgfx/render.sh 1005-1036` and, only after a change to monorail or maglev, `tools/sgfx/mono_build.sh`. That takes 15 minutes and leaves render noise in some 500 files: commit those of the ids you changed, `git restore` the others |
 | `redraw_scan.py` | house, industry and object sprites wider than the area the game redraws when their tile changes ([why](traps.md#flicker)); must be 0 |
 | `bridge_joints.py --check` | pixels a bridge joint has in two sprites, which flicker (must be 0; the build scripts clear them) |
 | `black_scan.py [--all]` | near-black pixels: faces in one plane, closed cuts ([alignment.md](alignment.md#camera-ground-tiles-houses)) |

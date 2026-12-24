@@ -9,7 +9,8 @@ contain a **copy** of it. So a repaint is always two steps: the ground itself, t
 . tools/sgfx/env.sh
 python3 tools/sgfx/climate_terrain.py a_grass               # 1. paint only the ground (or terrain_gen.py grass, see the table)
 python3 tools/sgfx/climate_tilepreview.py qa/flat.png 103981 --n 20      # 2. a flat field at 1x
-python3 tools/sgfx/terrain_preview.py qa/hills.png 103981 1              #    the same on hills
+python3 tools/sgfx/terrain_preview.py qa/hills.png 103981 1              #    the same on hills (not concrete: no slopes)
+                                                            #    both are 8bpp at 1x; for a small change of colour --z 2, or 2 for the 1 (32bpp)
 # 3. repeat 1 and 2 until it looks right. Then build and look at a large flat area in the game, at 1x
 python3 tools/sgfx/reground.py a_grass --dry-run            # 4. shows what else is due
 python3 tools/sgfx/reground.py a_grass                      # 5. does it, and checks that nothing is stale

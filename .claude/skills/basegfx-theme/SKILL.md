@@ -28,8 +28,8 @@ someone who didn't make it. Plan more time for that than for making sprites.
 ## Before the first recipe
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install nml pillow numpy     # once per clone
-cp sgfx.env.example sgfx.env                                       # paths of Blender, OpenTTD, OpenGFX
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt     # once per clone
+cp sgfx.env.example sgfx.env      # edit it: paths of Blender, OpenTTD, OpenGFX. Not needed if ~/.config/sgfx.env has them
 tools/sgfx/doctor.sh                                               # everything "ok"? It says how to get what is missing
 . tools/sgfx/env.sh                                                # in every new bash shell: the right python3 and tools on PATH
 ```
@@ -46,7 +46,8 @@ python3 -c "import sys; sys.path.insert(0, 'tools/sgfx'); import jobs; print(*[j
 grep -n '"izba"' tools/sgfx/models/bld.py
 # 3. edit the model, then
 tools/sgfx/render.sh 1488
-python3 tools/sgfx/townsheet.py qa/house.png 1487+1488 --ours       # ground + house. Look at it
+python3 tools/sgfx/townsheet.py qa/house.png 1487+1488 --ours       # ground + house at 1x, 8bpp, enlarged
+python3 tools/sgfx/climate_z4sheet.py qa/house4.png 1488 --z 4      # the real 4x sprite (--z 2: 2x). Look at both
 git status --short sprites/                                         # only your ids?
 ```
 
@@ -60,8 +61,10 @@ git status --short sprites/                                         # only your 
 # materials: grass bare0-2 rough0-4 rocks rocksb concrete field0-8 a_grass t_grass snow0-3 desert0-3 ... (table in ground.md)
 python3 tools/sgfx/terrain_gen.py grass                     # temperate; climate_terrain.py for a_*, t_*, snow, desert and all fields
 python3 tools/sgfx/climate_tilepreview.py qa/flat.png 3981 --n 20       # first id of the material
-python3 tools/sgfx/terrain_preview.py qa/hills.png 3981 1
+python3 tools/sgfx/terrain_preview.py qa/hills.png 3981 1               # not for concrete: it has no slopes
 ```
+
+Both show the 8bpp sprite at 1x. To judge a small change of colour look at the 32bpp sprite: `--z 2`, or `2` instead of the last `1`.
 
 Repeat until a large flat area looks right at 1x, in the game too. Only then:
 
@@ -99,12 +102,15 @@ tools/sgfx/ingame.sh BUNDLE SovietGFX qa/map.png 1985 12345       # or a fresh m
 tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai        # track in front of bridges, depots, stations, slopes, tunnels
 ```
 
+`BLITTER=8bpp-optimized` in front of the command shows the 8bpp sprites. Which house stands where is random: photograph the centre of the check town at
+`normal`, look for yours, then take that spot at `big`. If it isn't there, try another town in the log.
+
 Same save, OpenGFX or the last release as BUNDLE, another folder: that is the before/after pair. More: [testing.md](../../../docs/guide/testing.md).
 
 ## Recipe: check
 
 ```bash
-tools/sgfx/check_all.sh            # PASS / FAIL / SKIP per check; --fast is quicker
+tools/sgfx/check_all.sh            # PASS / FAIL / SKIP per check; --fast is quicker. Commit first: "files" fails on uncommitted sprites
 ```
 
 Then what a script can't see: the pictures from the game, next to the last release and OpenGFX. Track, bridges or stations changed? Run the `ends_ai` yard. Anything
@@ -114,7 +120,7 @@ clone, and after merges a whole-set critic. Check feedback against sources befor
 ## Recipe: release
 
 ```bash
-tools/sgfx/release.sh 1.3                  # changelog.txt starts with this version, all committed. Nothing leaves the machine
+tools/sgfx/release.sh 1.3                  # changelog.txt starts with "SovietGFX 1.3 (date)", all committed. Nothing leaves the machine
 tools/sgfx/release.sh 1.3 --publish        # ONLY after the owner has played it and said yes: tag and GitHub
 ```
 

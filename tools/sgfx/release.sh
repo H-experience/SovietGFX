@@ -1,7 +1,7 @@
 #!/bin/bash
 # release.sh VERSION [--publish] - make a release, or publish one that is made.
 # First: release.sh 1.3
-#   checks (check_all.sh, a changelog entry, everything committed and pushed), builds from a clean clone of HEAD, tests the tar in a
+#   checks (check_all.sh, a changelog entry, everything committed), builds from a clean clone of HEAD, tests the tar in a
 #   fresh game and on a server (release_test.sh), looks for private data, and writes release/sovietgfx-1.3.tar, release/
 #   sovietgfx-1.3-bananas.tar (without license.txt, which BaNaNaS refuses) and release/notes-1.3.md. Nothing leaves the machine.
 # Then a person plays it. Then: release.sh 1.3 --publish
