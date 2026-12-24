@@ -398,7 +398,9 @@ E
   helper, find its users, re-render them in the same round, and look at them.
 - **Ground is baked into other sprites.** Roads, track, crossings, tunnels and airport lawns contain a copy of the ground tile. After repainting a ground, composite
   them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`), or the old ground shows as a strip
-  along every line. 1.2's new snow needed this twice.
+  along every line. 1.2's new snow needed this twice. Only *full* snow (4550-4568) is baked into track, roads, crossings and tunnel
+  portals; the game draws those as fully snowed at any density. Quarter, half and three-quarter snow are baked into the river banks only
+  (`climate_water.py river_snowquarter river_snowhalf river_snowthree`).
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
   its arctic and tropic wagon files did.
@@ -417,8 +419,10 @@ E
   and tram overlays, junction pieces) get the same notches filled from their uncut render
   (`infra_post.fill_notches`, run by `infra_post.py --zooms`). Only ever add pixels: smoothing the foundations by removing some made them flicker.
 - **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome, haystack) turns into
-  a pattern. Judge a 20 x 20 field at 1x first, then hills. Snow is fine crumbs plus soft drifts, no patches
-  (climate_terrain.snow_cover). Lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and
+  a pattern. Judge a 20 x 20 field at 1x first, then hills. The opposite fails too: detail finer than a 1x pixel
+  averages out, and white crumbs on olive came out as concrete grey. Quarter and half snow therefore differ from the sedge
+  in hue more than in brightness (straw-olive against bluish white), in soft drifts spread evenly over the tile
+  (climate_terrain.SNOW_LOOK, snow_field); sharper or bolder patches turned into camouflage in game. Lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and
   asphalt infra_post.LIT_CAP_*). Climate ground has its own 8bpp classes in finish.py (olive ramp, snow, thin snow).
 
 ## 7. Releasing on BaNaNaS (the in-game content list)
