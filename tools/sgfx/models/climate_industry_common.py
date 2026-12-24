@@ -8,6 +8,7 @@ lay snow on it (SNOWY kinds).
 """
 import inspect
 import math
+import os
 import bmesh
 import bpy
 from mathutils import Vector
@@ -59,6 +60,10 @@ def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
         return I.build(kind, stage=stage, part=part, dx=dx, dy=dy, **kw)
     before = set(bpy.data.objects)
     _cbuild(kind, stage, part, dx, dy, **kw)
+    if not os.environ.get("SGFX_COPLANAR"):
+        objs = _objs(before)
+        bake(objs)
+        I.decoplanar(objs)
     I.decc(before, kw.get("kind_", kind), KINDS[kind].__module__)
 
 
@@ -91,10 +96,51 @@ def _cbuild(kind, stage=3, part=None, dx=0, dy=0, **kw):
 NOSNOW = "nosnow"
 
 
-def snowify(before, thick=0.14, nz=0.42, zmin=0.25, min_area=0.3, min_width=0.3, m=None):
+# Snow on the sub-arctic industries (the rule; also in docs/THEMING.md section 4):
+#   forest       full snow: the game only founds it well above the snow line;
+#   farm         no snow at all: the game only founds it below the snow line;
+#   everything else that exists only in the sub-arctic (gold mine, paper mill, printing works) and the arctic
+#                oil wells may stand on either side of the line, with one set of sprites: a thin old dusting in
+#                patches on the roofs (heated buildings: the roof and its plant show through) over bare, swept
+#                yards with a few dirty remains. That fits green tundra as well as snow;
+#   sprites shared with the other climates (coal mine, power station, refinery, food plant...) stay bare.
+
+def old_snow(cover=0.45, scale=0.3):
+    """Thin old snow: white patches with soft ragged edges, nothing (transparent) between them.
+    cover = the share of the surface under snow."""
+    key = "old_snow_%.2f_%.2f" % (cover, scale)
+    m = bpy.data.materials.get(key)
+    if m is not None:
+        return m
+    m = mat("#d3d7d9", rough=0.95, tex="plaster").copy()
+    m.name = key
+    nt, L = m.node_tree, m.node_tree.links
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    big = nt.nodes.new("ShaderNodeTexNoise")
+    big.inputs["Scale"].default_value, big.inputs["Detail"].default_value = scale, 5.0
+    big.inputs["Roughness"].default_value = 0.62
+    L.new(tc.outputs["Object"], big.inputs["Vector"])
+    r = nt.nodes.new("ShaderNodeMapRange")
+    # the noise is bell-shaped round 0.5: shift the threshold by the wanted cover
+    t = 0.5 + (0.5 - cover) * 0.42
+    r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = t - 0.02, t + 0.05
+    L.new(big.outputs["Fac"], r.inputs["Value"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    L.new(r.outputs["Result"], mx.inputs[0])
+    L.new(tr.outputs[0], mx.inputs[1])
+    L.new(bsdf.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def snowify(before, thick=0.14, nz=0.42, zmin=0.25, min_area=0.3, min_width=0.3, m=None, full=False, cover=0.45):
     """Lay snow on every upward face (roofs, ledges, tank tops, pipes) of the meshes made since `before`;
-    objects named "nosnow*" (hot stacks, glass) stay bare."""
-    m = m or mat(SNOW, tex="plaster")
+    objects named "nosnow*" (hot stacks, glass) stay bare. Default: a thin patchy dusting (old_snow);
+    full=True: a deep closed layer (the forest)."""
+    m = m or (mat(SNOW, tex="plaster") if full else old_snow(cover))
     vs, fs = [], []
     up = Vector((0, 0, 1))
     for o in _objs(before):
@@ -114,9 +160,14 @@ def snowify(before, thick=0.14, nz=0.42, zmin=0.25, min_area=0.3, min_width=0.3,
             longest = max((cs[i] - cs[(i + 1) % len(cs)]).length for i in range(len(cs)))
             if p.area / longest < min_width:          # thin strips (joints, sills, rails) stay bare
                 continue
-            lift = n * 0.02
             k = len(cs)
             b = len(vs)
+            if not full:                              # one sheet, each at its own height (coplanar ones shade black)
+                lift = n * (0.02 + 0.0011 * (len(fs) % 23))
+                vs += [tuple(c + lift) for c in cs]
+                fs.append(tuple(range(b, b + k)))
+                continue
+            lift = n * 0.02
             for c in cs:
                 vs.append(tuple(c + lift + up * thick))
             for c in cs:
@@ -131,23 +182,22 @@ def snowify(before, thick=0.14, nz=0.42, zmin=0.25, min_area=0.3, min_width=0.3,
             p.use_smooth = False
 
 
-def snow_sheet(x0=G0, y0=G0, x1=G1, y1=G1, seed=1, dirt=0.5, z=0.02, colour=SNOW_D):
-    """Trodden snow over a yard (drawn in building sprites so the arctic yards are white even on
-    master's concrete ground): dirty patches, tyre ruts, a plough ridge along the edges."""
+def snow_sheet(x0=G0, y0=G0, x1=G1, y1=G1, seed=1, dirt=0.5, z=0.02, colour="#87837a", cover=0.2):
+    """A swept yard in the north (drawn in building sprites): packed gravel with damp and oily patches, wheel
+    tracks, and what is left of the snow in thin dirty patches."""
+    from models.industry import blotches
     box(x0, y0, 0, x1, y1, z, mat(colour, tex="roof"))
-    rnd = _rand(seed)
-    n = int(10 * dirt)
-    for i in range(n):
-        cx, cy = x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0)
-        a = 0.6 + rnd() * 1.8
-        box(cx - a, cy - a * 0.6, z, cx + a, cy + a * 0.6, z + 0.004, mat(SNOW_DIRT if i % 3 == 0 else "#a8a8a4", tex="roof"))
+    blotches(x0 + 0.5, y0 + 0.5, x1 - 0.5, y1 - 0.5, int(6 + 12 * dirt * (x1 - x0) / 16), ("#767268", "#918d82", "#6c685e"), seed, z + 0.001,
+             s=(0.4, 1.5))
+    mesh([(x0, y0, z + 0.004), (x1, y0, z + 0.004), (x1, y1, z + 0.004), (x0, y1, z + 0.004)], [(0, 1, 2, 3)],
+         old_snow(cover, 0.45), "snow")
     return z
 
 
 def drift(x0, y0, x1, y1, h=0.6, seed=0, m=None):
     """A soft snow drift / plough ridge: a rounded heap stretched over the rectangle."""
     from models.industry_coal import heap
-    m = m or mat(SNOW, tex="plaster")
+    m = m or mat("#c4c8ca", tex="plaster")
     r = max(x1 - x0, y1 - y0) / 2
     sx, sy = (x1 - x0) / (2 * r), (y1 - y0) / (2 * r)
     ob = heap((x0 + x1) / 2, (y0 + y1) / 2, r, h, m, seed=seed, sx=sx, sy=sy)

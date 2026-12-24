@@ -1,5 +1,6 @@
 """Oil refinery (NPZ), oil wells (SK pumpjacks) and the offshore oil rig."""
 import math
+import bpy
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
                              stack, slogan, fence, tank, construct, _rand, _speckle, TILE,
@@ -25,6 +26,43 @@ def platform(x, y, r, z, m):
         box(px - 0.03, py - 0.03, z, px + 0.03, py + 0.03, z + 1.0, m)
     cyl(x, y, z + 0.95, z + 1.02, r + 0.88, m, n=16)
     cyl(x, y, z + 0.95, z + 1.03, r + 0.80, mat("#202020", tex="flat"), n=16)   # hollow look
+
+
+def flame(x, y, z, s=1.0, lean=(0.25, 0.5)):
+    """A gas flare burning in the wind: a pale root at the burner tip, an orange body of licking tongues
+    bent downwind, red ragged ends torn off at the top. Colours are emitted at about 1.0, so they keep
+    their hue (stronger emission clips to one flat yellow blob)."""
+    def fm(c):
+        return mat(c, emit=1.0, tex="flat")
+    pale, yel, ora, red, dim = fm("#ffeeb0"), fm("#ffc850"), fm("#f89028"), fm("#d85a18"), fm("#9c3c18")
+    lx, ly = lean
+
+    def tongue(pts, r, cols):
+        """A chain of tapering segments along pts, coloured from root to tip."""
+        n = len(pts) - 1
+        for i in range(n):
+            t0, t1 = i / n, (i + 1) / n
+            prof = lambda t: r * (0.55 + 1.7 * t * (1 - t) + 0.25 * (1 - t)) * (1 - t ** 3) + 0.02
+            limb(pts[i], pts[i + 1], prof(t0), prof(t1), cols[min(len(cols) - 1, int(t0 * len(cols)))], n=7)
+
+    def path(h, wob, k, dx=0.0, dy=0.0, z0=0.0):
+        out = []
+        for i in range(8):
+            t = i / 7
+            w = wob * math.sin(k + t * 5.0) * t
+            out.append((x + dx + (lx * t ** 1.5 * h + w) * s, y + dy + (ly * t ** 1.5 * h - w * 0.7) * s, z + (z0 + h * t) * s))
+        return out
+    # the far tongues are the red ones, the pale heart comes last and nearest to the camera
+    tongue(path(4.6, 0.30, 0.4, dx=-0.25 * s, dy=-0.1 * s), 0.62 * s, (ora, ora, red, red, dim))
+    tongue(path(3.5, 0.35, 2.2, dx=0.1 * s, dy=-0.3 * s), 0.55 * s, (yel, ora, ora, red))
+    tongue(path(3.0, 0.28, 4.0, dx=0.15 * s, dy=0.25 * s), 0.52 * s, (yel, ora, ora, red))
+    tongue(path(2.3, 0.12, 1.2, dx=0.35 * s, dy=0.3 * s), 0.42 * s, (pale, pale, yel, yel, ora))
+    for (t, w, r) in ((1.12, 0.3, 0.16), (1.24, -0.1, 0.1)):                # torn-off licks
+        limb((x + (lx * 4.6 * t + w) * s, y + (ly * 4.6 * t - w) * s, z + 4.5 * t * s),
+             (x + (lx * 5.0 * t + w) * s, y + (ly * 5.0 * t - w) * s, z + 4.95 * t * s), r * s, 0.02, red, n=5)
+
+
+burn = flame            # ref_flare has a parameter of the same name
 
 
 # ---------------------------------------------------------------- refinery
@@ -78,38 +116,158 @@ def ref_flare(flame=True):
         if k > 6:
             cyl(cx, cy, k * 2.0, k * 2.0 + 2.0, 0.37, mat(RED if k % 2 else WHITE), n=10)
     cyl(cx, cy, h, h + 0.6, 0.5, mat(STEEL_D), n=10)
+    # pilot gas line up the stack and the ladder with its platform under the burner head
+    pipe((cx + 0.55, cy + 0.2, 0.6), (cx + 0.55, cy + 0.2, h - 0.4), 0.06, mat(YELLOW, metal=0.3))
+    cyl(cx, cy, h * 0.7, h * 0.7 + 0.12, 1.7, mat("#4a4a46", metal=0.5, tex="metal"), n=12)
+    cyl(cx, cy, h - 0.7, h - 0.55, 0.75, mat(STEEL_D), n=10)
     if flame:
-        fm = mat("#ff8c20", emit=6.0, tex="flat")
-        ball(cx, cy, h + 1.8, 0.9, fm, sz=1.8, n=10)
-        ball(cx + 0.3, cy + 0.2, h + 3.6, 0.55, mat("#ffc040", emit=6.0, tex="flat"), sz=1.8, n=8)
-        ball(cx - 0.2, cy, h + 1.2, 0.7, mat("#ff5c10", emit=5.0, tex="flat"), sz=1.2, n=8)
+        burn(cx, cy, h + 0.45, 1.0)
+
+
+def stair_flight(x0, x1, ya, yb, za, zb, m, rail=True):
+    """A steel stair along y between x0 and x1 (stringers, open treads, a handrail on the +X side)."""
+    n = max(3, int(abs(zb - za) / 0.42))
+    for xx in (x0, x1):
+        rod(xx, ya, za, xx, yb, zb, 0.07, m)
+    for k in range(n + 1):
+        t = k / n
+        yy, zz = ya + (yb - ya) * t, za + (zb - za) * t
+        box(x0, yy - 0.14, zz - 0.03, x1, yy + 0.14, zz + 0.03, m)
+    if rail:
+        rm = mat(YELLOW, tex="flat")
+        rod(x1, ya, za + 1.0, x1, yb, zb + 1.0, 0.035, rm)
+        for k in range(4):
+            t = k / 3
+            yy, zz = ya + (yb - ya) * t, za + (zb - za) * t
+            rod(x1, yy, zz, x1, yy, zz + 1.0, 0.03, rm)
+
+
+def vessel(p0, p1, r, m, saddle=True):
+    """A lying pressure vessel: dished heads, girth flanges, nozzles with flanges, saddles down to its deck."""
+    from models.industry_detail import m_dark
+    dk = m_dark()
+    (xa, ya, z), (xb, yb, _) = p0, p1
+    limb(p0, p1, r, r, m, n=18)
+    along_x = abs(xb - xa) > abs(yb - ya)
+    for (a, b_) in ((xa, ya), (xb, yb)):
+        ball(a, b_, z, r, m, sx=0.45 if along_x else 1.0, sy=1.0 if along_x else 0.45, n=14)
+    for t in (0.1, 0.5, 0.9):
+        cx, cy = xa + (xb - xa) * t, ya + (yb - ya) * t
+        d = (0.06, 0.0) if along_x else (0.0, 0.06)
+        limb((cx - d[0], cy - d[1], z), (cx + d[0], cy + d[1], z), r + 0.07, r + 0.07, dk, n=18, smooth=False)
+        if t != 0.5 and saddle:
+            w = (0.15, r * 0.75) if along_x else (r * 0.75, 0.15)
+            box(cx - w[0], cy - w[1], z - r - 0.45, cx + w[0], cy + w[1], z - r * 0.5, dk)
+    for t in (0.3, 0.7):                                                # nozzles on top
+        cx, cy = xa + (xb - xa) * t, ya + (yb - ya) * t
+        cyl(cx, cy, z + r - 0.05, z + r + 0.45, 0.16, m, n=8)
+        cyl(cx, cy, z + r + 0.4, z + r + 0.52, 0.28, dk, n=10)
 
 
 @kind
 def ref_unit():
-    """Process unit in an open steel frame: horizontal drums, heat exchangers, pipe runs."""
+    """Process unit in an open steel frame of three decks, each smaller than the one below so that its
+    plant can be seen: feed drums and pumps at ground level, heat exchangers on the first deck, a reflux
+    drum on the second, fin-fan coolers on the top; two tall vessels rise through the decks. Railings on
+    every deck edge, zigzag stairs up the +X side, a pipe run with valves in front."""
+    from models.industry_detail import railing, motor, m_dark, flange_z, flange_y, cat_ladder
     fr = mat("#6c5040", rough=0.6, metal=0.4, tex="metal")
-    gm = mat("#5c5c58", rough=0.5, metal=0.5, tex="metal")
-    x0, y0, x1, y1 = 2.5, 1.0, 13.5, 15.0
-    box(x0 - 0.3, y0 - 0.3, 0, x1 + 0.3, y1 + 0.3, 0.4, mat(CONC_D, tex="panel"))
-    lattice(x0, y0, x1, y1, 0.4, 18.0, fr, t=0.18, step=6.0, faces="")
-    for z in (6.4, 12.4, 18.0):
-        box(x0, y0, z - 0.15, x1, y1, z, gm)                      # decks
-        for (a, b, c, d) in ((x1 - 0.05, y0, x1 + 0.05, y1), (x0, y1 - 0.05, x1, y1 + 0.05)):
-            box(a, b, z + 1.0, c, d, z + 1.06, mat(YELLOW, tex="flat"))
-    sm = m_silver()
-    # horizontal drums on the decks
-    limb((5.0, 3.0, 8.0), (5.0, 12.0, 8.0), 1.2, 1.2, sm, n=16)
-    limb((10.5, 4.0, 2.0), (10.5, 13.0, 2.0), 1.0, 1.0, sm, n=16)
-    limb((8.0, 3.0, 14.0), (8.0, 9.0, 14.0), 0.9, 0.9, sm, n=14)
-    for (cx, cy) in ((10.8, 11.5), (5.5, 12.5)):          # vertical vessels
-        cyl(cx, cy, 12.4, 22.0, 0.9, sm, n=14)
-        ball(cx, cy, 22.0, 0.9, sm, sz=0.5, n=12)
+    gm = mat("#6a6a64", rough=0.6, metal=0.4, tex="metal")
+    dk, sm = m_dark(), m_silver()
+    ins = mat("#a8a294", rough=0.6, metal=0.2, tex="metal")            # insulated cladding, duller than the silver
     pm = mat(PIPE, metal=0.4)
-    for k, z in enumerate((4.0, 4.6, 5.2)):
-        pipe((x1 + 0.4, y0, z), (x1 + 0.4, y1, z), 0.18, pm if k != 1 else mat(CC))
-    for k, y in enumerate((5.0, 9.0, 13.0)):
-        pipe((x0, y, 10.5 + k * 0.4), (x1 + 0.4, y, 10.5 + k * 0.4), 0.2, pm)
+    red, blu, yel = mat("#8c3c30", metal=0.3, tex="metal"), mat("#4c6478", metal=0.3, tex="metal"), mat("#a8903c", metal=0.3, tex="metal")
+    x0, y0, x1, y1 = 2.5, 1.0, 12.2, 15.0
+    box(x0 - 0.3, y0 - 0.3, 0, 14.6, y1 + 0.3, 0.4, mat(CONC_D, tex="panel"))
+    decks = ((5.6, x1, y1), (10.8, 9.8, 12.4), (15.6, 7.0, 9.4))      # level, +X edge, +Y edge
+    # frame: H columns under each deck, edge beams, bracing in the end bays
+    for k, (z, ex, ey) in enumerate(decks):
+        zb = 0.4 if k == 0 else decks[k - 1][0]
+        for xx in (x0 + 0.15, (x0 + ex) / 2, ex - 0.15):
+            for yy in (y0 + 0.15, (y0 + ey) / 2, ey - 0.15):
+                if (xx < ex - 1 and xx > x0 + 1) and (yy < ey - 1 and yy > y0 + 1):
+                    continue
+                box(xx - 0.15, yy - 0.15, zb, xx + 0.15, yy + 0.15, z - 0.35, fr)
+        box(x0, y0, z - 0.12, ex, ey, z, gm)                                  # grating
+        for (a, b_, c, d) in ((ex - 0.12, y0, ex, ey), (x0, ey - 0.12, ex - 0.12, ey)):
+            box(a, b_, z - 0.5, c, d, z - 0.12, fr)                           # edge beams
+        for u in range(1, int(ey - y0)):                                      # grating bearers read as lines
+            box(x0 + 0.1, y0 + u - 0.03, z, ex - 0.1, y0 + u + 0.03, z + 0.015, dk)
+        rod(ex - 0.12, y0 + 0.2, zb, ex - 0.12, (y0 + ey) / 2, z - 0.4, 0.07, fr)
+        rod(ex - 0.12, (y0 + ey) / 2, zb, ex - 0.12, y0 + 0.2, z - 0.4, 0.07, fr)
+        rod(x0 + 0.2, ey - 0.12, zb, (x0 + ex) / 2, ey - 0.12, z - 0.4, 0.07, fr)
+        rod((x0 + ex) / 2, ey - 0.12, zb, x0 + 0.2, ey - 0.12, z - 0.4, 0.07, fr)
+        railing((ex - 0.06, y0), (ex - 0.06, ey), z, h=1.05)
+        railing((x0, ey - 0.06), (ex, ey - 0.06), z, h=1.05)
+        railing((x0 + 0.06, y0), (x0 + 0.06, ey), z, h=1.05)
+    # ground: two feed drums, pump sets with motors in front of them
+    vessel((9.6, 2.6, 2.1), (9.6, 8.0, 2.1), 1.15, sm)
+    for k in range(3):
+        yy = 10.0 + k * 1.7
+        box(9.0, yy - 0.5, 0.4, 11.8, yy + 0.5, 0.65, mat(CONC_D, tex="panel"))
+        motor(9.8, yy, 0.65, axis="x", L=1.2, r=0.32)
+        limb((10.9, yy, 1.1), (11.4, yy, 1.1), 0.42, 0.42, blu, n=12)         # pump volute
+        pipe((11.15, yy, 1.4), (11.15, yy, 4.2), 0.13, pm)
+    # first deck: two stacks of shell-and-tube exchangers, their headers
+    for yy in (13.6,):
+        for zz in (6.75, 8.1):
+            vessel((4.2, yy, zz), (10.8, yy, zz), 0.55, ins, saddle=zz < 7)
+    vessel((11.0, 2.4, 6.9), (11.0, 11.4, 6.9), 0.75, sm)
+    pipe((11.0, 5.1, 8.0), (11.0, 5.1, 9.4), 0.16, pm)
+    pipe((11.0, 5.1, 9.4), (8.6, 5.1, 9.4), 0.16, pm)
+    pipe((11.0, 8.7, 8.0), (11.0, 8.7, 8.8), 0.16, red)
+    pipe((11.0, 8.7, 8.8), (11.0, 13.6, 8.8), 0.16, red)
+    # second deck: the reflux drum
+    vessel((8.5, 2.2, 12.2), (8.5, 8.8, 12.2), 0.85, sm)
+    pipe((8.5, 4.2, 13.5), (8.5, 4.2, 14.6), 0.16, pm)
+    pipe((8.5, 4.2, 14.6), (6.0, 4.2, 14.6), 0.16, pm)
+    # two vertical vessels through the decks, with a manway platform and rungs
+    for (cx, cy, r, top) in ((4.4, 11.0, 0.95, 20.0), (7.9, 11.0, 0.75, 16.4)):
+        cyl(cx, cy, 0.4, top, r, sm, n=16)
+        ball(cx, cy, top, r, sm, sz=0.55, n=14)
+        for z in (3.0, 8.6, 13.4, top - 0.5):
+            flange_z(cx, cy, z, r + 0.08, dk, t=0.06)
+        platform(cx, cy, r, top - 2.2, gm)
+        cat_ladder("x", cx + r, cy, 10.8, top - 2.2, cage=False, w=0.4)
+        cyl(cx, cy, top + r * 0.5, top + r * 0.5 + 0.7, 0.14, pm, n=8)
+    pipe((4.4, 11.0, 20.9), (4.4, 8.0, 20.0), 0.2, pm)                        # overhead vapour line to the coolers
+    pipe((4.4, 8.0, 20.0), (4.4, 7.0, 17.6), 0.2, pm)
+    # top deck: a bank of three fin-fan coolers
+    for k in range(3):
+        ya = 1.4 + k * 2.35
+        for (px, py) in ((3.0, ya + 0.1), (6.3, ya + 0.1), (3.0, ya + 1.9), (6.3, ya + 1.9)):
+            box(px - 0.07, py - 0.07, 15.6, px + 0.07, py + 0.07, 16.7, fr)
+        box(2.8, ya, 16.7, 6.5, ya + 2.1, 17.5, ins)
+        box(6.5, ya + 0.1, 16.8, 6.58, ya + 2.0, 17.4, dk)                    # tube header
+        cyl(4.65, ya + 1.05, 17.5, 17.85, 0.9, gm, n=18)
+        cyl(4.65, ya + 1.05, 17.85, 17.87, 0.82, mat("#262626", tex="flat"), n=18)
+        for a in (0.3, 0.3 + 2 * math.pi / 3, 0.3 + 4 * math.pi / 3):
+            rod(4.65, ya + 1.05, 17.88, 4.65 + 0.76 * math.cos(a), ya + 1.05 + 0.76 * math.sin(a), 17.88, 0.08, ins)
+    # zigzag stairs up the +X side: ground - first deck - second deck
+    stair_flight(12.35, 13.25, 2.0, 7.6, 0.4, 3.0, fr)
+    box(12.35, 7.6, 2.9, 14.3, 8.8, 3.0, gm)
+    railing((14.3, 7.6), (14.3, 8.8), 3.0, h=1.0)
+    stair_flight(13.35, 14.25, 7.6, 2.0, 3.0, 5.6, fr)
+    box(12.2, 0.9, 5.5, 14.3, 2.0, 5.6, gm)
+    railing((14.3, 0.9), (14.3, 2.0), 5.6, h=1.0)
+    for (px, py, z) in ((14.2, 7.7, 2.9), (14.2, 8.7, 2.9), (14.2, 1.0, 5.5)):
+        box(px - 0.08, py - 0.08, 0.4, px + 0.08, py + 0.08, z, fr)
+    stair_flight(10.1, 10.8, 1.6, 9.0, 5.6, 10.8, fr)
+    # pipe run along the +X side on brackets, colour-coded, with flanged valves
+    for k, (z, r, m_) in enumerate(((3.6, 0.2, pm), (4.15, 0.15, red), (4.6, 0.15, yel))):
+        pipe((x1 + 0.35, 9.2, z), (x1 + 0.35, y1 + 0.2, z), r, m_)
+        flange_y(x1 + 0.35, 11.0 + k, z, r + 0.1, dk)
+        cyl(x1 + 0.35, 12.0 + k * 0.8, z, z + 0.5, 0.05, dk, n=6)
+        cyl(x1 + 0.35, 12.0 + k * 0.8, z + 0.5, z + 0.55, 0.22, mat(RED, tex="flat"), n=10)
+        pipe((x1 + 0.35, 9.2, z), (x1 - 0.8, 9.2, z), r, m_)
+    for yy in (10.2, 14.6):
+        box(x1 + 0.27, yy - 0.06, 0.4, x1 + 0.43, yy + 0.06, 4.9, fr)
+    # +Y side: risers with a control valve station
+    for k, m_ in enumerate((pm, blu, pm)):
+        xx = 5.0 + k * 0.7
+        pipe((xx, y1 + 0.18, 0.4), (xx, y1 + 0.18, 5.0 - k * 0.5), 0.14, m_)
+        cyl(xx, y1 + 0.18, 1.5, 1.9, 0.26, dk, n=10)
+        ball(xx, y1 + 0.18, 2.25, 0.28, mat("#5e6e5a", tex="metal"), sz=0.6, n=10)
 
 
 @kind
@@ -166,7 +324,17 @@ def ref_office():
     windows_on("x", x0, y0, x1, y1, 1.4, 2, 3.1, w=1.4, h=1.5, pitch=2.0, frame=WHITE)
     windows_on("y", x0, y0, x1, y1, 1.4, 2, 3.1, w=1.4, h=1.5, pitch=2.0, frame=WHITE)
     flat_roof(x0, y0, x1, y1, 6.8)
-    slogan("НЕФТЬ — РОДИНЕ!", "x", x1, y1, y0 + 1.0, y1 - 1.0, 7.0, h=1.1)
+    # the airports' offices are this same sprite (OpenTTD shares it), so the sign must fit both
+    slogan("СЛАВА ТРУДУ!", "x", x1, y1, y0 + 1.2, y1 - 1.2, 7.35, h=1.35)
+    for u in (y0 + 2.0, (y0 + y1) / 2, y1 - 2.0):                      # the sign's frame on the roof
+        rod(x1 - 1.0, u, 6.95, x1 - 0.05, u, 8.5, 0.05, mat(STEEL_D))
+        rod(x1 - 0.05, u, 6.8, x1 - 0.05, u, 8.6, 0.05, mat(STEEL_D))
+    from models.industry_detail import mushroom_vent, roof_hatch, vent_unit, downpipe
+    mushroom_vent(6.0, 4.5, 6.92, r=0.4)
+    mushroom_vent(6.0, 10.5, 6.92, r=0.4)
+    roof_hatch(9.5, 11.6, 6.92)
+    vent_unit(7.4, 5.4, 9.6, 8.2, 6.92, h=0.8)
+    downpipe("y", y1, x0 + 0.4, 0.5, 6.8)
     box(x1, 6.6, 0.5, x1 + 0.06, 8.2, 2.8, mat("#5c3c20"))
     box(x1, 6.2, 2.9, x1 + 1.5, 8.6, 3.1, mat(CONC, tex="panel"))
     # flagpole with a red flag
@@ -362,7 +530,11 @@ def oil_rig(stage=3):
     box(x0, y0, deck_z, x1, y1, deck_z + 1.2, mat("#7c7c74", rough=0.6, metal=0.4, tex="metal"))   # deck girders
     box(x0, y0, deck_z + 1.2, x1, y1, deck_z + 1.3, mat("#6c6c64", tex="roof"))
     if stage < 3:
-        crane(7.0, 24.0, deck_z + 12.0, jib=8)
+        before = set(bpy.data.objects)
+        crane(7.0, 24.0, 12.0 - 1.3, jib=8)                         # it stands on the deck
+        for o in bpy.data.objects:
+            if o not in before:
+                o.location.z += deck_z + 1.3
         box(4.0, 26.0, deck_z + 1.3, 12.0, 36.0, deck_z + 4.0, mat(RAW, tex="panel"))
         return
     # railing round the deck
@@ -391,7 +563,6 @@ def oil_rig(stage=3):
     crane_cab(5.0, 20.0, 9.0, 24.0, deck_z + 10.42, h=2.2, colour="#d0ccc0")
     vent_unit(4.0, 26.6, 7.0, 29.0, deck_z + 10.42, h=1.0)
     mushroom_vent(10.6, 19.0, deck_z + 10.42, r=0.4)
-    railing((qx1, qy0), (qx1, qy1), deck_z + 10.8, h=0.9, m=m_dark())
     # external stair towers with landings on the +X face, doors per storey
     for k in range(3):
         z = deck_z + 1.3 + k * 3.0
@@ -407,7 +578,11 @@ def oil_rig(stage=3):
         for yy in (y + 0.5, y + 3.5):                                          # davits
             box(qx1 + 0.2, yy - 0.1, deck_z + 1.3, qx1 + 0.4, yy + 0.1, deck_z + 5.2, mat(STEEL_D))
             rod(qx1 + 0.3, yy, deck_z + 5.2, qx1 + 1.0, yy, deck_z + 4.4, 0.06, mat(STEEL_D))
-    slogan("КАСПИЙ", "x", qx1, qy1, 18.0, 29.0, deck_z + 8.3, h=1.2)
+    # the name on a board of its own along the roof edge: over the windows it could not be read
+    slogan("КАСПИЙ", "x", qx1 + 0.1, qy1, 17.6, 27.4, deck_z + 10.45, h=2.3)
+    for u in (18.0, 21.0, 24.0, 27.0):
+        rod(qx1 - 1.4, u, deck_z + 10.4, qx1 + 0.05, u, deck_z + 12.4, 0.06, mat(STEEL_D))
+        box(qx1, u - 0.06, deck_z + 9.6, qx1 + 0.1, u + 0.06, deck_z + 12.7, mat(STEEL_D))
     # radio mast on the quarters
     lattice(8.0, 26.0, 9.0, 27.0, deck_z + 10.3, deck_z + 18.0, mat("#c0c0b8", metal=0.4, tex="flat"), t=0.05, step=1.5)
     # tile 2: the drilling derrick over the moon pool, pipe rack, crane, flare boom
@@ -446,5 +621,16 @@ def oil_rig(stage=3):
     lattice(13.6, 34.0, 14.4, 34.8, deck_z + 7.0, deck_z + 7.8, lm, faces="")
     rod(13.5, 33.5, deck_z + 7.0, 15.5, 46.0, deck_z + 19.0, 0.2, lm)
     # flare boom sticking out over the water at the far +Y end
-    rod(4.0, 44.0, deck_z + 2.0, 4.0, 47.8, deck_z + 9.0, 0.18, rm)
-    ball(4.0, 47.8, deck_z + 10.2, 0.7, mat("#ff8c20", emit=6.0, tex="flat"), sz=1.6, n=8)
+    # (a braced boom, the gas line on it, the burner head with its wind shield, the flame)
+    fz0, fz1 = deck_z + 2.0, deck_z + 8.6
+    for (ax_, bz) in ((-0.45, 0.0), (0.45, 0.0), (0.0, 0.8)):
+        rod(4.0 + ax_, 44.0, fz0 + bz, 4.0 + ax_ * 0.35, 47.3, fz1 + bz * 0.35, 0.07, rm)
+    for k in range(7):
+        t0, t1 = k / 7, (k + 1) / 7
+        ya, yb, za, zb = 44.0 + 3.3 * t0, 44.0 + 3.3 * t1, fz0 + 6.6 * t0, fz0 + 6.6 * t1
+        w0, w1 = 0.45 * (1 - 0.65 * t0), 0.45 * (1 - 0.65 * t1)
+        rod(4.0 + w0, ya, za, 4.0, yb, zb + 0.8 * (1 - 0.65 * t1), 0.04, rm)
+        rod(4.0 - w0, ya, za, 4.0 + w1, yb, zb, 0.04, rm)
+    pipe((4.0, 44.0, fz0 + 0.3), (4.0, 47.3, fz1 + 0.25), 0.11, mat(PIPE, metal=0.4))
+    cyl(4.0, 47.35, fz1 + 0.1, fz1 + 0.8, 0.28, mat(STEEL_D), n=10, r1=0.36)
+    flame(4.0, 47.35, fz1 + 0.75, 0.62, lean=(0.45, -0.25))

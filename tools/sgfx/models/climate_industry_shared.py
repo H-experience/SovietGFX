@@ -72,7 +72,7 @@ def fp_boiler(stage=3):
 
 @ckind()
 def fp_tanks(stage=3):
-    """Stainless storage tanks (milk, juice, oil) on a concrete pad with a gantry walkway."""
+    """Stainless storage tanks (milk, juice, oil) on a concrete pad with a railed catwalk over them, its stair tower and the filling manifold."""
     def structure():
         sm = mat(STAINLESS, rough=0.3, metal=0.7, tex="metal")
         box(2.5, 2.5, 0, 13.5, 13.5, 0.4, mat(CONC_D, tex="panel"))
@@ -81,10 +81,66 @@ def fp_tanks(stage=3):
             cone(x, y, 11.0, 11.8, 2.25, sm, n=20)
             for z in (3.0, 6.5, 10.0):
                 cyl(x, y, z, z + 0.1, 2.23, mat("#8c9094", metal=0.6, tex="flat"), n=20)
-        gm = mat(YELLOW, rough=0.6, metal=0.3, tex="metal")
-        box(2.5, 7.6, 11.8, 13.5, 8.4, 12.0, gm)
-        box(7.6, 2.5, 11.8, 8.4, 13.5, 12.0, gm)
-        lattice(13.6, 7.4, 14.6, 8.6, 0, 12.0, gm, t=0.06, step=1.5)
+        # catwalk between the two rows from the stair tower, a short bridge to each tank's manhole
+        from models.industry_detail import railing, m_dark, flange_z, motor
+        gm, dk, rl = mat("#74746e", rough=0.6, metal=0.4, tex="metal"), m_dark(), mat(YELLOW, tex="flat")
+        zw = 12.0
+
+        def deck(x0, y0, x1, y1):
+            box(x0, y0, zw - 0.08, x1, y1, zw, gm)
+            along = x1 - x0 > y1 - y0
+            for k in range(1, int((x1 - x0 if along else y1 - y0) / 0.5)):            # grating bars
+                if along:
+                    box(x0 + k * 0.5 - 0.03, y0, zw, x0 + k * 0.5 + 0.03, y1, zw + 0.02, dk)
+                else:
+                    box(x0, y0 + k * 0.5 - 0.03, zw, x1, y0 + k * 0.5 + 0.03, zw + 0.02, dk)
+        deck(3.6, 7.5, 13.6, 8.5)
+        for yy in (7.5, 8.5):
+            box(3.6, yy - 0.05, zw - 0.35, 13.6, yy + 0.05, zw - 0.08, dk)              # beams under it
+        for tx in (5.0, 11.0):
+            deck(tx - 0.45, 5.6, tx + 0.45, 7.5)
+            deck(tx - 0.45, 8.5, tx + 0.45, 10.4)
+            for s_ in (-0.45, 0.45):
+                railing((tx + s_, 5.6), (tx + s_, 7.5), zw, h=1.0, m=rl, posts=1.0)
+                railing((tx + s_, 8.5), (tx + s_, 10.4), zw, h=1.0, m=rl, posts=1.0)
+        for yy in (7.5, 8.5):
+            for (xa, xb) in ((3.6, 4.55), (5.45, 10.55), (11.45, 13.6)):
+                railing((xa, yy), (xb, yy), zw, h=1.0, m=rl, posts=1.3)
+        railing((3.6, 7.5), (3.6, 8.5), zw, h=1.0, m=rl)
+        for (x, y) in ((5.0, 5.0), (11.0, 5.0), (5.0, 11.0), (11.0, 11.0)):             # tank tops
+            q = 0.6 if y < 8 else -0.6
+            cyl(x, y + q, 11.4, 12.05, 0.4, sm, n=12)
+            cyl(x, y + q, 12.05, 12.15, 0.5, dk, n=12)
+            cyl(x + 1.1, y - 0.3, 11.2, 12.3, 0.1, sm, n=8)                           # vent with its hood
+            cyl(x + 1.1, y - 0.3, 12.3, 12.45, 0.24, dk, n=8)
+            motor(x - 0.9, y - 0.2 - q * 0.6, 11.5, axis="x", L=0.7, r=0.22)            # agitator drive
+            # sight glass and ladder rungs down the shell, outlet with its valve
+            box(x + 2.2, y - 0.06, 1.6, x + 2.27, y + 0.06, 10.2, mat("#4c5c6c", rough=0.12, tex="flat"))
+            limb((x + 1.2, y + 1.9, 1.0), (x + 1.4, y + 2.5, 1.0), 0.16, 0.16, sm, n=8)
+            cyl(x + 1.4, y + 2.5, 1.0, 1.5, 0.05, dk, n=6)
+            cyl(x + 1.4, y + 2.5, 1.5, 1.55, 0.22, mat(RED, tex="flat"), n=10)
+        box(9.55, 12.8, 7.0, 12.45, 13.3, 8.7, mat("#dcdcd4", tex="plaster"))              # name board on the front tank
+        text("МОЛОКО", 12.35, 13.3, 7.45, 1.0, mat("#2c5c9c", tex="flat"), face="y", depth=0.06, width=2.6)
+        # stair tower: frame, zigzag flights, landings
+        sg = mat("#8c8c84", rough=0.6, metal=0.4, tex="metal")
+        lattice(13.7, 6.9, 15.2, 9.1, 0, 12.0, sg, t=0.06, step=2.4, faces="")
+        for k in range(5):
+            za, zb = k * 2.4, (k + 1) * 2.4
+            ya, yb = (7.1, 8.9) if k % 2 == 0 else (8.9, 7.1)
+            xx = 14.85 if k % 2 == 0 else 14.1
+            for w in (-0.3, 0.3):
+                rod(xx + w, ya, za, xx + w, yb, zb, 0.05, dk)
+            for q in range(7):
+                t = q / 6
+                box(xx - 0.3, ya + (yb - ya) * t - 0.12, za + (zb - za) * t - 0.02, xx + 0.3, ya + (yb - ya) * t + 0.12, za + (zb - za) * t + 0.02, sg)
+            rod(xx + 0.3, ya, za + 0.95, xx + 0.3, yb, zb + 0.95, 0.03, rl)
+            box(13.7, min(yb, 8.7) - 0.05, zb - 0.06, 15.2, min(yb, 8.7) + 0.35, zb, gm)
+        # manifold in front, along the +Y side
+        pipe((2.8, 14.0, 1.5), (13.0, 14.0, 1.5), 0.2, sm)
+        for x in (6.4, 12.4):
+            pipe((x, 13.5, 1.0), (x, 14.0, 1.5), 0.14, sm)
+        for x in (4.0, 9.0):
+            box(x - 0.08, 13.92, 0, x + 0.08, 14.08, 1.35, dk)
         pipe((13.0, 13.0, 1.5), (16.4, 13.0, 1.5), 0.25, sm)
     staged(stage, structure)
 
