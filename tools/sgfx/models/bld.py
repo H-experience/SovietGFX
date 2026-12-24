@@ -7,6 +7,7 @@ import random
 
 import bpy
 import kit
+from models import site
 from models import roofs
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, rod, ball
 
@@ -972,5 +973,6 @@ KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=k
              stalin_spire=stalin_spire, stalin_house=stalin_house, izba=izba, village=village, palace=palace)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)

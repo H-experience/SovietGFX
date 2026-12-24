@@ -12,6 +12,7 @@ import math
 import bpy
 from mathutils import Vector
 import kit
+from models import site
 from kit import box, cyl, mat, rod, limb
 from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind, A, B, ASPHALT
 from models.infra_bld import Frame
@@ -518,5 +519,6 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     shade(new_objs(before), side_x=BR_SIDE_X, side_y=BR_SIDE_Y)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)

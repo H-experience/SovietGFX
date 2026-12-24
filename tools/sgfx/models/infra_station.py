@@ -10,6 +10,7 @@ import math
 import random
 import bpy
 import kit
+from models import site
 from kit import box, cyl, mat, text, hip
 from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind
 from models.infra_bld import Frame
@@ -303,5 +304,6 @@ def station(axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
             o.data.update()
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)

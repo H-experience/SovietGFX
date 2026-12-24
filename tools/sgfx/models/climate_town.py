@@ -133,6 +133,7 @@ def town_build(kind, part=None, dx=0, dy=0, **kw):
         town._shift(objs, -px * TILE - dx, -py * TILE - dy)
 
 
+@site.apart
 def build(kind, snow=False, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
     if kind in ("north_ground", "grounded"):

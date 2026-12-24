@@ -153,6 +153,7 @@ GREEN = {
 }
 
 
+@site.apart
 def build(kind, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
     KINDS[kind](**kw)
@@ -1285,7 +1286,7 @@ def cinema(stage=3):
     # foyer: glass box in front of the hall, roof slab on thin columns
     fx1 = 14.0
     box(hx1, hy0 + 0.5, 0, fx1, hy1 - 0.5, 0.6, mat("#a8a8a0"))
-    for k in range(3):
+    for k in range(2):                         # steps 0.4 and 0.2 high
         box(fx1 + k * 0.4, hy0 + 1.0, 0, fx1 + 0.4 + k * 0.4, hy1 - 1.0, 0.6 - 0.2 * (k + 1), mat("#a8a8a0"))
     box(hx1, hy0 + 1.0, 0.6, fx1 - 1.2, hy1 - 1.0, 6.4, mat("#3c3c44"))
     ribbon("x", hx1, hy0 + 1.0, fx1 - 1.2, hy1 - 1.0, 0.8, 5.4, glz("#8898b8"),

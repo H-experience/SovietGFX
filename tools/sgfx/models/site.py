@@ -434,3 +434,20 @@ def house(x0, y0, x1, y1, z0, floors, fh, wall, tex="panel", crane=None, scaf=Tr
         cx, cy, dz, d, jib = crane
         bld.crane(cx, cy, top + dz, jib_dir=d, jib=jib)
     return top
+
+
+def apart(fn):
+    """Decorator for a builder's build(): afterwards move faces that lie in one plane apart (industry.decoplanar),
+    else they shade pure black where they overlap. tools/sgfx/black_scan.py finds the ones that are left."""
+    import functools
+
+    @functools.wraps(fn)
+    def build(*a, **kw):
+        from models import industry as I                     # late: industry imports town and bld
+        before = set(bpy.data.objects)
+        fn(*a, **kw)
+        bpy.context.view_layer.update()
+        objs = I._objs(before)
+        I.bake(objs)
+        I.decoplanar(objs)
+    return build

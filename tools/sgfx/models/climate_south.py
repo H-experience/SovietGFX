@@ -34,6 +34,7 @@ TURQ = "#3ca0b0"
 LEAF = "#58703c"
 
 
+@site.apart
 def build(kind, **kw):
     town_build(kind, **kw)
 
