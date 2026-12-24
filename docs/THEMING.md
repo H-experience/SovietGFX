@@ -353,8 +353,8 @@ E
 - **Ground is baked into other sprites.** Roads, track, crossings, tunnels and airport lawns contain a copy of the ground tile. After repainting a ground, composite
   them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`), or the old ground shows as a strip
   along every line. 1.2's new snow needed this twice. Only *full* snow (4550-4568) is baked into track, roads, crossings and tunnel
-  portals; the game draws those as fully snowed at any density. Half snow (4512-4530) is baked into the river banks only
-  (`climate_water.py river_snowhalf`), quarter and three-quarter snow into nothing.
+  portals; the game draws those as fully snowed at any density. Quarter, half and three-quarter snow are baked into the river banks only
+  (`climate_water.py river_snowquarter river_snowhalf river_snowthree`).
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
   its arctic and tropic wagon files did.

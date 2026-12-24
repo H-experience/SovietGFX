@@ -10,7 +10,7 @@ the tropics); this paints the same sprites with each climate's ground (climate_t
 * extra grf (sprites/soviet/water/climate_water_extra.pnml, included after water_extra.pnml by
   sgfxe_extra.pnml):
   - the 10 extra coast sprites (COAST_TILES_BASEGFX) for the sub-arctic and sub-tropical climates
-  - river banks: sub-arctic tundra, half snow and full snow (by height over the snow line, as
+  - river banks: sub-arctic tundra and the four snow densities (by height over the snow line, as
     OpenGFX switches them), sub-tropical steppe
   - canal dikes: tundra / snow, steppe / desert (by the tile's terrain type)
   - the rocks on snowy (sub-arctic) and desert (sub-tropical) ground: granite, sandstone
@@ -36,11 +36,14 @@ PNML = os.path.join(W.WDIR, "climate_water_extra.pnml")
 # land material, sand tint, mud, reeds per variant
 VARIANTS = {
     "tundra": dict(land="a_grass", sand=(0.98, 0.98, 0.98), mud="#2f2c27", reeds=None),
+    "snowquarter": dict(land="snow0", sand=(0.98, 0.98, 1.0), mud="#4a4a48", reeds="winter"),
     "snowhalf": dict(land="snow1", sand=(1.0, 1.0, 1.02), mud="#6c7078", reeds="winter"),
+    "snowthree": dict(land="snow2", sand=(1.0, 1.0, 1.02), mud="#7a8086", reeds="winter"),
     "snow": dict(land="snow3", sand=(1.0, 1.0, 1.02), mud="#8a9098", reeds="winter"),
     "steppe": dict(land="t_grass", sand=(1.16, 1.02, 0.80), mud="#3c3326", reeds=None),
     "desert": dict(land="desert3", sand=(1.18, 1.03, 0.80), mud="#4a3e2c", reeds="dry"),
 }
+RIVER_LANDS = ("tundra", "snowquarter", "snowhalf", "snowthree", "snow", "steppe")
 REEDS = {None: ("#3b3f2a", "#596042", "#8f8459"), "winter": ("#4a4236", "#7a6e52", "#a49878"),
          "dry": ("#5a5236", "#887c56", "#aa9c72")}
 GLOBALS = ("MUD", "REED_BASE", "REED_MID", "REED_TIP")
@@ -169,11 +172,11 @@ def write_pnml(sets):
         W._alts(L, "sov_sea_rocks_c", rocks)
         L.append("}")
         L.append("")
-    rv = [v for v in ("tundra", "snowhalf", "snow", "steppe") if "river_" + v in sets]
-    if len(rv) == 4:
+    rv = [v for v in RIVER_LANDS if "river_" + v in sets]
+    if len(rv) == len(RIVER_LANDS):
         for v in rv:
             spriteset(L, "sov_riverbank_" + v, sets["river_" + v])
-        # as OpenGFX: by tile height against the snow line (both sides of it: half snow)
+        # as OpenGFX: by tile height against the snow line, the same four densities as the ground beside them
         L.append("switch(FEAT_CANALS, SELF, sov_riverbank_arctic, [")
         L.append("\t\tSTORE_TEMP((tile_height > (snowline_height - 2)), 0),")
         L.append("\t\tSTORE_TEMP(LOAD_TEMP(0) + (tile_height > (snowline_height - 1)), 0),")
@@ -181,7 +184,9 @@ def write_pnml(sets):
         L.append("\t\tSTORE_TEMP(LOAD_TEMP(0) + (tile_height > (snowline_height + 1)), 0),")
         L.append("\t\tLOAD_TEMP(0)] ) {")
         L.append("\t0: sov_riverbank_tundra;")
-        L.append("\t1..2: sov_riverbank_snowhalf;")
+        L.append("\t1: sov_riverbank_snowquarter;")
+        L.append("\t2: sov_riverbank_snowhalf;")
+        L.append("\t3: sov_riverbank_snowthree;")
         L.append("\tsov_riverbank_snow;")
         L.append("}")
         L.append("switch(FEAT_CANALS, SELF, sov_riverbank_climate_c, climate) {")
@@ -223,7 +228,7 @@ def main():
     if do("extra") or do("coast"):
         sets["a_shore"] = coast("a", "tundra")
         sets["t_shore"] = coast("t", "steppe")
-    for style, vs in (("river", ("tundra", "snowhalf", "snow", "steppe")), ("canal", ("tundra", "snow", "steppe", "desert"))):
+    for style, vs in (("river", RIVER_LANDS), ("canal", ("tundra", "snow", "steppe", "desert"))):
         for v in vs:
             if do(style) or do("%s_%s" % (style, v)):
                 sets["%s_%s" % (style, v)] = edges(v, v, style)
