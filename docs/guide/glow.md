@@ -37,7 +37,7 @@ animation (32bpp-optimized) show one fixed step.
 A screenshot shows one step only, so film it ([testing.md](testing.md#test-games-by-subject)):
 
 ```bash
-tools/sgfx/yard.sh BUNDLE qa/cross tools/sgfx/glow_ai                    # level crossings with trains: qa/cross/yard.sav
+YEAR=2024 tools/sgfx/yard.sh BUNDLE qa/cross tools/sgfx/glow_ai                    # crossings with trains: qa/cross/yard.sav
 WAIT=17 tools/sgfx/glow_film.sh BUNDLE qa/cross/yard.sav qa/glow cross:28:20 cross4:28:20:big
 python3 tools/sgfx/glow_diff.py qa/glow/cross.mkv qa/glow/cross          # numbers, a map of what changes, a GIF
 ```
