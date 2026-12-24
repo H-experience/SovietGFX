@@ -283,6 +283,8 @@ def corner_angles(cx, cy):
 
 def annulus(cx, cy, r0, r1, n=24):
     a0, a1 = corner_angles(cx, cy)
+    if a1 < a0:                          # always counter-clockwise: a face pointing down is shaded as an
+        a0, a1 = a1, a0                  # underside (infra_shade), which made two of the four bends dark
     outer = arc(cx, cy, r1, a0, a1, n)
     inner = arc(cx, cy, r0, a1, a0, n)
     return outer + inner
