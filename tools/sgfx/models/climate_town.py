@@ -460,7 +460,7 @@ def wooden_barrack(stage=3, v="log"):
     # porch with a lean-to roof
     box(x1, 6.5, 0, x1 + 1.8, 9.5, 2.8, mat(wall, tex=tex))
     box(x1 + 1.8, 7.4, 0.3, x1 + 1.85, 8.6, 2.3, mat(DOOR, tex="wood"))
-    # log barrack: aged grey slate; plank barrack: roofing felt on battens (qa/ROOF_RESEARCH.md)
+    # log barrack: aged grey slate; plank barrack: roofing felt on battens (docs/design/ROOF_RESEARCH.md)
     cover = "slate" if v == "log" else "felt"
     roofs.roof(x1, 6.5, x1 + 1.8, 9.5, 2.8, 0.8, cover=cover, old=True, along="x", over=0.2, seed=2,
                gable_m=mat(wall, tex=tex), fascia="#4c3c2c")

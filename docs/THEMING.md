@@ -95,7 +95,7 @@ labelled ends, and let them say which are connected before they see the answer.
 - "Make the panel tower a 22-25 storey P-3": that series has 16 or 17 storeys.
 - "Round bales are western": the Soviet Union made them too; only the perfect grid was wrong.
 
-Note the source with the decision (qa/ROOF_RESEARCH.md is an example), and mark what is only an estimate.
+Note the source with the decision (docs/design/ROOF_RESEARCH.md is an example), and mark what is only an estimate.
 
 ### 0.4 Responsibility
 
@@ -428,6 +428,16 @@ E
   looks through *all* sprites for pixels of the grounds as they were in commit REV.
 - **Tunnel portals show the ground sprites themselves.** `infra_tunnel.surface()` maps the painted ground sprite (3981, 4550 and the climate copies, plus the slope)
   onto the hillside, the cutting floor and the mound. After repainting a ground, *render* the portals of that climate again; compositing is not enough.
+  `stale_ground.py` doesn't notice a stale portal *hood* (the sprites with even ids, which hold no whole ground tile): 1.2 nearly shipped with old
+  grass on them. So always render all portal sprites, monorail and maglev included. On portals 2421, 202393 and 202395 it raises a false alarm.
+- **Order after repainting a ground:** roads, track and crossings, tunnel portals with their hoods, shores, plots (`lots.py`), icons, then the scans.
+  Look at the ground on a large flat area at 1x before all of that: grids, blobs and wrong brightness only show there, and the rest takes an hour.
+- **Thin snow must stay dark.** The ground gets its quarter and half snow one level below the snow line, but the game keeps roads, track, plots and
+  houses there free of snow. In white half snow they look like dark islands. Brightness at 1x: tundra 93, quarter 124, half 170, three quarters 220, full 226.
+  Soft edges, too: crisp little snow patches looked like gravel. (Industries have one sprite for all heights; ours are always snowy.)
+- **Foundations are drawn after their flat neighbours,** so their ground covers whatever sticks up across the shared edge, such as a raised beam.
+  Straight track on slopes therefore runs on a little past its tile (`PAST` in `infra_mono.py`). Don't do that for flat, curved or junction
+  pieces: the ends stick out as spikes where the next piece turns off.
 - **Bridge colours come from the game.** OpenTTD draws bridge types 3, 5, 7, 8, 11 and 12 with the recolour sprites 796-801 (`sprites/base/base-0775-recolor.pnml`), which
   remap 0x46-0x4F. Bridge jobs with `paint=True` render their steel magenta; palettize.py puts it on that ramp (32bpp: a mask with 0x4A and the light as brightness).
   Unmapped it is red oxide (types 4, 6, 10); CONCRETE is grey (3, 12), YELLOW our weathered green (5, 11), BROWN brown (7), RED ochre (8). Town houses use the same
@@ -495,6 +505,8 @@ E
      of two installed copies. A second release on the same day needs a bumped number: `make bundle_tar NEWGRF_VERSION=<previous + 1>`.
 4. Test the tar in a fresh game, and on a vanilla server: a local dedicated server with OpenGFX and
    a client with your set (`-n 127.0.0.1:PORT`) must join without NewGRF mismatches.
+   - Test builds need a higher number than the last release, and the release then hides behind them: remove them from the baseset folder.
+   - Before pushing: no test pictures in git (`git ls-files qa` must be empty), and search the diff for private data.
 5. BaNaNaS rejects `license.txt` when the licence is GPL v2: remove it from the tar before uploading
    (`tar xf X.tar && rm X/license.txt && tar cf X-bananas.tar X`). The description may be at most 511 characters.
 6. Upload on https://bananas.openttd.org/manager in ONE tab: each "Upload new content" click starts a new
@@ -592,9 +604,13 @@ Water pixels all animate up close (section 4).
 - The rebuilds after the second critic round (snow and rocks, printing works, gold mine, small HQ, Univermag, station roofs, building
   sites, tubular bridge, ships) were checked by their authors; there is no independent review report for them yet.
 
+- Flicker in arctic and tropic towns and beside monorail track (temperate city: 0 pixels); canals and trams in arctic and tropic on the new ground;
+  portals and airports in 8bpp.
+
 **Known small flaws**
+- Monorail and maglev junctions where straight and diagonal beams meet look bad: the first job for 1.3.
 - Faint sleeper bits on some junction tiles where neither of the overlapping tracks is built. Monorail and maglev have none, but
-  a hair-thin gap in the beam instead (qa/MONO_DESIGN.md).
+  a hair-thin gap in the beam instead (docs/design/MONO_DESIGN.md).
 - Airport fences flicker at 4x: single pixels at tile corners. A bridge pylon against a house roof does the same.
 - The foot of a catenary pylon on a sloped bridge head flickers at 4x while a train passes (OpenGFX's does too: the engine sorts it either way).
 - River rapids lose their foam at 4x zoomed out; at 8x out the sea shows a faint repeating pattern (old water and OpenGFX do too).
@@ -626,7 +642,7 @@ different brightness, and no texture finer than a pixel.
 - **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
   on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
-  Not one colour for all (qa/ROOF_RESEARCH.md).
+  Not one colour for all (docs/design/ROOF_RESEARCH.md).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
 - **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
@@ -635,11 +651,16 @@ different brightness, and no texture finer than a pixel.
 - **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
   the connection patch and a blind test (section 0).
 - **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
-  science fiction. Railway, monorail and maglev must be told apart at a glance (qa/MONO_DESIGN.md).
+  science fiction. Railway, monorail and maglev must be told apart at a glance (docs/design/MONO_DESIGN.md).
 - **Yards show people, not a colour.** The lawn is the landscape's; what makes it a yard is a path to the door, bare earth where one walks, a bed, a
   woodpile, a bench. Few things, different for each house type, soft edges (section 1, "Lots").
 - **Slopes must read.** The player has to see hills at 1x, as in OpenGFX, but as soft shading, without hard bands or burnt-out white.
 - **Signs say something real,** in correct Russian, and rarely the same thing twice in view. Empty boards and random mosaics look cheap at once.
+- **Signal boards belong on one side.** A one-way path signal's no-entry board faces only the trains coming from behind; from the front one sees its bare
+  back plate, square on the mast. Compare every direction with OpenGFX.
+- **Tall industry needs structure up to the top.** The steel mill was sent back for plain one-coloured shapes, mostly on the roofs. Platforms, railings, pipes,
+  hoists and bands fixed it; judge the top third of a building first, that is what players see.
+- **Painted lines need a calm ground.** The meadow grass broke up the stadium's white lines at 1x; the pitch has its own mown turf now (`turf` in `lots.py`).
 - **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.
 - **One scale.** Storey heights are constants (`FH*` in models/bld.py), all aircraft share one scale, and so do machines and buildings on one tile.
 - **Even quality.** One weak sprite beside good ones is what people notice. Bring the average ones up before polishing the best.

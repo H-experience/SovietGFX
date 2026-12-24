@@ -1,6 +1,6 @@
 """Monorail and maglev infrastructure: guideways, junctions, level crossings, and the station, depot,
 bridge and tunnel sprites of these two rail types (OpenTTD's base sprites 1087-1250, 1382-1405,
-2373-2388, 2405-2420, 2581-2592, 4324-4403; ids and layout: qa/MONO_IDS.md, jobs: jobs_mono.py).
+2373-2388, 2405-2420, 2581-2592, 4324-4403; ids and layout: docs/design/MONO_IDS.md, jobs: jobs_mono.py).
 
 Late-Soviet futurism to go with the ER200 / rail_future.py stock:
 
@@ -42,7 +42,7 @@ def kind(f):
 
 PIECES = R.PIECES
 
-# Per rail type, as a Soviet ministry would have built it (qa/MONO_DESIGN.md): massive precast concrete,
+# Per rail type, as a Soviet ministry would have built it (docs/design/MONO_DESIGN.md): massive precast concrete,
 # no ballast or bed, the guideway on piers over the plain ground, so the beam alone shows where track is.
 GEO = {
     # monorail: a deep, narrow precast straddle beam (ALWEG-like) on short Y piers

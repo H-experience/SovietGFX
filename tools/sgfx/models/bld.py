@@ -606,7 +606,7 @@ def stalin_house(stage=3):
     roofs.tv_mast(6.2, 9.4, r.z_at(6.2, 9.4), h=2.6, along="x", seed=11)
 
 
-# izba roofs (qa/ROOF_RESEARCH.md): painted roof iron (red-brown сурик, green), grey asbestos slate (new and
+# izba roofs (docs/design/ROOF_RESEARCH.md): painted roof iron (red-brown сурик, green), grey asbestos slate (new and
 # lichen-aged) and the old plank roof (тёс); chimney cap; TV aerial
 IZBA_ROOF = {"a": ("tin", "red", "hood", True), "b": ("tin", "green", "none", False), "c": ("slate", "", "pipe", True),
              "d": ("boards", "", "none", False), "e": ("slate", "", "slab", True)}

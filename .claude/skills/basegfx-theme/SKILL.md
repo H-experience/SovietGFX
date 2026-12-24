@@ -58,7 +58,8 @@ own country had built them. What a base set can't do at all: section 12.
 - Test with an old bundle folder: delete all `sovietgfx-*/` bundles first.
 - Trust a build's exit code through a pipe or from the background: check that the grfs are new.
 - Change a shared helper (`bld.crane`, `town._clip`, `treeplace`) without re-rendering and looking at everything that uses it.
-- Repaint a ground tile without compositing the roads, track and lawns that contain it again.
+- Repaint a ground tile without redoing everything that contains it, in this order: roads, track, tunnel portals with hoods, shores, plots, icons (section 6).
+- Repaint any of that before the new ground looks right on a large flat area at 1x.
 - Remove `GIMP :=` from Makefile.config, or push to the upstream OpenGFX remote.
 
 ## Before you ship (each one caught real bugs)
@@ -68,6 +69,9 @@ own country had built them. What a base set can't do at all: section 12.
 - Black faces: `black_scan.py`. New model modules use `@site.apart`; foliage carries `open_cut` (section 4).
 - Lanes: `roadshift.py` within 0.5 px in every direction; trains and ships via their shift tables.
 - Junctions: `track_check.py` and `mono_check.py` over all 63 combinations, 0 covered rail pixels. Bridges and crossings: rails continue without a step.
+- Tunnel portals: hood and ground match in every climate (`stale_ground.py` doesn't see the hoods).
+- Thin snow next to roads, track and houses at 1x: no dark islands in white.
+- `git ls-files qa` is empty.
 - Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (`signal_ingame.sh`).
 - Water: calm and animating at every zoom level (`water_ingame.sh` + `water_diff.py`). Smoke starts at the chimney.
 - Raw-magenta scan (section 5); no duplicate job ids; signs suit every object that shares the sprite.

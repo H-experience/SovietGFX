@@ -1,6 +1,6 @@
 """monorail and maglev jobs (see jobs.py for add()): track, junctions, crossings, depots, stations,
 tunnels, bridges and the sloped reservation pieces of the two rail types (model infra_mono, ids:
-qa/MONO_IDS.md). Build: tools/sgfx/mono_build.sh [ID|all].
+docs/design/MONO_IDS.md). Build: tools/sgfx/mono_build.sh [ID|all].
 
 OpenTTD's base sprites of the two rail types follow the railway's: monorail = rail id + 82, maglev
 = rail id + 164 for track, depots and stations (railtypes.h GetRailtypeSpriteOffset). Their climate

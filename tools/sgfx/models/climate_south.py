@@ -253,7 +253,7 @@ def south_villa(stage=3):
         c = x0 + 0.3 + k * (x1 - x0 - 0.6) / 4
         box(c - 0.1, y1 + 1.4, 0, c + 0.1, y1 + 1.6, top, mat("#7c5c3c", tex="wood"))
     put("y", x0, y0, x1, y1, x0, x1, 0.5 + fh + 0.2, 0.5 + fh + 1.1, 1.5, 1.6, mat("#e8e0d0", tex="wood"))
-    # low hipped roof of galvanised roof iron (qa/ROOF_RESEARCH.md: slate or roof iron in Soviet Uzbekistan)
+    # low hipped roof of galvanised roof iron (docs/design/ROOF_RESEARCH.md: slate or roof iron in Soviet Uzbekistan)
     r = roofs.roof(x0, y0, x1, y1 + 1.6, top, 1.4, cover="tin", paint="zinc", shape="hip", over=0.5, seed=21,
                    fascia="#d8d0c0", gutter=True)
     roofs.stack(5.0, 4.5, r.z_at(5.0, 4.5), h=1.0, w=0.55, color="#a8604c", plaster=WHITE, cap="hood", seed=1)

@@ -1,4 +1,4 @@
-"""Pitched roofs of small Soviet houses with real covering geometry (research: qa/ROOF_RESEARCH.md).
+"""Pitched roofs of small Soviet houses with real covering geometry (research: docs/design/ROOF_RESEARCH.md).
 
 roof(x0, y0, x1, y1, z0, h, ...) replaces kit.gable / kit.hip for houses. It keeps their envelope (the
 rectangle grown by `over`, eaves at z0, ridge at z0 + h) and builds:

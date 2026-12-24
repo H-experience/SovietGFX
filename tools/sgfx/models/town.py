@@ -587,7 +587,7 @@ def stalinka(stage=3, v="brick"):
         door("x", x0, y0, x1, y1, 4.2, z0 - 0.3, stage=stage)
         door("x", x0, y0, x1, y1, 11.0, z0 - 0.3, stage=stage)
         cornice(x0, y0, x1, y1, top, trim, out=0.4, h=0.5)
-        # green roof iron with standing seams, gutters, an eaves railing, dormers (qa/ROOF_RESEARCH.md)
+        # green roof iron with standing seams, gutters, an eaves railing, dormers (docs/design/ROOF_RESEARCH.md)
         r = roofs.roof(x0, y0, x1, y1, top + 0.5, 3.2, cover="tin", paint="green", shape="hip", over=0.45, seed=81,
                        fascia=TRIM, gutter=True)
         roofs.railing(r)
@@ -645,7 +645,7 @@ def townhouse(stage=3):
     for (cx, cy) in ((x1, y1), (x1, y0 + 0.15), (x0 + 0.15, y1)):                    # corner boards
         box(cx - 0.15, cy - 0.15, z0, cx + 0.08, cy + 0.08, top, mat(trim))
     box(x0 - 0.15, y0 - 0.15, top, x1 + 0.15, y1 + 0.15, top + 0.2, mat("#6c5434", tex="wood"))
-    # 1950s wooden двухэтажка: grey asbestos slate, aged, plain bargeboards (qa/ROOF_RESEARCH.md)
+    # 1950s wooden двухэтажка: grey asbestos slate, aged, plain bargeboards (docs/design/ROOF_RESEARCH.md)
     r = roofs.roof(x0, y0, x1, y1, top + 0.2, 2.8, cover="slate", old=True, along="y", over=0.45, seed=91,
                    gable_m=mat(wall, tex="wood"), barge=trim, fascia="#6c5434")
     for k, c in enumerate((5.0, 10.5)):
