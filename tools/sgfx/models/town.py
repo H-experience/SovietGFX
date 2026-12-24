@@ -1068,7 +1068,7 @@ def gastronom_corner(stage=3):
     """Shops & offices up to 1955: five storeys of pale blue plaster, a cut front corner with the shop
     entrance under a corner turret, Gastronom shop windows along both streets."""
     x0, y0, x1, y1 = 1.0, 1.0, 14.0, 14.0
-    fh, z0, floors, wall = FH_PUBLIC, 0.8, 5, "#90b0d0"
+    fh, z0, floors, wall = FH_PUBLIC, 0.8, 5, "#9cb0c6"
     trim = mat(TRIM)
     top = z0 + floors * fh
     ch = 3.2                                       # the cut front corner
@@ -1246,12 +1246,12 @@ def admin85(stage=3):
 def tower(stage=3):
     """House 36 (2000, box 16 x 16 x 100): a 16-storey residential panel tower of the P-3 / II-68 kind,
     the point block of every late-Soviet district: panel joints, stacked loggias on both visible faces,
-    a stairwell strip with its narrow windows, blue corner panels, a lift room on the roof.
+    a stairwell strip with its narrow windows, ochre corner panels and blue-grey loggias, a lift room on the roof.
     Housing, so mass repetition in big towns is plausible (it used to be an Intourist hotel)."""
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
     floors = 16
     slab_block(x0, y0, x1, y1, floors, FH, "#dcdad2", "#94948c", stage=stage, pitch=2.5, win_w=1.3,
-               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc="#6088b8", crane_at=(1.2, 1.2))
+               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc="#6c88ac", crane_at=(1.2, 1.2))
     if stage < 3:
         return
     top = PLINTH + floors * FH
@@ -1262,8 +1262,8 @@ def tower(stage=3):
         z = PLINTH + 1.6 + k * FH / 2
         box(7.15, y1 + 0.35, z, 7.85, y1 + 0.38, z + 0.9, glz(GLASS))
     tar_roof(6.6, y1 - 0.2, 8.4, y1 + 0.35, top + 1.4, seed=95, t=0.05)
-    # blue corner panels: the painted accent the II-68 towers carried
-    acc = mat("#6088b8", tex="panel")
+    # ochre corner panels: the painted accent the II-68 towers carried
+    acc = mat("#c49c60", tex="panel")
     box(x1, y0, PLINTH, x1 + 0.05, y0 + 1.2, top, acc)
     box(x1 - 1.2, y1, PLINTH, x1, y1 + 0.05, top, acc)
     box(x1, y1 - 1.2, PLINTH, x1 + 0.05, y1, top, acc)

@@ -26,7 +26,7 @@ work, checks it in the game and decides what ships. Found something that looks w
 What it covers:
 
 - **Towns:** panel blocks, Stalinist houses, wooden village houses, shops with lettered signs, monuments,
-  building sites. Flat roofs are bitumen, pitched ones slate or painted iron. The sub-arctic gets a
+  building sites. Flat roofs are felt, gravel or bitumen, pitched ones slate or painted iron. The sub-arctic gets a
   northern city, the sub-tropics a Central Asian one.
 - **Landscape:** steppe grass, tundra, snow and desert, rocks, kolkhoz fields with shelter belts, and forests of
   birch, oak, pine, spruce and larch with some autumn colour.

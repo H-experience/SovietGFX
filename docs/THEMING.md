@@ -264,8 +264,14 @@ embedded trees left towns nearly without colour.
   chocolate and rust stay grey because the palette only has loud greens and oranges there. `TINTED` holds the limits per hue. No dither.
 - **Comparing:** `SGFX_GRADE=off|soft|mid|full` and `SGFX_CLARITY=0` build variants (the NML cache notices). Judge in game at
   1x next to the last release and OpenGFX: at `full`, red tin roofs and blue seats start to look like toys.
-- The grade cannot add colour that a model does not have. Near-grey houses need an accent in the model (docs/BACKLOG.md,
-  "Colour accents and flat roofs").
+- The grade cannot add colour that a model does not have, and it leaves dark roofs alone. Those belong in the models:
+  - **Flat roofs** come in four kinds, `ROOF_PAL` in models/bld.py: bitumen (fresh, near black), ruberoid (weathered grey), gravel, aluminium
+    (painted felt). `ROOF_OF` picks one per building, the same for all its tiles; a new flat-roofed house needs an entry, or it
+    gets bitumen. Weathered roofs keep one or two fresh black patches.
+  - **Accents** are spread over many buildings: pastel plaster on older houses, painted balcony screens and spandrels on panel blocks,
+    terracotta tiles and a red sign on the univermag. No single loud building: a common house repeats all over a city.
+  - `glz()` in bld.py sets how many panes are curtained, sky-lit or lit (about one in seven).
+  - `mat()` halves the saturation (kit.grade), so give an accent about twice the saturation you want to see.
 
 ## 4. Rules that keep sprites lining up
 
@@ -545,7 +551,7 @@ different brightness, and no texture finer than a pixel.
 
 - **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
   on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
-- **Roofs by real material.** Flat roofs: dark bitumen felt, lighter where gravel lies. Pitched roofs: grey slate, or iron painted red-brown or green.
+- **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all (qa/ROOF_RESEARCH.md).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
