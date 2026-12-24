@@ -1,20 +1,105 @@
 # Making a themed OpenTTD base set from this repo
 
-SovietGFX is an OpenTTD **base graphics set**: a fork of OpenGFX in which ~3500 sprites are replaced by
+SovietGFX is an OpenTTD **base graphics set**: a fork of OpenGFX in which about 4900 sprites are replaced by
 our own renders, at 8bpp plus 32bpp with 1x/2x/4x zoom. A base set is client-only, so it works on any
 vanilla server. Everything here is generated from Python: Blender models for buildings and vehicles, and
 painted 2D tiles for ground and water. Another theme (cyberpunk, Wild West, Mars colony…) can therefore
 reuse the whole pipeline. Change the materials and colours, the global grade and the light, and add new
 models where the shapes must change.
 
-This file is the map. Read it before touching anything: it took a long night of trial and error to learn,
-and every pitfall below cost hours.
+This file is the map. Read it before touching anything; every pitfall below cost us hours.
 
-## 0. Quality and responsibility (read this first)
+| Section | |
+|---|---|
+| 0 | QA, check savegames, reviews, responsibility: **read this first** |
+| 1, 2 | how the build works; which sprite id is what, and where its job and model live |
+| 3 | making a new theme |
+| 4, 11, 12 | alignment rules; design rules; what a base set can't do |
+| 5, 8, 9 | test tools; bugs that only show in a running game; what was never verified |
+| 6, 10 | build and test traps; working with several agents |
+| 7 | releasing |
 
-A base set is not a mod hidden in a forum thread: once it is on BaNaNaS it shows up in the game's own
-**base graphics menu**, next to OpenGFX. Many players see it, and with AI tools anyone can now generate one
-overnight. That makes quality your responsibility, not an optional extra. What we learned with SovietGFX:
+## 0. Quality comes first (read this before anything else)
+
+### 0.1 QA is the most important part
+
+Generating sprites is the easy part: a full set of first drafts takes a night. Quality comes from **looking at the
+sprites in the running game**, again and again, by people and by independent reviewers who did not make them. Plan more
+time for that than for making sprites.
+
+- A sprite sheet proves nothing about seams, offsets, flicker, scale, repetition or palette. Look in game: 1x 32bpp first
+  (that is how people play), then 1x 8bpp, then 4x, in every climate you replace.
+- The author of a sprite is a poor judge of it. Nearly every review of 1.2 found real defects in work its author had called done.
+- A check only counts if the picture shows the thing being checked (section 10).
+- Don't stop at "it works": compare with OpenGFX at the same tile. If ours isn't clearly better, keep OpenGFX's.
+
+### 0.2 Check savegames: show exactly what changed
+
+Playing a random map and hoping to meet the new sprites wastes the tester's time. For each round of work, build
+savegames that contain exactly the changed things, laid out so that nothing is missed. For 1.2 these were:
+
+| Save | Contents |
+|---|---|
+| Track yard | a loop with stations, depots, crossing, bridge, tunnel, hump, signals and trains; all 63 flat track combinations, spaced apart; real layouts (crossed double tracks, crossovers, half-tile foundations); a **connection patch**: each row has a connected piece on the left and the same pieces deliberately *not* connected on the right |
+| Industries, one per climate | every industry of the climate in a grid, every airport type that fits, docks on all four sides, ship depot, HQ |
+| Towns, one per climate | a big city with roadside trees, three villages with small houses, statue, HQ |
+
+With them goes a **README that lists the tile coordinates** of everything ("level crossing: 141,91"). The tester jumps
+there with `scrollto X Y` in the console, reviewers aim their screenshots at the same tiles, and a "before" and
+"after" picture shows the same spot.
+
+A savegame doesn't store the base set: it loads with any graphics. So build the saves with OpenGFX **while the new sprites are
+still being made**, and use the same files for the old release, the new build and OpenGFX.
+
+How to build one (our scripts are not in the repo; `tools/sgfx/showcase_gs`, `monoai` and `junction_ai` are similar):
+1. Write a game script that lays everything out and logs `PLACED name at x,y` for each thing, `FAIL what: error` for each
+   failed command, and `DONE` at the end. The coordinates in the README come from that log.
+2. Start OpenTTD offscreen (`SDL_VIDEODRIVER=offscreen`, `-v sdl -s null -m null`, a throwaway home folder) on a new map with a
+   fixed seed (`-G`), few towns, no random industries, infinite money and high terraform limits.
+3. Wait for `DONE`, let a few months pass so that trains run and houses finish, then `save` from a scheduled console script.
+4. Read the log for `FAIL`, then **load the save and look at a screenshot of every part**.
+
+Traps:
+- **No AI companies in the save.** On a machine where that AI isn't installed, the game reports errors and pauses. Let the game script
+  build as the player's own company (`GSCompanyMode` with the first valid company); a missing game script only
+  gives a harmless log line.
+- One big `LevelTiles` stops at the terraform limit: level in 8 x 8 chunks. Demolishing near a town ruins the rating,
+  and a town takes only a limited number of airports: build far from towns, or loosen both settings.
+- Some things need the right place: arctic forest above the snow line and farm below it, sub-tropical plantations and
+  lumber mill off the desert, an oil rig on real sea. Maglev needs a year around 2030.
+- Town houses are random. Don't promise a building in the README that may not be there.
+
+### 0.3 The review process
+
+1. **Author.** Makes the change on a branch of their own and looks at it in game.
+2. **Independent review, per branch.** Someone else (a person or another agent) gets the branch and the rules, not the author's
+   conclusions. They build it from a **clean clone** (`git clone --branch X`, then `make bundle_tar`), look at the same
+   tiles in the branch, the last release and OpenGFX, run the flicker and audit tools (section 5), and write a report: verdict,
+   findings ranked by severity, each with a picture, a sprite id and a proposed fix, plus what was *not* checked.
+3. **Fixes** by the author, then the same checks again.
+4. **Whole-set critic.** After the merges, a fresh reviewer looks at the complete set as a sceptical long-time player would:
+   **1x first**, then 4x, next to OpenGFX at the same tiles. This finds what no branch review can: areas that don't fit each other.
+   The first critic round of 1.2 had 30 findings. The second, after a round of fixes, counted 12 fixed, 16 partly fixed
+   and 2 open, and added 27 new ones.
+5. **Repeat** until the critic finds nothing serious. Fixes to the critic's findings are new work and need a review too.
+
+What reviews of 1.2 caught after the author had finished: a branch that didn't build from git because sprite files were
+untracked, an 8bpp change that turned towns grey, black holes in trees, an airport test that had never built an airport, and
+"a few pixels" of false track that were 7162 when counted.
+
+**Blind tests** work well for readability: show a reviewer a picture of random connected and disconnected track with
+labelled ends, and let them say which are connected before they see the answer.
+
+**Check feedback against sources**, whether it comes from players, reviewers or an AI. Most of it is right, some only half:
+- "Roofs should be dark": true for flat bitumen roofs, wrong for pitched ones (grey slate, painted iron).
+- "Make the panel tower a 22-25 storey P-3": that series has 16 or 17 storeys.
+- "Round bales are western": the Soviet Union made them too; only the perfect grid was wrong.
+
+Note the source with the decision (qa/ROOF_RESEARCH.md is an example), and mark what is only an estimate.
+
+### 0.4 Responsibility
+
+A base set on BaNaNaS shows up in the game's own **base graphics menu**, next to OpenGFX. Many players see it.
 
 - **Don't rush the first release.** SovietGFX 1.0 went out after one night of work; players found cut-off
   sprites, inconsistent storey heights, too-bright roofs, mis-facing signals, flickering tiles and junction
@@ -22,18 +107,11 @@ overnight. That makes quality your responsibility, not an optional extra. What w
   BaNaNaS never lets a version number go down again.
 - **Be open about how it was made.** Say plainly in the description, the README and your posts that the
   set was made with AI help and how. Hiding it costs far more trust than saying it.
-- **AI output needs human control.** Nothing ships that nobody has looked at in game: play it, zoom in at 4x,
-  look at 8bpp too, in every climate you replace. "Let it run overnight" gives you a first draft, not a release.
-- **Independent review before every merge.** Have a separate reviewer (another agent or a person) check each
-  area in game against master and OpenGFX, with the critic mindset of a skeptical long-time player. In 1.2 the
-  reviewers caught a branch that didn't build from git, an 8bpp regression and a flickering bulldozer that the
-  authors had all called done.
-- **Nothing worse than OpenGFX.** If a sprite isn't clearly better than the OpenGFX one it replaces, keep
-  OpenGFX's. A half-finished replacement is worse than none.
 - **Listen and fix.** Take player feedback seriously, answer it, fix what is right, and say what you can't fix
-  (engine limits) and why. Keep a backlog (docs/BACKLOG.md) and section 9 of this file honest.
+  (section 12) and why. Keep a backlog (docs/BACKLOG.md) and section 9 of this file honest.
 - **Respect the OpenTTD team and community.** Keep the GPL and the OpenGFX credits, follow BaNaNaS rules,
-  and if the developers set rules for base sets or AI-made content, follow them.
+  and if the developers set rules for base sets or AI-made content, follow them. The OpenTTD engine repository
+  asks people not to submit AI-generated issues or pull requests: don't.
 
 ## 1. How the build works
 
@@ -63,7 +141,8 @@ Our sprites come from **jobs**. One job is one sprite id plus a recipe for makin
 tools/sgfx/jobs.py          add(sid, model, args=dict(...), cc=True, dir=0..7, scale=, alpha=, flags=, extra=(file, n))
   ├─ jobs_town.py, jobs_vehicles.py         houses and road vehicles
   ├─ jobs_terrain.py  jobs_infra.py  jobs_industry.py  jobs_rail.py
-  └─ jobs_water.py    jobs_extra.py  jobs_climates.py   jobs_trams.py
+  ├─ jobs_water.py    jobs_extra.py  jobs_trams.py      jobs_mono.py (monorail, maglev)
+  └─ jobs_climates.py + climate_jobs_*.py
 ```
 
 There are three ways to make a sprite, and every job uses exactly one of them:
@@ -71,11 +150,12 @@ There are three ways to make a sprite, and every job uses exactly one of them:
 | How | Used for | Command |
 |---|---|---|
 | **Blender render** (`tools/sgfx/render.py` runs `models/<model>.py: build(**args)`) | houses, industries, vehicles, trees, stations, bridges | `blender -b -P tools/sgfx/render.py -- OUTDIR IDS…` then `palettize.py OUTDIR IDS…` |
-| **Render, then composite over the grass** | roads, track, crossings, tunnels: anything lying on the ground | `tools/sgfx/infra_build.sh MODEL…` (render, `infra_post.py`, palettize) |
+| **Render, then composite over the grass** | roads, track, crossings, tunnels: anything lying on the ground | `tools/sgfx/infra_build.sh MODEL…` (render, `infra_post.py`, palettize); monorail and maglev: `mono_build.sh` |
 | **Painted in 2D (no Blender)** | ground tiles, fields, water edges, sea, foundations | `terrain_gen.py`, `water_gen.py`, `extra_found.py`, `climate_terrain.py` |
 
 **Never** run `render.py` on painted ids: their models (`terrain_ground`, `water_painted`, `extra_found`) build nothing.
-`tools/sgfx/rebuild_all.sh` knows which job goes which way and re-makes everything.
+`tools/sgfx/rebuild_all.sh` knows which job goes which way and re-makes everything except the monorail and maglev junction
+overlays: run `tools/sgfx/mono_build.sh` after it.
 
 `tools/sgfx/palettize.py` takes a render, which is an RGBA image at 4x supersampling, and writes:
 - `sprites/soviet/png/<id>.png`: the 8bpp DOS-palette sprite.
@@ -85,7 +165,8 @@ There are three ways to make a sprite, and every job uses exactly one of them:
 
 Climate-grf sprites use the ids `100000 + base` (sub-arctic) and `200000 + base` (sub-tropical). `climate_pnml.py`
 writes them into `arctic.pnml` and `tropic.pnml`; its `MIRROR` table reuses a base sprite unchanged.
-Extra-grf sprites use ids from 90000 up, and only their file names use that id.
+Extra-grf sprites use ids from 90000 up, and only their file names use that id. **Reserve a block for each area
+before branches start** (table in section 2): two 1.2 branches both took 94000.
 
 ## 2. Where everything is (sprite id map)
 
@@ -99,15 +180,18 @@ Extra-grf sprites use ids from 90000 up, and only their file names use that id.
 | Roads, lights, road works | 1313–1350, 1406–1419 | jobs_infra.py | models/infra.py |
 | Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 | jobs_infra.py | models/infra_rail.py, infra_bld.py |
 | Signals (base), stations, bay stops | 1275–1290, 1069–1086, 2692–2723 | jobs_infra.py | models/infra*.py, infra_station.py |
-| Tunnels, bridges | 2365–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
+| Tunnels, bridges | 2365–2372, 2389–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
+| Monorail, maglev: track, stations, depots, crossings, tunnels, bridges | 1087–1250, 1382–1405, 2373–2388, 2405–2420, 2581–2592, 4324–4403, extra 95000–95007 (all listed in qa/MONO_IDS.md) | jobs_mono.py | models/infra_mono.py |
 | Industries (temperate) | 2011–2183, 2293–2340 | jobs_industry.py | models/industry_*.py |
-| HQ, transmitter, lighthouse, airports, docks | 2601–2691, 2727–2732, 4070–4075 | jobs_industry.py | models/industry_objects.py, industry_airport.py |
-| Road vehicles | 3092–3607 (8 directions each) | jobs_vehicles.py | models/veh.py, trucks.py, vparts.py |
+| HQ, transmitter, lighthouse, airports, docks, ship depot | 2601–2691, 2727–2732, 4070–4075, extra 94000–94015 | jobs_industry.py | models/industry_objects.py, industry_airport.py |
+| Road vehicles | 3092–3611 (8 directions each) | jobs_vehicles.py | models/veh.py, trucks.py, vparts.py |
 | Trains, wagons | 2733–3016 | jobs_rail.py | models/rail.py, rail_loco.py, rail_future.py |
+| Arctic / tropic lorries, wagons, locomotives | inside 2757–2904, 3017–3072, 3140–3667 (base grf, not climate copies) | climate_jobs_vehicles.py | models/climate_vehicles.py |
 | Ships, aircraft (+ rotors) | 3669–3700, 3741–3904 | jobs_rail.py | models/ships.py, planes.py |
 | Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |
 | Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003 | jobs_extra.py | models/extra_*.py, extra_found.py |
-| Trams, sloped track, locks, aqueducts | extra 93000+ | jobs_trams.py | models/trams*.py |
+| Trams, sloped track, locks, aqueducts | extra 93000–93407 | jobs_trams.py | models/trams*.py |
+| Shared helpers | | | roofs.py (slate, iron, felt, chimneys), site.py (building sites), industry_detail.py (fans, hoppers, cranes, railings), treeplace.py (trees and shrubs), infra_shade.py (side shading) |
 | Sub-arctic / sub-tropical (houses, industries, terrain, climate copies) | 100000+ / 200000+, 4418–4625, 2161–2364 | jobs_climates.py, climate_jobs_*.py | models/climate_*.py, climate_terrain.py |
 
 To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.pnml`, then OpenTTD's
@@ -148,7 +232,7 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
 
 ## 4. Rules that keep sprites lining up
 
-- **Camera:** orthographic at (60°, 0, 135°), tile = 16 × 16 m, 45.25 px per metre at 1x, rendered at 4x supersampling.
+- **Camera:** orthographic at (60°, 0, 135°), tile = 16 × 16 m; one tile side = 45.25 px at 1x, rendered at 4x.
   - The world origin is the tile's north corner (the top vertex of the diamond).
   - Only the +X face (lower left), the +Y face (lower right) and the tops are visible: put the detail there.
 - **Ground tiles:** OpenGFX's exact 64 × 31 diamond at offset (−31, 0), with the same outline on every one
@@ -162,24 +246,16 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   - Trains are 8 m long and stretched by √2 on the diagonal views.
   - Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py, shipshift.py).
 - **Company colour:** paint the part magenta (#a800a8 / #ff00ff) AND set `cc=True` on the job. Without the
-  flag the magenta stays raw in 32bpp; the scan in section 5 catches it. Industries use the same range for
-  their random colour.
+  flag the magenta stays raw in 32bpp; the scan in section 5 catches it. Only for things a company owns (vehicles, HQ,
+  stations, airports, docks, depots): industries have no owner, so OpenTTD paints their mask in a random bright colour.
 - **Water:** water pixels must keep OpenGFX's animated palette indices (217–223); 32bpp water carries an
-  8bpp mask with those indices. See water_gen.py. Random per-pixel indices look rich at 4x/2x/1x, but
-  OpenTTD makes the zoomed-out levels by point-sampling the 1x sprite, so they sparkle there: every sprite
-  that holds water (sea, shores, river / lock water, aqueducts) therefore has explicit out 2x/4x/8x levels
-  (32bpp + mask and 8bpp) with a smooth, lattice-periodic phase ramp (water_zoomout.py, `calm_index`; meta
-  keys `o2/o4/o8`, `p2/p4/p8`). Sprites without water get none. palettize.py writes a meta without them:
-  after re-palettizing an aqueduct, run trams_water.py (it restores the water and the out levels).
-- **Water pixels all animate (the colour of the water):** an animated pixel can only change the brightness of
-  OpenTTD's navy palette colour, never its hue. 1.2 tried making ~65% of the water pixels *still* steel-grey
-  pixels (no mask) to get a grey steel blue; the review found it read as grey/blue "denim" noise at 4x and in
-  canals, the shallow band as blue dots on brown, and an 8bpp dither lattice. The owner's rule stands: the old
-  pattern at full animation strength up close, frozen from out 4x. So every water pixel animates again
-  (`water_index`, the old random-phase pattern); the shore's shallow band is a soft 32bpp brightness lift of
-  the animated pixels (`SHALLOW_LIFT`), never a density of other-coloured pixels. The still-pixel code stays
-  behind `STILL_WATER=1` for experiments. Aqueducts (trams_water.py) are all-animated as before; do not run
-  `water_restyle.py` on them.
+  8bpp mask with those indices (water_gen.py). An animated pixel can only change the *brightness* of OpenTTD's navy,
+  never its hue.
+  - Every water pixel animates. Mixing in still, grey pixels to get another water colour read as noise at 4x and in canals;
+    the code is still there for experiments (`STILL_WATER=1`). The lighter shore band is a soft brightness lift
+    (`SHALLOW_LIFT`).
+  - Sprites that hold water have their own zoomed-out levels (section 8, "Water and zoom levels").
+  - palettize.py writes an aqueduct's meta without them: run trams_water.py after it. Never run `water_restyle.py` on aqueducts.
 - **Snow on sub-arctic industries:** one rule, set by where the game founds each industry
   (`climate_industry_common.old_snow`).
   - Forest: always above the snow line, so deep in snow.
@@ -187,10 +263,13 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   - Gold mine, paper mill, printing works and the arctic copy of the oil wells: either side of the line with one
     set of sprites, so a thin old dusting in patches on roofs, over bare yards. Never closed white sheets.
   - Sprites shared with the other climates (coal mine, power station, food plant...): bare.
-- **Faces in one plane:** overlapping boxes with a common face plane shade pure black in Cycles where they
-  overlap (corners, coping lines, sign backgrounds). `models/industry.py` `decoplanar()` moves such faces 0.2 mm
-  apart at the end of every industry build. `black_scan.py` counts near-black pixels: run it after rendering
-  (0 to a few per sprite is normal). Models outside the industry modules need the same care.
+- **Faces in one plane render pure black.** Where two boxes overlap and share a face plane (parapet corners, coping lines, a sign on
+  a wall, two decals in one place), each hides the light from the other in Cycles. `decoplanar()` in models/industry.py moves
+  such faces 0.2 mm apart at the end of a build. Industry models call it themselves; any other builder gets it with the decorator
+  `@site.apart` on its `build()`. Use it in new model modules.
+  Check with `black_scan.py` after rendering (`--all` for every sprite). Tunnel mouths and steam locomotives are meant to be dark.
+- **Cutting a model at a tile edge:** `town._clip()` closes the cut with a face. On foliage made of thousands of leaf cards that gives
+  big black polygons, so leaf materials and objects carry `open_cut` and are cut but never closed. Set it on new foliage.
 - **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
 
 ## 5. Checking your work
@@ -202,9 +281,18 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
 | `townsheet.py`, `indsheet.py`, `infrasheet.py`, `extrasheet.py`, `climate_sheet.py` | area sheets, including multi-tile layouts |
 | `ingame.sh BUNDLE SovietGFX OUT.png YEAR SEED [TILE]` | a real OpenTTD 16 game, offscreen and silent: giant 8bpp shot, or a 4x 32bpp shot of TILE |
 | `ingame_ind.sh`, `infra_ingame.sh`, `extra_ingame.sh`, `railgame.sh`, `ingame_climate.sh` | the same, with a test AI or game script that builds every industry, a rail/road yard, catenary and signals, trains and ships, or another climate |
+| `ind_aptgame.sh`, `ind_dockgame.sh`, `climveh_ingame.sh`, `trams_ingame.sh`, `junction_ingame.sh`, `signal_ingame.sh` | the same for all airport types, docks, arctic / tropic vehicles, trams and canals, all junctions, signals on either side |
+| `monogame.sh`, `mono_shot.sh`, `mono_portals.sh` | monorail and maglev: a test yard, shots from a savegame, tunnel portals per climate |
+| `track_check.py`, `mono_check.py` | all 63 flat track combinations: covered rail or beam pixels, bits of track that isn't there (both must be 0 for monorail / maglev) |
+| `flicker_ingame.sh`, `ind_flicker.sh`, `mono_flicker.sh` + `flicker_diff.py` | partial against full redraw (section 8) |
+| `overhang_audit.py`, `bbox_audit.py`, `alpha_audit.py`, `canvas_audit.py` | pixels outside OpenGFX's sprite or the bounding box; sprites cut off by the render canvas |
+| `black_scan.py` | near-black pixels: faces in one plane, closed cuts (section 4) |
+| `depth_table.py`, `depth_compare.py` | how far 8bpp is from 32bpp, per sprite group or for two shots of one view |
+| `tree_embed_scan.py` | which sprites contain landscape trees and must be re-rendered when the trees change |
 | `towntile.py GIANT.png 128` | the biggest town's tile, for the TILE argument (snow fools it: pick by eye) |
 
-Always check in game. Sheets cannot show seams, wrong offsets or palette problems.
+Always check in game, and best from a check savegame (section 0.2): the same tiles in the last release, the new build and OpenGFX.
+Sheets cannot show seams, wrong offsets or palette problems.
 
 Find raw magenta (a missing `cc=True`):
 
@@ -217,67 +305,96 @@ for f in glob.glob('sprites/soviet/z4/*[0-9].png'):
 E
 ```
 
-## 6. Pitfalls we hit (save yourself the hours)
+## 6. Build and test traps (save yourself the hours)
 
-- **Test in a fresh bundle.** `make bundle` makes a `sovietgfx-<date>-…/` folder, and an old one stays next to it.
-  Delete old bundles (`rm -rf sovietgfx-2026*/`) before testing, or you test stale grfs.
+**Building**
+- **PATH:** `make` calls `python3`, NML and `grfid`. Put `.venv/bin` and `~/.local/bin` first on PATH for every build, also in
+  background jobs and in a fresh clone (it has no `.venv` of its own).
+- **Did it really build?** A build in the background, or one piped into `grep` or `tail` (the last step of `rebuild_all.sh` is), returns the exit
+  code of the wrong command. Check that the grf files are new, use `set -o pipefail`, and read the log.
+- **Untracked sprite files:** new ids make new files in `sprites/soviet/{png,z1,z2,z4,meta}`. If they aren't committed, the build works for
+  you and for nobody else. Before calling a branch done: `git status --short sprites/`, then build a clean clone.
+- **NML cache:** NML caches by file time only. nmlc_override clears `.nmlcache` by itself when `finish.VERSION`
+  or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py. `make -j` starts several
+  compilers at once, and they raced on that stamp; it is now written to a temporary file and renamed. Do the same for
+  anything else the wrapper writes.
+- **GIMP:** if `gimp-console` is installed, OpenGFX's Makefile regenerates its `*.gimp.png` sources and breaks
+  them. `Makefile.config` sets `GIMP :=` to prevent this. Leave it.
+- **Build tools:** the `.obg` step needs `grfid` from grfcodec. Without root: `apt-get download grfcodec`, then
+  `dpkg-deb -x`, then copy into `~/.local/bin`. NML must be 0.9 or newer; it is in `.venv`.
+- **Deleted files:** after deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files. When `_m.png`
+  files appear or disappear, delete the stale `sgfx*.grf` / `sgfx*.nml`, or make keeps the old grfs.
+- **`.gitignore`:** a pattern such as `png/99*.png` (meant for test ids) silently hid the foundations 990–999.
+- **Blender:** Debian's build has no GPU support. Use blender.org's build with `SGFX_GPU=OPTIX`. Per-sprite setup
+  dominates the time, so run a GPU process and a CPU process on halves of the job list rather than relying on the GPU alone.
+- **State between jobs:** render.py builds many jobs in one Blender process. A module global that one model sets
+  (lumpy loads for lorries) leaks into the next job, so the result depends on render order. Reset it after the job.
+- **Disk space:** render into `qa/` inside the repo, not `/tmp`, which may be a small tmpfs. Add `qa/` to `.git/info/exclude` first.
+
+**Testing**
+- **Test the build you just made.** `make bundle` makes a `sovietgfx-<version>/` folder and leaves older ones next to it. Delete them all first
+  (`rm -rf sovietgfx-*/`), and compare `md5sum sgfx1_base.grf` with the bundle's copy. When you test in your own game, move any
+  copy downloaded through Online Content (`content_download/baseset/`) out of the way: both can carry the same version.
+- **Stopping OpenTTD:** the offscreen game ignores SIGTERM. Use `kill -9` on the process you started, or `timeout -s KILL`, or old games pile up.
 - **Map seed:** OpenTTD ignores `generation_seed` in the config. Use `-G SEED`; ingame.sh does.
 - **Screenshot timing:**
   - `scrollto` only moves the view on the next frame, so ingame.sh scrolls at start and takes the shot a game month later.
   - `quit` in a script ends the game before the screenshot is written, so the harness polls for the file instead.
   - The null video driver cannot take screenshots: use `SDL_VIDEODRIVER=offscreen -v sdl`.
-- **GIMP:** if `gimp-console` is installed, OpenGFX's Makefile regenerates its `*.gimp.png` sources and breaks
-  them. `Makefile.config` sets `GIMP :=` to prevent this. Leave it.
-- **Build tools:** the `.obg` step needs `grfid` from grfcodec. Without root: `apt-get download grfcodec`, then
-  `dpkg-deb -x`, then copy into `~/.local/bin`. NML must be 0.9 or newer; it is in `.venv`.
-- **NML cache:** NML caches by file time only. nmlc_override clears `.nmlcache` by itself when `finish.VERSION`
-  or the GRADE constants change (`.nmlcache/sgfx_stamp.txt`): bump `VERSION` after changing finish.py.
+- **Zoom:** `zoom_min` / `zoom_max` alone don't zoom the view; `zoomto` does. Two flicker tools took 1x pictures labelled 4x.
+
+**Shared sprites and shared code**
+- **One sprite, several objects.** Look up every use of an id before giving it a meaning. 2095 is the refinery office *and* the airport office, so "Oil
+  for the Motherland" hung on every airport; its sign must suit both. 2634 is the airport concrete and the road depot
+  yard. The empty steel wagon is also the empty paper wagon. Check `jobs.JOBS` for duplicate ids after every merge.
+- **Shared helpers change other areas silently.** `bld.crane`, `town._clip`, `treeplace` or a window material are used by towns, industries and
+  climates alike. Nothing changes until somebody re-renders, and then sprites change that nobody is looking at. After changing a
+  helper, find its users, re-render them in the same round, and look at them.
+- **Ground is baked into other sprites.** Roads, track, crossings, tunnels and airport lawns contain a copy of the ground tile. After repainting a ground, composite
+  them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`), or the old ground shows as a strip
+  along every line. 1.2's new snow needed this twice.
+- **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
+  show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
+  its arctic and tropic wagon files did.
+- **Statue slot:** `1454` is built many times per town. Unique landmarks belong in the church slot
+  (1434–1436, once per town) or the stadium slot.
+
+**Ground and 8bpp**
 - **8bpp = 32bpp:** what a player sees in 8bpp is finish.py's quantisation of the z1 sprite, not palettize's png/
   (sheets show the raw file; `finish.py OUTDIR IDS` writes the finished ones). Measure with `depth_compare.py`
-  on the same view in both blitters (regional OKLab |dL|, |dChroma|, hue) and `depth_table.py` on the sprite
-  files (chroma and hue per group and climate). `SGFX_NO_FINISH=1` builds without it.
+  on the same view in both blitters and `depth_table.py` on the sprite files. `SGFX_NO_FINISH=1` builds without it.
+  The teal palette ramp turns foliage turquoise, so finish.py's foliage class leaves it out.
 - **Ground outlines at 4x:** ground tiles copy OpenGFX's 1x outline, which blown up is an 8 x 4 px staircase
   wherever two different grounds meet. finish.py fills the stair notches at 2x/4x (outline only grows, so no
   gaps). Unreplaced OpenGFX grounds that are copies of one we replaced (the paved plot of the palace, cinema,
   offices) get our sprite automatically (`palettize.ground_aliases`). Overlays cut by a tile outline (track
   and tram overlays, junction pieces) get the same notches filled from their uncut render
-  (`infra_post.fill_notches`, run by `infra_post.py --zooms`; only adding pixels, so no flicker).
-- **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome) turns into
+  (`infra_post.fill_notches`, run by `infra_post.py --zooms`). Only ever add pixels: smoothing the foundations by removing some made them flicker.
+- **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome, haystack) turns into
   a pattern. Judge a 20 x 20 field at 1x first, then hills. Snow is fine crumbs plus soft drifts, no patches
   (climate_terrain.snow_cover). Lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and
-  asphalt infra_post.LIT_CAP_*); sloped roads and track embed the ground sprite, so run infra_post again after
-  repainting sloped snow. Climate ground has its own 8bpp classes in finish.py (olive ramp, snow, thin snow).
-- **8bpp palette:** the teal ramp turns foliage turquoise. finish.py's foliage class re-quantises trees and
-  fences from z1 at build time without it, so `terrain_gen.py --remap IDS` is no longer needed (its output
-  is overwritten by finish.py anyway).
-- **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
-  show there until it gets a climate copy or a MIRROR entry.
-- **Shared slots:** some sprite ids are used by two features. 2634 is both the airport concrete and the road
-  depot yard; 4626 is the roadside tree. Check `jobs.JOBS` for duplicate ids after every merge.
-- **`.gitignore`:** a pattern such as `png/99*.png` (meant for test ids) silently hid the foundations 990–999.
-- **Blender:** Debian's build has no GPU support. Use blender.org's build with `SGFX_GPU=OPTIX`. Per-sprite setup
-  dominates the time, so run a GPU process and a CPU process on halves of the job list rather than relying on the GPU alone.
-- **Disk space:** render into `qa/` inside the repo (git-ignored), not `/tmp`, which may be a small tmpfs.
-- **Statue slot:** `1454` is built many times per town. Unique landmarks belong in the church slot
-  (1434–1436, once per town) or the stadium slot.
+  asphalt infra_post.LIT_CAP_*). Climate ground has its own 8bpp classes in finish.py (olive ramp, snow, thin snow).
 
 ## 7. Releasing on BaNaNaS (the in-game content list)
 
-- Declare the set 32bpp: `REPO_BLITTER = 32bpp` in Makefile.config, or OpenTTD may pick the 8bpp blitter
-  and nobody sees the 32bpp/4x sprites.
-- Tag the release (`git tag -a 1.0`); the build takes its version from the tag. Then `make bundle_tar`.
-- BaNaNaS rejects `license.txt` when the licence is GPL v2: remove it from the tar before uploading
-  (`tar xf X.tar && rm X/license.txt && tar cf X-bananas.tar X`). The description may be at most 511 characters.
-- Upload on https://bananas.openttd.org/manager in ONE tab: each "Upload new content" click starts a new
-  session and throws away the previous upload. Order: terms box, upload the tar with "Add", "Auto-fill",
-  check the fields (project site, GPL v2, `>= 14.0`), Validate, Publish.
-- GPL needs the source available: make the repo public before publishing.
-- Before releasing, test that the set works on a vanilla server: a local dedicated server with OpenGFX and
-  a client with your set (`-n 127.0.0.1:PORT`) must join without NewGRF mismatches.
+1. Declare the set 32bpp: `REPO_BLITTER = 32bpp` in Makefile.config, or OpenTTD may pick the 8bpp blitter
+   and nobody sees the 32bpp/4x sprites.
+2. GPL needs the source available: make the repo public before publishing.
+3. Tag the release (`git tag -a 1.0`); the build takes its version from the tag. Then `make bundle_tar`.
+   - The set's internal version (obg `version`) is the commit date in days since 2000, and OpenTTD uses it to pick the newer
+     of two installed copies. A second release on the same day needs a bumped number: `make bundle_tar NEWGRF_VERSION=<previous + 1>`.
+4. Test the tar in a fresh game, and on a vanilla server: a local dedicated server with OpenGFX and
+   a client with your set (`-n 127.0.0.1:PORT`) must join without NewGRF mismatches.
+5. BaNaNaS rejects `license.txt` when the licence is GPL v2: remove it from the tar before uploading
+   (`tar xf X.tar && rm X/license.txt && tar cf X-bananas.tar X`). The description may be at most 511 characters.
+6. Upload on https://bananas.openttd.org/manager in ONE tab: each "Upload new content" click starts a new
+   session and throws away the previous upload. For a new version use "Upload update" on the package page. Order: terms box, upload the tar with "Add",
+   "Auto-fill", check the fields (project site, GPL v2, Vanilla OpenTTD minimum `>= 14.0`, JGRPP empty), Validate, Publish.
+   Browser automation can't hand over files above 10 MB, so a person uploads the file.
 
-## 8. Bugs players found after 1.0, and the rules that prevent them
+## 8. Bugs that only show in a running game, and the rules that prevent them
 
-These all looked fine on sprite sheets and in still screenshots. They only show in a running game.
+Players found most of these after 1.0. They all looked fine on sprite sheets and in still screenshots.
 
 **Flicker when vehicles pass ("only when a train/bus/plane is near").** When something moves, OpenTTD redraws
 only a small rectangle and draws the sprites that touch it. Two rules keep partial and full redraws identical:
@@ -286,12 +403,14 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   sprites stand on keep OpenGFX's full rect: job flags `NOCROP` and `rect=`.
 - A sprite must not draw outside its bounding box where OpenTTD doesn't sort it against neighbours
   (station roofs, bridge decks, trusses and pylons that overhang the tile). Keep every part inside its tile.
+  Ground sprites aren't sorted at all: a bulldozer on a waste heap that stuck out 8 px above its diamond flickered.
 - Children placed relative to the parent's top-left corner (station glass, switchyard sparks, the house lift)
   move when the parent is cropped differently: palettize `unify=True` / `child_of=`.
 - Test: `tools/sgfx/flicker_ingame.sh` takes `screenshot viewport` (built from partial redraws) and
   `screenshot normal` (full render) in the same tick, with trains, buses and planes moving.
   `flicker_diff.py` must report 0 differing pixels, as OpenGFX does. ZOOM 0 / 1 really zooms the view
-  (`zoomto`) and compares it with `screenshot big`.
+  (`zoomto`) and compares it with `screenshot big`. Its scene has no town houses: for those, use a town with buses. A few differences
+  come from trees that have just grown; look at each one before you call it that.
 - Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
 - Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
   worse than OpenGFX in the same scene.
@@ -301,7 +420,8 @@ from the sprite's offsets. Rotating a model around the origin is not enough. Mea
 against OpenGFX's per direction (horizontal centre and bottom edge): `tools/sgfx/roadshift.py --write` writes
 `veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains and ships have the same
 correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every direction should be within
-0.5 px.
+0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
+the result back with `--write`.
 
 **Level crossings.** Build the crossing's rails from the plain track's own geometry, not a copy. A copy drifts
 (ours sat 0.5 m low), and in the isometric view a height error looks like a sideways shift.
@@ -318,20 +438,12 @@ own offsets). Smoke sprites shared with crash smoke can't move, so move the mode
   continuous terrain mesh and show each tile only through its own diamond (`models/industry_pit.py`).
 - A slot that towns build often (the statue slot 1454, parks) must not hold a unique landmark.
 
-**Testing the wrong build.** `make bundle` does not replace an existing bundle folder from an earlier build or
-a release (`sovietgfx-1.0/`). Delete all bundle folders before every test (`rm -rf sovietgfx-*/`), and
-compare `md5sum sgfx1_base.grf` with the bundle's copy. When the player tests locally, move any copy
-downloaded through Online Content (`content_download/baseset/<id>-SovietGFX-*.tar`) out of the way, because
-both copies carry the same version.
-
-**Release updates.** On BaNaNaS, use "Upload update" on the package page for new versions. Remove
-`license.txt` from the tar and keep the description under 512 characters (section 7).
-
 **Signals (found in 1.0).** OpenTTD's signal slots are named by the direction of the train they protect
 (OpenGFX's `tmpl_signals` comments: "ne-sw", "sw-ne", ...). For every slot the lamps must face that approaching
 train, exactly like OpenGFX's sprite for that slot. Our two Y-axis slots were mirrored, so players read the
 travel direction backwards. Check every slot side by side with OpenGFX in game (`signal_ingame.sh`,
 `signal_sheet.py`). Different signal types (path vs one-way path) must be distinguishable at a glance.
+Which side of the track they stand on is the player's setting, not the set's (section 12).
 
 **Junctions.** A rail tile is one combined ground sprite plus rails-only overlays drawn on top. An overlay must
 never draw sleepers over a rail of a track drawn earlier: move those sleeper pixels into the junction ground
@@ -348,51 +460,83 @@ sparkles there. Give water sprites explicit out-2x/4x/8x levels (palettize `OUT_
 with the detailed pattern point-sampled from 1x: animated at out 2x, frozen at out 4x / 8x (palette
 animation frame 0 baked into RGB, no mask; 8bpp: nearest non-animated colour), so the far view does not move. Only sprites that contain water get
 out levels; giving them to land overlays (banks, dikes, rocks) produced a dotted blue line along river banks.
-Water pixels all animate up close (section 4). When shore `_m.png` files appear or disappear, also delete the stale `sgfx*.grf` / `sgfx*.nml`, or make keeps the old grfs.
-After deleting generated PNGs, delete `*.grf.dep` / `*.nml.dep`, or make fails on the missing files.
+Water pixels all animate up close (section 4).
 
-**Review.** Have a second, independent agent review risky changes (code + in-game) before merging. It caught
-real problems both times.
+## 9. What was never verified (1.2): check these yourself
 
-## 9. What was never verified (as of SovietGFX 1.1): check these yourself
-
-Everything else in this file was checked in game. These were only checked on sprite sheets, or not at all:
-
-**Never seen in a running game**
-- Track junctions on snow and desert ground; signals with left-hand traffic, and the final semaphore sprites.
+**Never seen in a running game, or not named in any review**
 - Monorail and maglev level crossings with closed barriers, and in towns (sheets only).
-- Sloped track sprites (OpenTTD only shows them as red path reservations), tram tracks on crossings with catenary.
-- The station building (vokzal): the test AI never builds one. Canal edges and river rapids (sheets only).
-- Locomotives P36, TEP60, D1, DR1A, ER200, Lev2/Lev3, Millennium and all loaded wagon variants (sheets only).
+- Sloped track sprites (OpenTTD only shows them as path reservations); tram tracks on crossings with catenary; the semaphore signals.
+- Arctic forest industry close up; the construction stages of the lumber mill; a loaded steel wagon or lorry; livestock vans in the arctic; grain and
+  wood on the monorail.
+- River rapids up close; the bridge types the test AI doesn't build (5, 8, 10 and up).
 - Diesel exhaust and pantograph sparks (never caught in a screenshot); switchyard sparks (offline composite only).
-- Arctic forest industry, tropic water tower, lumber mill construction stages; road bridges beyond the test yard.
 - Other blitters: OpenGL alignment, and 40bpp-anim (it crashes offscreen, also with OpenGFX).
 - JGRPP; multiplayer only on a local vanilla dedicated server, never with many players.
+- The rebuilds after the second critic round (snow and rocks, printing works, gold mine, small HQ, Univermag, station roofs, building
+  sites, tubular bridge, ships) were checked by their authors; there is no independent review report for them yet.
 
 **Known small flaws**
-- A few stray sleeper bits on unusual junction tiles where neither of the overlapping tracks is built (how OpenTTD draws junctions).
+- Faint sleeper bits on some junction tiles where neither of the overlapping tracks is built. Monorail and maglev have none, but
+  a hair-thin gap in the beam instead (qa/MONO_DESIGN.md).
+- Airport fences flicker at 4x: single pixels at tile corners. A bridge pylon against a house roof does the same.
 - River rapids lose their foam at 4x zoomed out; at 8x out the sea shows a faint repeating pattern (old water and OpenGFX do too).
-- 8bpp blitter only: some browns turn grey (the stele's earth circle, the iron pit), thin poles vanish at the alpha cut.
-- Cheap-looking spots never redone: coal and ore heaps (smooth blobs), the steel mill ingot yard, the gold mine waste dump.
-- Some original engines have no OpenGFX slot for a Soviet counterpart (L, TE3, TEM2, VL8, VL80, ChS2).
+- 8bpp blitter only: thin poles vanish at the alpha cut.
+- Some original engines have no OpenGFX slot for a Soviet counterpart (TEM2, VL8, VL80, ChS2).
 - Toyland and the smoke/spark of toyland industries are OpenGFX's (graded).
 
-## 10. Process traps (how we lost time, so you don't)
+Open work is in docs/BACKLOG.md.
 
-- **Test the build you just made:** old bundle folders and a downloaded copy in `content_download/` with the
-  same version fooled us twice. Delete bundles, compare md5s, move downloaded copies away when testing locally.
-- **Agents and worktrees:** never use Claude Code's `EnterWorktree` while agents run (it pins their shells). Copy an
-  agent's `qa/` screenshots out before removing its worktree, or the proof is gone.
+## 10. Working with several agents (how we lost time, so you don't)
+
+- **Never use Claude Code's `EnterWorktree` while agents run:** it pins their shells. Make worktrees with `git worktree add`. Copy an agent's `qa/` pictures
+  out before removing its worktree, or the proof is gone.
+- **Hand out ids first.** Give each branch its own block of extra-grf ids and its own jobs module. Two branches both used 94000–94007, and one had to be
+  renumbered after the fact.
+- **Agree on shared code.** One branch owns a helper at a time. When another branch needs it, merge first (section 6, "Shared helpers").
+- **Test scripts lie.** One "all airports" test had built no airport: every command had failed, and its pictures showed bare grass. A flicker test
+  blocked its own trains. Log every failed command, and look at the picture: is the thing in it?
+- **Reports lie too, in good faith.** "A few pixels", "all types", "nothing else changed" were each wrong once. Ask for the number and the picture, and
+  let the reviewer measure again.
 - **Estimates:** an agent doing one area took about 1-2.5 hours; a full re-render of ~4000 sprites about 2-3 hours.
-- **Have a second agent review** risky changes (code and in game) before merging; it found real bugs each time.
-- **Players find what sheets can't:** flicker near vehicles, signal direction, lanes, rails at crossings and bridges,
-  junction overlaps, water at zoom-out. Test those in a real game before every release (section 8 and the skill's checklist).
-- **BaNaNaS:** one upload session per account (a second "Upload new content" discards the first), no `license.txt`
-  with GPL, description <= 511 characters, "Upload update" for new versions. Browser automation can't hand over files
-  above 10 MB, so the person uploads the file. Fill Vanilla OpenTTD minimum `>= 14.0`; leave JGRPP empty.
-- **Releases:** set `REPO_BLITTER = 32bpp`, tag the version, `make bundle_tar`, strip `license.txt`, test the tar in a fresh
-  game, make the repo public before publishing (GPL source).
+- **Players find what sheets can't.** Go through section 8 and the skill's checklist in a real game before every release.
 
-**Same-day releases:** the set's internal version (obg `version`) is the commit date in days since 2000, and
-OpenTTD uses it to pick the newer of two installed copies. Two releases on the same day get the same number; then
-build the second with a bumped number: `make bundle_tar NEWGRF_VERSION=<previous + 1>`.
+## 11. Design rules (from the feedback on 1.0 to 1.2)
+
+**1x first.** Most people play at 1x. A sprite must be recognisable there before any detail at 4x counts: one clear shape, a few areas of clearly
+different brightness, and no texture finer than a pixel.
+
+- **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
+  on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
+- **Roofs by real material.** Flat roofs: dark bitumen felt, lighter where gravel lies. Pitched roofs: grey slate, or iron painted red-brown or green.
+  Not one colour for all (qa/ROOF_RESEARCH.md).
+- **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
+- **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
+- **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
+  the connection patch and a blind test (section 0).
+- **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
+  science fiction. Railway, monorail and maglev must be told apart at a glance (qa/MONO_DESIGN.md).
+- **Slopes must read.** The player has to see hills at 1x, as in OpenGFX, but as soft shading, without hard bands or burnt-out white.
+- **Signs say something real,** in correct Russian, and rarely the same thing twice in view. Empty boards and random mosaics look cheap at once.
+- **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.
+- **One scale.** Storey heights are constants (`FH*` in models/bld.py), all aircraft share one scale, and so do machines and buildings on one tile.
+- **Even quality.** One weak sprite beside good ones is what people notice. Bring the average ones up before polishing the best.
+
+## 12. What a base set can't do
+
+Useful for answering requests. Everything here needs a NewGRF or a change in the game itself.
+
+- **Nothing new, only new pictures.** A base set fills the original game's sprite slots. It can't add houses, industries, vehicles, stations or
+  objects, and it can't change names, prices, speeds, dates or how often a house is built.
+- **No variants, no rotations.** Each slot is one picture. It can't vary by tile, neighbour, town or season (only by climate and what the game itself
+  distinguishes, such as snow, construction stages and house variants). A house always faces the same way.
+- **Fixed footprints and layouts.** Tile sizes, bounding boxes and industry layouts are the game's. A layout often uses the same tile picture several times: the twin
+  headframes of a coal mine, the three equal blocks of a factory or printing works. So put nothing unique (a name, a tower) on such a tile, and make the
+  copies join into one larger building.
+- **Shared pictures.** Some sprites serve several objects (section 6) and must suit all of them.
+- **Track doesn't know its neighbours.** A piece looks the same whether or not the next tile has track, so it can't show a buffer or a dead end. Two pieces that
+  meet at a tile edge with nothing beyond look like a bend. A raised beam loses a few pixels in front of a tile that stands on a foundation.
+- **Height:** OpenTTD assumes buildings are at most 200 px high at 1x. Higher ones can leave drawing errors.
+- **Smoke and sparks** start where the game's code says (section 8).
+- **Signal side** is each player's own setting, "Show signals" (left, driving side, right; older versions: "Show signals on the drive side").
+- **Water** can only be a brighter or darker version of the game's animated blue (section 4).
