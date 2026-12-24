@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rebuild_plan.py STEP [--only AREA ...] [--ids ID ...] - print the sprite ids rebuild_all.sh needs for one step.
 
-Every job is made one way (see docs/THEMING.md section 1):
+Every job is made one way (see docs/guide/build.md):
   mono       model infra_mono: mono_build.sh (render, composite, junction overlays from layers)
   painted    model terrain_ground / water_painted / climate_ground / extra_found: 2D generators, no Blender
   composite  jobs with a "ground" or "mask" key: Blender render, then infra_post.py lays the ground under it

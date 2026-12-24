@@ -2,7 +2,7 @@
 
 Ground (model "climate_ground") is painted by tools/sgfx/climate_terrain.py, not rendered:
     .venv/bin/python tools/sgfx/climate_terrain.py [ID|MATERIAL ...]
-Trees (models climate_trees*) are rendered with tools/sgfx/climate_render.sh, then
+Trees (models climate_trees*) are rendered with tools/sgfx/render.sh, then
     .venv/bin/python tools/sgfx/terrain_gen.py --remap ID ...
 """
 from climate_pnml import ARCTIC, TROPIC

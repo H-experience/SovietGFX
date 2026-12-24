@@ -8,7 +8,7 @@ yard()      the site round it: a fence with a gate, a rack of wall panels, stack
 
 Used by bld.slab_block(), town.block() / town.raw_top() and the custom stages of the climate houses. The fixed
 random seeds make every render of a sprite the same. Faces of different boxes are never coplanar (they would
-render black, see THEMING.md).
+render black, see docs/guide/alignment.md).
 """
 import math
 import random

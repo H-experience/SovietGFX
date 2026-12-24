@@ -1,7 +1,7 @@
 """trams jobs: tram tracks, sloped track pieces, locks, aqueducts (see jobs.py for add()).
 
 Extra-grf sprites (scripts/nmlc_override.py): extra=(file, n) = n-th real sprite of sprites/extra/<file>;
-the ids 93000-93999 only name the files. Build: tools/sgfx/trams_build.sh IDS|model.
+the ids 93000-93999 only name the files. Build: tools/sgfx/render.sh ID|MODEL.
 
 extra-tram-tracks.pnml (= OpenTTD's TRAMWAY set, sprite n = SPR_TRAMWAY_BASE + n):
   93000-93018  rails over a road (SPR_TRAMWAY_OVERLAY + road sprite offset)

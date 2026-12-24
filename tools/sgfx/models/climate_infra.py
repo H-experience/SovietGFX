@@ -15,7 +15,7 @@ cover is laid over it:
           ballast
 
 infra_post.py lays the climate ground sprite under the render (the job's ground=), as for the
-temperate sprites. Jobs: climate_jobs_infra.py; build: tools/sgfx/climate_infra_build.sh.
+temperate sprites. Jobs: climate_jobs_infra.py; build: tools/sgfx/render.sh.
 """
 import importlib
 import math

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """climate_ind_ids.py KIND|A-B ... - print the job ids of climate industry jobs with these kinds (or in id range A-B),
-for tools/sgfx/climate_render.sh $(...)."""
+for tools/sgfx/render.sh $(...)."""
 import sgfx_env; sgfx_env.help(__doc__)
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

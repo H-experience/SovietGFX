@@ -3,7 +3,7 @@
 
 RUN IT AGAIN AFTER EVERY CHANGE OF A GROUND TILE (grass, tundra, steppe, desert, snow, bare land, concrete): without
 arguments it re-makes every sprite of lots_spec.LOTS from files that are committed; no Blender, no renders (10 s).
-rebuild_all.sh calls it, stale_ground.py runs --check, palettize.py calls it for fresh renders (so detail_render.sh does too).
+rebuild_all.sh calls it, stale_ground.py runs --check, palettize.py calls it for fresh renders (so render.sh does too).
 
 A lot is made of three layers, none of which holds a lawn colour:
   1. the landscape's ground sprite (LOTS[id].base) at the same screen spot, so the lawn joins the tiles next to it;

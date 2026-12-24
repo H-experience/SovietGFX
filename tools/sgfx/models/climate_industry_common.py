@@ -96,7 +96,7 @@ def _cbuild(kind, stage=3, part=None, dx=0, dy=0, **kw):
 NOSNOW = "nosnow"
 
 
-# Snow on the sub-arctic industries (the rule; also in docs/THEMING.md section 4):
+# Snow on the sub-arctic industries (the rule; also in docs/guide/alignment.md):
 #   forest       full snow: the game only founds it well above the snow line;
 #   farm         no snow at all: the game only founds it below the snow line;
 #   everything else that exists only in the sub-arctic (gold mine, paper mill, printing works) and the arctic

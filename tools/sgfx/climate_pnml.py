@@ -11,7 +11,7 @@ Our job ids for those sprites: ARCTIC + base id (sub-arctic) and TROPIC + base i
 e.g. 103981 = the arctic grass tile that stands in for 3981. Such jobs are marked test=True so
 palettize.py keeps them out of soviet.pnml (the base grf); this script lists them, at their
 position in the climate grf, in the climate pnml files that sgfxc_arctic.pnml and
-sgfxh_tropical.pnml include last. Run it after palettize.py (climate_render.sh does).
+sgfxh_tropical.pnml include last. Run it after palettize.py (rebuild_all.sh does).
 """
 import json, os, sys
 

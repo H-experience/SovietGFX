@@ -53,7 +53,7 @@ CFG
     printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$h/scripts/wait.scr"
     game "$h" -G 4242 -g "$h/flat.png" -d script=5
     for _ in $(seq 1200); do grep -q "YARD DONE" "$h/log.txt" && break; alive "$h" || break; sleep 0.5; done
-    grep -o "FAIL .*" "$h/log.txt" | sort | uniq -c && rc=1
+    ! grep -q "FAIL " "$h/log.txt" || { grep -o "FAIL .*" "$h/log.txt" | sort | uniq -c; rc=1; }
     grep -q "YARD DONE" "$h/log.txt" || { echo "the AI did not finish" >&2; tail -8 "$h/log.txt" >&2; exit 1; }
     printf 'save yard\n' > "$h/scripts/wait.scr"
     for _ in $(seq 240); do [ -s "$h/save/yard.sav" ] && break; alive "$h" || break; sleep 0.5; done

@@ -4,7 +4,7 @@ GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981,
 grass next to them with no seam: the right (y > x) or left half of the tile diamond, cut at the
 vertical diagonal. Writes z1/z2/z4 (32bpp) and png/ (8bpp) in the canvas and offsets the render left
 in meta/<id>.json, so the sprite lists stay as they are. (The other airport lawns are lots: lots.py.) Run after rendering 94013/94014 (rebuild_all.sh
-does it in its post steps; detail_render.sh too)."""
+does it in its post steps; render.sh too)."""
 import json, os
 from PIL import Image
 

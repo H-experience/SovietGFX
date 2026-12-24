@@ -32,7 +32,7 @@ OV = 0.12
 CONCRETE, CONCRETE2 = "#aca89e", "#8c887e"
 STEEL = "#5c6466"
 # Painted steel of the bridges that OpenTTD recolours by type (jobs with paint=True): magenta here, palettize.py turns
-# it into the ramp 0x46-0x4F (red oxide) that PALETTE_TO_STRUCT_* map to another paint (docs/THEMING.md).
+# it into the ramp 0x46-0x4F (red oxide) that PALETTE_TO_STRUCT_* map to another paint (docs/guide/alignment.md).
 PAINT = "#ff00ff"
 
 
@@ -560,7 +560,7 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     tf = t_func(axis, south)
     # The head is a sortable sprite drawn after the neighbouring tile's ground sprite: anything past
     # the outer tile edge or below the ground there would cover the plain track or road it joins.
-    track = deck_surface(F, road, 0.0, 16.5, wood=wood, track_t0=-1.4)
+    track = deck_surface(F, road, 0.0, 16.5, wood=wood, track_t0=-1.4) or []      # (infra_mono.py's own deck returns none)
     parapet(F, 0.9, 0.0, 16.5, wood=wood)
     parapet(F, 15.1, 0.0, 16.5, wood=wood)
     deck = new_objs(before)

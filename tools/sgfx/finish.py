@@ -20,7 +20,7 @@ pixels never change, so the pnml stays valid and flicker / bbox audits are unaff
    1x (8bpp and 32bpp) is untouched, so tiles still join exactly there. Foundations get the same along
    their rim and foot (found_outline).
 
-3. The colour grade and the 1x / 2x clarity pass (grade32, docs/THEMING.md "The build-time grade"): buildings,
+3. The colour grade and the 1x / 2x clarity pass (grade32, docs/guide/build.md "The build-time grade"): buildings,
    industries and trees get their mid tones lifted, colours that are already there get a hue-preserving
    chroma boost, neutral greys stay neutral. Ground, roads, rail, water, foundations and effects are not
    touched, so every seam stays as it was. The 8bpp sprites are made from the graded 1x sprite.

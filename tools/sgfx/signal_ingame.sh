@@ -4,7 +4,7 @@
 # block, one-way path, entry and two-way path types) and takes a 1x shot (OUT_PREFIX-<type>.png) and a
 # 4x shot (OUT_PREFIX-<type>-big.png) of each type's area. SIDE: right (default) or left
 # (construction.train_signal_side); SEMAPHORES=1 builds semaphores. Works with any base set
-# (compare with OpenGFX: ~/GameDev/SovietGFX/qa/mp/opengfx).
+# (compare with OpenGFX: the folder OPENGFX in sgfx.env).
 . "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); SIDE=${3:-right}; SEM=${4:-0}; YEAR=1990

@@ -14,7 +14,7 @@ lose every whole 1x pixel that an earlier piece's rails touch, so no sleeper eve
 those cut-out sleeper pixels go into the junction grounds of the pieces' classes instead (the same
 pixels, so a lone piece still shows whole sleepers). The rails go on top. The 4x and 2x sprites of
 those get finer cut-outs (whole 4x / 2x pixels): run `infra_post.py --zooms COMPDIR IDS` after
-palettize.py (infra_build.sh and climate_infra_build.sh do).
+palettize.py (infra_build.sh does).
 """
 import hashlib, json, os, shutil, subprocess, sys
 from PIL import Image, ImageChops, ImageFilter

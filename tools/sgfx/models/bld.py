@@ -22,7 +22,7 @@ FH_PUBLIC = 3.3    # Stalinist and pre-revolution buildings, offices, schools, c
 FH_SHOP = 4.2      # a ground floor of shops, a lobby or a restaurant under housing / offices
 FH_VILLAGE = 3.0   # the one storey of a log or brick village house (eaves height above the plinth)
 PLINTH = 0.9       # the raised ground floor of a block of flats
-# Flat roofs: a mix, so that a skyline is not one black (docs/THEMING.md). field, darker strips, lighter patches:
+# Flat roofs: a mix, so that a skyline is not one black (docs/guide/design.md). field, darker strips, lighter patches:
 BITUMEN, BITUMEN2, PATCH, GRAVEL = "#34302b", "#28241f", "#4a443c", "#55504a"
 ROOF_PAL = {
     "bitumen": (BITUMEN, BITUMEN2, PATCH),                 # a fresh coat of tar

@@ -1,5 +1,5 @@
 #!/bin/bash
-# (monogame.sh: railgame.sh with the monorail / maglev test yard AI tools/sgfx/monoai and the env vars
+# monogame.sh - railgame.sh with the monorail / maglev test yard AI tools/sgfx/monoai and the env vars
 # BLITTER=8bpp-optimized|32bpp-optimized, CLIMATE=temperate|arctic|tropic, SNOWLINE=height, DESERT=%)
 # monogame.sh BUNDLE_DIR OUTPREFIX YEAR PLANFILE DX,DY [DX,DY ...]
 # Like ingame.sh, but the SgfxMono test AI (tools/sgfx/monoai) first lays the loops and trains given

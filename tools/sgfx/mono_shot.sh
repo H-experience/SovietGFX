@@ -1,5 +1,5 @@
 #!/bin/bash
-# shot.sh SAVE OUT.png TILE_X TILE_Y [ZOOM]   load SAVE with the r12 SovietGFX bundle offscreen (1920x1080), screenshot centred on the tile
+# mono_shot.sh SAVE OUT.png TILE_X TILE_Y [ZOOM] - one picture from a savegame; needs SET_DIR=bundle folder. saveshot.sh does the same for many places.
 . "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 SAVE=$(realpath "$1"); OUT=$(realpath -m "$2"); TX=$3; TY=$4; Z=${5:-2}

@@ -224,7 +224,7 @@ ZOOMS = ((4, "ZOOM_LEVEL_IN_4X"), (2, "ZOOM_LEVEL_IN_2X"), (1, "ZOOM_LEVEL_NORMA
 # "o<f>": [w, h, xoff, yoff, has_mask] -> o<f>/<id>.png (+ _m.png), "p<f>": [w, h, xoff, yoff] -> o<f>/<id>_p.png (8bpp)
 # palettize itself never makes them: converting a job writes a fresh meta without them (they would show
 # the old render), so the aqueducts (water=True jobs) need trams_water.py after palettize.py, as
-# rebuild_all.sh / trams_build.sh run them, to get their water and their out levels back.
+# rebuild_all.sh / render.sh run them, to get their water and their out levels back.
 OUT_ZOOMS = ((2, "ZOOM_LEVEL_OUT_2X"), (4, "ZOOM_LEVEL_OUT_4X"), (8, "ZOOM_LEVEL_OUT_8X"))
 CC_MID = 0xCA          # 32bpp company colour: mask index, brightness carries the shading
 CC_REF = 168           # paint brightness that means "this ramp step unchanged" (128 in OpenTTD)

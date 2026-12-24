@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stale_ground.py [--find REV] - is any copy of a ground tile, baked into another sprite, out of date?
 
-Roads, track, crossings, tunnel portals, airport lawns ... contain pixels of the ground sprites (docs/THEMING.md section 6).
+Roads, track, crossings, tunnel portals, airport lawns ... contain pixels of the ground sprites (docs/guide/ground.md).
 Without arguments: every sprite that is known to hold a ground copy (jobs with ground=, plus grass_half.py's
 airport grounds) is compared at the same screen spot with the current ground sprite, at 1x, 2x and 4x.
 It lists each sprite's share of pixels identical to its ground and, with REV (a commit from before the repaint), the share

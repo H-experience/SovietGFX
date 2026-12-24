@@ -11,7 +11,7 @@ and the snow / desert sprites (id + offset: rail +26, road +19, crossing +8, tun
   base grf        id            on snow (only drawn in the sub-arctic), ground 4550 + slope
   sub-tropic grf  TROPIC + id   on desert, ground TROPIC + 4550 + slope
 
-Build: tools/sgfx/climate_infra_build.sh ID|MODEL ... (render, ground, palettize, climate pnml).
+Build: tools/sgfx/render.sh ID|MODEL ... (render, ground, palettize, climate pnml).
 """
 from climate_pnml import ARCTIC, TROPIC
 
