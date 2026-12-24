@@ -336,6 +336,9 @@ travel direction backwards. Check every slot side by side with OpenGFX in game (
 **Junctions.** A rail tile is one combined ground sprite plus rails-only overlays drawn on top. An overlay must
 never draw sleepers over a rail of a track drawn earlier: move those sleeper pixels into the junction ground
 sprites. `track_sheet.py` / `track_check.py` check all 63 flat combinations (0 covered rail pixels).
+A junction ground is shared by many combinations, so whatever it holds of a piece also shows where that piece
+isn't built. For raised track (monorail, maglev) keep it empty and shape the beam so the overlays need no
+help: thin where pieces meet or cross, deep only over the piers (`infra_mono.haunch`, `mono_check.py`).
 
 **Bridges and crossings** use the plain track's exact geometry (`ballast()`, `sleepers_rails()`), never a copy.
 Bridge heads continue the track past the tile edge.
@@ -357,7 +360,8 @@ Everything else in this file was checked in game. These were only checked on spr
 
 **Never seen in a running game**
 - Track junctions on snow and desert ground; signals with left-hand traffic, and the final semaphore sprites.
-- Sloped track sprites (OpenTTD only shows them as red path reservations), monorail on bridges, tram tracks on crossings with catenary.
+- Monorail and maglev level crossings with closed barriers, and in towns (sheets only).
+- Sloped track sprites (OpenTTD only shows them as red path reservations), tram tracks on crossings with catenary.
 - The station building (vokzal): the test AI never builds one. Canal edges and river rapids (sheets only).
 - Locomotives P36, TEP60, D1, DR1A, ER200, Lev2/Lev3, Millennium and all loaded wagon variants (sheets only).
 - Diesel exhaust and pantograph sparks (never caught in a screenshot); switchyard sparks (offline composite only).
