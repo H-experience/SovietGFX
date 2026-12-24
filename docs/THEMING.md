@@ -180,6 +180,17 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
   the animated pixels (`SHALLOW_LIFT`), never a density of other-coloured pixels. The still-pixel code stays
   behind `STILL_WATER=1` for experiments. Aqueducts (trams_water.py) are all-animated as before; do not run
   `water_restyle.py` on them.
+- **Snow on sub-arctic industries:** one rule, set by where the game founds each industry
+  (`climate_industry_common.old_snow`).
+  - Forest: always above the snow line, so deep in snow.
+  - Farm: always below the snow line, so no snow at all, buildings or grounds.
+  - Gold mine, paper mill, printing works and the arctic copy of the oil wells: either side of the line with one
+    set of sprites, so a thin old dusting in patches on roofs, over bare yards. Never closed white sheets.
+  - Sprites shared with the other climates (coal mine, power station, food plant...): bare.
+- **Faces in one plane:** overlapping boxes with a common face plane shade pure black in Cycles where they
+  overlap (corners, coping lines, sign backgrounds). `models/industry.py` `decoplanar()` moves such faces 0.2 mm
+  apart at the end of every industry build. `black_scan.py` counts near-black pixels: run it after rendering
+  (0 to a few per sprite is normal). Models outside the industry modules need the same care.
 - **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
 
 ## 5. Checking your work

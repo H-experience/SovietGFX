@@ -234,26 +234,49 @@ def birch(x, y, h, seed=0):
     tree(x, y, "birch", h=h, seed=seed)
 
 
+TRACK_Y = (11.7, 14.9)          # the logging road through the forest: every tile has it, so tiles in a row join up
+
+
+def stump(x, y, r=0.24, h=0.4, seed=0):
+    """A sawn stump: bark, root flare, the pale cut with a dark heart."""
+    bm = mat("#6c5438", tex="wood")
+    cyl(x, y, 0, h * 0.4, r * 1.5, bm, n=8, r1=r)
+    cyl(x, y, h * 0.4, h, r, bm, n=8)
+    cyl(x, y, h, h + 0.02, r * 0.92, mat("#c0a478", tex="flat"), n=8)
+    cyl(x, y, h + 0.02, h + 0.03, r * 0.35, mat("#8c6c44", tex="flat"), n=6)
+
+
+# (x, y, species, share of the full height, seed) - uneven heights, birches in loose groups. The front rows
+# (large x + y) are lower and leave the logging road free, so the depth of the wood can be seen.
+FOREST = ((2.6, 2.4, "spruce", 0.96, 1), (6.1, 1.9, "birch", 0.86, 2), (9.6, 2.7, "spruce", 0.84, 3), (13.2, 2.3, "spruce", 1.00, 4),
+          (4.4, 4.6, "spruce", 0.70, 5), (7.9, 4.9, "spruce", 0.98, 6), (11.6, 5.0, "birch", 0.92, 7), (14.0, 5.4, "birch", 0.68, 8),
+          (2.3, 6.4, "birch", 0.80, 9), (5.6, 7.3, "spruce", 0.88, 10), (9.4, 7.5, "spruce", 0.62, 11), (13.1, 8.2, "spruce", 0.80, 12),
+          (3.1, 9.4, "spruce", 0.76, 13), (7.2, 9.8, "birch", 0.74, 14), (10.6, 9.9, "spruce", 0.50, 15), (1.5, 11.0, "spruce", 0.40, 16),
+          (14.2, 10.6, "birch", 0.44, 17), (5.0, 10.9, "spruce", 0.34, 18))
+
+
 @kind
 def forest_trees(age=3, seed=1):
-    """Taiga: mostly spruce with some birches; age 0..3 grows them from saplings to mature forest."""
+    """Mixed taiga: spruce with every third tree a birch, uneven heights; age 0..3 grows it from planted
+    saplings to mature wood. In front a logging road with corduroy logs (its ruts are in the ground sprite),
+    stumps along it and, in the mature wood, a small stack of cut logs waiting."""
     rnd = _rand(seed * 13 + 1)
-    hmax = (2.5, 6.0, 10.0, 14.0)[age]
-    n = (14, 16, 18, 20)[age]
-    pts = []
-    tries = 0
-    while len(pts) < n and tries < 400:
-        tries += 1
-        e = 0.3 + hmax * 0.21
-        x, y = e + rnd() * (16 - 2 * e), e + rnd() * (16 - 2 * e)
-        if all((x - a) ** 2 + (y - b) ** 2 > (2.6 if age >= 2 else 2.0) ** 2 for a, b in pts):
-            pts.append((x, y))
-    for i, (x, y) in enumerate(pts):
-        h = hmax * (0.7 + rnd() * 0.3)
-        if rnd() < 0.1:
-            birch(x, y, h * 0.95, seed=i)
-        else:
-            spruce(x, y, h, seed=i)
+    hmax = (2.6, 6.2, 10.4, 14.2)[age]
+    for i, (x, y, sp, k, sd) in enumerate(FOREST):
+        k = 0.62 + 0.38 * k if age == 0 else k                      # planted saplings are all of a size
+        e = 0.25 + hmax * k * (0.2 if sp == "spruce" else 0.17)     # keep crowns inside the tile (they are cut there)
+        x, y = min(max(x, e), 16 - e), max(y, e)
+        (spruce if sp == "spruce" else birch)(x, y, hmax * k, seed=sd)
+    for (x, y, r) in ((3.4, 11.4, 0.26), (8.6, 11.3, 0.3), (12.2, 11.5, 0.24), (6.7, 15.3, 0.26), (14.6, 15.2, 0.22))[:5 if age else 2]:
+        stump(x, y, r * (0.8 + rnd() * 0.4), 0.35 + rnd() * 0.15)
+    lm = mat("#7c6248", tex="wood")
+    for k in range(5):                                              # corduroy over the wet place
+        xx = 9.4 + k * 0.62
+        limb((xx, TRACK_Y[0] + 0.1, 0.1), (xx + 0.08, TRACK_Y[1] - 0.1, 0.1), 0.14, 0.12, lm, n=6)
+    if age == 3:
+        log_stack(2.2, 14.95, 6.0, 15.8, 2, r=0.2, along="x", seed=9)
+    if age >= 2:                                                    # a windfallen trunk
+        limb((10.8, 15.4, 0.2), (13.6, 15.7, 0.25), 0.17, 0.1, mat("#9c9282", tex="wood"), n=7)
 
 
 @kind
@@ -262,8 +285,8 @@ def forest_felled():
     rnd = _rand(5)
     for i in range(14):
         x, y = 0.8 + rnd() * 14.4, 0.8 + rnd() * 14.4
-        cyl(x, y, 0, 0.4, 0.22, mat("#6c5438", tex="wood"), n=7)
-        cyl(x, y, 0.4, 0.42, 0.2, mat("#b89c70", tex="flat"), n=7)
+        if not TRACK_Y[0] - 0.4 < y < TRACK_Y[1] + 0.4:             # none on the logging road
+            stump(x, y, 0.22 + 0.06 * (i % 3) / 2, 0.4)
     for i in range(10):          # slash: branches on the ground
         x, y = 0.8 + rnd() * 14.4, 0.8 + rnd() * 14.4
         a = rnd() * math.pi
@@ -277,5 +300,21 @@ def forest_felled():
 
 @gkind
 def forest_floor():
-    from models.industry import ground
-    ground(style="forest", seed=4)
+    """The forest floor: moss and blueberry green, brown needle litter in irregular patches, and the
+    logging road (it runs on from tile to tile along x): packed earth, two muddy ruts, a grassy middle."""
+    A, B = -1.0, TILE + 1.0
+    z = 0.002
+    from models.industry import blotches
+    box(A, A, 0, B, B, z, mat("#5c6c30", tex="roof"))
+    blotches(0.0, 0.0, 16.0, 11.4, 46, ("#6a6238", "#54642a", "#70683c", "#4c5c26", "#685c3a"), 4, z + 0.001, s=(0.4, 1.3))
+    blotches(0.0, 15.2, 16.0, 16.0, 9, ("#6a6238", "#54642a", "#70683c"), 14, z + 0.001, s=(0.3, 0.7))
+    blotches(0.0, 0.0, 16.0, 16.0, 40, ("#7a7244", "#46542a"), 9, z + 0.0026, s=(0.1, 0.3))
+    y0, y1 = TRACK_Y
+    e = mat("#75684a", tex="roof")
+    box(A, y0, 0, B, y1, z + 0.004, e)
+    blotches(-0.5, y0 - 0.05, 16.5, y0 + 0.05, 16, ("#75684a", "#5c6c30"), 21, z + 0.0043, s=(0.25, 0.6))     # ragged edges
+    blotches(-0.5, y1 - 0.05, 16.5, y1 + 0.05, 16, ("#5c6c30", "#75684a"), 22, z + 0.0043, s=(0.25, 0.6))
+    for yy in (y0 + 0.75, y1 - 0.75):
+        box(A, yy - 0.26, 0, B, yy + 0.26, z + 0.0052, mat("#54472f", tex="roof"))
+    blotches(-0.5, (y0 + y1) / 2 - 0.1, 16.5, (y0 + y1) / 2 + 0.1, 22, ("#5e6a36", "#6a6c3c"), 23, z + 0.0052, s=(0.25, 0.45))
+    blotches(1.0, y0 + 0.7, 15.0, y1 - 0.7, 5, ("#453b2c",), 7, z + 0.0062, s=(0.3, 0.6))                      # puddled mud
