@@ -608,7 +608,7 @@ Water pixels all animate up close (section 4).
   portals and airports in 8bpp.
 
 **Known small flaws**
-- Monorail and maglev junctions where straight and diagonal beams meet look bad: the first job for 1.3.
+- Maglev: faint lane stubs on beams where another piece could cross but isn't built (MONO_DESIGN.md section 2).
 - Faint sleeper bits on some junction tiles where neither of the overlapping tracks is built. Monorail and maglev have none, but
   a hair-thin gap in the beam instead (docs/design/MONO_DESIGN.md).
 - Airport fences flicker at 4x: single pixels at tile corners. A bridge pylon against a house roof does the same.

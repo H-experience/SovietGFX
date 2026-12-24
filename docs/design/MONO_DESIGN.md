@@ -57,6 +57,12 @@ Chosen: **B**. Details that make connections readable:
   their piers and thin (0.3 m) at the tile edges and in the middle of straight tiles, exactly where pieces
   meet or cross (`infra_mono.haunch`): the open notch is a hair line under the top edge. `mono_check.py`
   counts it honestly as "open" (see section 6). Beam tops covered by something drawn later: 0 px.
+- **Shared tops at crossings (1.2.1).** The overlays are stacked in a fixed order, so with full edges and lanes on every
+  piece the last one cut straight across the others. Now a piece looks different where its top lies on the top of a piece
+  drawn *before* it (`mono_post.joined_top`): bare concrete, its own lanes, the other piece's lanes (`LANE`: 0.7 monorail,
+  0.5 maglev) and only a trace of its own edges and joints (`FAINT`). Later pieces need no care, they paint over it anyway.
+  The sprite is the same whether the other piece is built or not, so faint lane stubs remain where it isn't; at full
+  strength they were dark ticks. `mono_check.py` counts lanes that stop inside a junction as "cut".
 - Shadows: one pool under each haunch, the same in the plain sprites and in the overlays, none at the joints
   (there it would lie under the tile's other pieces and come out in scraps). W and E pieces, which run
   straight up the screen, have **no shadow in any sprite**: it falls beside the beam, across the other pieces

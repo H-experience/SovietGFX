@@ -1,3 +1,8 @@
+SovietGFX 1.2.1 (24 Dec 2026)
+-----------------------------
+- Monorail and maglev junctions: the running lanes go through every crossing, and the outline runs around the
+  junction instead of across it
+
 SovietGFX 1.2 (24 Dec 2026)
 ---------------------------
 A big round of fixes and new sprites, mostly from player feedback. Thank you to everyone who posted

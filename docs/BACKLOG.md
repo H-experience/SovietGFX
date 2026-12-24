@@ -39,9 +39,6 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Every platform tile has the same pavilion and furniture. A station has few tile types, so make the pavilion smaller or spread the parts over them.
 - The wooden bridge has trestles, but still a wide, plain deck.
 - Bridge pylon against a house roof: a few flickering pixels.
-- **First: monorail and maglev junctions** (owner, 24 Dec 2026). Where the two straight-on-tile tracks cross (an X on screen) the
-  junction is good. Where beams straight up or across the screen meet the diagonal ones it is bad: the beams just lie over each other,
-  with cut ends and no proper crossing. Give all junction overlays a cast crossing piece like the good one.
 - Monorail and maglev: a small gap can remain between flat track and the front of a foundation (only slope track runs on past the
   tile's edge; longer flat pieces stuck out as spikes at curves).
 - Monorail and maglev: beams that run straight up the screen look like pillars, for example in front of a depot door.
