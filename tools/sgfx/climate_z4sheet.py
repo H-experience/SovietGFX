@@ -8,7 +8,7 @@ a = sys.argv[1:]
 opt = lambda k, d: (a.pop(a.index(k) + 1), a.remove(k))[0] if k in a else d
 cols, z, bg = int(opt("--cols", 6)), int(opt("--z", 4)), tuple(int(v) for v in opt("--bg", "70,90,70").split(","))
 out, ids = a[0], [int(v) for v in a[1:]]
-cw, ch = 72 * z, 110 * z
+cw, ch = 72 * z, 114 * z
 im = Image.new("RGBA", (cw * min(cols, len(ids)), ch * ((len(ids) + cols - 1) // cols)), bg + (255,))
 d = ImageDraw.Draw(im)
 for n, sid in enumerate(ids):

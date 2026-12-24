@@ -1,5 +1,5 @@
 #!/bin/bash
-# doctor.sh - is this machine ready? Checks Python modules, grfid, Blender with its GPU, OpenTTD and OpenGFX.
+# doctor.sh - is this machine ready? Checks Python modules, grfid, Blender with its GPU, OpenTTD, OpenGFX and the git name.
 # "missing" lines say what to install or which line of sgfx.env to set (sgfx.env.example). Exit code 1 if building won't work.
 . "$(dirname "$(realpath "$0")")/env.sh"
 bad=0
@@ -24,5 +24,7 @@ except TypeError: print('GPU:')" 2>/dev/null | sed -n 's/^GPU: *//p')
 else no "Blender 4.3 from blender.org: set BLENDER"; fi
 echo "to test in the game:"
 [ -x "$OTTD" ] && ok "OpenTTD at $OTTD" || no "OpenTTD 16 from openttd.org (linux-generic): set OTTD"
-[ -n "$OPENGFX" ] && [ -e "$OPENGFX" ] && ok "OpenGFX at $OPENGFX" || no "OpenGFX folder or tar, only for comparisons and release_test.sh: set OPENGFX"
+[ -n "$OPENGFX" ] && [ -e "$OPENGFX" ] && ok "OpenGFX at $OPENGFX" || no "OpenGFX folder or tar, for checksave.sh, comparisons and release_test.sh: set OPENGFX"
+echo "to commit:"
+git -C "$ROOT" var GIT_COMMITTER_IDENT > /dev/null 2>&1 && ok "git knows your name" || no "git config user.name and user.email"
 exit $bad

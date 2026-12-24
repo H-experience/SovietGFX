@@ -9,7 +9,7 @@ tools/sgfx/release.sh 1.3              # checks, clean build, load test, server 
 tools/sgfx/release.sh 1.3 --publish    # only after a person has played it: tags the commit and uploads to GitHub
 ```
 
-Before the first command: `changelog.txt` starts with the new version, everything is committed (for `--publish` also on GitHub's master), and `OPENGFX` is set in `sgfx.env` (the server test
+Before the first command: `changelog.txt` starts with the line `SovietGFX 1.3 (date)`, a line of dashes and the entries, everything is committed (for `--publish` also on GitHub's master), and `OPENGFX` is set in `sgfx.env` (the server test
 needs it). Without `--publish` nothing leaves the machine. The BaNaNaS upload stays a manual step (below).
 
 A **test bundle** for other people is not a release: build it with `make bundle_tar`, say that it is a test, and

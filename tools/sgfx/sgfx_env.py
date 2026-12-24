@@ -12,7 +12,7 @@ def _load():
                 m = re.match(r"([A-Z_]+)=(.*)", line.strip())
                 if m:
                     os.environ.setdefault(m[1], os.path.expanduser(m[2]))
-            return
+    os.makedirs(os.path.join(ROOT, "qa"), exist_ok=True)
 
 
 _load()

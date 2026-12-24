@@ -3,12 +3,13 @@
 ## Set up a machine (once)
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install nml pillow numpy     # NML 0.9 or newer
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt     # tested versions of NML, Pillow, numpy
 cp sgfx.env.example sgfx.env                                       # then fill in the paths that differ
 tools/sgfx/doctor.sh                                               # says what is missing and how to get it
 ```
 
-- `sgfx.env` (git-ignored) holds this machine's paths: Blender, GPU type, OpenTTD, OpenGFX. `~/.config/sgfx.env` serves every clone.
+- `sgfx.env` (git-ignored) holds this machine's paths: Blender, GPU type, OpenTTD, OpenGFX. `~/.config/sgfx.env` serves every clone; with that
+  you don't need the local file. Both are read, the local one wins.
   A variable set in the shell wins. All scripts read it through `tools/sgfx/env.sh`.
 - `grfid` comes from grfcodec: `apt install grfcodec`. Without root: `apt-get download grfcodec && dpkg-deb -x grfcodec_*.deb x`,
   then copy `x/usr/bin/*` into `~/.local/bin`. The `.obg` step needs it.
@@ -79,7 +80,7 @@ You don't have to know which: these commands pick the right way and do every ste
 | `tools/sgfx/render.sh ID\|A-B\|MODEL ...` | re-makes these sprites and writes the sprite lists. **Use this one** |
 | `tools/sgfx/reground.py ID\|A-B\|MATERIAL ... [--dry-run]` | after changing a ground: that ground and everything drawn on it ([ground.md](ground.md)) |
 | `tools/sgfx/rebuild_all.sh [--only AREA ...] [--no-build]` | everything, or an area: `town vehicles terrain water infra industry climates`; then builds |
-| `tools/sgfx/mono_build.sh`, `infra_build.sh` | steps of rebuild_all.sh. By hand use render.sh |
+| `tools/sgfx/mono_build.sh`, `infra_build.sh` | steps of rebuild_all.sh. By hand use render.sh; only the junction check needs mono_build.sh ([testing.md](testing.md#all-checks-at-once)) |
 
 - `rebuild_all.sh` includes monorail and maglev with their junction overlays. `rebuild_plan.py STEP` prints which ids it takes for a step.
 - A full run takes hours (not measured recently; about 5 s per Blender sprite). The painted parts take minutes.
@@ -105,7 +106,7 @@ Commit all of them, for every id you changed.
 
 Climate-grf sprites use the ids `100000 + base` (sub-arctic) and `200000 + base` (sub-tropical). `climate_pnml.py`
 writes them into `arctic.pnml` and `tropic.pnml`; its `MIRROR` table reuses a base sprite unchanged.
-Extra-grf sprites use ids from 90000 up, and only their file names use that id. **Reserve a block for each area **Reserve a block for each area
+Extra-grf sprites use ids from 90000 up, and only their file names use that id. **Reserve a block for each area
 before branches start** ([sprite-map.md](sprite-map.md)): two 1.2 branches both took 94000.
 
 ## The build-time grade (finish.py): colour, lightness and 1x clarity without re-rendering

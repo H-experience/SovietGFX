@@ -1,5 +1,5 @@
 # env.sh - settings and helpers for every script here. Source it, don't run it: . "$(dirname "$(realpath "$0")")/env.sh"
-# Reads $SGFX_ENV, sgfx.env in the repo root or ~/.config/sgfx.env (see sgfx.env.example); the shell's own variables win.
+# Reads $SGFX_ENV, sgfx.env in the repo root and ~/.config/sgfx.env (see sgfx.env.example). The first that sets a variable wins, the shell's own before all.
 # Gives ROOT, BLENDER, SGFX_GPU, SGFX_THREADS, OTTD, OPENGFX, PATH with .venv/bin, and -h/--help for the calling script.
 SGFX_TOOLS=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 ROOT=$(dirname "$(dirname "$SGFX_TOOLS")")
@@ -12,8 +12,8 @@ for _f in "${SGFX_ENV:-}" "$ROOT/sgfx.env" "$HOME/.config/sgfx.env"; do
         [[ $_k =~ ^[A-Z_]+$ ]] || continue
         [ -n "${!_k+x}" ] || export "$_k=${_v/#\~/$HOME}"
     done < "$_f"
-    break
 done
+mkdir -p "$ROOT/qa"          # git-ignored: pictures and logs
 if [ -z "${BLENDER:-}" ]; then
     BLENDER=$HOME/.local/opt/blender-4.3.2-linux-x64/blender
     [ -x "$BLENDER" ] || BLENDER=$(command -v blender || echo "$BLENDER")

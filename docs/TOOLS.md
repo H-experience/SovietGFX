@@ -9,7 +9,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 |---|---|
 | `check_all.sh` `[--fast]` | Every automatic check of the sprites, lists and docs, side by side (about half a minute) |
 | `checksave.sh` `OUTDIR [rail\|industry\|town[:temperate\|arctic\|tropic] ...]` | Make savegames for checking the set by eye in the game |
-| `doctor.sh` | Is this machine ready? Checks Python modules, grfid, Blender with its GPU, OpenTTD and OpenGFX. "missing" lines say what to install or which line of sgfx.env to set (sgfx.env.example) |
+| `doctor.sh` | Is this machine ready? Checks Python modules, grfid, Blender with its GPU, OpenTTD, OpenGFX and the git name |
 | `rebuild_all.sh` `[--only AREA ...] [--ids ID\|A-B\|MODEL ...] [--no-build]` | Re-make sprites from their jobs, then build |
 | `reground.py` `ID\|A-B\|MATERIAL ... [--dry-run]` | Repaint a ground and everything that holds a copy of it |
 | `release.sh` `VERSION [--publish]` | Make a release, or publish one that is made |
@@ -117,7 +117,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `climate_remap8.py` `[--sat S] [ID\|MODEL ...]` | Re-pick the 8bpp colours of climate sprites from their 4x sprite |
 | `climate_render.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `detail_render.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
-| `env.sh` | Reads $SGFX_ENV, sgfx.env in the repo root or ~/.config/sgfx.env (see sgfx.env.example); the shell's own variables win |
+| `env.sh` | Reads $SGFX_ENV, sgfx.env in the repo root and ~/.config/sgfx.env (see sgfx.env.example) |
 | `glow_film.sh` `BUNDLE_DIR SAVE.sav OUTDIR NAME:X:Y[:big\|normal[:SECONDS]] ...` | Film places in a savegame at the game's own speed |
 | `grass_half.py` `- make the airport half-grass overlays (extra airport sprites 13 and 14 = jobs 94013 GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981, so they match the grass next to them with no seam` | The right (y > x) or left half of the tile diamond, cut at the vertical diagonal |
 | `icons.py` `[ID ...]` | Toolbar icons, cursors, the bridge list and the airport previews, made from our own sprites |

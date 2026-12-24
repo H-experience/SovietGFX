@@ -43,3 +43,6 @@ python3 tools/sgfx/glow_diff.py qa/glow/cross.mkv qa/glow/cross          # numbe
 ```
 
 `BLITTER=8bpp-optimized` shows the 8bpp sprites. In the map only lights, flames, water and things that drive may be white; fields and radar change too.
+
+A lamp on top of a thin mast: the 8bpp sprite drops parts thinner than about half a pixel at 1x and is cut to what is left, so a lamp above it is lost
+(`set_check.py glow` says so). Make the mast 0.4 m thick and the lamp a solid ball with `kit.glow`, not `kit.blinker`.
