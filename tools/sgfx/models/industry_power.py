@@ -76,14 +76,62 @@ def main_building():
         box(tx1, u - 0.3, 0, tx1 + 0.22, u + 0.3, 15.0, mat("#96948e", tex="panel"))
     gate("x", tx1, by1, 8.2, 0, 3.6, 5.6)
     flat_roof(tx0, by0, tx1, by1, 15.0)
-    for (vx, vy) in ((11.5, 5.0), (11.5, 9.0), (14.0, 7.0)):                 # roof aerators
-        box(vx - 0.7, vy - 0.7, 15.0, vx + 0.7, vy + 0.7, 16.0, mat(SHIFER, tex="roof"))
-    # flue duct from the boiler house roof to the chimney
-    beam((5.0, 7.5, 22.0), (3.8, 5.4, 24.5), 2.4, 2.4, mat(RUST_D, rough=0.7, metal=0.3, tex="metal"))
-    # deaerator tanks on the bay between the halls, pipes along the +Y wall
-    limb((bx1 + 0.6, 4.0, 16.4), (bx1 + 0.6, 12.0, 16.4), 0.9, 0.9, mat("#8c8a84", rough=0.5, metal=0.4, tex="metal"), n=14)
+    from models.industry_detail import (mushroom_vent, skylight_strip, round_duct, flange_z, cat_ladder, railing,
+                                        roof_hatch, m_paint, m_dark, hbeam, downpipe)
+    skylight_strip(10.4, 4.0, 14.6, 5.6, 15.12, along="x")                  # turbine hall roof lights
+    skylight_strip(10.4, 9.6, 14.6, 11.2, 15.12, along="x")
+    for (vx, vy) in ((11.4, 7.6), (13.8, 7.6)):
+        mushroom_vent(vx, vy, 15.12, r=0.5)
+    roof_hatch(14.2, 12.6, 15.12)
+    for u in (3.6, 12.6):
+        downpipe("x", tx1 + 0.22, u, 0.0, 15.0)
+    # chimney: concrete collar where it passes the boiler house roof
+    cyl(3.5, 5.0, 22.0, 23.0, 2.3 - (2.3 - 1.35) * 22.0 / CHIMNEY_H + 0.35, mat(CONC_D, tex="panel"), n=20)
+    # the flue: from the boiler's breeching hood on the roof, a round insulated duct with flange rings
+    # rises on a steel trestle and enters the chimney through an expansion joint
+    fm = m_paint("#7a7670")
+    box(5.6, 7.4, 22.12, 8.2, 11.4, 23.4, fm)                                 # breeching hood
+    for yy in (8.0, 9.0, 10.0, 10.8):
+        box(8.2, yy - 0.05, 22.12, 8.26, yy + 0.05, 23.4, m_dark())
+    cyl(6.9, 9.4, 23.4, 24.6, 1.05, fm, n=16)                                 # riser stub
+    flange_z(6.9, 9.4, 24.6, 1.15, m_dark())
+    p0, p1 = (6.9, 9.4, 25.6), (4.9, 6.4, 25.6)
+    round_duct(p0, p1, 1.0, fm, rib=0.9)
+    from kit import ball as _ball
+    _ball(6.9, 9.4, 24.9, 1.02, fm, n=14)                                      # elbow
+    limb((4.9, 6.4, 25.6), (4.3, 5.6, 25.6), 1.15, 1.15, mat("#3c3a38", rough=0.8, tex="roof"), n=16)   # expansion joint
+    hbeam(6.5, 8.2, 22.12, 6.8, 8.5, 24.6, m_dark())                           # trestle legs
+    hbeam(5.3, 6.9, 22.12, 5.6, 7.2, 24.6, m_dark())
+    railing((5.0, 11.6), (8.6, 11.6), 22.12)
+    cat_ladder("x", bx1, 4.2, 15.12, 22.0, cage=True)
+    # deaerator on the bay roof between the halls: a lying vessel with dished heads on saddles, the
+    # deaeration column on top, nozzles and a safety valve, a service platform with a railing
+    dm = mat("#8c8a84", rough=0.5, metal=0.4, tex="metal")
+    dx_, dz = bx1 + 0.9, 16.3
+    limb((dx_, 4.4, dz), (dx_, 11.6, dz), 0.85, 0.85, dm, n=18)
+    _ball(dx_, 4.4, dz, 0.85, dm, sy=0.45, n=14)
+    _ball(dx_, 11.6, dz, 0.85, dm, sy=0.45, n=14)
+    for yy in (5.2, 8.0, 10.8):
+        box(dx_ - 0.7, yy - 0.2, 15.12, dx_ + 0.7, yy + 0.2, dz - 0.5, m_dark())         # saddles
+        limb((dx_, yy - 0.06, dz), (dx_, yy + 0.06, dz), 0.9, 0.9, m_dark(), n=18, smooth=False)  # girth seams
+    cyl(dx_, 9.2, dz + 0.6, dz + 2.8, 0.55, dm, n=14)                                       # deaeration column
+    _ball(dx_, 9.2, dz + 2.8, 0.55, dm, sz=0.5, n=12)
+    flange_z(dx_, 9.2, dz + 1.7, 0.62, m_dark())
+    cyl(dx_ + 0.2, 6.0, dz + 0.7, dz + 1.5, 0.12, m_dark(), n=8)                              # safety valve
+    cyl(dx_ + 0.2, 6.0, dz + 1.5, dz + 1.7, 0.2, mat(RED, tex="flat"), n=8)
+    for yy in (4.9, 11.1):                                                                 # nozzles
+        limb((dx_ + 0.6, yy, dz), (dx_ + 1.2, yy, dz), 0.14, 0.14, m_dark(), n=8)
+        flange_x = __import__("models.industry_detail", fromlist=["flange_x"]).flange_x
+        flange_x(dx_ + 1.2, yy, dz, 0.24, m_dark(), t=0.05)
+    railing((dx_ + 1.3, 4.0), (dx_ + 1.3, 12.0), 15.12)
+    # feed-water and steam pipes along the +Y wall on brackets, with flanges
     for k, z in enumerate((3.0, 3.8)):
         pipe((bx0, by1 + 0.4 + k * 0.5, z), (tx1, by1 + 0.4 + k * 0.5, z), 0.22, pm)
+        xx = bx0 + 1.5
+        while xx < tx1:
+            box(xx - 0.06, by1, z - 0.35, xx + 0.06, by1 + 0.4 + k * 0.5 + 0.1, z - 0.22, m_dark())
+            limb((xx + 1.0, by1 + 0.4 + k * 0.5, z), (xx + 1.1, by1 + 0.4 + k * 0.5, z), 0.3, 0.3, m_dark(), n=10, smooth=False)
+            xx += 3.0
 
 
 @kind
@@ -92,9 +140,23 @@ def control_block():
     a coal bunker with a conveyor gallery behind."""
     x0, y0, x1, y1 = 1.5, 1.0, 14.5, 14.5
     # conveyor bunker at the back (-X side, raised)
+    from models.industry_detail import (glazing, vent_unit, mushroom_vent, roof_hatch, cat_ladder, belt_conveyor,
+                                        downpipe, door as sdoor, louvre)
+    # coal bunker bay at the back: corrugated sheeting on a steel frame, a strip of glazing, the belt
+    # conveyor arriving from the coal yard, a louvred vent and roof extractors
     box(x0, y0, 0, 6.0, 9.0, 10.0, mat(SHIFER, tex="roof"))
-    box(x0, y0, 10.0, 6.0, 9.0, 10.3, mat(ROOF, tex="roof"))
-    beam((3.5, 0.0, 6.0), (3.5, 3.5, 9.6), 2.2, 2.0, mat(SHIFER, tex="roof"))
+    k = y0 + 0.3
+    while k < 9.0:                                                         # corrugation on +X
+        box(6.0, k - 0.04, 0.6, 6.05, k + 0.04, 10.0, mat("#7c7c74", tex="flat"))
+        k += 0.3
+    for yy in (y0 + 0.1, 5.0, 8.9):                                         # frame columns
+        box(6.0, yy - 0.15, 0, 6.2, yy + 0.15, 10.0, mat(STEEL_D, metal=0.4, tex="metal"))
+    glazing("x", x0, y0, 6.05, 9.0, 7.6, 1.2, y0 + 0.6, 4.6, pitch=1.0, rows=1)
+    box(x0 - 0.1, y0 - 0.1, 10.0, 6.1, 9.1, 10.3, mat(ROOF, tex="roof"))
+    mushroom_vent(3.0, 3.5, 10.3, r=0.4)
+    mushroom_vent(3.0, 7.0, 10.3, r=0.4)
+    belt_conveyor((3.5, -0.2, 6.6), (3.5, 2.6, 8.4), w=1.4, load="#202022")
+    louvre("x", 6.05, 5.6, 8.2, 2.0, 4.0)
     # control block in front
     cx0 = 6.0
     panel_wall(cx0, y0, x1, y1, 0, 7.6, wall="#b4b0a8", ph=1.25, pw=4.0)
@@ -106,8 +168,10 @@ def control_block():
     box(x1, 10.0, 2.8, x1 + 1.6, 12.8, 3.05, mat(CONC, tex="panel"))
     slogan("ЭЛЕКТРИФИКАЦИЯ ВСЕЙ СТРАНЫ", "y", 0, y1, 6.4, 14.2, 8.0, h=1.2)
     star(x1 + 0.07, 6.0, 2.6, 0.8, mat(RED, tex="flat"), face="x")
-    for (vx, vy) in ((9.0, 4.0), (12.0, 8.0)):
-        box(vx - 0.5, vy - 0.5, 7.6, vx + 0.5, vy + 0.5, 8.6, mat(STEEL, metal=0.4))
+    vent_unit(8.0, 3.0, 10.6, 5.6, 7.72, h=1.2)
+    mushroom_vent(12.4, 8.6, 7.72, r=0.45)
+    roof_hatch(9.0, 11.6, 7.72)
+    downpipe("x", x1, y0 + 0.4, 0.0, 7.6)
 
 
 def insulator_string(x, y, z, n=5, m=None):

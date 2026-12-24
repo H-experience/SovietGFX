@@ -152,7 +152,7 @@ def zclip(objs, z):
     keep = []
     z_all = z
     for i, o in enumerate(objs):
-        z = z_all + (i % 9) * 0.004          # cut caps of different meshes never coplanar (Cycles shades those black)
+        z = z_all + (i % 31) * 0.004         # cut caps of different meshes never coplanar (Cycles shades those black)
         vs = [v.co for v in o.data.vertices]
         if not vs:
             continue
@@ -384,8 +384,9 @@ def wheel(c, r, m, plane="y", angle=0.0, spokes=6, t=0.18):
 
 
 def ribbon_windows(face, x0, y0, x1, y1, z, h, u0=None, u1=None, pitch=1.6, frame="#5c5c58"):
-    """A band of factory glazing (steel frames, dirty glass) on a visible face."""
-    g = mat("#4c5060", rough=0.15, tex="glass")
+    """A band of factory glazing (steel frames, dirty glass) on a visible face. One uniform industrial
+    glass per band (no per-pane house colours: random beige/blue panes read as noise on plant)."""
+    g = mat("#40464e", rough=0.12, metal=0.35, tex="flat")
     fm = mat(frame, tex="flat")
     if face == "x":
         a, b = (u0 if u0 is not None else y0 + 0.5), (u1 if u1 is not None else y1 - 0.5)
@@ -408,8 +409,11 @@ def ribbon_windows(face, x0, y0, x1, y1, z, h, u0=None, u1=None, pitch=1.6, fram
 
 
 def windows_on(face, x0, y0, x1, y1, z, rows, fh, w=1.2, h=1.4, pitch=3.0, u0=None, u1=None, glass=GLASS, frame=None):
-    """Single windows in rows."""
-    g = mat(glass, rough=0.15, tex="glass")
+    """Single windows in rows: uniform glass (no random house-pane colours), a mullion and transom,
+    a concrete sill."""
+    g = mat(glass, rough=0.12, metal=0.35, tex="flat")
+    mu = mat("#c8c4b8", tex="flat")
+    sl = mat("#8a8882", tex="panel")
     for r in range(rows):
         zz = z + r * fh
         a = (u0 if u0 is not None else (y0 if face == "x" else x0) + 0.6)
@@ -419,10 +423,18 @@ def windows_on(face, x0, y0, x1, y1, z, rows, fh, w=1.2, h=1.4, pitch=3.0, u0=No
             c = a + (b - a) * (i + 0.5) / n
             if face == "x":
                 box(x1, c - w / 2, zz, x1 + 0.06, c + w / 2, zz + h, g)
+                box(x1 + 0.06, c - 0.035, zz, x1 + 0.09, c + 0.035, zz + h, mu)
+                box(x1 + 0.06, c - w / 2, zz + h * 0.66, x1 + 0.09, c + w / 2, zz + h * 0.66 + 0.06, mu)
+                if not frame:
+                    box(x1, c - w / 2 - 0.06, zz - 0.1, x1 + 0.13, c + w / 2 + 0.06, zz, sl)
                 if frame:
                     box(x1, c - w / 2 - 0.1, zz - 0.12, x1 + 0.1, c + w / 2 + 0.1, zz, mat(frame, tex="flat"))
             else:
                 box(c - w / 2, y1, zz, c + w / 2, y1 + 0.06, zz + h, g)
+                box(c - 0.035, y1 + 0.06, zz, c + 0.035, y1 + 0.09, zz + h, mu)
+                box(c - w / 2, y1 + 0.06, zz + h * 0.66, c + w / 2, y1 + 0.09, zz + h * 0.66 + 0.06, mu)
+                if not frame:
+                    box(c - w / 2 - 0.06, y1, zz - 0.1, c + w / 2 + 0.06, y1 + 0.13, zz, sl)
                 if frame:
                     box(c - w / 2 - 0.1, y1, zz - 0.12, c + w / 2 + 0.1, y1 + 0.1, zz, mat(frame, tex="flat"))
 
