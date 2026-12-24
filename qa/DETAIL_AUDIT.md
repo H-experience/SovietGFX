@@ -63,6 +63,8 @@ fences.
 Review fixes (2026-12-24):
 - 94013/94014 half-grass overlays are now cut from the landscape grass tile 3981 itself (tools/sgfx/grass_half.py,
   run after rendering; rebuild_all.sh runs it in its post steps), so they match the neighbouring grass with no seam.
+  The same script swaps the flat rendered grass of the other airport grounds (taxiway edges 2636-2644, small
+  airfield 2669-2675) for the landscape grass, so every airport lawn matches the fields round it.
 - 2655/2657 hangars (intercontinental, international, small) open to the SE (+Y face) like OpenGFX, not the SW.
 - Airport repair patches and runway rubber marks are fewer and close to the slab colour (no dark spots at 4x).
 - Test harnesses: ind_aptgame.sh (all nine airport types that really build, ind_aptai/apt.nut + aptplan.nut, ABS=1

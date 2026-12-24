@@ -234,7 +234,14 @@ def _apt_ground(v="apron", seed=1):
     if v in ("strip", "strip_end"):
         grass(seed=seed)
         box(A, 3.0, 0, B, 13.0, Z, mat("#7c7050", tex="roof"))              # rolled earth strip along x
-        _speckle(0.5, 3.5, 15.5, 12.5, 8, ("#6c6040", "#8c8058"), seed, z=Z + 0.001, s=(0.8, 2.0))
+        rnd = _rand(seed)                                                  # worn patches, never overlapping
+        placed = []
+        for k in range(8):
+            x, y, a = 0.5 + rnd() * 15.0, 3.6 + rnd() * 8.8, 0.8 + rnd() * 1.2
+            if any(abs(x - px) < (a + pa) / 2 + 0.1 and abs(y - py) < (a + pa) * 0.35 + 0.1 for (px, py, pa) in placed):
+                continue
+            placed.append((x, y, a))
+            box(x - a / 2, y - a * 0.35, 0, x + a / 2, y + a * 0.35, Z + 0.001, mat(("#6c6040", "#8c8058")[k % 2], tex="roof"))
         if v == "strip_end":
             for yy in (3.0, 12.4):
                 for k in range(4):

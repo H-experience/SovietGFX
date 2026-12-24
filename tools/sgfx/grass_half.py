@@ -3,7 +3,8 @@
 GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981, so they match the
 grass next to them with no seam: the right (y > x) or left half of the tile diamond, cut at the
 vertical diagonal. Writes z1/z2/z4 (32bpp) and png/ (8bpp) in the canvas and offsets the render left
-in meta/<id>.json, so the sprite lists stay as they are. Run after rendering 94013/94014 (rebuild_all.sh
+in meta/<id>.json, so the sprite lists stay as they are. Then the grass of the other airport grounds
+(REGRASS, below) is swapped for the landscape grass too. Run after rendering 94013/94014 (rebuild_all.sh
 does it in its post steps; detail_render.sh too)."""
 import json, os
 from PIL import Image
@@ -72,5 +73,59 @@ def main():
         print("grass half", sid)
 
 
+
+
+# ---------------------------------------------------------------- the other airport grounds
+# The taxiway edges (2636-2644), the small airfield's grass (2669-2672) and grass strip (2673-2675) are
+# rendered with a flat grass colour; their grass pixels (green-dominant) are swapped for the landscape
+# grass tile's pixel at the same screen spot, so airport lawns match the fields round them.
+REGRASS = list(range(2636, 2645)) + list(range(2669, 2676))
+
+
+def _green(rgb):
+    r, g, b = rgb[:3]
+    return g > r + 6 and g > b + 6
+
+
+def regrass(sid):
+    meta = json.load(open(os.path.join(S, "meta", "%d.json" % sid)))
+    gmeta = json.load(open(os.path.join(S, "meta", "%d.json" % GRASS)))
+    for z, key in (("z1", "z1"), ("z2", "z2"), ("z4", "z4"), ("png", "base")):
+        f = os.path.join(S, z, "%d.png" % sid)
+        im = Image.open(f)
+        pal = im.getpalette() if im.mode == "P" else None
+        g = Image.open(os.path.join(S, z, "%d.png" % GRASS))
+        if im.mode != "P":
+            im, g = im.convert("RGBA"), g.convert("RGBA")
+        x0, y0 = meta[key][2], meta[key][3]
+        gx, gy = gmeta[key][2], gmeta[key][3]
+        ip, gp = im.load(), g.load()
+
+        def rgb(v):
+            return tuple(pal[v * 3:v * 3 + 3]) if pal else v
+
+        def opaque(v):
+            return v != 0 if pal else v[3] > 0
+        n = 0
+        for y in range(im.height):
+            for x in range(im.width):
+                v = ip[x, y]
+                if not opaque(v) or not _green(rgb(v)):
+                    continue
+                lx, ly = x + x0 - gx, y + y0 - gy
+                if not 0 <= lx < g.width:
+                    continue
+                for d in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8):
+                    if 0 <= ly + d < g.height and opaque(gp[lx, ly + d]):
+                        w = gp[lx, ly + d]
+                        ip[x, y] = w if pal else (w[0], w[1], w[2], v[3])
+                        n += 1
+                        break
+        im.save(f, **({"transparency": im.info["transparency"]} if "transparency" in im.info else {}))
+    print("regrass", sid)
+
+
 if __name__ == "__main__":
     main()
+    for s in REGRASS:
+        regrass(s)
