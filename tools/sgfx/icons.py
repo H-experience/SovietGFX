@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import glow
 import palettize as P
 
 SOV, META = P.OUT, P.META
@@ -55,6 +56,8 @@ def load(ref):
     m = json.load(open(os.path.join(META, "%d.json" % sid)))["z4"]
     im = Image.open(os.path.join(SOV, "z4", "%d.png" % sid)).convert("RGBA")
     mk = Image.open(os.path.join(SOV, "z4", "%d_m.png" % sid)) if m[4] else None
+    if mk:
+        im, mk = glow.lit(im, mk)                                # an icon's lamps are on, not animated
     return im, mk, m[2], m[3]
 
 

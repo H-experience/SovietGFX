@@ -90,6 +90,19 @@ def at_zoom(p, z):
     return idx, bright
 
 
+def lit(im, mask):
+    """(RGBA picture, mask) of a sprite with its animated light turned into ordinary lit pixels, for icons and previews made from it."""
+    a, m = np.asarray(im).copy(), np.asarray(mask).copy()
+    on = (m >= FIRST) & (m <= LAST)
+    fire = lambda i: (252, 60 + 23 * min(6, max(0, i - FIRE)), 0)
+    for i in np.unique(m[on]):
+        c = fire(int(i)) if i < FIRE + STEPS else (225, 40, 30) if i <= 240 else (255, 246, 205)
+        s = m == i
+        a[s, :3] = np.clip(a[s, :1] / 128.0 * np.array(c), 0, 255)
+    m[on] = 0
+    return Image.fromarray(a, "RGBA"), Image.fromarray(m)
+
+
 def _save_p(a, pal, path):
     im = Image.fromarray(a, "P")
     im.putpalette(pal)
