@@ -323,34 +323,114 @@ def ws_reservoir(stage=3):
 
 @ckind()
 def water_tower(stage=3):
-    """Water tower of a Central Asian town: a white concrete shaft with panjara window bands, the tank
-    on top clad in blue tiles with a white zigzag, a crown of a cornice and a flag."""
+    """Water tower of the 1970s: a slender slip-formed concrete shaft that carries a wide, shallow saucer
+    (an upturned cone under a flat dome, "a flying saucer on a pole"). Worn: rust runs from the rim, damp
+    under the bowl, patched concrete, a faded blue band, a caged ladder and a railing on the roof."""
+    from models.industry_detail import cat_ladder, door as sdoor, m_dark
+    X, Y, N = 8.0, 8.0, 40
+    conc = mat("#aca698", tex="panel")
+    bowl = mat("#b4ae9e", tex="panel")
+    damp = mat("#7c776a", tex="plaster")
+    patch = mat("#c4bfb0", tex="plaster")
+    rust, rust_l = mat("#7c4a2c", tex="plaster"), mat("#94694a", tex="plaster")
+    blue = mat("#5f7f94", rough=0.8, tex="plaster")
+    dk = m_dark()
+    # (radius, z) of the bowl's skin from the shaft to the rim
+    SKIN = [(1.35, 14.6), (2.0, 15.4), (4.3, 17.6), (6.5, 19.9), (7.3, 21.1)]
+
+    def pt(r, a, z):
+        return (X + r * math.cos(a), Y + r * math.sin(a), z)
+
+    def skin(z):
+        for (r0, z0), (r1, z1) in zip(SKIN, SKIN[1:]):
+            if z <= z1:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return SKIN[-1][0]
+
+    def run(a, w, z1, z0, m, out=0.05):
+        """A stain running down the bowl from z1 to z0, pointed at its lower end."""
+        zs = [z1] + [z for (r, z) in reversed(SKIN) if z0 < z < z1] + [z0]
+        v, f = [], []
+        for k, z in enumerate(zs):
+            h = w * (1.0 - 0.8 * k / (len(zs) - 1)) / 2 / max(skin(z), 1.0)
+            v += [pt(skin(z) + out, a - h, z - out), pt(skin(z) + out, a + h, z - out)]
+        for k in range(len(zs) - 1):
+            f.append((2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1))
+        mesh(v, f, m, "run")
+
     def structure():
-        x, y = 8.0, 8.0
-        box(4.0, 4.0, 0, 12.0, 12.0, 0.3, mat(CONC, tex="panel"))
-        cyl(x, y, 0.3, 18.0, 2.2, mat(CHALK, tex="plaster"), n=20, r1=1.9)
-        for z in (4.0, 9.0, 14.0):                       # screened window bands round the shaft
-            for k in range(8):
-                a = 2 * math.pi * (k + 0.5) / 8
-                if math.cos(a) < -0.2 and math.sin(a) < -0.2:
-                    continue
-                r = 2.2 - (z / 18.0) * 0.3 + 0.02
-                box(x + r * math.cos(a) - 0.25, y + r * math.sin(a) - 0.25, z, x + r * math.cos(a) + 0.25,
-                    y + r * math.sin(a) + 0.25, z + 2.2, mat("#3c4458", tex="flat"))
-        cyl(x, y, 18.0, 19.0, 2.0, mat(CHALK, tex="plaster"), n=20, r1=4.0)
-        cyl(x, y, 19.0, 25.0, 4.0, mat(TILE_B, rough=0.25, tex="flat"), n=24)
-        for k in range(24):                               # white zigzag on the tiles
-            a = 2 * math.pi * k / 24
-            z = 21.0 + (1.2 if k % 2 else 0.0)
-            box(x + 4.02 * math.cos(a) - 0.2, y + 4.02 * math.sin(a) - 0.2, z, x + 4.02 * math.cos(a) + 0.2,
-                y + 4.02 * math.sin(a) + 0.2, z + 1.2, mat(TILE_W, tex="flat"))
-        cyl(x, y, 25.0, 25.6, 4.4, mat(CHALK, tex="plaster"), n=24)
-        cone(x, y, 25.6, 27.0, 4.0, mat("#8c8c84", metal=0.4), n=24)
-        flag(x, y, 27.0, h=3.0)
-        box(10.1, 7.4, 0.3, 10.2, 8.6, 2.6, mat("#5c3c20"))
+        cyl(X, Y, 0, 0.5, 3.0, mat(CONC_D, tex="panel"), n=24)
+        cyl(X, Y, 0.5, 1.6, 2.1, conc, n=24, r1=1.6)
+        cyl(X, Y, 1.6, 14.6, 1.5, conc, n=24, r1=1.35)
+        if stage < 3:                                     # under construction: the shaft alone in its scaffold
+            cyl(X, Y, 14.6, 24.0, 1.4, conc, n=24)
+            box(X - 4, Y - 4, 0, X + 4, Y + 4, 0.3, mat(CONC, tex="panel"))
+            return
+        for k in range(1, 7):                             # joints of the climbing formwork
+            z = 1.6 + k * 2.0
+            cyl(X, Y, z, z + 0.12, 1.55 - 0.012 * z, damp, n=24)
+        for (r0, z0), (r1, z1) in zip(SKIN, SKIN[1:]):
+            cyl(X, Y, z0, z1, r0, bowl, n=N, r1=r1)
+        for k in range(20):                               # ribs of the bowl
+            a = 2 * math.pi * k / 20
+            for (r0, z0), (r1, z1) in zip(SKIN[1:-1], SKIN[2:-1]):
+                rod(*pt(r0, a, z0), *pt(r1, a, z1), 0.09, conc)
+        cyl(X, Y, 21.1, 22.0, 7.3, blue, n=N)              # rim with what is left of its paint
+        cyl(X, Y, 21.95, 22.3, 7.45, conc, n=N)
+        top = [(7.3, 22.3), (6.0, 23.2), (4.2, 24.0), (2.4, 24.5), (1.2, 24.6)]
+        roof = mat("#8c897e", tex="roof")
+        for (r0, z0), (r1, z1) in zip(top, top[1:]):
+            cyl(X, Y, z0, z1, r0, roof, n=N, r1=r1)
+        cyl(X, Y, 24.4, 25.7, 1.1, conc, n=16)             # hatch house, vent and obstruction lamp mast
+        cyl(X, Y, 25.7, 25.9, 1.35, mat(CONC_D, tex="panel"), n=16)
+        rod(X, Y, 25.9, X, Y, 28.6, 0.07, dk)
+        rod(X - 0.6, Y, 27.4, X + 0.6, Y, 27.4, 0.05, dk)
+        ball(X, Y, 28.7, 0.2, mat(RED, tex="flat"))
+        n = 24
+        for k in range(n):                                # railing on the rim, two bays gone
+            if k in (3, 11):
+                continue
+            a, b = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+            rod(*pt(7.1, a, 22.3), *pt(7.1, a, 23.2), 0.035, dk)
+            for z in (22.75, 23.2):
+                rod(*pt(7.1, a, z), *pt(7.1, b, z), 0.03, dk)
+        # wear: rust from the rim, lime and damp under it, patches on the shaft and bowl
+        rnd = _rand(77)
+        for k in range(34):
+            a = math.radians(-65 + 220 * (k + 0.8 * rnd()) / 34)
+            m = (rust, rust_l, damp, damp, damp)[int(rnd() * 5) % 5]
+            w = 0.2 + 0.45 * rnd()
+            run(a, w, 21.08, 15.6 + 4.5 * rnd(), m)
+            if rnd() < 0.6:                               # the same run where it crosses the painted rim
+                h = w / 2 / 7.3
+                mesh([pt(7.35, a - h, 21.08), pt(7.35, a + h, 21.08), pt(7.35, a + h * 0.6, 21.95), pt(7.35, a - h * 0.6, 21.95)],
+                     [(0, 1, 2, 3)], m, "run")
+        for k in range(9):                                # damp drawn out below the joints of the shaft
+            a = math.radians(-20 + 130 * (k + 0.6 * rnd()) / 9)
+            z1 = 3.6 + 2.0 * int(rnd() * 5)
+            h, hh, q = 0.05 + 0.09 * rnd(), 0.8 + 2.2 * rnd(), 1.56
+            mesh([pt(q, a - h, z1), pt(q, a + h, z1), pt(q + 0.03, a + h * 0.2, z1 - hh), pt(q + 0.03, a - h * 0.2, z1 - hh)],
+                 [(3, 2, 1, 0)], rust_l if k % 4 == 0 else damp, "run")
+        for z in (5.0, 8.4, 11.8):                        # stair windows
+            box(X + 1.3, Y - 0.25, z, X + 1.57, Y + 0.25, z + 0.8, mat("#3c4048", tex="flat"))
+        cat_ladder("y", X, Y + 1.6, 2.4, 15.0)
+        sdoor("x", X + 1.95, Y, z=0.5)
+        # valve chamber and the main that leaves it
+        box(11.6, 9.2, 0, 14.6, 12.6, 1.5, mat(CHALK, tex="plaster"))
+        box(11.4, 9.0, 1.5, 14.8, 12.8, 1.8, mat(CONC_D, tex="roof"))
+        sdoor("x", 14.6, 10.9, w=0.9, h=1.3, canopy=False, lamp=False)
+        pipe((9.6, 10.4, 0.7), (11.6, 10.4, 0.7), 0.28, mat("#6c7c94", metal=0.4))
+        pipe((13.0, 12.6, 0.6), (13.0, 16.2, 0.6), 0.28, mat("#6c7c94", metal=0.4))
+        for z in (0.9, 1.2):
+            cyl(13.0, 14.2, z, z + 0.08, 0.45, mat(RED, tex="flat"), n=10)
+
     def yard():
-        poplar(13.5, 3.0, 11.0, seed=7)
-        poplar(3.0, 13.5, 12.0, seed=8)
+        fence_m = mat("#8c8a80", tex="panel")
+        for k in range(5):                                # what is left of the concrete fence
+            box(1.0, 1.0 + k * 2.9, 0, 1.25, 3.7 + k * 2.9, 1.5, fence_m)
+            if k != 2:
+                box(1.0 + k * 2.9, 1.0, 0, 3.7 + k * 2.9, 1.25, 1.5, fence_m)
+        poplar(3.2, 13.4, 11.0, seed=8)
     staged(stage, structure, yard=yard)
 
 
