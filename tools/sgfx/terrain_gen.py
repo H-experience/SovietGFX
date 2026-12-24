@@ -232,6 +232,11 @@ def regrowth(frac, grassf=None, soilf=None):
     return mix(sa, ga, t), sh * (1 - t) + gh * t
 
 
+def _painted(what, *args):
+    import terrain_grass
+    return getattr(terrain_grass, what)(*args)
+
+
 # features that sit inside the tile (rough/rocky): placed away from the edges so they never get
 # cut by a neighbour that is plain grass
 
@@ -428,9 +433,9 @@ def concrete():
 
 MATERIALS = {
     "grass": grass,
-    "bare0": lambda: regrowth(0.0),
-    "bare1": lambda: regrowth(1 / 3),
-    "bare2": lambda: regrowth(2 / 3),
+    "bare0": lambda: _painted("earth"),               # terrain_grass.py
+    "bare1": lambda: _painted("regrown", 1),
+    "bare2": lambda: _painted("regrown", 2),
     "rough0": lambda: rough(0), "rough1": lambda: rough(1), "rough2": lambda: rough(2),
     "rough3": lambda: rough(3), "rough4": lambda: rough(4),
     "rocks": rocks,
@@ -646,7 +651,7 @@ def slope_streaks(name, k, x, y):
 # before. material -> how much of the tint (the grass share of cleared land that grows over).
 LEAF_LIGHT = {"grass": 1.0, "rocks": 1.0, "bare1": 0.4, "bare2": 0.7}
 LEAF_LIGHT.update({"rough%d" % i: 1.0 for i in range(5)})
-LEAF_TINT = np.array([1.01, 1.0, 0.89])      # at twice the light of flat ground
+LEAF_TINT = np.array([1.0, 1.0, 0.97])      # at twice the light of flat ground
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 

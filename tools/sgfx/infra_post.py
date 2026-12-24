@@ -304,6 +304,10 @@ def slope_shade(job, im):
     f = _cache[key]
     arr = np.asarray(im).astype(float)
     lin = TG.srgb2lin(arr[..., :3]) * f[..., None]
+    # weeds in the ballast and at the broken edges take the hue of the sunlit grass around them
+    r, g, b = (arr[..., c] for c in range(3))
+    leaf = np.clip((g - np.maximum(r, b + 8)) / 8, 0, 1)
+    lin = lin * (1 - leaf)[..., None] + TG.leaf_light(lin, f) * leaf[..., None]
     arr[..., :3] = TG.lin2srgb(lin)
     return Image.fromarray(arr.round().clip(0, 255).astype("uint8"), "RGBA")
 
