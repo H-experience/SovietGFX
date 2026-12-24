@@ -261,6 +261,23 @@ SLOPE_GAIN = 4.1          # the grass's exaggerated slope shading (terrain_gen.S
                           # true shading the render already has
 
 
+# critic N10: paving is so light that the exaggerated gain burnt sunlit town streets and snowy roads out to
+# near white. Their lit side stops at about 1.15 times the flat street's brightness (on screen); the crest
+# and toe creases at the level changes come on top. Country asphalt gets a wider cap, track and ballast none.
+LIT_CAP_PAVED, LIT_CAP_ASPHALT = 0.24, 0.45
+
+
+def lit_cap(job):
+    import climate_terrain                              # noqa: F401 (sets the snow entry)
+    import terrain_gen as TG
+    a = job.get("args", {})
+    if a.get("cover") == "snow":
+        return TG.LIT_CAP["snow3"]
+    if a.get("town") or job["model"] == "trams":        # tram plates lie in town paving
+        return LIT_CAP_PAVED
+    return LIT_CAP_ASPHALT if a.get("kind") == "road" else None
+
+
 def slope_shade(job, im):
     """Shade a render lying on a sloped tile like the grass under it (terrain_gen.slope_light): the
     renders only get the true light of a 1-in-2 slope, which is too little to see, so sloped roads and
@@ -276,13 +293,14 @@ def slope_shade(job, im):
     sp = {1: 1, 2: 2, 3: 3, 4: 4, 6: 6, 7: 7, 8: 8, 9: 9, 11: 11, 12: 12, 13: 13, 14: 14}.get(k)
     if sp is None:
         return im
-    key = ("slope", k)
+    cap = lit_cap(job)
+    key = ("slope", k, cap)
     if key not in _cache:
         jj, ii = np.mgrid[0:im.height, 0:im.width].astype(float)
         sx = (ii + 0.5) / SS - W // 2
         sy = (jj + 0.5) / SS - H // 2
         x, y = TG.screen_to_world(sp, sx, sy)
-        _cache[key] = TG.slope_light(sp, x, y, SLOPE_GAIN)
+        _cache[key] = TG.slope_light(sp, x, y, SLOPE_GAIN, cap)
     f = _cache[key]
     arr = np.asarray(im).astype(float)
     lin = TG.srgb2lin(arr[..., :3]) * f[..., None]

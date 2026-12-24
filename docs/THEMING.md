@@ -231,6 +231,11 @@ E
   offices) get our sprite automatically (`palettize.ground_aliases`). Overlays cut by a tile outline (track
   and tram overlays, junction pieces) get the same notches filled from their uncut render
   (`infra_post.fill_notches`, run by `infra_post.py --zooms`; only adding pixels, so no flicker).
+- **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome) turns into
+  a pattern. Judge a 20 x 20 field at 1x first, then hills. Snow is fine crumbs plus soft drifts, no patches
+  (climate_terrain.snow_cover). Lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and
+  asphalt infra_post.LIT_CAP_*); sloped roads and track embed the ground sprite, so run infra_post again after
+  repainting sloped snow. Climate ground has its own 8bpp classes in finish.py (olive ramp, snow, thin snow).
 - **8bpp palette:** the teal ramp turns foliage turquoise. finish.py's foliage class re-quantises trees and
   fences from z1 at build time without it, so `terrain_gen.py --remap IDS` is no longer needed (its output
   is overwritten by finish.py anyway).
