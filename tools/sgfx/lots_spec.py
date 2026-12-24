@@ -200,12 +200,12 @@ lot(1478, GRASS, urban((1.5, 1.0, 13.0, 14.0), [(13.0, 4.0, 15.7, 11.0)], path((
 lot(1457, GRASS, F(path((-1.0, 8.0), (17.0, 8.0), w=2.8, m="sand", rough=0.2, soft=0.4, end=0.8), ring((5.0, 5.0, 11.0, 11.0), 0.8, m="sand"),
                    path((12.0, 9.0), (13.6, 12.4), (12.8, 17.0), a=0.6, w=1.1)), [("bench", 12.6, 10.4, "y"), ("bench", 3.0, 10.4, "x")], **own)
 
-# the stadiums: the pitch is the temperate landscape's grass, mown in stripes (1554-1557 stand in every climate, watered grass)
+# the stadiums: the pitch is mown and watered turf in stripes, calm enough for the white lines at 1x (the meadow broke them up)
 for ids, (x0, y0, x1, y1) in ((range(1479, 1483), (7.7, 8.0, 24.3, 24.0)), (range(1554, 1558), (8.7, 9.0, 23.3, 23.0))):
     w = (x1 - x0) / 6
     for sid, p in zip(ids, ((0, 0), (0, 1), (1, 0), (1, 1))):
-        lot(sid, GRASS, F(worn(0.45, 0.1), [rect(x0 + i * w, y0, x0 + (i + 1) * w, y1, a=0.9, m=("dry", "lush")[i % 2], soft=0.1, rough=0) for i in range(6)],
-                          patch(x0 + 1.5, 16.0, 0.9, 1.8, a=0.55), patch(x1 - 1.5, 16.0, 0.9, 1.8, a=0.55)), part=p, tiles=(2, 2), seed=479)
+        lot(sid, GRASS, F(worn(0.45, 0.1), [rect(x0 + i * w, y0, x0 + (i + 1) * w, y1, a=1.0, m=("turf", "turf2")[i % 2], soft=0.1, rough=0) for i in range(6)],
+                          patch(x0 + 1.5, 16.0, 0.7, 1.4, a=0.35), patch(x1 - 1.5, 16.0, 0.7, 1.4, a=0.35)), part=p, tiles=(2, 2), seed=479)
 
 # houses that every climate builds from one sprite, on concrete: a courtyard of trodden earth (bare land, the same everywhere)
 yardy = dict(m="bare", soft=0.5, rough=0.5, end=0.1, a=0.95)

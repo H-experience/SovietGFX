@@ -56,10 +56,13 @@ GEO = {
 PIER_PITCH = 8.0          # piers at 4 m and 12 m along straight pieces (every tile), mid-way on diagonals
 # The beam stands above the ground, so on screen its last bit at the two edges that face the viewer lies over this tile's
 # ground, but belongs to the neighbour in front. The game draws a tile on a foundation after its flat neighbours: its
-# ground then covered that bit and left a gap in the beam. So every run goes on PAST beyond those two edges; the
-# sprite's outline (infra_post.finish) cuts off what lies outside the tile.
+# ground then covered that bit and left a gap in the beam. So track up or down a slope (the usual one on
+# a foundation) goes on PAST beyond those two edges
+# (PAST_BOX); the sprite's outline (infra_post.finish) cuts off what lies outside the tile. Not flat track and the
+# junction overlays: where the next piece turns off, their longer ends stuck out beside it as spikes.
 PAST = 3.5
-TILE_BOX = (0.0, 0.0, TILE + PAST, TILE + PAST)
+TILE_BOX = (0.0, 0.0, TILE, TILE)
+PAST_BOX = (0.0, 0.0, TILE + PAST, TILE + PAST)
 
 
 def _layer(objs, what, layer):
@@ -386,7 +389,8 @@ def track(rt="mono", tracks=("x",), slope=0, parts="all", seed=0, cover=None):
             a, b = TRACKS[t]
             L = math.hypot(b[0] - a[0], b[1] - a[1])
             layer = parts if parts in ("S", "T", "D") else "all"
-            guideway(a, b, rt, 0.0, layer=layer, piers=default_piers(L), k=i)
+            straight = slope and parts == "all" and set(tracks) <= {"x", "y"}
+            guideway(a, b, rt, 0.0, layer=layer, piers=default_piers(L), k=i, clip=PAST_BOX if straight else TILE_BOX)
     drape(new_objs(before), slope, level_out=True)
 
 
@@ -416,7 +420,7 @@ def crossing(rt="mono", axis="x", closed=False, town=False, seed=0, cover=None):
     # the guideway goes down to the road over the whole verge and on across it as a flush concrete slab
     # of the same make: same top, wear lanes (or reaction rail) and dark edges, so one ribbon runs
     # through from tile edge to tile edge
-    prof = [(-0.0, gt), (xr, gt), (x0, zs), (x1, zs), (16.0 - xr, gt), (16.0 + PAST, gt)]
+    prof = [(-0.0, gt), (xr, gt), (x0, zs), (x1, zs), (16.0 - xr, gt), (16.0, gt)]
     mside = mat(g["side"], tex="panel")
     before_b = set(bpy.data.objects)
     for (xa, za), (xb, zb) in ((prof[0], prof[1]), (prof[1], prof[2]), (prof[3], prof[4]), (prof[4], prof[5])):

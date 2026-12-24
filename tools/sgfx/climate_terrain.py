@@ -299,9 +299,9 @@ def _lowpass(fc):
 #   edge that of the next one, which is exactly what the tiles above show. So the snow line has no edges at all
 #   above the first quarter.
 SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw, ragged edges)
-    0.25: (0.28, 1.5, 0.62, 0.3, 0.45),            # a soft dusting: with crisp edges it looked like gravel
-    0.5: (0.80, 0.9, 1.0, 0.8, 1.0),
-    0.75: (0.98, 0.9, 1.0, 0.9, 1.0),
+    0.25: (0.22, 1.5, 0.42, 0.3, 0.45),            # a soft dusting: with crisp edges it looked like gravel
+    0.5: (0.55, 1.3, 0.8, 0.7, 0.7),               # half and quarter stay dark: the game keeps roads, track and plots there free
+    0.75: (0.98, 0.9, 1.0, 0.9, 1.0),              # of snow, and they stood in white snow like islands. The big step to white is at 3/4
 }
 SNOW_FIELD = dict(seed=906, bands=((3.0, 6.0, 0.9), (6.0, 11.0, 0.5), (11.0, 22.0, 0.3)), aniso=1.0, ang=-0.62)
 STRAW, SNOW_THIN = col("#968c62"), col("#ecf0f4")

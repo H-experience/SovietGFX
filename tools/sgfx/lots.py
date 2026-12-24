@@ -145,13 +145,18 @@ def painted(sp, sid, z, smooth):
     src = {"earth": (earth, gain), "soil": (earth, tuple(0.70 * g for g in gain)), "mud": (earth, tuple(0.82 * g for g in gain)),
            "sand": (earth, tuple(1.12 * g for g in gain)), "pave": (CONCRETE, (0.93, 0.93, 0.93)), "asphalt": (CONCRETE, (0.66, 0.66, 0.68)),
            "ash": (CONCRETE, (0.72, 0.69, 0.66)), "lush": (sp.base, (0.86, 0.90, 0.84)), "dry": (sp.base, (1.12, 1.06, 1.0)),
-           "water": (CONCRETE, (0.60, 0.64, 0.70)), "snow": (4550, (0.90, 0.91, 0.94)), "bare": (3924, (1.0, 1.0, 1.0))}
+           "water": (CONCRETE, (0.60, 0.64, 0.70)), "snow": (4550, (0.90, 0.91, 0.94)), "bare": (3924, (1.0, 1.0, 1.0)),
+           "turf": (sp.base, (0.86, 1.07, 1.04)), "turf2": (sp.base, (0.75, 0.95, 0.92))}         # mown and watered: the meadow's texture, much calmer
     for n, t in enumerate(sp.traces):
         a, f = trace(t, x, y, sp.seed * 31 + n * 7)
         end = t.get("end", 0.0)                                                       # share left at the plot's rim (paths to a road)
         a = a * (end + (1 - end) * _step(rim, 0.1, 1.5))
         gid, m = src[t["m"]]
         c = ground(gid, z, smooth)[0]
+        if t["m"].startswith("turf"):
+            rgb = c[..., :3]
+            mean = rgb[c[..., 3] > 128].mean(0)
+            c = np.concatenate([mean + 0.25 * (rgb - mean), c[..., 3:]], -1)
         a1 = down(a)[..., None]
         f1 = (down(a * f) / np.maximum(down(a), 1e-6))[..., None] if not np.isscalar(f) else 1.0
         out[..., :3] = out[..., :3] * (1 - a1) + np.clip(c[..., :3] * np.array(m) * f1, 0, 255) * a1
