@@ -464,6 +464,13 @@ E
   under snow (`climate_water.py landrocks`) come from the same function: change both together. Many small stones with white tops read as litter at 1x.
   Regrowing land (bare1, bare2 and the climate copies) uses the same method (`terrain_gen.even_field`, `REGROW`): the stages differ in their mean
   colour, the patches have soft edges and never show pure soil or pure grass.
+- **How the full grass is made:** `terrain_meadow.py` paints tufts and undergrowth blade by blade on the screen's 1x pixel lattice (so a stroke
+  survives the shrink to 1x), then `terrain_grass.py` lowers the contrast a little (`CALM`) and sets the slow waves to `GRASS_BUDGET`. What gives the
+  tile grid away is the few longest waves, not detail: waves of 1 to 2 per tile and those along the tile's directions get almost nothing. Hue may
+  drift far less than lightness, or the meadow gets rusty and teal patches. Tufts in loose groups on open turf were tried and dropped: one gap
+  per tile, and the eye finds it on every tile. Judge a ground on a large flat area at 1x first, then at 4x, never on a single tile.
+- **After merging ground branches,** repaint everything and compare with the committed sprites: it must be pixel-identical. That is how we
+  noticed two branches that each defined their own `even_points` and `ROUGH` in `climate_terrain.py`; git had merged them without a conflict.
 - **Lines from nowhere:** a repeated tile also repeats every chance row of plants: along the tile edges and straight up, down or across the screen such a
   row runs on through the whole map as a line. `climate_terrain.even_light` takes out those rows and all waves longer than a quarter tile.
 - **Rough and rocky land** (`terrain_rough.py`) is `grass()` plus single plants, stones and a log drawn at their height; each keeps clear of the tile edge by its

@@ -6,7 +6,9 @@ screenshots, bugs and ideas!
   no more cut-off tops; real lettering and mosaics; greener yards; wooden village houses instead of white
   suburbs; new department store, building sites, war memorial and company statue
 - Landscape: new trees with their own colours and some autumn; hills are easier to read, also on bare land;
-  calmer snow, and a snow line that looks like tundra with snow on it; angular rocks; shelter belts around the fields
+  shelter belts around the fields
+- Empty land, all repainted: meadow grass, bare soil that grows over in steps, rough land in five kinds, real boulders;
+  snow that deepens up the slope; soft dunes, saxaul and clay pans in the desert; house plots that sit on the ground around them
 - Railway: darker track, cleaner junctions, new station roofs, better bridges
 - Monorail and maglev: all new, on Soviet concrete guideways with their own stations
 - Industries: no more random bright stripes; new steel mill, printing works, gold mine and oil pumps; more
