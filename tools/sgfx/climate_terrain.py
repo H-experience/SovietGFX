@@ -204,16 +204,53 @@ def snow(frac):
 
 STP_A, STP_B, STP_DRY, WORM = col("#6a6a42"), col("#737249"), col("#8f8759"), col("#747b5a")
 LOESS, LOESS_L, LOESS_D = col("#8a7656"), col("#9e8a66"), col("#6c5c44")
-SAND, SAND_L, SAND_D = col("#b7a47b"), col("#c5b48d"), col("#a18e67")
+SAND, SAND_L, SAND_D = col("#ab9a77"), col("#b9aa88"), col("#968663")
 TAKYR, CRACK = col("#aca285"), col("#7d7258")
 FEATHER = ("#a9a47a", "#a09b6e", "#b3ad87", "#949364")     # silvery to straw
 
 
-def level(a, h, amb=TG.AMBIENT, f=3.4):
-    """Even out a flat material: the slow light and dark waves of its lit colour over the tile are divided away."""
+def waves(seed, lo, hi):
+    """Slow periodic field, unit variance: lo .. hi waves per tile, all about equally strong, none along the tile's own
+    directions (those are what joins up into a diamond grid; grass agent's measurements, terrain_grass.BUDGET)."""
+    kx, ky = TG._freq()
+    k = np.hypot(kx, ky)
+    ok = (k >= lo) & (k < hi) & (kx != 0) & (ky != 0) & (np.abs(kx) != np.abs(ky))
+    f = np.fft.fft2(np.random.default_rng(seed).standard_normal((N, N)))
+    lying = 0.55 + 0.6 * np.abs(kx + ky) / np.maximum(np.hypot((ky - kx) / 2, kx + ky), 1e-6)    # rather long and low
+    f = np.real(np.fft.ifft2(np.where(ok, f / np.maximum(np.abs(f), 1e-9) * lying, 0)))
+    return f / f.std()
+
+
+# Quiet life at 1x: how much OKLab lightness drifts (rms) in long waves (2..4 per tile) and in low dune backs (4..8).
+# The same two fields lie under steppe, edge and sand, so a drift runs on across the borders.
+DRIFT_SAND, DRIFT_STEPPE = (0.0072, 0.0100), (0.0052, 0.0055)
+DRIFT_SEED = 901
+
+
+def drift(life):
+    return life[0] * waves(DRIFT_SEED, 2.1, 4.0) + life[1] * waves(DRIFT_SEED + 1, 4.0, 8.0)
+
+
+def level(a, h, amb=TG.AMBIENT, f=3.4, life=None):
+    """Even out a flat material: the slow light and dark waves of its lit colour over the tile are divided away, and
+    the drifts of `life` put in their place (lighter = paler, darker = warmer)."""
     lit = a * TG.micro_light(h, amb)[..., None]
     lo = np.stack([TG.smooth(lit[..., i], f) for i in range(3)], -1)
-    return a * (lit.mean((0, 1)) / lo)
+    a = a * (lit.mean((0, 1)) / lo)
+    if life:
+        L = np.cbrt(lit.mean())                              # about OKLab's lightness
+        a = a * np.exp(3.0 / L * drift(life)[..., None] * np.array([0.92, 1.0, 1.18]))
+    return a
+
+
+def press(a, h, f, limit, dark=None):
+    """No spot of the tile may be the lightest or darkest: zoomed out, or at 4x, those line up as rows of dots. The
+    brightness of spots up to f per tile is pressed softly under limit times its rms (dark: another limit for the
+    darker side; in 8bpp the few darkest pixels of the sand came out as rows of orange dots)."""
+    L = np.log((a * TG.micro_light(h)[..., None]).mean(-1))
+    slow = TG.smooth(L, f) - L.mean()
+    s = np.where(slow < 0, dark or limit, limit) * slow.std()
+    return a * np.exp(s * np.tanh(slow / s) - slow)[..., None]
 
 
 class Strokes:
@@ -340,9 +377,11 @@ def sand():
     grit = noise(235, 120.0, 250.0)
     a = mix(SAND, SAND_L, 0.45 + 0.27 * r1 + 0.13 * r2)
     a = mix(a, SAND_D, sstep(0.0, 2.2, -tone) * 0.35)
-    a = a * (1.0 + 0.035 * grit + 0.02 * noise(236, 40.0, 100.0))[..., None]
+    coarse = sstep(0.0, 1.6, -drift(DRIFT_SAND) / 0.0123)                  # coarser, darker grains in the hollows
+    a = a * (1.0 + (0.03 + 0.05 * coarse) * grit + (0.015 + 0.035 * coarse) * noise(236, 40.0, 100.0))[..., None]
     h = 0.04 * r1 + 0.02 * r2 + 0.004 * grit
-    return level(a, h), h
+    a = level(a, h, life=DRIFT_SAND)
+    return press(a, h, 64.0, 1.7, 1.15), h
 
 
 def cover(share):
@@ -359,7 +398,9 @@ def cover(share):
     t = sstep(q - 0.7, q + 0.7, f) * (1 - 0.12 * edge)
     a, h = mix(soil, ga, t), sh * (1 - t) + gh * t
     a = feather_grass(a, lambda x, y: float(np.clip((at(TG.smooth(f, 24.0), x, y) - q) * 0.8 + 0.6, 0, 1)))
-    return level(a, h), h
+    k = sstep(0.0, 1.0, share)
+    a = press(a, h, 26.0, 1.4)
+    return level(a, h, life=[(1 - k) * p + k * q for p, q in zip(DRIFT_SAND, DRIFT_STEPPE)]), h
 
 
 def _in(rng, m=2.2):
