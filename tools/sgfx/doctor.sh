@@ -6,7 +6,7 @@ bad=0
 ok() { printf '  ok       %s\n' "$*"; }
 no() { printf '  missing  %s\n' "$*"; }
 echo "to build the set:"
-v=$(python3 -c "import nml.version_info as v, PIL, numpy; print('Pillow', PIL.__version__, ' numpy', numpy.__version__, ' NML', v.get_nml_version())" 2>&1) && ok "$(command -v python3): $v" || { no "Python modules: python3 -m venv .venv && .venv/bin/pip install nml pillow numpy"; bad=1; }
+v=$(python3 -c "import nml.version_info as v, PIL, numpy; print('Pillow', PIL.__version__, ' numpy', numpy.__version__, ' NML', v.get_nml_version())" 2>&1) && ok "$(command -v python3): $v" || { no "Python modules: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"; bad=1; }
 command -v grfid > /dev/null && ok "grfid $(command -v grfid)" || { no "grfid: apt install grfcodec (without root: apt-get download grfcodec, dpkg-deb -x, copy to ~/.local/bin)"; bad=1; }
 echo "to render sprites:"
 if command -v "$BLENDER" > /dev/null; then

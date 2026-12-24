@@ -1,0 +1,40 @@
+# Runs the automatic checks and a clean build for every push and pull request.
+# Not covered: Blender renders and the tests inside the game (docs/guide/testing.md).
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: tools/sgfx/check_all.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: check-logs, path: qa/check}
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}     # the version comes from the tags
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update -q && sudo apt-get install -yq grfcodec
+      - run: pip install -r requirements.txt
+      - run: make -j4 bundle_tar GIMP=
+      - run: |
+          ls -l *.tar
+          tar tf *.tar
+          test "$(tar tf *.tar | grep -c '\.grf$')" = 6
