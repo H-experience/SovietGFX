@@ -7,8 +7,8 @@ tile edge midpoints, so they join the neighbours.
 
 kinds:
   overlay  rails + slab bands only (drawn over a road: SPR_TRAMWAY_OVERLAY)
-  ground   the same on worn asphalt with the road's outline (tram-only tile: SPR_TRAMWAY_TRAM,
-           drawn over grass, or over a town road with pavements)
+  ground   open track on brown ballast with the road's outline (tram-only tile: SPR_TRAMWAY_TRAM,
+           drawn over any climate's ground, a town road with pavements, or a bridge deck)
   wires    catenary: part="front" holds the contact wires, span wires and the poles on the
            viewer's side; part="back" the poles behind (OpenTTD cuts it into W / N / E thirds).
            Origin: the tile's north corner at the tile's base height (also on bridges: deck top).
@@ -174,28 +174,52 @@ def overlay(bits=5, slope=0, seed=0):
     drape(new_objs(before), slope)
 
 
+# a tram line of its own (обособленное полотно): open track on brown slag ballast. No grass in it: the same
+# sprites lie on grass, snow, desert, town pavement and bridge decks.
+BED, BED_EDGE = "#6e5026", "#523e24"
+SLEEPER_COL = ("#9a9282", "#928a7a", "#a29a8a")          # old concrete, light against the bed: the ladder shows at 1x
+SLEEPER_L, SLEEPER_W, SLEEPER_P = 2.75, 0.46, 1.34       # length, width, spacing
+
+
+def open_track(ps, straight, rnd, z):
+    """Sleepers of the tracks `straight` (indices into ps), then all rails above every sleeper."""
+    mats = [gmat(c, "concrete") for c in SLEEPER_COL]
+    for i in straight:
+        path = ps[i]
+        L = _length(path)
+        n = max(1, int(round(L / SLEEPER_P)))
+        for k in range(n):
+            (x, y), (ux, uy) = _at(path, (k + 0.5) * L / n)
+            h = SLEEPER_L / 2
+            strip([(x + uy * h, y - ux * h), (x - uy * h, y + ux * h)], SLEEPER_W, z, z + 0.02 + 0.0011 * i,
+                  mats[rnd.randrange(3)], "sleeper")
+    mr, mg = gmat("#aeaea8", "flat"), gmat("#3c2e22", "flat")
+    for i, path in enumerate(ps):
+        for s in (-1, 1):
+            strip(offset(path, s * GAUGE / 2), 0.36, z, z + 0.034 + i * 0.0009, mg, "railfoot")
+            strip(offset(path, s * GAUGE / 2), 0.2, z, z + 0.052 + i * 0.0009, mr, "rail")
+
+
 @kind
 def ground(bits=5, slope=0, seed=0):
-    """Tram-only tile: worn asphalt in the road's outline, both tracks in it."""
+    """Tram-only tile: brown ballast in the road's outline, both tracks on sleepers. (It was asphalt with the
+    slab bands of overlay(): at 1x that looked like a road with trams.)"""
     before = set(bpy.data.objects)
     rnd = random.Random(seed * 29 + bits * 3 + slope)
     z = 0.01
     for s in road_shapes(bits):
-        poly(s, z, gmat(ASPHALT), "asphalt")
-    wear(bits, rnd, z, cracks=14, patches=3)
-    # grass and moss in the cracks along the edges (inside the asphalt only: town kerbs stay clean)
-    mg = gmat("#5c6c3c", "grass")
-    nw = 0
-    for k in range(10):
-        x, y = rnd.uniform(1, 15), rnd.uniform(1, 15)
-        if inside(x, y, bits, A, B) and not inside(x, y, bits, A + 0.6, B - 0.6):
-            r = rnd.uniform(0.2, 0.45)
-            pts = [(x + r * math.cos(q) * rnd.uniform(0.6, 1.3), y + r * math.sin(q) * rnd.uniform(0.6, 1.3))
-                   for q in [i * math.pi / 3 for i in range(6)]]
-            nw += 1
-            poly(pts, z + 0.009 + nw * 0.0005, mg, "weed")
-    for i, p in enumerate(paths(bits)):
-        track_band(p, _ztrack(i), rnd, i)
+        poly(s, z, gmat(BED_EDGE, "gravel"), "bed_edge")
+    for s in road_shapes(bits, A + 0.5, B - 0.5):
+        poly(s, z + 0.002, gmat(BED, "gravel"), "bed")
+    ps = paths(bits)
+    n = bits.bit_count()
+    # junctions: sleepers only under the straight tracks (the first two per through direction), or they tangle
+    through = [i for i, p in enumerate(ps) if abs(p[0][0] - p[-1][0]) < 0.01 or abs(p[0][1] - p[-1][1]) < 0.01]
+    if n <= 2:
+        through = range(len(ps))
+    elif n == 4:                                       # crossroads: one direction runs through
+        through = through[:2]
+    open_track(ps, through, rnd, z + 0.004)
     drape(new_objs(before), slope)
 
 
