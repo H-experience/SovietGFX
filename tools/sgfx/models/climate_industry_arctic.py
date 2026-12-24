@@ -233,7 +233,7 @@ def wash_plant():
     motor(22.5, 16.6, 0.45, axis="x", L=0.9, r=0.24)
     # sluices: two riffled troughs from under the drum down towards the pit side
     for y in (23.4, 21.6):
-        x0, z0, x1, z1 = hx + 0.5, 2.3, 26.2, 0.9
+        x0, z0, x1, z1 = hx + 0.5, 2.3, 25.4, 0.9
         for s_ in (-0.42, 0.42):
             beam((x0, y + s_, z0), (x1, y + s_, z1), 0.07, 0.42, gn)
         beam((x0, y, z0), (x1, y, z1), 0.8, 0.06, gn)
@@ -246,8 +246,8 @@ def wash_plant():
             xx, zz = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
             for s_ in (-0.4, 0.4):
                 box(xx - 0.05, y + s_ - 0.05, 0, xx + 0.05, y + s_ + 0.05, zz, dk)
-    box(26.0, 20.9, 0, 27.0, 24.1, 0.55, mat(CONC_D, tex="panel"))       # catch box
-    box(26.1, 21.0, 0.55, 26.9, 24.0, 0.56, water)
+    box(25.2, 20.9, 0, 26.2, 24.1, 0.55, mat(CONC_D, tex="panel"))       # catch box
+    box(25.3, 21.0, 0.55, 26.1, 24.0, 0.56, water)
     # washed gravel under the drum's end, sand tail beside the hopper
     stockpile(20.6, 18.9, 1.5, 1.5, "#a09884", seed=8, lumps=30)
     stockpile(18.0, 27.0, 1.3, 1.2, "#8a7050", seed=9, lumps=24)
@@ -285,7 +285,7 @@ def gold_pit(stage=3, part=(1, 0)):
             box(sx + 0.08, sy, 0.9, sx + 0.1, sy + 0.4, 1.15, mat(RED, tex="flat"))
         window_finish(before, px, py)
         return
-    from models.industry_vehicles import put, ekg5, belaz540
+    from models.industry_vehicles import put, ekg5, belaz540, dozer
     S = 0.62                         # machines to the set's compressed building scale
     nb, h = GM_STAGES[stage]
     floor = -nb * h
@@ -301,14 +301,24 @@ def gold_pit(stage=3, part=(1, 0)):
         put(ekg5, 45.5, 21.0, floor + 0.05, 170.0, scale=S)
         put(belaz540, 45.0, 27.0, floor + 0.06, 215.0, scale=S, load="ore")
         path = gm_haul(stage)
-        for (i, up_) in ((150, True), (285, False)):               # one laden up the ramp, one empty down
+        for (i, up_) in ((192, True), (290, False)):               # one laden up the ramp, one empty down;
+            # both below the rim: a machine that stands out over the edge between two tiles is shared by two ground
+            # sprites, and their soft edges flicker (ind_flicker.sh)
             p, q = path[i], path[i - 20 if up_ else i + 20]
             L_ = math.hypot(q[0] - p[0], q[1] - p[1])
             put(belaz540, p[0], p[1], p[2] + 0.05, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])),
                 pitch=math.degrees(math.atan((q[2] - p[2]) / L_)), scale=S, load="ore" if up_ else None)
+        old = set(bpy.data.objects)
         wash_plant()
+        # to the machines' scale and into the middle of its tile: nothing of it may reach over the tile's diamond
+        from mathutils import Matrix
+        T = Matrix.Translation((22.2, 24.6, 0)) @ Matrix.Scale(0.85, 4) @ Matrix.Translation((-21.0, -24.0, 0))
+        for o in bpy.data.objects:
+            if o not in old and o.type == "MESH":
+                o.data.transform(T @ o.matrix_world)
+                o.matrix_world = Matrix.Identity(4)
     else:
-        put(ekg5, 44.0, 14.5, floor + 0.05, 195.0, scale=S)
+        put(dozer, 44.5, 14.5, floor + 0.05, 190.0, scale=S)     # low machines only: the shovel would stand out over the rim
         put(belaz540, 48.0, 19.5, floor + 0.06, 120.0, scale=S, load="ore")
     if stage >= 1:
         # the shaft yard: concrete pad, mine cars on a short track, heating main to the shaft house
