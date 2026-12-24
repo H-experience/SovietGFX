@@ -127,27 +127,176 @@ def park_ground(paths):
 
 
 def t34(x, y, z, facing=0.0, green="#4c5c30"):
-    """A T-34-85, about 6.5 x 3 m, facing +X turned by `facing`."""
-    m = mat(green, rough=0.7)
+    """A T-34-85 (the memorial tank): 6.1 m hull, 8.15 m with the gun, 3.0 m wide, 2.7 m high, facing +X
+    turned by `facing`; (x, y, z) is the middle of the hull on the plinth top. Sloped glacis and sponsons,
+    the big cast 85 mm turret with the long ZiS-S-53 gun, commander's cupola, five big road wheels a side,
+    the drive sprocket at the rear and the idler at the front, segmented tracks, fenders, fuel tanks on the
+    sponsons, exhaust covers on the rear plate, the hull machine gun in its ball mount."""
     ca, sa = math.cos(facing), math.sin(facing)
+    paint = mat(green, rough=0.65)
+    paint2 = mat("#56663a", rough=0.75)                 # worn, sun-bleached edges and tops
+    dark = mat("#2c2e28", rough=0.8)
+    steel = mat("#3c3c38", rough=0.55, metal=0.5)
+    rubber = mat("#262624", rough=0.9)
 
     def P(fx, fy, fz):
         return (x + fx * ca - fy * sa, y + fx * sa + fy * ca, z + fz)
 
-    def hexa(pts, mm):
-        return mesh([P(*p) for p in pts], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6),
-                                          (3, 0, 4, 7)], mm, "tank")
-    hexa([(-3.0, -1.5, 0.5), (3.0, -1.5, 0.5), (3.0, 1.5, 0.5), (-3.0, 1.5, 0.5),
-          (-2.8, -1.4, 1.5), (1.8, -1.4, 1.5), (1.8, 1.4, 1.5), (-2.8, 1.4, 1.5)], m)
-    for side in (-1, 1):                                   # tracks and road wheels
-        hexa([(-3.0, side * 1.2, 0.0), (3.0, side * 1.2, 0.0), (3.0, side * 1.6, 0.0), (-3.0, side * 1.6, 0.0),
-              (-3.2, side * 1.2, 0.9), (3.3, side * 1.2, 0.9), (3.3, side * 1.6, 0.9), (-3.2, side * 1.6, 0.9)],
-             mat("#3c3c34", rough=0.8))
-        for k in range(5):
-            fx = -2.4 + k * 1.2
-            limb(P(fx, side * 1.6, 0.45), P(fx, side * 1.7, 0.45), 0.4, 0.4, mat("#3c4428"), n=10, smooth=False)
-    ball(*P(-0.2, 0, 1.5), 1.15, m, sx=1.25, sy=1.0, sz=0.55)        # turret
-    limb(P(0.9, 0, 1.85), P(4.6, 0, 1.95), 0.09, 0.08, m, n=8)       # gun
+    def limb(p0, p1, r0, r1, mm, n=10, smooth=False):
+        """A capped (tapered) cylinder between two world points, with its own basis (kit.limb's track
+        quaternion flips for axes along world Y)."""
+        d = [p1[i] - p0[i] for i in range(3)]
+        L = math.sqrt(sum(c * c for c in d)) or 1.0
+        d = [c / L for c in d]
+        up = (0, 0, 1) if abs(d[2]) < 0.9 else (1, 0, 0)
+        u = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]
+        ul = math.sqrt(sum(c * c for c in u))
+        u = [c / ul for c in u]
+        w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]
+        vs = []
+        for p, r in ((p0, r0), (p1, r1)):
+            for i in range(n):
+                a_ = 2 * math.pi * i / n
+                vs.append(tuple(p[k] + r * (math.cos(a_) * u[k] + math.sin(a_) * w[k]) for k in range(3)))
+        fs = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + \
+             [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        return mesh(vs, fs, mm, "tank")
+
+    def solid(rings, mm, name="tank"):
+        """A loft through closed rings of equal length (local points), capped at both ends."""
+        n = len(rings[0])
+        vs = [P(*p) for r in rings for p in r]
+        fs = [tuple(range(n - 1, -1, -1)), tuple(range((len(rings) - 1) * n, len(rings) * n))]
+        for k in range(len(rings) - 1):
+            for i in range(n):
+                fs.append((k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i))
+        return mesh(vs, fs, mm, name)
+
+    def prism(profile, fy0, fy1, mm):
+        """A side profile (fx, z) extruded across fy0..fy1."""
+        return solid([[(px, fy0, pz) for px, pz in profile], [(px, fy1, pz) for px, pz in profile]], mm)
+
+    def wheel(fx, fy0, fy1, fz, r, mm, n=16):
+        return limb(P(fx, fy0, fz), P(fx, fy1, fz), r, r, mm, n=n, smooth=False)
+
+    # lower hull between the tracks, upper hull with the 60 deg glacis, sloped sponsons and the rear plate
+    prism([(-2.9, 0.42), (2.75, 0.42), (3.05, 0.95), (-3.0, 0.95)], -1.0, 1.0, paint)
+    solid([[(-3.0, -1.5, 0.95), (3.05, -1.5, 0.95), (3.05, 1.5, 0.95), (-3.0, 1.5, 0.95)],
+           [(-2.55, -1.2, 1.5), (1.85, -1.2, 1.5), (1.85, 1.2, 1.5), (-2.55, 1.2, 1.5)]], paint)
+    box_l = lambda a, b, mm: solid([[(a[0], a[1], a[2]), (b[0], a[1], a[2]), (b[0], b[1], a[2]), (a[0], b[1], a[2])],
+                                    [(a[0], a[1], b[2]), (b[0], a[1], b[2]), (b[0], b[1], b[2]), (a[0], b[1], b[2])]], mm)
+    box_l((-2.5, -1.15, 1.5), (1.8, 1.15, 1.53), paint2)                     # deck plates
+    box_l((-2.2, -0.75, 1.53), (-1.0, 0.75, 1.6), paint)                    # engine deck grille
+    for k in range(5):
+        box_l((-2.1 + k * 0.22, -0.7, 1.6), (-2.0 + k * 0.22, 0.7, 1.62), dark)
+    # fenders over the tracks, front and rear mudguards
+    for sd in (-1, 1):
+        box_l((-3.05, min(sd * 1.0, sd * 1.52), 0.93), (3.1, max(sd * 1.0, sd * 1.52), 0.97), paint2)
+    # driver's hatch with its two periscopes, hull machine gun in a ball mount (on the glacis)
+    gl = lambda fx: 0.95 + (3.05 - fx) * (0.55 / 1.2)                       # glacis height at fx
+    solid([[(2.05, 0.15, gl(2.05) + 0.02), (2.65, 0.15, gl(2.65) + 0.02), (2.65, 0.85, gl(2.65) + 0.02),
+            (2.05, 0.85, gl(2.05) + 0.02)],
+           [(2.05, 0.15, gl(2.05) + 0.09), (2.65, 0.15, gl(2.65) + 0.09), (2.65, 0.85, gl(2.65) + 0.09),
+            (2.05, 0.85, gl(2.05) + 0.09)]], paint2)
+    for fy in (0.3, 0.7):
+        box_l((2.0, fy - 0.07, gl(2.0)), (2.12, fy + 0.07, gl(2.0) + 0.16), dark)
+    ball(*P(2.45, -0.6, gl(2.45) + 0.05), 0.17, paint, n=10)
+    limb(P(2.5, -0.6, gl(2.5) + 0.07), P(3.0, -0.6, gl(2.5) + 0.02), 0.035, 0.035, steel, n=6)
+    # tow hooks on the nose, track links and spare track on the glacis
+    for fy in (-1.1, 1.1):
+        box_l((3.0, fy - 0.1, 0.7), (3.15, fy + 0.1, 0.82), steel)
+    for k in range(3):
+        box_l((1.95 + k * 0.32 - 0.12, -1.18, gl(1.95 + k * 0.32) - 0.02),
+              (1.95 + k * 0.32 + 0.12, -0.95, gl(1.95 + k * 0.32) + 0.06), steel)
+    # rear: plate with the round transmission hatch and the two armoured exhaust covers
+    for fy in (-0.6, 0.6):
+        box_l((-3.05, fy - 0.17, 0.62), (-2.85, fy + 0.17, 0.82), dark)
+    limb(P(-2.85, 0, 0.75), P(-3.0, 0, 0.75), 0.36, 0.36, paint2, n=14)
+    # external fuel tanks on the rear half of the sponsons (T-34-85: three a side, all behind the turret)
+    for sd in (-1, 1):
+        for fx0, fx1 in ((-2.75, -2.05), (-1.95, -1.25), (-1.15, -0.45)):
+            limb(P(fx0, sd * 1.38, 1.22), P(fx1, sd * 1.38, 1.22), 0.19, 0.19, paint, n=10)
+            for fx in (fx0 + 0.15, fx1 - 0.15):                         # straps
+                limb(P(fx, sd * 1.38, 1.22), P(fx + 0.05, sd * 1.38, 1.22), 0.2, 0.2, dark, n=10)
+    # running gear: five big road wheels a side (rubber tyre, dished disc, hub), rear drive sprocket with its
+    # rollers, front idler; the track as a loop of links
+    # road wheels from the rear: the T-34's tell-tale wider gap between the 2nd and 3rd wheel from the front
+    WHEELS = (-2.05, -1.134, -0.216, 1.154, 2.07)
+    for sd in (-1, 1):
+        o0, o1 = sd * 1.0, sd * 1.5
+        for fx in WHEELS:
+            wheel(fx, sd * 1.04, sd * 1.46, 0.41, 0.41, rubber)
+            wheel(fx, sd * 1.46, sd * 1.5, 0.41, 0.33, paint)
+            wheel(fx, sd * 1.5, sd * 1.56, 0.41, 0.12, paint2, n=8)
+        wheel(-2.78, sd * 1.06, sd * 1.5, 0.56, 0.34, paint)                       # drive sprocket
+        for i in range(6):
+            a = 2 * math.pi * i / 6
+            wheel(-2.78 + 0.26 * math.cos(a), sd * 1.5, sd * 1.54, 0.56 + 0.26 * math.sin(a), 0.06, steel, n=6)
+        wheel(2.8, sd * 1.06, sd * 1.5, 0.52, 0.3, paint)                          # idler
+        wheel(2.8, sd * 1.5, sd * 1.54, 0.52, 0.1, paint2, n=8)
+        # the track: bottom run, round the idler, the slack top run on the wheels, round the sprocket
+        loop = []
+        for i in range(9):                                       # front: round the idler
+            a = -math.pi / 2 + math.pi * i / 8
+            loop.append((2.8 + 0.4 * math.cos(a), 0.52 + 0.47 * math.sin(a)))
+        for fx in reversed(WHEELS):
+            loop.append((fx + 0.4, 0.86))
+            loop.append((fx, 0.84))
+        for i in range(9):                                       # rear: round the sprocket
+            a = math.pi / 2 + math.pi * i / 8
+            loop.append((-2.78 + 0.42 * math.cos(a), 0.56 + 0.52 * math.sin(a)))
+        loop.append((-2.05, 0.0))
+        loop.append((2.2, 0.0))
+        pts = []                                                 # resample into 0.22 m links
+        for i in range(len(loop)):
+            a, b = loop[i], loop[(i + 1) % len(loop)]
+            d = math.hypot(b[0] - a[0], b[1] - a[1])
+            n = max(1, int(round(d / 0.22)))
+            pts += [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for j in range(n)]
+        cx = sum(p[0] for p in pts) / len(pts)
+        for i in range(len(pts)):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            # each link a plate 6 cm thick, out from the loop; every other one with a raised grouser
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(dx, dz) or 1.0
+            nx, nz = dz / L, -dx / L
+            t = 0.07 if i % 2 else 0.05
+            q = [(a[0], a[1]), (b[0], b[1]), (b[0] + nx * t, b[1] + nz * t), (a[0] + nx * t, a[1] + nz * t)]
+            prism(q, o0, o1, rubber if i % 2 else steel)
+    # the cast turret of the T-34-85: wide, low, rounded, with the rear bustle; mantlet and the long gun
+    tx = 0.35                                                    # turret ring centre, ahead of the middle
+
+    def ring(z, sx, sy, n=20):
+        pts = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            c, s_ = math.cos(a), math.sin(a)
+            r = 1.0 + (0.12 if c < -0.3 else 0.0) * (-c)         # the bustle at the back
+            pts.append((tx + 0.15 + sx * c * r * (1.08 if c < 0 else 1.0), sy * s_ * (abs(s_) ** 0.15), z))
+        return pts
+    solid([ring(1.53, 1.45, 1.22), ring(1.85, 1.42, 1.18), ring(2.15, 1.25, 1.0), ring(2.35, 1.0, 0.8)], paint)
+    solid([ring(2.35, 1.0, 0.8), ring(2.37, 0.9, 0.72)], paint2)
+    # mantlet: a rounded block on the turret front, and the ZiS-S-53 with its sleeve and muzzle ring
+    limb(P(tx + 1.4, -0.48, 1.98), P(tx + 1.4, 0.48, 1.98), 0.32, 0.32, paint, n=12)
+    box_l((tx + 1.15, -0.5, 1.68), (tx + 1.45, 0.5, 2.28), paint)
+    limb(P(tx + 1.6, 0, 1.98), P(tx + 2.4, 0, 2.0), 0.14, 0.12, paint, n=10)
+    limb(P(tx + 2.4, 0, 2.0), P(5.15, 0, 2.1), 0.1, 0.09, paint, n=10)
+    limb(P(5.0, 0, 2.095), P(5.15, 0, 2.1), 0.1, 0.1, paint2, n=10)
+    limb(P(5.14, 0, 2.1), P(5.16, 0, 2.1), 0.05, 0.05, dark, n=8)
+    limb(P(tx + 1.3, 0.38, 2.12), P(tx + 1.7, 0.38, 2.12), 0.04, 0.04, steel, n=6)  # coaxial MG
+    # commander's cupola (rear left) with its periscope ring and hatch, loader's hatch, two vent domes
+    cyl(*P(tx - 0.55, 0.42, 0)[:2], z + 2.35, z + 2.62, 0.34, paint, n=14)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + 0.3
+        px, py, _ = P(tx - 0.55 + 0.34 * math.cos(a), 0.42 + 0.34 * math.sin(a), 0)
+        box(px - 0.05, py - 0.05, z + 2.44, px + 0.05, py + 0.05, z + 2.54, dark)
+    cyl(*P(tx - 0.55, 0.42, 0)[:2], z + 2.62, z + 2.7, 0.3, paint2, n=14)
+    cyl(*P(tx - 0.3, -0.45, 0)[:2], z + 2.35, z + 2.42, 0.28, paint2, n=12)
+    for fy in (-0.1, 0.2):
+        ball(*P(tx - 1.0, fy, 2.36), 0.13, paint, sz=0.6, n=8)
+    # grab rails on the turret side and a red star with the white number (memorial tanks carry them)
+    for sd in (-1, 1):
+        limb(P(tx - 0.6, sd * 1.12, 2.0), P(tx + 0.6, sd * 1.12, 2.0), 0.025, 0.025, steel, n=4)
 
 
 # ---- the slots ---------------------------------------------------------------------------
@@ -218,8 +367,15 @@ def war_memorial(stage=3):
     box(6.0, 6.0, 0.3, 7.0, 10.5, 7.0, mat(GRANITE, rough=0.35))              # stele
     text("1941-1945", 7.0, 6.3, 4.6, 0.8, gold(), face="x", width=3.9, depth=0.06)
     star(7.1, 8.25, 6.0, 0.7, gold(), depth=0.12, face="x")
-    box(11.0, 1.0, 0.1, 15.0, 6.5, 1.8, mat("#a8a8a0", tex="panel"))           # T-34 on its plinth
-    t34(13.0, 3.75, 1.8, facing=math.radians(90))
+    # T-34-85 on a granite plinth with a bronze plaque, the gun pointing along the avenue (+Y)
+    gg = mat("#6c6c68", rough=0.4, tex="panel")
+    box(10.5, 0.6, 0.1, 14.5, 7.0, 0.4, gg)
+    box(10.7, 0.8, 0.4, 14.3, 6.8, 1.9, mat("#7c7a74", rough=0.35, tex="panel"))
+    box(10.6, 0.7, 1.9, 14.4, 6.9, 2.05, gg)
+    box(14.3, 2.3, 0.75, 14.34, 5.3, 1.6, bronze())                           # plaque
+    text("ГЕРОЯМ-ТАНКИСТАМ", 14.35, 2.5, 1.25, 0.28, gold(), face="x", width=2.6, depth=0.03)
+    text("1941-1945", 14.35, 3.2, 0.88, 0.26, gold(), face="x", width=1.2, depth=0.03)
+    t34(12.5, 3.85, 2.05, facing=math.radians(90))
     for (x, y) in ((2.0, 2.0), (4.5, 1.5), (1.5, 4.5), (2.0, 11.0), (1.8, 14.0), (7.5, 1.8)):
         spruce(x, y, 7.5)
     flowers(9.5, 6.0, 10.5, 11.0)

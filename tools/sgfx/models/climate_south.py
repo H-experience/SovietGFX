@@ -11,6 +11,7 @@ import math
 import random
 import bpy
 import kit
+from models import roofs, treeplace
 from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, ball
 
 
@@ -64,10 +65,21 @@ def poplar(x, y, h=11.0, r=0.9):
     treeplace.place(x, y, "poplar_pyr", h=h, seed=int(x * 7 + y * 13))
 
 
+POMEGRANATE = ("#4e7424", "#5a7e2a", "#46681e", "#64822e")
+
+
 def crown_tree(x, y, h=5.0, r=2.0, color="#5c7440"):
-    """A broad yard tree: mulberry, or a plane tree (chinar) when it is a big one."""
+    """A yard tree: a plane tree (chinar) when it is a big one, else an elm (karagach) or an apricot, and
+    a low one a big pomegranate bush; never the pollarded mulberry, whose dense dome read as a green ball
+    behind every yard wall."""
     from models import treeplace
-    treeplace.place(x, y, "chinar" if r >= 3.0 else "mulberry", h=h, seed=int(x * 11 + y * 5))
+    seed = int(x * 11 + y * 5)
+    if r >= 3.0:
+        treeplace.place(x, y, "chinar", h=h, seed=seed)
+    elif h <= 4.0:
+        treeplace.shrub(x, y, 0.0, r * 1.15, seed=seed, h=h * 0.75, cols=POMEGRANATE)
+    else:
+        treeplace.place(x, y, "karagach" if seed % 3 else "apricot", h=h, seed=seed)
 
 
 def aryk(axis="x", at=15.0, a=G0, b=G1):
@@ -136,7 +148,7 @@ def trellis(x0, y0, x1, y1, h=2.4):
         box(xx - 0.04, y0, h, xx + 0.04, y1, h + 0.06, m)
     for i in range(14):
         xx, yy = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-        ball(xx, yy, h + 0.15, rnd.uniform(0.4, 0.7), mat("#5c7c3c", tex="roof"), sz=0.35, n=8)
+        treeplace.shrub(xx, yy, h - 0.05, rnd.uniform(0.5, 0.8), seed=i + int(x0), h=0.45)     # vine leaves
 
 
 def grille(face, x0, y0, x1, y1, u0, u1, z0, z1, d=0.0, color=WHITE, cell=0.45):
@@ -257,7 +269,11 @@ def south_villa(stage=3):
         c = x0 + 0.3 + k * (x1 - x0 - 0.6) / 4
         box(c - 0.1, y1 + 1.4, 0, c + 0.1, y1 + 1.6, top, mat("#7c5c3c", tex="wood"))
     put("y", x0, y0, x1, y1, x0, x1, 0.5 + fh + 0.2, 0.5 + fh + 1.1, 1.5, 1.6, mat("#e8e0d0", tex="wood"))
-    hip(x0, y0, x1, y1 + 1.6, top, 1.4, mat(TIN_GREY, rough=0.6, metal=0.4, tex="metal"), over=0.5)
+    # low hipped roof of galvanised roof iron (qa/ROOF_RESEARCH.md: slate or roof iron in Soviet Uzbekistan)
+    r = roofs.roof(x0, y0, x1, y1 + 1.6, top, 1.4, cover="tin", paint="zinc", shape="hip", over=0.5, seed=21,
+                   fascia="#d8d0c0", gutter=True)
+    roofs.stack(5.0, 4.5, r.z_at(5.0, 4.5), h=1.0, w=0.55, color="#a8604c", plaster=WHITE, cap="hood", seed=1)
+    roofs.tv_mast(7.0, 8.0, r.z_at(7.0, 8.0), h=3.2, along="y", seed=21)
     duval("y", 15.2, 0.5, 15.5, h=1.8, color="#d8d0c0")
     duval("x", 14.6, 0.5, 15.2, h=1.8, color="#d8d0c0")
     for (x, y) in ((13.0, 4.0), (13.5, 9.5)):
@@ -288,8 +304,11 @@ def south_cottage(stage=3):
     box(x1, 4.5, 0, x1 + 2.2, 9.5, 0.6, mat("#9c948c", tex="panel"))
     for c in (4.7, 7.0, 9.3):
         box(x1 + 2.0, c - 0.1, 0.6, x1 + 2.2, c + 0.1, h, mat(WHITE, tex="wood"))
-    box(x1, 4.4, h, x1 + 2.4, 9.6, h + 0.15, mat(TIN_GREY, metal=0.4, tex="metal"))
-    hip(x0, y0, x1, y1, h, 1.8, mat(TIN_GREY, rough=0.6, metal=0.4, tex="metal"), over=0.5)
+    roofs.roof(x1, 4.4, x1 + 2.2, 9.6, h - 0.2, 0.5, cover="tin", paint="zinc", shape="shed", along="y", over=0.15,
+               seed=23, fascia=WHITE)
+    # one-storey house: grey asbestos slate on a low hipped roof
+    r = roofs.roof(x0, y0, x1, y1, h, 1.8, cover="slate", shape="hip", over=0.5, seed=22, fascia="#c8c4b8")
+    roofs.stack(6.0, 5.5, r.z_at(6.0, 5.5), h=0.9, w=0.55, color="#a8604c", cap="pipe", seed=2)
     trellis(3.5, 12.0, 9.5, 14.2, h=2.2)
     for (x, y) in ((13.5, 3.0), (13.5, 7.0), (13.5, 11.0)):
         crown_tree(x, y, h=3.6, r=1.2, color="#5c7c40")
@@ -395,7 +414,7 @@ def south_hall(stage=3):
 @gkind
 def south_house2(stage=3):
     """A 1950s two-storey house of yellow brick with an arcaded veranda on both floors and a hipped roof
-    of red tiles (Tashkent's old Russian quarter)."""
+    of roof iron painted red-brown (Tashkent's old Russian quarter)."""
     plot("yard", seed=25)
     x0, y0, x1, y1, fh = 3.0, 2.5, 11.5, 12.0, FH_PUBLIC
     wall = "#d4b47c"
@@ -423,8 +442,10 @@ def south_house2(stage=3):
             box(x1 + 1.6, c - 0.2, z, x1 + 2.0, c + 0.2, z + fh - 0.5, mat(WHITE, tex="plaster"))
         if fl:
             box(x1 + 1.8, 4.0, z, x1 + 2.0, 10.5, z + 0.9, mat(WHITE, tex="plaster"))
-    hip(x0, y0, x1 + 2.0, y1, top, 2.4, mat("#8c5a48", rough=0.7, tex="roof"), over=0.5)
-    town.chimney(6.0, 6.0, top + 1.0, h=1.8, color=wall)
+    r = roofs.roof(x0, y0, x1 + 2.0, y1, top, 2.4, cover="tin", paint="red", shape="hip", over=0.5, seed=25,
+                   fascia=WHITE, gutter=True)
+    roofs.stack(6.0, 6.0, r.z_at(6.0, 6.0), h=1.1, w=0.6, color="#a8604c", plaster=wall, cap="slab", seed=3)
+    roofs.tv_mast(8.0, 9.0, r.z_at(8.0, 9.0), h=3.0, along="x", seed=25)
     duval("y", 15.0, 0.5, 15.5, h=1.6, color="#d8d0c0")
     crown_tree(1.5, 13.5, h=5.0, r=1.6)
     poplar(14.5, 1.0, h=11.0)
