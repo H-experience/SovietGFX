@@ -298,10 +298,10 @@ def _lowpass(fc):
 # * on slopes the cover follows the height (HEIGHT_LEVELS): the foot of a slope has the cover of its own density, its top
 #   edge that of the next one, which is exactly what the tiles above show. So the snow line has no edges at all
 #   above the first quarter.
-SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw)
-    0.25: (0.28, 0.8, 0.9, 0.3),
-    0.5: (0.80, 0.9, 1.0, 0.8),
-    0.75: (0.98, 0.9, 1.0, 0.9),
+SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw, ragged edges)
+    0.25: (0.28, 1.5, 0.62, 0.3, 0.45),            # a soft dusting: with crisp edges it looked like gravel
+    0.5: (0.80, 0.9, 1.0, 0.8, 1.0),
+    0.75: (0.98, 0.9, 1.0, 0.9, 1.0),
 }
 SNOW_FIELD = dict(seed=906, bands=((3.0, 6.0, 0.9), (6.0, 11.0, 0.5), (11.0, 22.0, 0.3)), aniso=1.0, ang=-0.62)
 STRAW, SNOW_THIN = col("#968c62"), col("#ecf0f4")
@@ -352,11 +352,11 @@ def snow_tips():
     return sstep(0.0, 0.45, m), rng.uniform(0.75, 1.2, len(root))[who]
 
 
-def snow_field():
+def snow_field(ragged=1.0):
     """Where the first snow lies: connected drifts with edges combed by the sedge (terrain_gen.even_field)."""
     p = SNOW_FIELD
     f = TG.even_field(p["seed"], p["bands"], p["aniso"], p["ang"])
-    f = f + 0.22 * noise(884, 18.0, 44.0) - 0.24 * noise(114, 40.0, 120.0, aniso=3.0)
+    f = f + ragged * (0.22 * noise(884, 18.0, 44.0) - 0.24 * noise(114, 40.0, 120.0, aniso=3.0))
     return f / f.std()
 
 
@@ -377,7 +377,7 @@ def snow_cover(frac):
     if frac >= 1:
         return sa, sh, np.ones((N, N))
     share, soft, top = SNOW_LOOK[frac][:3]
-    f = snow_field()
+    f = snow_field(SNOW_LOOK[frac][4])
     q = np.quantile(f, 1 - share)
     return mix(sa, SNOW_THIN, np.full(f.shape, 0.6)), sh, top * sstep(q - soft, q + soft, f)
 
