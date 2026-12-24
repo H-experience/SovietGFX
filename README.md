@@ -8,16 +8,28 @@ versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork 
 [OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
 to match.
 
-![A Soviet city at full zoom](docs/screenshots/07-city-4x-detail.jpg)
+![Sub-tropical river town at full zoom](docs/screenshots/01-tropic-coast.jpg)
+
+**Towns in every climate**
+
+| Temperate | Sub-arctic | Sub-tropical |
+|---|---|---|
+| ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with stadium at the snow line](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
+| ![Village with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | |
+
+**At normal zoom**
 
 | | |
 |---|---|
-| ![City overview](docs/screenshots/01-city-overview.jpg) | ![Dense city](docs/screenshots/02-city-dense.jpg) |
-| ![Stations and power station](docs/screenshots/03-stations-power.jpg) | ![Town on the railway](docs/screenshots/04-town-railway.jpg) |
-| ![Junctions](docs/screenshots/05-junctions.jpg) | ![Kolkhoz fields and refinery](docs/screenshots/06-fields-refinery.jpg) |
-| ![Station at full zoom](docs/screenshots/08-stations-4x-detail.jpg) | |
+| ![Big city with its station](docs/screenshots/07-big-city-1x.jpg) | ![Kolkhoz fields and industries by a lake](docs/screenshots/08-farmland-1x.jpg) |
 
-Screenshots from real games on our servers and a single-player map, with SovietGFX 1.1 (32bpp, 4x zoom on the close-ups).
+**Industry and transport**
+
+| | | |
+|---|---|---|
+| ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
+
+Screenshots taken in the game with SovietGFX 1.2 (32bpp). Click one to see it at full size.
 
 **How it is made:** the 3D models are Python scripts for Blender, written with an AI coding assistant (Claude Code).
 The sprites are rendered from those models or painted by scripts, not by an image generator. A person directs the
