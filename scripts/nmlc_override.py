@@ -329,7 +329,8 @@ def graded(filename, im):
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "sgfx"))
 import finish  # noqa: E402
 
-_STAMP = "%s grade %s %s %s" % (finish.VERSION, GRADE_SATURATION, GRADE_DARKEN, os.environ.get("SGFX_NO_FINISH", ""))
+_STAMP = "%s grade %s %s %s %s %s" % (finish.VERSION, GRADE_SATURATION, GRADE_DARKEN, os.environ.get("SGFX_NO_FINISH", ""),
+                                     finish.GRADE, finish.CLARITY)
 
 
 def _check_cache_stamp():

@@ -20,16 +20,21 @@ pixels never change, so the pnml stays valid and flicker / bbox audits are unaff
    1x (8bpp and 32bpp) is untouched, so tiles still join exactly there. Foundations get the same along
    their rim and foot (found_outline).
 
+3. The colour grade and the 1x / 2x clarity pass (grade32, docs/THEMING.md "The build-time grade"): buildings,
+   industries and trees get their mid tones lifted, colours that are already there get a hue-preserving
+   chroma boost, neutral greys stay neutral. Ground, roads, rail, water, foundations and effects are not
+   touched, so every seam stays as it was. The 8bpp sprites are made from the graded 1x sprite.
+
 Standalone: finish.py OUTDIR ID... writes the finished files (png/, z1/, z2/, z4/) to OUTDIR, for sheets.
 """
-import json, os, sys
+import json, os, re, sys
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-10"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-12"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -195,6 +200,81 @@ def quantise(rgb, u, v, cls="flat"):
     return np.where(thr < tab[:, 2], tab[:, 1], tab[:, 0]).astype(np.uint8)
 
 
+# Flat things (buildings, vehicles): brick, red tin and green roofs are greyed colours, and the palette's reds and
+# greens are three times as strong. Nearest colour alone turned half of a brick wall grey, a red roof orange-brown
+# (the brown ramp is nearer than the red one) and a green roof grey with green spots. So the hue counts more than
+# the chroma, a surface decides as a whole (its colour is averaged over the neighbours of the same surface before
+# the choice, smooth_ab) whether it is tinted or grey, and the limit depends on the hue: low where the palette has
+# a fitting ramp (brick, dark green), high for pale mint, which only has loud greens.
+FLAT_L, FLAT_LOUD, FLAT_PALE = 0.6, 0.6, 0.6
+FLAT_HUE, FLAT_HUE_BLUE = 3.0, 0.6      # the blue ramps change hue with the lightness
+TINTED = ((340, 390, 0.014), (30, 55, 0.018), (55, 100, 0.022), (100, 200, 0.014), (200, 340, 0.020))    # hue from, to, least chroma
+MINT_L, MINT_C = 0.60, 0.040
+DARK_RED_C = 0.045
+DUSTY_PINK = 127
+
+
+def _spread(a, step):
+    """The 5 x 5 copies of a shifted by multiples of step, edges repeated."""
+    p = np.pad(a, [(2 * step,) * 2] * 2 + [(0, 0)] * (a.ndim - 2), mode="edge")
+    h, w = a.shape[:2]
+    for dy in range(0, 4 * step + 1, step):
+        for dx in range(0, 4 * step + 1, step):
+            yield p[dy:dy + h, dx:dx + w]
+
+
+def smooth_ab(lab, ok):
+    """a and b of lab averaged over the neighbours that belong to the same surface (three rounds, up to 14 px away:
+    a wall between its windows), and L over those of nearly the same lightness (the palette's steps are 0.08: a
+    seam pattern of 0.03 would come out as speckle)."""
+    out = lab.copy()
+    for step, dl, dc in ((1, 0.10, 0.030), (2, 0.08, 0.022), (4, 0.08, 0.016)):
+        s, n = np.zeros(lab.shape[:2] + (2,)), np.full(lab.shape[:2], 1e-9)
+        for l, o in zip(_spread(out, step), _spread(ok, step)):
+            w = o & (np.abs(l[..., 0] - out[..., 0]) < dl) & (((l[..., 1:] - out[..., 1:]) ** 2).sum(-1) < dc * dc)
+            s += l[..., 1:] * w[..., None]
+            n += w
+        out[..., 1:] = np.where((n > 0.5)[..., None], s / n[..., None], out[..., 1:])
+    s, n = np.zeros(lab.shape[:2]), np.full(lab.shape[:2], 1e-9)
+    for l, o in zip(_spread(lab[..., 0], 1), _spread(ok, 1)):
+        w = o & (np.abs(l - lab[..., 0]) < 0.045)
+        s += l * w
+        n += w
+    out[..., 0] = np.where(n > 0.5, s / n, lab[..., 0])
+    return out
+
+
+def quantise_flat(lab):
+    """OKLab colours (n, 3) of flat surfaces -> palette indices (n,), one colour each, never a dither."""
+    key, back = np.unique(np.round(lab * 400).astype(int), axis=0, return_inverse=True)
+    t = key / 400.0
+    C = np.hypot(t[:, 1], t[:, 2])
+    hue = np.degrees(np.arctan2(t[:, 2], t[:, 1])) % 360
+    limit = np.full(len(t), NEUTRAL_C)
+    for lo, hi, c in TINTED:
+        limit[(hue >= lo) & (hue < hi) | (hue + 360 < hi)] = c
+    limit[(hue >= 100) & (hue < 200) & (t[:, 0] > MINT_L)] = MINT_C
+    dark = (hue >= 33) & (hue < 60) & (t[:, 0] < 0.50)
+    limit[dark | ((hue < 60) & ((t[:, 0] > 0.83) | (t[:, 0] < 0.40)))] = DARK_RED_C  # chocolate, rust, pale skin tones: only oranges are near
+    tinted = C >= limit
+    dL = (t[:, None, 0] - PLAB[None, :, 0]) ** 2
+    dab = ((t[:, None, 1:] - PLAB[None, :, 1:]) ** 2).sum(-1)
+    dC = PC[None, :] - C[:, None]
+    dh = np.maximum(0.0, dab - dC ** 2) / np.maximum(C, 1e-3)[:, None] * PC[None, :]     # hue error at the palette's chroma
+    blue = (hue >= 200) & (hue < 340)
+    wh = np.where(blue, FLAT_HUE_BLUE, FLAT_HUE)[:, None]
+    loud = np.full(len(t), FLAT_LOUD)
+    loud[blue] = 2.0                                                                     # seats and signs: not the neon blues
+    loud[dark] = 1.5
+    loud = loud[:, None]
+    grey = np.where(blue, 0.015, NEUTRAL_P)[:, None] > PC[None, :]                       # no greys for a tinted colour
+    d = np.where(tinted[:, None], FLAT_L * dL + wh * dh + np.where(dC > 0, loud, FLAT_PALE) * dC ** 2 + 9.0 * grey,
+                 dL + dab + 9.0 * (PC[None, :] >= np.where(blue & (C > 0.010), NEUTRAL_P, 0.012)[:, None]))    # clean greys
+    out = ALLOWED[d.argmin(1)]
+    out[tinted & (hue < 60) & (t[:, 0] > 0.66) & (C < 0.055)] = DUSTY_PINK    # pale pink plaster: not salmon, not beige
+    return out[back.reshape(-1)].astype(np.uint8)
+
+
 def _ground_class(job):
     """The climate grounds' own classes (the farm fields, also painted by climate_ground, stay "ground")."""
     mat = job.get("args", {}).get("mat", "") if job["model"] == "climate_ground" else ""
@@ -248,7 +328,7 @@ def requant8(sid, im):
     z1 = load("z1/%s.png" % sid)
     if z1 is None:
         return im
-    z1 = cc_fringe(sid, 1, z1)
+    z1 = grade32(sid, 1, cc_fringe(sid, 1, z1))
     w, h, xo, yo = m["base"][:4]
     if im.size != (w, h):
         return im
@@ -267,7 +347,26 @@ def requant8(sid, im):
         ok &= zmask[sy, sx] == 0
     ys, xs, px = ys[ok], xs[ok], px[ok]
     if len(ys):
-        idx[ys, xs] = quantise(px[:, :3], xs + xo, ys + yo, sprite_class(sid))
+        cls = sprite_class(sid)
+        if cls == "flat" and family(sid) in ("build", "vehicle"):      # grounds must match the tiles round them
+            keep = src[..., 3] > 0
+            if zmask is not None:
+                keep = keep & (zmask == 0)
+            lab = smooth_ab(oklab(src[..., :3].astype(float)), keep)[ys + yo - zy, xs + xo - zx]
+            new = quantise_flat(lab)
+            if family(sid) == "build":
+                # trees as in the landscape; lawns near the tile's edge as in the ground sprites
+                hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+                c = np.hypot(lab[:, 1], lab[:, 2])
+                low = 32.0 - np.abs(xs + xo + 0.5) / 2.0 - (ys + yo + 0.5) < 14
+                lawn = low & (c > 0.015) & (hue > 128) & (hue < 175)
+                leaf = ~lawn & (c > np.where(low, 0.02, 0.035)) & (hue > 95) & (hue < 138)
+                for sel, k in ((lawn, "flat"), (leaf, "foliage")):
+                    if sel.any():
+                        new[sel] = quantise(px[sel, :3], xs[sel] + xo, ys[sel] + yo, k)
+        else:
+            new = quantise(px[:, :3], xs + xo, ys + yo, cls)
+        idx[ys, xs] = new
     out = im.copy()                              # keeps the file's palette exactly (NML checks it)
     out.frombytes(np.ascontiguousarray(idx, np.uint8).tobytes())
     return out
@@ -526,6 +625,172 @@ def smooth_edge(sid, z, im, is_mask):
     return Image.fromarray(ext, "RGBA")
 
 
+# ------------------------------------------------------------------ the 32bpp grade and clarity pass
+# strength: (lift of the mid tones' OKLab lightness, chroma gain) per family. SGFX_GRADE picks another strength for
+# a comparison build ("off" = none); nmlc_override's cache stamp contains it.
+GRADES = {
+    "soft": {"build": (0.020, 0.25), "tree": (0.012, 0.00)},
+    "mid": {"build": (0.035, 0.45), "tree": (0.022, 0.05)},
+    "full": {"build": (0.050, 0.75), "tree": (0.030, 0.12)},
+}
+GRADE = os.environ.get("SGFX_GRADE", "mid")
+CLARITY = {1: 0.45, 2: 0.25}         # sharpening of lightness per zoom (4x stays as rendered)
+if os.environ.get("SGFX_CLARITY"):   # comparison builds: SGFX_CLARITY=0 switches it off
+    CLARITY = {1: float(os.environ["SGFX_CLARITY"]), 2: float(os.environ["SGFX_CLARITY"]) * 0.55}
+CLARITY_CORE = (0.02, 0.07)          # local contrast below the first is texture (left alone), above the second an edge
+BUILD_MODELS = {"bld", "town", "monuments", "climate_town", "climate_south", "industry", "climate_industry"}
+TREE_MODELS = {"terrain_trees", "climate_trees"}
+VEHICLE_MODELS = {"veh", "rail", "planes", "ships", "trams", "climate_vehicles"}
+# kinds of the building modules that are ground: they must keep matching the tiles round them
+GROUND_KIND = re.compile("ground(?!ed)|yard|_pit|plate|floor|paved|helipad|heliport|apt_fence|fence|orchard|felled|well_pad|square|"
+                         "north_pit|excavation|dock|windsock|khirman|site$")
+FOREST_KIND = re.compile("forest_trees|arctic_forest$")
+
+
+_family = None
+
+
+def family(sid):
+    """"build", "tree", "vehicle" or None (ground, infrastructure, water, effects: never graded)."""
+    global _family
+    if _family is None:
+        _family = {}
+        try:
+            import jobs
+            for j in jobs.JOBS:
+                model, kind = j["model"], str(j.get("args", {}).get("kind", ""))
+                fam = None
+                if model in BUILD_MODELS:
+                    fam = "tree" if FOREST_KIND.search(kind) else None if GROUND_KIND.search(kind) else "build"
+                elif model in TREE_MODELS:
+                    fam = "tree"
+                elif model in VEHICLE_MODELS and kind not in ("wires", "overlay", "ground", "tunnel_wires"):
+                    fam = "vehicle"
+                sid_ = str(j["id"])
+                _family[sid_] = fam if _family.get(sid_, fam) == fam else None      # a shared slot: leave it alone
+        except ImportError:
+            pass
+        for sid_, fam in _family.items():
+            if fam == "build" and _yard(sid_):
+                _family[sid_] = None
+    return _family.get(str(sid))
+
+
+YARDS = {"2168"}                    # the printing works' paper yard: tall racks, but all ground
+
+
+def _yard(sid):
+    """True for a sprite that is mostly its tile's ground (a works yard, a building site's slab): it has to match
+    the tiles next to it like any ground sprite."""
+    m, base = meta(sid), load("png/%s.png" % sid)
+    if str(sid) in YARDS:
+        return True
+    if not m or base is None:
+        return False
+    a = np.asarray(base) != 0
+    X, Y = np.meshgrid(np.arange(a.shape[1]) + m["base"][2] + 0.5, np.arange(a.shape[0]) + m["base"][3] + 0.5)
+    tile = (Y >= np.abs(X) / 2) & (Y <= 32 - np.abs(X) / 2)
+    return (a & tile).sum() > 0.85 * 992 and (a & (Y < np.abs(X) / 2)).sum() < 0.50 * 992
+
+
+def _step(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+M1I = np.linalg.inv(np.array([[0.4122214708, 0.5363325363, 0.0514459929],
+                              [0.2119034982, 0.6806995451, 0.1073969566],
+                              [0.0883024619, 0.2817188376, 0.6299787005]]))
+M2I = np.linalg.inv(np.array([[0.2104542553, 0.7936177850, -0.0040720468],
+                              [1.9779984951, -2.4285922050, 0.4505937099],
+                              [0.0259040371, 0.7827717662, -0.8086757660]]))
+
+
+def from_oklab(lab):
+    """OKLab -> linear rgb (not clipped)."""
+    return ((lab @ M2I.T) ** 3) @ M1I.T
+
+
+def _to_srgb(l):
+    l = np.clip(l, 0.0, 1.0)
+    return np.where(l <= 0.0031308, l * 12.92, 1.055 * l ** (1 / 2.4) - 0.055) * 255.0
+
+
+def _window(a, r):
+    """The (2r+1)^2 shifted copies of a, edges repeated."""
+    p = np.pad(a, [(r, r), (r, r)] + [(0, 0)] * (a.ndim - 2), mode="edge")
+    h, w = a.shape[:2]
+    for dy in range(2 * r + 1):
+        for dx in range(2 * r + 1):
+            yield p[dy:dy + h, dx:dx + w]
+
+
+def _clarity(L, ok, k):
+    """Lightness sharpened by k where there is an edge, limited to the lightest / darkest neighbour: steps get
+    steeper, but nothing gets lighter or darker than what is already there (no halo), and fine texture stays."""
+    s, n = np.zeros(L.shape), np.zeros(L.shape)
+    lo, hi = np.where(ok, L, 9.0), np.where(ok, L, -9.0)
+    for l, o in zip(_window(L, 1), _window(ok, 1)):
+        s += np.where(o, l, 0.0)
+        n += o
+        lo = np.minimum(lo, np.where(o, l, 9.0))
+        hi = np.maximum(hi, np.where(o, l, -9.0))
+    d = L - s / np.maximum(n, 1)
+    edge = _step(hi - lo, *CLARITY_CORE)
+    return np.where(ok, np.clip(L + k * 2.0 * d * edge, lo, hi), L)
+
+
+def grade32(sid, z, im):
+    fam = family(sid)
+    if fam is None or GRADE == "off":
+        return im
+    m = meta(sid)
+    a = np.asarray(im.convert("RGBA"))
+    if not m or "z%d" % z not in m or a.shape[:2] != (m["z%d" % z][1], m["z%d" % z][0]):
+        return im
+    ok = a[..., 3] > 0
+    mz = load("z%d/%s_m.png" % (z, sid)) if m["z%d" % z][4] else None
+    if mz is not None:                                        # company colour and animated pixels
+        ok &= np.asarray(mz) == 0
+    rgb = a[..., :3].astype(float)
+    ok &= ~((rgb[..., 0] > 120) & (rgb[..., 2] > 120) & (rgb[..., 1] < 0.55 * np.minimum(rgb[..., 0], rgb[..., 2])))
+    if not ok.any():
+        return im
+    lab = oklab(rgb)
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    newL, gain = L.copy(), np.ones(L.shape)
+    if fam in ("build", "tree"):
+        lift, boost = GRADES[GRADE][fam]
+        mid = _step(L, 0.30, 0.50) * (1.0 - _step(L, 0.72, 0.90))      # not the bitumen, not the whites
+        col = _step(C, 0.012, 0.030) * (1.0 - _step(C, 0.05, 0.10))    # not the greys, not the signs and lamps
+        if fam == "build":
+            green = _step(C, 0.02, 0.035) * _step(hue, 90, 105) * (1.0 - _step(hue, 138, 146))
+            # lawns, yards and paving in a building sprite continue the ground tile: fade the grade out
+            # towards the tile's lower edge, and leave grass and leaves alone
+            zx, zy = m["z%d" % z][2:4]
+            X, Y = np.meshgrid((np.arange(a.shape[1]) + zx + 0.5) / z, (np.arange(a.shape[0]) + zy + 0.5) / z)
+            up = 32.0 - np.abs(X) / 2.0 - Y                             # 1x px above the tile's lower edge
+            w = _step(up, 3.0, 14.0) * (1.0 - green)
+        else:
+            w = 1.0
+        newL = L + lift * mid * w
+        gain = 1.0 + boost * col * w
+    if z in CLARITY and fam in ("build", "vehicle"):
+        newL = _clarity(newL, ok, CLARITY[z])
+    ab = lab[..., 1:] * gain[..., None]
+    out = from_oklab(np.concatenate([newL[..., None], ab], -1))
+    for _ in range(6):                                        # out of gamut: less chroma, never another hue
+        bad = ((out > 1.0) | (out < 0.0)).any(-1) & (gain > 1.0)
+        if not bad.any():
+            break
+        ab[bad] *= 0.93
+        out = from_oklab(np.concatenate([newL[..., None], ab], -1))
+    res = a.copy()
+    res[ok, :3] = np.floor(_to_srgb(out) + 0.5).astype(np.uint8)[ok]
+    return Image.fromarray(res, "RGBA")
+
+
 def image(path, im):
     """The finished image for file path (any NML-opened path); unchanged if it is not one of ours."""
     p = path.replace("\\", "/")
@@ -545,6 +810,8 @@ def image(path, im):
         return requant8(sid, im)
     if d in ("z1", "z2") and not is_mask:
         im = cc_fringe(sid, int(d[1]), im)
+    if d in ("z1", "z2", "z4") and not is_mask:
+        im = grade32(sid, int(d[1]), im)
     if d in ("z2", "z4"):
         return smooth_edge(sid, int(d[1]), im, is_mask)
     return im
