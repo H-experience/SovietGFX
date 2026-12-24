@@ -177,59 +177,80 @@ def rough_tundra(variant=0):
     return a, h
 
 
+# Glacial boulders (terrain_rough.boulder), darker than the temperate ones and with snow on their backs: few and large, in
+# one loose group per tile. Many small blocks with white tops read at 1x as litter.
+# flat tile: x, y, radius, height; slopes scatter their own
+BOULDERS = [(5.2, 10.9, 2.5, 1.9), (11.9, 10.7, 1.55, 1.15), (8.3, 4.6, 1.8, 1.4), (8.9, 8.3, 0.8, 0.55), (2.9, 6.6, 0.7, 0.5)]
+
+
+def boulders(k):
+    import terrain_rough as R
+    return R.stones("rocks", k)[:5] if k else BOULDERS          # the two or three big ones and a few small
+
+
 def rocks_tundra(k=0):
-    """Frost-shattered granite with moss and pale map lichen, in thin tundra; old snow on the tops and in the lee."""
+    """The ground of rocky tundra: thin gravel and contact shade under the boulders, which paint() draws on it."""
     a, h = tundra()
-    sa, _ = TG.soil()
     X, Y = grid()
-    bare = sstep(0.5, 1.6, noise(351, 4.0, 9.0)) * TG._interior(X, Y, 2.5)
-    a = mix(a, mix(sa, col("#77746c"), np.full(bare.shape, 0.6)), bare * 0.5)
-    rng = np.random.default_rng(3520 + k)
-    st = stones(rng)
-    a, h = TG.granite(a, h, st, rng, "#83817d", "#595856", ("#646a48", "#a3a37e"), seed=353)
-    t = snow_caps(h, 0.3) * TG._interior(X, Y, 1.5)
-    return mix(a, SNOW, t * 0.62), h + 0.02 * t
+    n1, n2 = noise(351, 4.0, 11.0), noise(352, 14.0, 40.0)
+    bare = np.zeros((N, N))
+    for x, y, r, _ in boulders(k):
+        bare = np.maximum(bare, sstep(r + 1.0, r * 0.9, np.hypot(X - x, Y - y) + 0.3 * n1))
+    a = mix(a, col("#6f6a5a") * (1 + 0.12 * n2)[..., None], bare * TG._interior(X, Y, 1.5) * 0.55)
+    return a * (1 - contact_shade(k))[..., None], h
 
 
-def stones(rng):
-    """(x, y, r) of frost-heaved blocks spread over the whole tile, a boulder field that runs on from tile to tile
-    (terrain_gen._scatter_stones heaps them in the middle, which stood on every rocky tile as the same cairn)."""
-    out = []
-    for lo, hi, n, tries in ((0.95, 1.3, 2, 40), (0.52, 0.9, 9, 24), (0.17, 0.36, 36, 5)):
-        for _ in range(n):
-            best = None
-            for _ in range(tries):
-                r = rng.uniform(lo, hi)
-                m = 1.1 + 1.1 * r
-                x, y = rng.uniform(m, T - m, 2)
-                if x + y < 3.2 + 2.2 * r:                    # its top would leave the tile's outline
-                    continue
-                d = min([math.hypot(x - q[0], y - q[1]) - q[2] - r for q in out] or [9.0])
-                if d > 0.05 and (best is None or d > best[0]):
-                    best = (d, x, y, r)
-            if best:
-                out.append(best[1:])
+def contact_shade(k):
+    """The dark at the foot of the boulders, longer on the side away from the sun. 0..1 per texel."""
+    X, Y = grid()
+    out = np.zeros((N, N))
+    for x, y, r, high in boulders(k):
+        d = np.hypot(X - x + 0.45 * high, Y - y + 0.16 * high) / (1.18 * r)
+        out = np.maximum(out, 0.55 * sstep(1.25, 0.45, d))
     return out
 
 
-def snow_caps(h, amount):
-    """Snow 0..1 on stones of height field h: on their flat tops, and a small drift at the foot on the lee side
-    (away from the light, where it lasts). amount 0..1."""
-    hs = TG.smooth(h, 45.0)                                      # snow bridges the cracks and rounds the edges
-    dx = (np.roll(hs, -1, 0) - np.roll(hs, 1, 0)) / (2 * T / N)
-    dy = (np.roll(hs, -1, 1) - np.roll(hs, 1, 1)) / (2 * T / N)
-    up = 1.0 / np.sqrt(1.0 + dx * dx + dy * dy)
-    nz = noise(281, 6.0, 16.0)
-    lim = 0.97 - 0.30 * amount
-    top = sstep(lim - 0.08, lim + 0.04, up + 0.03 * nz) * sstep(0.46 - 0.38 * amount, 0.60 - 0.40 * amount, h)
-    lee = np.zeros((N, N))
-    for i in range(1, 26):                                       # stone within 0.8 units towards the light
-        lee = np.maximum(lee, np.roll(np.roll(h, -i, 0), -(i // 3), 1) * (1 - i / 26))
-    drift = sstep(0.26 - 0.1 * amount, 0.5 - 0.1 * amount, lee + 0.06 * nz) * (h < 0.12)
-    return np.clip(np.maximum(top, drift * (0.4 + 0.5 * amount)), 0, 1)
+def boulder_layer(k, w1, h1, xo, yo, amount):
+    """The boulders of slope k as a 4x layer: straight linear colour and coverage. amount 0..1: snow on them."""
+    import terrain_rough as R
+    cv = R.Canvas(k, w1, h1, xo, yo)
+    rng = np.random.default_rng(3541 + k)
+    plain = R.trace
+    foot = 0.95 - 0.65 * amount                                    # share of the stone's height that stays bare
+
+    def snowed(cv, x, y, reach, tall, sdf, colour):
+        def shade(p, n, up):
+            c = colour(p, n, up) * np.array([0.76, 0.78, 0.82])
+            nz = 0.6 * R.vnoise(p, 1.4, 281) + 0.4 * R.vnoise(p, 4.0, 282)
+            lim = 1.0 - 0.36 * amount + (0.05 if reach < 1.0 else 0)      # how steep a face still holds snow
+            t = sstep(lim - 0.05, lim + 0.03, n[..., 2] + 0.05 * nz) * sstep(foot, foot + 0.12, up / tall + 0.14 * nz)
+            cap = SNOW * ((0.7 + 0.25 * amount) * np.clip(R.sunlight(n, up), 0.45, 1.05))[..., None]
+            return mix(c, cap, t * (amount > 0))
+        plain(cv, x, y, reach, tall, sdf, shade)
+    R.trace = snowed
+    try:
+        for x, y, r, high in sorted(boulders(k), key=lambda i: i[0] + i[1]):
+            R.boulder(cv, rng, x, y, r, high)
+    finally:
+        R.trace = plain
+    A = R.AA
+    q = np.array(cv.im).astype(float).reshape(h1 * TG.SS, A, w1 * TG.SS, A, 4)
+    al = q[..., 3:] / 255.0
+    cov = al.mean((1, 3))
+    return (TG.srgb2lin(q[..., :3]) * al).mean((1, 3)) / np.maximum(cov, 1e-6), cov[..., 0]
 
 
-SNOW, SNOW_SH, SNOW_DIRTY = col("#dfe2e4"), col("#aeb8c4"), col("#c3c1b8")
+def paint(name, k):
+    """terrain_gen.paint, and the boulders on rocky tundra."""
+    rgba, xo, yo = TG.paint(name, k)
+    if name == "a_rocks":
+        c, cov = boulder_layer(k, rgba.shape[1] // TG.SS, rgba.shape[0] // TG.SS, xo, yo, 0.25)
+        under = TG.srgb2lin(rgba[..., :3].astype(float))
+        rgba[..., :3] = TG.lin2srgb(mix(under, c, cov)).round().clip(0, 255).astype(np.uint8)
+    return rgba, xo, yo
+
+
+SNOW, SNOW_SH = col("#e4e9ee"), col("#b4c0cd")
 
 
 def patch_field(seed):
@@ -267,24 +288,54 @@ def _lowpass(fc):
 
 
 # Snow cover per density (critic N2, critic3 M1, ground3). OpenTTD has one sprite per density and slope, so whatever
-# has an outline inside the tile is stamped over the whole map: bold patches read as camouflage with a diamond grid,
-# a closed grey three-quarter cover drew a hard band round every hill, and white crumbs on olive became concrete grey. So:
-# * the thin snow lies in wind streaks of many sizes at once (SNOW_FIELD, 1/5 of a tile down to a blade), the
-#   larger the fainter, and evened out over the tile: no size and no spot dominates that the eye could follow;
-# * SNOW_MEAN is the share of the ground's light that comes from the snow at 1/4, 1/2, 3/4: the lightness climbs from
-#   tundra to full snow (L* about 40, 52, 70, 80, 87), half snow already clearly on the snow's side;
-# * the snow is cool white, the sedge olive and only a little drier the deeper the snow: a grey sedge gave concrete,
-#   a straw one with cream snow gave sand;
+# has an outline inside the tile is stamped over the whole map: bold patches read as camouflage with a diamond grid, and
+# a closed grey three-quarter cover drew a hard band round every hill. Fine crumbs of white and olive average out to the
+# grey of concrete, and so did soft half-covered ones; cream snow on straw gave sand. So:
+# * the snow lies closed and clean, faintly blue, in connected drifts of 1/4 .. 1/8 of a tile (SNOW_LOOK), and warm straw
+#   tips stand out of it. White and straw differ in hue as much as in brightness, and there is clearly more
+#   snow than sedge from the half stage on, so the mean is a warm white and never a middle grey;
+# * the slow part of the lit picture is held to a budget (SNOW_BUDGET, calm_waves): next to nothing in the waves of 1 to 2 per tile and
+#   in those along the tile's own directions, which the eye joins into a grid; a little more for the others;
 # * on slopes the cover follows the height (HEIGHT_LEVELS): the foot of a slope has the cover of its own density, its top
 #   edge that of the next one, which is exactly what the tiles above show. So the snow line has no edges at all
 #   above the first quarter.
-SNOW_MEAN = {0.25: 0.13, 0.5: 0.46, 0.75: 0.77}
-SNOW_TOP = {0.25: 0.52, 0.5: 0.92, 0.75: 1.0}                # cover in the middle of a drift
-SNOW_SOFT = {0.25: 2.4, 0.5: 3.0, 0.75: 3.0}                 # softness of the drifts' edges, in standard deviations
-SNOW_STUBBLE = {0.25: 0.5, 0.5: 0.65, 0.75: 0.72}             # how much of the snow the tufts keep off
-SNOW_STRAW = {0.25: 0.2, 0.5: 0.5, 0.75: 0.6}
-SNOW_FIELD = dict(seed=874, bands=((4.0, 8.0, 0.50), (8.0, 16.0, 0.5), (16.0, 32.0, 0.35)), aniso=1.35, ang=-0.62)
-STRAW, SNOW_THIN = col("#898148"), col("#dae2ea")
+SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw)
+    0.25: (0.28, 0.8, 0.9, 0.3),
+    0.5: (0.80, 0.9, 1.0, 0.8),
+    0.75: (0.98, 0.9, 1.0, 0.9),
+}
+SNOW_FIELD = dict(seed=906, bands=((3.0, 6.0, 0.9), (6.0, 11.0, 0.5), (11.0, 22.0, 0.3)), aniso=1.0, ang=-0.62)
+STRAW, SNOW_THIN = col("#a08f48"), col("#ecf0f4")
+# waves per tile from, to; along the tile's directions?; most rms of OKLab lightness; of a and b
+SNOW_BUDGET = ((0.0, 1.9, None, 0.0014, 0.0008), (1.9, 4.0, True, 0.0025, 0.0010), (1.9, 4.0, False, 0.0120, 0.0060),
+               (4.0, 8.0, True, 0.0070, 0.0040), (4.0, 8.0, False, 0.0330, 0.0150), (8.0, 48.0, True, 0.0090, 0.0050))
+LAB1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566],
+                 [0.0883024619, 0.2817188376, 0.6299787005]])
+LAB2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099],
+                 [0.0259040371, 0.7827717662, -0.8086757660]])
+
+
+def calm_waves(a, h, budget=None):
+    """Albedo a (with height field h) whose lit picture keeps to the budget: groups of slow waves that are stronger are
+    weakened, the loudest waves of a group the most; everything finer stays as it is."""
+    light = TG.micro_light(h)[..., None]
+    lab = np.cbrt(np.maximum((a * light) @ LAB1.T, 0)) @ LAB2.T
+    kx, ky = TG._freq()
+    k = np.hypot(kx, ky)
+    along = (kx == 0) | (ky == 0) | (np.abs(kx) == np.abs(ky))
+    # upright waves join up from tile to tile as ribs: they get less than the lying ones
+    lying = 0.35 + 0.65 * np.abs(kx + ky) / np.maximum(np.hypot((ky - kx) / 2, kx + ky), 1e-6)
+    for c in range(3):
+        F = np.fft.fft2(lab[..., c])
+        for lo, hi, ax, most_l, most_ab in budget or SNOW_BUDGET:
+            sel = (k >= max(lo, 0.5)) & (k < hi) & (True if ax is None else along == ax)
+            amp = np.maximum(np.abs(F), 1e-9)
+            want = (most_ab if c else most_l) * N * N
+            if (amp[sel] ** 2).sum() ** 0.5 > want:
+                flat = np.where(sel, amp ** 0.3 * lying, 0)
+                F = np.where(sel, F / amp * flat * want / np.sqrt((flat ** 2).sum()), F)
+        lab[..., c] = np.real(np.fft.ifft2(F))
+    return np.clip((lab @ np.linalg.inv(LAB2).T) ** 3 @ np.linalg.inv(LAB1).T, 0, 1) / light
 
 
 def warp(f, seed, amp):
@@ -293,18 +344,20 @@ def warp(f, seed, amp):
     return TG.sample(f, X + amp * noise(seed, 2.5, 6.0), Y + amp * noise(seed + 1, 2.5, 6.0))
 
 
-def snow_stubble():
-    """Sedge tufts and twigs that stick out of the snow: many small spots, evenly spread. 0..1."""
-    pts, rng = even_points(1191, 260)
-    m, _ = stamps(pts, rng.uniform(0.15, 0.36, len(pts)), 0.14 * noise(119, 30.0, 80.0) + 0.34 * noise(114, 40.0, 120.0, aniso=3.0))
-    return sstep(0.0, 0.5, m)
+def snow_tips():
+    """Stalks of dry sedge that stand out of the snow: small tufts of upright strokes, evenly spread. 0..1 and their tone."""
+    pts, rng = even_points(1191, 150)
+    root = np.repeat(pts, 4, 0) + rng.normal(0, 0.16, (4 * len(pts), 2))
+    lean = math.pi / 4 + rng.normal(0, 0.16, len(root))            # up the screen
+    m, who = stamps(root, rng.uniform(0.085, 0.13, len(root)), None, [(rng.uniform(3.2, 5.5), g) for g in lean])
+    return sstep(0.0, 0.45, m), rng.uniform(0.75, 1.2, len(root))[who]
 
 
 def snow_field():
-    """Where the first snow lies: soft drifts, combed by the sedge (terrain_gen.even_field)."""
+    """Where the first snow lies: connected drifts with edges combed by the sedge (terrain_gen.even_field)."""
     p = SNOW_FIELD
     f = TG.even_field(p["seed"], p["bands"], p["aniso"], p["ang"])
-    f = f + 0.35 * noise(884, 40.0, 110.0) - 0.45 * noise(114, 40.0, 120.0, aniso=3.0)
+    f = f + 0.22 * noise(884, 18.0, 44.0) - 0.24 * noise(114, 40.0, 120.0, aniso=3.0)
     return f / f.std()
 
 
@@ -324,23 +377,25 @@ def snow_cover(frac):
     sa, sh = full_snow()
     if frac >= 1:
         return sa, sh, np.ones((N, N))
-    f, soft, bare = snow_field(), SNOW_SOFT[frac], 1 - SNOW_STUBBLE[frac] * snow_stubble()
-    lo, hi = -6.0, 6.0
-    for _ in range(30):                                      # the threshold that gives the wanted mean cover
-        q = (lo + hi) / 2
-        t = SNOW_TOP[frac] * sstep(q - soft, q + soft, f) * bare
-        lo, hi = (q, hi) if t.mean() > SNOW_MEAN[frac] else (lo, q)
-    return mix(sa, SNOW_THIN, np.full(t.shape, 1 - frac)), sh, t
+    share, soft, top = SNOW_LOOK[frac][:3]
+    f = snow_field()
+    q = np.quantile(f, 1 - share)
+    return mix(sa, SNOW_THIN, np.full(f.shape, 0.6)), sh, top * sstep(q - soft, q + soft, f)
 
 
 def snow(frac):
     ga, gh = tundra()
     sa, sh, t = snow_cover(frac)
-    if frac < 1:
-        lum = ga.mean(-1, keepdims=True) / ga.mean()
-        ga = mix(ga, STRAW * lum, np.full(t.shape, SNOW_STRAW[frac]))
-    h = gh * (1 - 0.6 * t) + sh * t + (0.05 * snow_stubble() if frac < 1 else 0)
-    return even_light(mix(ga, sa, t), h), h
+    if frac >= 1:
+        return even_light(sa, sh), sh
+    straw = SNOW_LOOK[frac][3]
+    lum = ga.mean(-1, keepdims=True) / ga.mean()
+    ga = mix(ga, STRAW * lum, np.full(t.shape, 0.75 * straw))
+    a = mix(ga, sa, t)
+    tip, tone = snow_tips()
+    a = mix(a, STRAW * tone[..., None], tip * (0.35 + 0.55 * straw) * sstep(0.0, 0.5, t))
+    h = gh * (1 - 0.6 * t) + sh * t * 0.22 + 0.04 * tip
+    return calm_waves(a, h), h
 
 
 # --------------------------------------------------------------------------- sub-tropical
@@ -512,6 +567,7 @@ for _d in range(4):
     TG.MATERIALS["desert%d" % _d] = (lambda f: lambda: desert(f))((0.3, 0.55, 0.8, 1.0)[_d])
 # sunlit snow slopes: capped short of white, with blue-grey wind ripples (critic N10)
 TG.LIT_CAP.update({"snow0": 0.75, "snow1": 0.38, "snow2": 0.28, "snow3": 0.17})
+TG.CAP_CREASE.update({0.38: 0.75, 0.28: 0.5, 0.17: 0.42})
 _BLUE = (0.70, 0.77, 0.86)
 TG.SLOPE_STREAKS.update({"snow1": (0.2, _BLUE), "snow2": (0.4, _BLUE), "snow3": (0.55, _BLUE)})
 # the snow stages in the order of height: on a slope each height level brings the next one (terrain_gen.HEIGHT_LEVELS)
@@ -585,7 +641,7 @@ def main():
             (not want or str(j["id"]) in want or j["args"]["mat"] in want)]
     done = []
     for j in todo:
-        rgba, xo, yo = TG.paint(j["args"]["mat"], j["args"]["slope"])
+        rgba, xo, yo = paint(j["args"]["mat"], j["args"]["slope"])
         TG.write_canvas(j["id"], rgba, xo, yo)
         done.append((j, rgba, xo, yo))
         print("painted", j["id"], j["args"], flush=True)

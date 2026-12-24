@@ -513,6 +513,9 @@ G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per wor
 # ground the lit side may go. Softly compressed, before the crest and toe creases, so the edges between
 # levels stay as marked as on the other grounds. climate_terrain.py sets the snow entries.
 LIT_CAP = {}
+# the lit side of snow is so near white that crest and toe drew a lattice of tile outlines over it: strength of the
+# creases there, by the material's LIT_CAP (roads and track on snow pass the same cap, so they follow)
+CAP_CREASE = {}
 # material -> (strength, colour factor of the streaks): wind streaks that only show on its slopes, so a
 # capped slope still differs from the flat ground beside it
 SLOPE_STREAKS = {}
@@ -572,18 +575,19 @@ def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None, shade=SHADE_MAX):
     x = np.asarray(x, float)
     y = np.asarray(y, float)
     zx, zy = slope_grad(k, x, y)
+    calm = np.where(out > 1.02, CAP_CREASE.get(cap, 1.0), 1.0)
     for dist, (ox, oy) in EDGES:
         rise = (zx * ox + zy * oy) / G_ONE          # +1: one level up towards this edge
         band = 1 - sstep(0.0, CREASE_W, dist(x, y))
         amt = np.where(rise > 0, CREST * rise, TOE * rise)
-        out = out * (1 + np.clip(amt, -0.2, 0.2) * band)
+        out = out * (1 + np.clip(amt, -0.2, 0.2) * band * calm)
     # convex (ridge) or concave (valley) fold
     if we:
         c = (hw + he) / 2 - (hn + hs) / 2
     else:
         c = (hn + hs) / 2 - (hw + he) / 2
     c = np.clip(c / 8.0, -1, 1)
-    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))))
+    out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))) * calm)
     return out
 
 
