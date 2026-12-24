@@ -25,6 +25,7 @@ import math
 import random
 import bpy
 import kit
+from models import site
 from kit import mat, box, cyl
 from models.infra import TILE, LEVEL, gmat, drape, new_objs, poly
 from models import infra_rail as R
@@ -899,6 +900,7 @@ def station(rt="mono", axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
 MONO_EDGE = {False: ("#55534e", 0.12), True: ("#2c2a28", 0.19)}
 
 
+@site.apart
 def build(kind, dark=False, **kw):
     GEO["mono"]["edge"], GEO["mono"]["edge_w"] = MONO_EDGE[bool(dark or kw.get("cover") in ("snow", "tundra"))]
     KINDS[kind](**kw)
