@@ -111,31 +111,80 @@ def pylon(dx, dy, seed=0):
 
 
 # ------------------------------------------------------------------ signals
-MARKS = {  # what tells the signal types apart (as OpenGFX does: plates on the mast)
-    "block": (), "entry": ("#e8c030",), "exit": ("#e8e8e0",), "combo": ("#e8c030", "#e8e8e0"),
-    "path": ("#e8e8e0", "#c02818"), "path1": ("#c02818", "#e8e8e0", "#c02818"),
-}
+# What tells the signal types apart, at 1x and in the signal window: a plate on the mast under the head, in
+# OpenGFX's scheme that players know. Each type has its own shape and colour, never a colour alone.
+#   block  nothing        entry  yellow lying bar      exit  white standing oval     combo  yellow standing oval
+#   path   mast banded red and white, wide sleeve      path1 white board with a red bar (no entry from behind)
+YELLOW, WHITE, RED, INK = "#f2c21c", "#f4f2ea", "#d02818", "#161616"
+PLATES = {"entry": ("bar", 0.80, 0.42, YELLOW), "exit": ("oval", 0.48, 0.78, WHITE),
+          "combo": ("oval", 0.48, 0.78, YELLOW), "path1": ("bar", 0.80, 0.56, WHITE)}
 
 
-def _plates(fx, fy, marks, z0, r=0.16):
-    """Coloured bands round the mast (from z0 down): the signal type marker."""
-    for k, col in enumerate(marks):
-        z = z0 - k * 0.42
-        cyl(0, 0, z - 0.4, z, r, mat(col, rough=0.6, tex="flat"), n=10)
+def _outline(shape, hw, hh):
+    if shape == "bar":
+        return [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+    return [(hw * math.cos(2 * math.pi * k / 20), hh * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+
+
+def _sheet(pts, nx, ny, d, z, m):
+    """A flat plate (outline pts in (across, up)) facing (nx, ny), d in front of the mast axis."""
+    n = len(pts)
+    v = [(nx * dd - ny * u, ny * dd + nx * u, z + w) for dd in (d - 0.012, d + 0.012) for u, w in pts]
+    f = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return kit.mesh(v, f, m, "plate")
+
+
+def _dim(col, k):
+    c = col.lstrip("#")
+    return "#" + "".join("%02x" % int(int(c[i:i + 2], 16) * k) for i in (0, 2, 4))
+
+
+def _paint(col):
+    """Signal paint: a trace of emission keeps kit.grade() from greying it (yellow came out tan, like the
+    white next to it at 1x)."""
+    return mat(col, rough=0.6, emit=0.001, tex="flat")
+
+
+def _plates(face, sig, z, r=0.16):
+    """The type marker round the mast centred at height z: a plate on the front and the same shape,
+    darker, on the back, so the type can also be read from behind."""
+    if sig == "path":
+        for k, col in enumerate((RED, WHITE, RED, WHITE)):
+            zz = z + 0.9 - k * 0.45
+            cyl(0, 0, zz - 0.45, zz, r + 0.16, _paint(col), n=12)
+        return
+    if sig not in PLATES:
+        return
+    shape, hw, hh, col = PLATES[sig]
+    ang = math.atan2(*reversed(infra_rail.FACING[face]))
+    if face in ("E", "W"):                        # seen almost edge-on: turned further to the viewer (S)
+        ang += math.radians(-32 if face == "E" else 32)
+    for back in (False, True):
+        nx, ny = math.cos(ang + math.pi * back), math.sin(ang + math.pi * back)
+        if nx + ny < 0:                           # never seen; its rim would only thicken the outline
+            continue
+        k = 0.82 if back else 1.0
+        d = r + 0.08
+        _sheet(_outline(shape, hw + 0.1, hh + 0.1), nx, ny, d, z, mat(INK, rough=0.6, tex="flat"))
+        _sheet(_outline(shape, hw, hh), nx, ny, d + 0.03, z, _paint(_dim(col, k)))
+        if sig == "path1":
+            _sheet(_outline("bar", hw - 0.2, 0.2), nx, ny, d + 0.06, z, _paint(_dim(RED, k)))
 
 
 @kind
 def light(face="SW", green=False, sig="entry"):
-    """models/infra_rail.py's colour-light signal with the type marker bands on the mast."""
+    """models/infra_rail.py's colour-light signal with the type marker on the mast."""
     before = set(bpy.data.objects)
     infra_rail._signal(face, green)
     fx, fy = infra_rail.FACING[face]
-    _plates(fx, fy, MARKS[sig], 3.3)
-    if sig == "path1":                       # one-way path signal: a big sighting board behind the head
+    _plates(face, sig, 2.45)
+    if sig == "path1":                       # one-way path signal: a sighting board behind the head
         L = math.hypot(fx, fy)
         ux, uy = fx / L, fy / L
-        for (d, w, z0, z1, col) in ((0.05, 0.78, 3.55, 6.45, "#e8e8e0"),      # white border
-                                    (0.07, 0.66, 3.67, 6.33, "#161616")):     # black board
+        # from behind only dark sheet metal shows: a light back hid the train waiting at the signal
+        for (d, w, z0, z1, col) in ((0.0, 0.61, 3.49, 6.51, "#34383a"),       # back
+                                    (0.05, 0.60, 3.50, 6.50, WHITE),            # white border
+                                    (0.09, 0.51, 3.60, 6.40, INK)):             # black board
             b = box(-0.02, -w, z0, 0.02, w, z1, mat(col, rough=0.6, tex="flat"))
             b.rotation_euler = (0, 0, math.atan2(fy, fx))
             b.location = (ux * d, uy * d, 0)
@@ -195,11 +244,7 @@ def semaphore(face="SW", green=False, sig="block", side=1):
     for k in range(8):
         z = 0.8 + k * 0.6
         rod(-fx * 0.3 - fy * 0.16, -fy * 0.3 + fx * 0.16, z, -fx * 0.3 + fy * 0.16, -fy * 0.3 - fx * 0.16, z, 0.022, steel)
-    _plates(fx, fy, MARKS[sig], 3.0, r=0.2)
-    if sig == "path1":
-        tri = kit.mesh([(0, -0.25, 3.45), (0, 0.25, 3.45), (0, 0, 3.05)], [(0, 1, 2)], mat("#181818", tex="flat"))
-        tri.rotation_euler = (0, 0, math.atan2(fy, fx))
-        tri.location = (fx * 0.22, fy * 0.22, 0)
+    _plates(face, sig, 2.6, r=0.24)
     for o in new_objs(before):
         o.matrix_world = Matrix.Scale(1.45, 4) @ o.matrix_world
 
