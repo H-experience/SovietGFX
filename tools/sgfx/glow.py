@@ -9,7 +9,7 @@ script turns it into such pixels. render.sh and rebuild_all.sh run it after ever
 the light changed. Lamps that moved or shrank need render.sh: the old pixels are not known any more.
 Sprites that must glow, and why some don't although OpenGFX's do: STATIC, OURS. set_check.py glow checks it. docs/guide/glow.md
 """
-import json, os, subprocess, sys
+import io, json, os, subprocess, sys
 import numpy as np
 from PIL import Image
 
@@ -157,6 +157,50 @@ def apply(sid, passdir=PASS):
         m["base"][4] = (m["base"][4] + " | " if m["base"][4] else "") + "ANIM"
     json.dump(m, open(mf, "w"))
     return count
+
+
+def keep(sid, files, m):
+    """For lots.py, which composes a sprite again without a render: carry the light of the committed sprite sid over into the
+    new {path: picture bytes} and meta entry m."""
+    mf = os.path.join(SOV, "meta", "%s.json" % sid)
+    old = json.load(open(mf)) if os.path.exists(mf) else {}
+    if "ANIM" not in old.get("base", [""])[-1]:
+        return
+    pal = Image.open(os.path.join(SOV, "png", "%s.png" % sid)).getpalette()
+    new = lambda f: np.asarray(Image.open(io.BytesIO(files[f]))).copy()
+
+    def put(f, im, **kw):
+        b = io.BytesIO()
+        im.save(b, "PNG", **kw)
+        files[f] = b.getvalue()
+
+    def pal_im(a):
+        im = Image.fromarray(a, "P")
+        im.putpalette(pal)
+        return im
+    for key, f, mask in [("base", "png/%s.png" % sid, None)] + [(z, "%s/%s.png" % (z, sid), "%s/%s_m.png" % (z, sid)) for z in ("z1", "z2", "z4")]:
+        if mask and not old[key][4]:
+            continue
+        light = np.asarray(Image.open(os.path.join(SOV, mask or f)))
+        ys, xs = np.nonzero((light >= FIRST) & (light <= LAST))
+        w, h, xo, yo = m[key][:4]
+        y2, x2 = ys + old[key][3] - yo, xs + old[key][2] - xo
+        ok = (y2 >= 0) & (y2 < h) & (x2 >= 0) & (x2 < w)
+        ys, xs, y2, x2 = ys[ok], xs[ok], y2[ok], x2[ok]
+        if not len(ys):
+            continue
+        a = new(f)
+        if mask:
+            a[y2, x2] = np.asarray(Image.open(os.path.join(SOV, f)).convert("RGBA"))[ys, xs]
+            put(f, Image.fromarray(a, "RGBA"))
+            mk = new(mask) if mask in files else np.zeros((h, w), np.uint8)
+            mk[y2, x2] = light[ys, xs]
+            put(mask, pal_im(mk), transparency=0)
+            m[key][4] = True
+        else:
+            a[y2, x2] = light[ys, xs]
+            put(f, pal_im(a), transparency=0)
+    m["base"][4] = old["base"][4]
 
 
 # ---------------------------------------------------------------- the check

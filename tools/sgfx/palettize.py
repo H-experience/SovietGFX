@@ -462,7 +462,7 @@ def main():
                 import lots
                 lots.store(job, renderdir)
                 for i in [job["id"]] + [k for k, l in lots.LOTS.items() if l.src == job["id"]]:
-                    lots.write(i, next(j for j in jobs.JOBS if j["id"] == i))
+                    lots.write(i, next(j for j in jobs.JOBS if j["id"] == i), fresh=True)
                 print("lot", job["id"])
             continue
         if os.path.exists(os.path.join(renderdir, "%s.png" % job["id"])):

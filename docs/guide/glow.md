@@ -11,6 +11,7 @@ What flickers, blinks or glimmers in the game: flames, molten iron, warning lamp
   of only these parts (`qa/r/glow/ID.png`), with everything else in front of them as it should be.
 - `glow.py` puts that into the finished sprite at 1x, 2x and 4x. `render.sh` and `rebuild_all.sh` run it by themselves, so a re-render keeps the light.
 - `glow.py --render ID ...` when only the light changed: the rest of the sprite stays as it is, byte for byte.
+- Two scripts re-use finished sprites: `lots.py` carries the light over (`glow.keep`), `icons.py` draws the lamps lit (`glow.lit`).
 - `set_check.py glow` (part of `check_all.sh`) fails if OpenGFX animates a sprite and ours has no animated pixel, in 8bpp or in any 32bpp mask, also for the
   climate copies. Exceptions with their reason: `STATIC` in `glow.py`. Sprites that glow only in our set: `OURS`; add new ones there.
 

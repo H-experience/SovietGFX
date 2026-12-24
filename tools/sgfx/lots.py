@@ -319,8 +319,12 @@ def _same(path, data):
     return a.size == b.size and a.mode == b.mode and a.tobytes() == b.tobytes()
 
 
-def write(sid, job, check=False):
+def write(sid, job, check=False, fresh=False):
+    """fresh: from a new render; glow.py adds the animated light afterwards. Otherwise the light of the old sprite stays."""
     files, m = make(sid, job)
+    if not fresh:
+        import glow
+        glow.keep(sid, files, m)
     stale = [f for f, d in files.items() if not _same(os.path.join(S, f), d)]
     mf = os.path.join(S, "meta", "%s.json" % sid)
     old = json.load(open(mf)) if os.path.exists(mf) else {}
