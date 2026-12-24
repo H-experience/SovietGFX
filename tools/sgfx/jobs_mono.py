@@ -143,8 +143,8 @@ def add_jobs(add):
         for rt, sid in (("mono", mono), ("maglev", mglv)):
             add(sid, "infra_mono", args=dict(kind="wrap", rt=rt, model="infra_bridge", args=j["args"]), **kw)
 
-    # sloped path-reservation pieces (extra-sloped-tracks.pnml 4-7 monorail, 8-11 maglev): 94000-94007
+    # sloped path-reservation pieces (extra-sloped-tracks.pnml 4-7 monorail, 8-11 maglev): 95000-95007
     for r, rt in enumerate(("mono", "maglev")):
         for k, (t, slope) in enumerate((("x", 12), ("y", 6), ("x", 3), ("y", 9))):
-            add(94000 + 4 * r + k, "infra_mono", args=dict(kind="track", rt=rt, tracks=(t,), slope=slope, parts="beam", seed=k),
+            add(95000 + 4 * r + k, "infra_mono", args=dict(kind="track", rt=rt, tracks=(t,), slope=slope, parts="beam", seed=k),
                 mask=GRASS + slope, keep_above=True, extra=("extra-sloped-tracks.pnml", 4 + 4 * r + k))

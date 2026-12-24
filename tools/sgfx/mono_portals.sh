@@ -2,7 +2,7 @@
 # mono_portals.sh BUNDLE_DIR OUTPREFIX   (env CLIMATE=arctic|tropic|temperate, BLITTER, SNOWCOV %, DESERT %)
 # The monorail / maglev tunnel portals (and a level crossing two tiles in front of each) in game: a hilly random map, tunnels built by monoai/portals.nut
 # at natural sites on plain and on snow / desert ground along both axes, a 1x and a 4x screenshot of
-# each (a calendar month apart: about a minute each): OUTPREFIX-<rt 2 mono|3 maglev>-<snow|plain>-<axis>-<a|b>-<1x|4x>.png (a, b: the two ends).
+# each (a calendar month apart: about a minute each): OUTPREFIX-<monorail|maglev>-<snow|plain>-<axis>-<a|b>-<1x|4x>.png (a, b: the two ends).
 set -u
 SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2")
 HERE=$(cd "$(dirname "$0")" && pwd)

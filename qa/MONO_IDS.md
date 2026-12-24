@@ -55,6 +55,6 @@ The maglev overlays 1169-1174 are not in the climate grfs (the base ones are use
 
 | What | Index | Our id |
 |---|---|---|
-| extra-sloped-tracks.pnml (SPR_TRACKS_FOR_SLOPES_MONO/MAGLEV_BASE: path reservation on slopes 12, 6, 3, 9) | 4-7 monorail, 8-11 maglev | 94000-94007 |
+| extra-sloped-tracks.pnml (SPR_TRACKS_FOR_SLOPES_MONO/MAGLEV_BASE: path reservation on slopes 12, 6, 3, 9) | 4-7 monorail, 8-11 maglev | 95000-95007 |
 | extra-bridge-decks.pnml BRIDGE_DECKS 6-11 monorail, 12-17 maglev | | not replaced: only drawn for NewGRF bridge layouts (tunnelbridge_cmd.cpp `is_custom_layout`) |
 | GUI icons and cursors (2431, 2432, OTTD_GUI 63-74) | | not infrastructure, left as OpenGFX |

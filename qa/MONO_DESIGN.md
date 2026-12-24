@@ -59,7 +59,9 @@ Chosen: **B**. Details that make connections readable:
   (there it would lie under the tile's other pieces and come out in scraps). W and E pieces, which run
   straight up the screen, have **no shadow in any sprite**: it falls beside the beam, across the other pieces
   of the tile, so the overlays could only draw it in blocks with gaps.
-- Dark steel edge angles along both top edges: the outline of the beam on snow and pale sand.
+- Dark steel edge angles along both top edges outline the beam. The monorail's are darker and wider on snow and
+  tundra (`MONO_EDGE`), where the beam is close to the ground's grey in 8bpp; its sub-arctic overlays are own
+  sprites (101087-101092). The maglev overlays are one set for all climates, so its edges are the same everywhere.
 - Piers every 8 m on straight pieces (4 m from each edge), one in the middle of diagonals: they give the
   height and are never inside another piece's beam footprint in any combination.
 
@@ -124,7 +126,25 @@ Screenshots with `tools/sgfx/mono_shot.sh` (the coordinator's shot.sh with SET_D
 Flicker: `tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, results and what the non-zero lines are in
 `qa/mono/flicker_result.txt`.
 
-@@RESULTS@@
+## 6. Numbers (`tools/sgfx/mono_check.py`, all 63 combinations of each type, temperate ground)
+
+Sums over all combinations, in pixels of the 4x canvas. "Phantom" is anything in the shared junction ground
+that is not the plain ground and that no overlay covers.
+
+| | 1x sprites | 2x sprites | 4x sprites |
+|---|---|---|---|
+| Monorail: phantom before / now | 7162 / **0** | 4593 / **0** | 2985 / **0** |
+| Maglev: phantom before / now | 6149 / **0** | 3587 / **0** | 2471 / **0** |
+| Beam top covered, both, before / now | 0 / 0 | 0 / 0 | 0 / 0 |
+| Monorail: open notch now | 9326 | 5008 | 2219 |
+| Maglev: open notch now | 11124 | 6391 | 4547 |
+
+The open notch is what the fix costs: on a tile where the earlier piece isn't built, a strip of the later
+beam's thin side is missing and the ground shows there (at 4x about 40 px per junction tile for the monorail
+and 80 px for the maglev, 207 px at most, N+W+E maglev). It removes pixels of a piece that is there and never
+adds any of one that isn't; the first version hid these gaps with the phantom bits. Parts of the shadow pools
+are missing for the same reason ("shade" in the output).
+
 ## 7. Limits of the engine
 
 - **Two pieces of one tile that meet at an edge with nothing beyond it** (X+E, Y+S, ...) still look like a
@@ -133,3 +153,9 @@ Flicker: `tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, results and what the 
   real connection. Tried: wide dark joint plates at the tile edges. The V looked the same at 1x and hardly
   different at 4x, so the plain joint line stayed. Normal rail and OpenGFX have the same case.
 - The open notches (section 2) can't be filled: no sprite is drawn only when the earlier piece is absent.
+- **Break beside a foundation.** A raised beam stands above the upper edges of its own tile's outline, over the
+  tile behind. OpenTTD draws flat ground first and tiles on foundations later (as sorted sprites), so if the tile
+  behind stands on a foundation and the near one doesn't, the foundation tile covers the first bit of the near
+  beam (5 px at 1x for the monorail, 4 for the maglev, less for the railway because its rails lie low). Seen in
+  game at two tunnel portals with track levelled into a slope behind them. Only a lower beam would shrink the gap;
+  letting every piece run on past its lower edge would put false stubs beside every curve.

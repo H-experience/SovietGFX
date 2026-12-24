@@ -3,13 +3,13 @@
    tunnel with a few track tiles and a level crossing in front of both ends. Logs "PORTAL <rt> <snow|plain> <axis> x y ex ey". */
 class SgfxMono extends AIController { function Start(); }
 
-function PickRail(rt) {
-	local k = 0;
+// by name: which rail types are on offer (and so their order) depends on the year
+function PickRail(name) {
 	for (local t = 0; t < 64; t++) {
-		if (!AIRail.IsRailTypeAvailable(t)) continue;
-		if (k == rt) { AIRail.SetCurrentRailType(t); AILog.Info("railtype " + AIRail.GetName(t)); }
-		k++;
+		if (AIRail.IsRailTypeAvailable(t) && AIRail.GetName(t).tolower().find(name) != null) { AIRail.SetCurrentRailType(t); return true; }
 	}
+	AILog.Warning("no rail type " + name);
+	return false;
 }
 
 function Covered(t) {
@@ -30,8 +30,8 @@ function SgfxMono::Start() {
 	AICompany.SetLoanAmount(AICompany.GetMaxLoanAmount());
 	AIRoad.SetCurrentRoadType(AIRoad.ROADTYPE_ROAD);
 	local sx = AIMap.GetMapSizeX(), sy = AIMap.GetMapSizeY();
-	foreach (rt in [2, 3]) {
-		PickRail(rt);
+	foreach (rt in ["monorail", "maglev"]) {
+		if (!PickRail(rt)) continue;
 		foreach (snow in [true, false]) foreach (axis in ["x", "y"]) {
 			local done = false;
 			for (local y = 12; y < sy - 12 && !done; y++) for (local x = 12; x < sx - 12 && !done; x++) {
