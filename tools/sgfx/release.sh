@@ -42,7 +42,7 @@ for t in "$OUT"/sovietgfx-*.tar; do
     o=$(tar xOf "$t" --wildcards '*.obg' | sed -n 's/^version *= *//p'); [ "${o:-0}" -lt "$N" ] || N=$((o + 1))
 done
 B=$(mktemp -d -p "$ROOT/qa"); trap 'rm -rf "$B"' EXIT
-git clone -q --no-hardlinks "$ROOT" "$B/src"; cd "$B/src"; git checkout -q "$HEAD"
+git clone -q --no-hardlinks "$ROOT" "$B/src"; cd "$B/src"; git -c advice.detachedHead=false checkout -q "$HEAD"
 git tag -a "$V" -m "SovietGFX $V" 2>/dev/null || git -c user.name=build -c user.email=build@localhost tag -a "$V" -m "SovietGFX $V"
 make bundle_tar NEWGRF_VERSION=$N > "$ROOT/qa/release_build.log" 2>&1 || { tail -5 "$ROOT/qa/release_build.log"; die "build failed"; }
 cd "$ROOT"; [ -f "$B/src/sovietgfx-$V.tar" ] || die "the build is not called sovietgfx-$V.tar: $(cd "$B/src"; ls *.tar)"
