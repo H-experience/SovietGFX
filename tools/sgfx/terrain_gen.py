@@ -272,36 +272,111 @@ def _interior(X, Y, m):
     return sstep(0, m, X) * sstep(0, m, T - X) * sstep(0, m, Y) * sstep(0, m, T - Y)
 
 
-def rocks():
-    """Rocky land: grey granite boulders and scree in thin grass."""
+# critic N11: domes with ribs read as beehives, and one group stood on every rocky tile. The boulders are
+# convex polyhedra now (the lowest of a few steep side planes and one or two tilted top planes), in three
+# sizes, scattered differently for each slope sprite (ROCKY materials take the slope as their seed).
+
+def _boulder(X, Y, cx, cy, r, rng, rough_s):
+    """One angular block: (height field, facet number, 0 = a top facet)."""
+    dx, dy = X - cx, Y - cy
+    rot, el = rng.uniform(0, math.pi), rng.uniform(1.0, 1.45)
+    c, s = math.cos(rot), math.sin(rot)
+    u, v = (dx * c + dy * s) / el, -dx * s + dy * c
+    planes = []
+    ht = r * rng.uniform(0.62, 0.95)
+    for _ in range(2 if r > 0.5 else 1):                  # tilted top, broken in two on the larger ones
+        t = rng.uniform(0, 2 * math.pi)
+        g = rng.uniform(0.15, 0.5)
+        planes.append(ht + g * (u * math.cos(t) + v * math.sin(t)))
+    n = int(rng.integers(5, 8)) if r > 0.5 else 5
+    for i in range(n):
+        t = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / n
+        planes.append((r * rng.uniform(0.78, 1.1) - (u * math.cos(t) + v * math.sin(t))) * rng.uniform(1.5, 3.4))
+    P = np.stack(planes)
+    ntop = 2 if r > 0.5 else 1
+    k = P.argmin(0)
+    h = P.min(0)
+    two = np.partition(P, 1, axis=0)
+    edge = np.clip(1 - (two[1] - two[0]) / (0.10 + 0.10 * r), 0, 1)      # worn, paler along the edges
+    h = h + 0.015 * min(r, 1.0) * rough_s * (k < ntop)       # (on the steep sides it drew vertical ribs)
+    return np.where(h > 0, h, 0), np.where(k < ntop, 0, k), edge
+
+
+def _scatter_stones(rng, n_big, n_mid, n_small):
+    """(x, y, r) of blocks in three sizes: scree gathers round the big ones; nothing at the tile edges
+    (a neighbour that is plain grass would cut it)."""
+    out = []
+
+    def place(r, near=None):
+        for _ in range(60):
+            if near is not None:
+                bx, by, br = near
+                d, a = br + rng.uniform(0.2, 1.8), rng.uniform(0, 2 * math.pi)
+                x, y = bx + d * math.cos(a), by + d * math.sin(a)
+            else:
+                x, y = rng.uniform(1.6 + r, 14.4 - r, 2)
+            m = 1.5 + 1.1 * r
+            if min(x, y) < m or max(x, y) > T - m or x + y < 4 + 2.2 * r:
+                continue
+            if all(math.hypot(x - q[0], y - q[1]) > 0.8 * (r + q[2]) for q in out):
+                out.append((x, y, r))
+                return
+    for _ in range(n_big):
+        place(rng.uniform(1.15, 1.6))
+    big = list(out)
+    for i in range(n_mid):
+        place(rng.uniform(0.5, 0.85), big[i % len(big)] if i % 3 else None)
+    for i in range(n_small):
+        place(rng.uniform(0.16, 0.34), out[int(rng.integers(0, len(big) + 2))] if i % 4 else None)
+    return out
+
+
+def granite(a, h, stones, rng, light, dark, moss, moss_amt=1.0, seed=53, foot=0.35):
+    """Lay angular blocks on ground (albedo a, height h). moss: colour(s) on the tops and at the foot."""
+    X, Y = grid()
+    rough_s = noise(seed, 30.0, 80.0)
+    patch = noise(seed + 1, 7.0, 18.0)
+    crack = noise(seed + 2, 14.0, 40.0, aniso=4.0, along=(1, 2))
+    H, A, M = np.zeros((N, N)), np.zeros((N, N, 3)), np.zeros((N, N))
+    for cx, cy, r in stones:
+        hb, facet, edge = _boulder(X, Y, cx, cy, r, rng, rough_s)
+        top = hb > H
+        tone = rng.uniform(0.82, 1.18)
+        ft = rng.uniform(0.78, 1.10, 12)[np.minimum(facet, 11)]
+        ft = np.where(facet == 0, 1.14, ft)
+        grain = np.where(facet == 0, 0.3, 0.1) * rough_s         # the sides are seen squeezed: keep them plain
+        c = mix(col(dark), col(light), np.clip(0.5 + grain + 0.25 * patch, 0, 1)) * (tone * ft)[..., None]
+        c = c * (1 + 0.22 * edge - 0.22 * sstep(1.3, 2.0, crack) * (r > 0.5) * (facet == 0))[..., None]
+        A = np.where(top[..., None], c, A)
+        M = np.where(top, (facet == 0) * min(1.0, r / 0.8), M)
+        H = np.where(top, hb, H)
+    on = H > 0.02
+    # moss on the flatter tops, in patches, and creeping up the foot
+    ms = sstep(0.1, 1.0, patch + 0.35 * rough_s) * M + 0.7 * sstep(0.22, 0.04, H) * sstep(-0.3, 0.8, patch)
+    for i, mc in enumerate(moss):
+        A = mix(A, col(mc) * (1 + 0.12 * rough_s)[..., None], ms * moss_amt * (0.85 if i == 0 else 0.35 * (patch > 1.6)))
+    # the ground is darker and bare right round the blocks (contact shade)
+    near = np.clip(smooth(on.astype(float), 14.0) * 1.6, 0, 1)
+    a = a * (1 - foot * near)[..., None]
+    return np.where(on[..., None], A, a), np.where(on, np.maximum(H, h), h)
+
+
+GRANITE, GRANITE_DK, MOSS_COL = "#87857f", "#5f5e5b", ("#59663a", "#8f8d62")
+
+
+def rocks(k=0):
+    """Rocky land: angular granite boulders with some moss, and scree, in thin grass."""
     a, h = grass()
     sa, _ = soil()
     X, Y = grid()
-    bare = sstep(0.3, 1.4, noise(51, 3.0, 8.0)) * _interior(X, Y, 2.5)
-    a = mix(a, mix(sa, col("#7a766c"), np.full(bare.shape, 0.5)), bare * 0.7)
-    rng = np.random.default_rng(52)
-    rough_s = noise(53, 30.0, 80.0)
-    stones = []
-    for cx, cy, r in ((5.0, 5.5, 1.7), (10.5, 9.5, 1.4), (4.5, 11.5, 1.1), (11.5, 3.8, 0.9), (8.2, 7.6, 0.7)):
-        stones.append((cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), r))
-    for _ in range(22):
-        stones.append((rng.uniform(1.8, 14.2), rng.uniform(1.8, 14.2), rng.uniform(0.2, 0.45)))
-    for cx, cy, r in stones:
-        ang = rng.uniform(0, math.pi)
-        dx, dy = X - cx, Y - cy
-        u = (dx * math.cos(ang) + dy * math.sin(ang)) / (r * rng.uniform(1.0, 1.5))
-        v = (-dx * math.sin(ang) + dy * math.cos(ang)) / r
-        d = np.sqrt(u * u + v * v) + 0.03 * rough_s
-        m = np.clip(1 - d * d, 0, 1)
-        stone_h = (r * 0.8 * m ** 0.6 + 0.015 * r * rough_s) * (m > 0)
-        top = (stone_h > h) & (m > 0)
-        shade = rng.uniform(0.85, 1.15)
-        c = mix(col("#7f7c76") * shade, col("#63615d") * shade, np.clip(0.5 + 0.5 * rough_s, 0, 1))
-        lichen = (noise(54, 15.0, 40.0) > 1.2) & top
-        a[top] = c[top]
-        a[lichen] = mix(a[lichen], col("#8c8a5e"), np.full(lichen.sum(), 0.5))
-        h = np.where(top, stone_h, h)
-    return a, h
+    rng = np.random.default_rng(520 + k)
+    st = _scatter_stones(rng, 2 + k % 2, 6, 30)
+    talus = np.zeros((N, N))                                # thin, stony earth round the blocks
+    for cx, cy, r in st:
+        talus = np.maximum(talus, np.clip(1.25 - np.hypot(X - cx, Y - cy) / (r + 1.1), 0, 1))
+    bare = sstep(0.1, 0.9, talus + 0.22 * noise(51, 5.0, 12.0)) * _interior(X, Y, 2.2)
+    a = mix(a, mix(sa, col("#7a766c"), np.full(bare.shape, 0.5)), bare * 0.55)
+    return granite(a, h, st, rng, GRANITE, GRANITE_DK, MOSS_COL)
 
 
 def concrete():
@@ -350,6 +425,7 @@ MATERIALS = {
     "rocks": rocks,
     "concrete": concrete,
 }
+ROCKY = {"rocks"}         # materials with a different scatter on every slope sprite
 _mat_cache = {}
 
 
@@ -359,7 +435,8 @@ def material(name):
             import terrain_fields
             _mat_cache[name] = terrain_fields.field(name)
         else:
-            _mat_cache[name] = MATERIALS[name]()
+            base, _, seed = name.partition("@")             # "rocks@5": the scatter of slope sprite 5
+            _mat_cache[name] = MATERIALS[base](*([int(seed)] if seed else []))
     return _mat_cache[name]
 
 
@@ -424,6 +501,12 @@ def _rills():
     return f(rx), f(ry)
 
 
+def _streaks():
+    """Two periodic fields of soft wind ripples lying across the slope: for slopes along world x and y."""
+    f = lambda n: sstep(-0.2, 1.5, n)
+    return f(noise(73, 9.0, 26.0, aniso=3.5, along=(0, 1))), f(noise(78, 9.0, 26.0, aniso=3.5, along=(1, 0)))
+
+
 def slope_grad(k, x, y):
     e = 0.05
     z0 = height_z(k, x, y) * Z_M
@@ -441,6 +524,13 @@ FOLD_SOFT = 1.2           # world units either side of a slope's fold over which
 CREST, TOE, CREASE_W = 0.09, 0.10, 1.6
 FOLD_CREASE = 0.06
 G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per world unit)
+# bright grounds (critic N10: sunlit snow slopes burnt out to flat white): material -> how far above flat
+# ground the lit side may go. Softly compressed, before the crest and toe creases, so the edges between
+# levels stay as marked as on the other grounds. climate_terrain.py sets the snow entries.
+LIT_CAP = {}
+# material -> (strength, colour factor of the streaks): wind streaks that only show on its slopes, so a
+# capped slope still differs from the flat ground beside it
+SLOPE_STREAKS = {}
 EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
 
 
@@ -455,7 +545,7 @@ def _plane_rel(k, x, y):
     return np.where(rel < 0, 0.6 * rel, rel)         # overcast: slopes facing away stay readable
 
 
-def slope_light(k, x, y, gain=SLOPE_GAIN):
+def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None):
     """Shading of the slope's planes at (x, y) relative to flat ground. A slope sprite is two
     triangles; shading each one flat drew hard-edged dark triangles that read as cast shadows (art
     critic: "slope shading draws hard-edged dark bands"), so the two planes blend softly across the
@@ -474,6 +564,8 @@ def slope_light(k, x, y, gain=SLOPE_GAIN):
     rel = ra * (1 - t) + rb * t
     rel = np.where(rel > 0, LIT_BOOST * rel, rel)   # sunlit slopes gain as much as shaded ones lose (OpenGFX-like)
     out = 1.0 + gain * rel
+    if cap:
+        out = np.where(out > 1, 1 + cap * np.tanh((out - 1) / cap), out)
     if not k:
         return out
     x = np.asarray(x, float)
@@ -519,9 +611,14 @@ def paint(name, k, aa=3):
     """RGBA (4x) of material `name` on slope sprite k, exactly OpenGFX's outline."""
     m, xo, yo = mask1x(k)
     h1, w1 = m.shape
+    amb = AMB.get(name, AMBIENT)
+    if name in ROCKY:
+        name = "%s@%d" % (name, k)
     if name not in _lit_cache:
         a, hf = material(name)
-        _lit_cache[name] = a * micro_light(hf, AMB.get(name, AMBIENT))[..., None]
+        if "@" in name:                          # hard light on the blocks only: the grass between them as next door
+            amb = AMBIENT + (amb - AMBIENT) * sstep(0.18, 0.32, hf)
+        _lit_cache[name] = a * micro_light(hf, amb)[..., None]
     lit = _lit_cache[name]
     # parallax: boulders, bushes and ricks stand up from the ground (a flat painting of a dome
     # reads as a crater). Raised points show higher on screen; march down each pixel's ray.
@@ -548,7 +645,7 @@ def paint(name, k, aa=3):
                     y = np.where(hit, yt, y)
                     found |= hit
             bare = BARE.get(name, 0.0)
-            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare)
+            shade = slope_light(k, x, y, SLOPE_GAIN + BARE_GAIN * bare, LIT_CAP.get(name))
             if bare and k:
                 rx, ry = _rills()
                 zx, zy = slope_grad(k, x, y)
@@ -558,7 +655,15 @@ def paint(name, k, aa=3):
                 rill = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / tot
                 steep = np.clip(tot / 0.2, 0, 1)
                 shade = shade * (1 - RILL_DEPTH * bare * steep * rill)
-            acc += sample(lit, x, y) * shade[..., None]
+            c = sample(lit, x, y) * shade[..., None]
+            if k and name in SLOPE_STREAKS:
+                amt, tint = SLOPE_STREAKS[name]
+                zx, zy = slope_grad(k, x, y)
+                rx, ry = _streaks()
+                gx, gy = np.abs(zx), np.abs(zy)
+                st = (sample(rx, x, y) * gx + sample(ry, x, y) * gy) / (gx + gy + 1e-9)
+                c = c * (1 + (np.array(tint) - 1) * (amt * st * np.clip((gx + gy) / G_ONE, 0, 1))[..., None])
+            acc += c
     rgb = lin2srgb(acc / (aa * aa))
     alpha = np.kron(m, np.ones((SS, SS))) * 255
     return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8), xo, yo

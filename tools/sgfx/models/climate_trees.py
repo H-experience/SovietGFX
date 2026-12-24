@@ -11,7 +11,8 @@ Sub-arctic: sib_spruce (narrow, dark, drooping), larch (open, light yellow-green
 sib_pine (Siberian "cedar": dense, dark, several leaders), birch.
 Sub-tropical: poplar_pyr (Uzbek pyramidal poplar, whitish bark), turanga (tugai poplar), mulberry
 (pollarded), chinar (plane tree), apricot (orchard, whitewashed trunk), walnut, karagach (elm),
-willow, juniper (archa), pistachio, and the desert shrubs saxaul, tamarisk, camelthorn, oleaster.
+willow, juniper (archa), pistachio, and the desert shrubs saxaul, tamarisk, camelthorn, oleaster;
+and kok_saghyz, the crop of the rubber plantation tile.
 """
 import math, random
 from models import terrain_trees as TT
@@ -23,8 +24,11 @@ SNOW = "#e8ebee"
 TROPIC_MUTE = 0.45          # the southern colours below were picked for kit.grade(): mute them like it
 
 
-def _snowm():
-    return mat(SNOW, rough=0.6, tex="flat")
+FROST = "#93a59d"            # thin snow on a small tree: full white cards turn to polka dots at 1x
+
+
+def _snowm(col=SNOW):
+    return mat(col, rough=0.6, tex="flat")
 
 
 AUTUMN = ("#b8961c", "#a87c18", "#c4a424", "#8c7420")
@@ -49,7 +53,7 @@ def _core(cols, mute):
 # --------------------------------------------------------------------------- conifers
 
 def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leaders=1, flat=False, mute=0.12,
-            snow=False, snow_amount=0.85):   # (review L3: 0.5 left too little snow to read at 1x / 8bpp)
+            snow=False, snow_amount=0.85, snow_col=SNOW):   # (review L3: 0.5 left too little snow to read at 1x / 8bpp)
     """Tiered conifer: a dark core under drooping fronds of needle cards (Siberian spruce, pine, archa)."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.92, 1.06), R * s * rnd.uniform(0.9, 1.1)
@@ -65,7 +69,7 @@ def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leade
         return
     cols = _cols(stage, cols, TT.NEEDLES_DYING)
     mats, core = leafmats(cols, mute), _core(cols, mute)
-    snowm = _snowm() if snow else None
+    snowm = _snowm(snow_col) if snow else None
     keep = _keep(stage)
     Lv = Leaves()
     for li in range(leaders):
@@ -134,19 +138,13 @@ def larch(rnd, stage, H, R, winter=False, autumn=False):
 
 
 HAZE_BIRCH = ("#8e786c", "#9a8476", "#806c64", "#a49082")
-HAZE_STREET = ("#98948e", "#a4a09a", "#8a8682", "#aeaaa4")     # lighter: over grey pavement in 8bpp; cool grey,
-# not lilac (review L4: the street trees read as huge pinkish masses hiding the facades)
 
 
-def winter_birch(rnd, stage, seed, street=False):
+def winter_birch(rnd, stage, seed):
     """Birch in winter: white trunk, a few thick purple-brown boughs with snow lying on top, and a soft
-    grey-brown haze of fine twigs around them (mass at 1x, no black-and-white scribble).
-    street: the town roadside tree, a full grown one with a rounder, denser crown (it stands in for a
-    tree in leaf, also on bare pavement, so it must not read as a dead stick)."""
+    grey-brown haze of fine twigs around them (mass at 1x, no black-and-white scribble)."""
     s = SCALE[stage]
     H, R = TT.SIZE["birch"][0] * s * rnd.uniform(0.9, 1.04), TT.SIZE["birch"][1] * s * rnd.uniform(0.9, 1.08)
-    if street:
-        H, R = H * 0.95, R * 0.95
     bark = barkmat("#d4d0c8" if stage != 6 else TT.DEAD)
     bough = barkmat("#6a5650" if stage != 6 else TT.DEAD)
     snowm = _snowm()
@@ -155,7 +153,7 @@ def winter_birch(rnd, stage, seed, street=False):
     top = (lean[0], lean[1], H * (0.8 if stage != 6 else 0.62))
     limb((0, 0, 0), top, tr, tr * 0.35, bark, n=8)
     TT.bark_dots(lean, top, H, tr, rnd)
-    nb = (6 if stage >= 2 else 3) + (2 if street else 0)
+    nb = (6 if stage >= 2 else 3)
     tips = []
     Lv = Leaves()
     for i in range(nb):
@@ -175,7 +173,7 @@ def winter_birch(rnd, stage, seed, street=False):
         mid = tuple(b0[k] + (tip[k] - b0[k]) * 0.6 for k in range(3))
         tips.append(mid)
         # one or two secondary branches, still thick enough to show as 1 px at 1x
-        for _ in range(1 if not street else 2):
+        for _ in range(1):
             a2 = a + rnd.uniform(-0.9, 0.9)
             L2 = L * rnd.uniform(0.35, 0.55)
             e = (mid[0] + L2 * math.cos(a2), mid[1] + L2 * math.sin(a2), mid[2] + L2 * rnd.uniform(0.4, 0.9))
@@ -183,11 +181,11 @@ def winter_birch(rnd, stage, seed, street=False):
             tips.append(e)
     if stage == 6:
         return
-    TT.bare_crown(Lv, rnd, tips, R * (1.05 if street else 0.95), s, HAZE_STREET if street else HAZE_BIRCH,
-                  density=0.17 if street else 0.34, card=0.32)
+    TT.bare_crown(Lv, rnd, tips, R * 0.95, s, HAZE_BIRCH,
+                  density=0.34, card=0.32)
     # a light haze lobe round the top so the crown is one rounded mass
-    lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_STREET if street else HAZE_BIRCH),
-         None, 0.32 * max(0.7, s) ** 0.5, 0.15 if street else 0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
+    lobe(Lv, rnd, (lean[0], lean[1], top[2] + R * 0.1), R * 0.55, leafmats(HAZE_BIRCH),
+         None, 0.32 * max(0.7, s) ** 0.5, 0.25, sz=0.9, up=0.4, stretch=2.4, thin=0.3)
     Lv.flush()
 
 
@@ -290,10 +288,50 @@ def shrub(rnd, stage, H, R, cols, bark_col, stems=5, twisted=0.0, sparse=1.0, si
     Lv.flush()
 
 
+def kok_saghyz(rnd):
+    """The rubber plantation tile (industry sprite 2343, on plantation_ground): kok-saghyz, the Kazakh rubber
+    dandelion, in broken rows of low leaf tufts with a few yellow heads, and a ragged tamarisk hedge along the
+    irrigation ditch. (Critic N25: equal balls in equal steps read as strings of beads.)"""
+    Lv = Leaves()
+    leaf = leafmats(("#62802c", "#6e8a34", "#547226", "#7c9040"), TROPIC_MUTE)
+    head = leafmats(("#d8b828", "#c8a424"), 0.15)
+    for k in range(7):                                  # rows on the ridges between plantation_ground's furrows
+        yy = 1.95 + k * 1.75
+        x = 0.7 + rnd.uniform(0, 0.4)
+        while x < 15.3:
+            w = rnd.uniform(0.5, 1.0)
+            if rnd.random() < 0.9:                      # now and then a plant is missing
+                r = rnd.uniform(0.32, 0.46)
+                lobe(Lv, rnd, (min(x + w / 2, 15.0), yy + rnd.uniform(-0.08, 0.08), 0.1), r, leaf, None, 0.42, 0.9,
+                     sx=1.25 * w / 0.75, sz=0.8, up=0.6, stretch=1.7, thin=0.7)
+                if rnd.random() < 0.3:
+                    Lv.card(rnd.choice(head), (x + rnd.uniform(0.1, w), yy + rnd.uniform(-0.2, 0.2), 0.52),
+                            (0.3, 0.3, 1), 0.26, rnd)
+            x += w * rnd.uniform(0.8, 1.05)
+    hedge = leafmats(("#66803a", "#5a7232", "#74884a"), TROPIC_MUTE)
+    core = _core(("#5a7232",), TROPIC_MUTE)
+    bark = barkmat("#6a4a3c")
+    x = 0.9
+    while x < 15.2:
+        r = rnd.uniform(0.45, 0.85)
+        h = r * rnd.uniform(1.3, 2.0)
+        y = 14.15 + rnd.uniform(-0.15, 0.1)
+        limb((x, y, 0), (x + rnd.uniform(-0.2, 0.2), y, h * 0.7), 0.07, 0.04, bark, n=4)
+        lobe(Lv, rnd, (x, y, h * 0.62), r, hedge, core if r > 0.6 else None, 0.36, 0.9, sz=h / (2 * r) * 1.3, up=0.35)
+        x += r * rnd.uniform(1.1, 2.3)
+    Lv.flush()
+
+
 # --------------------------------------------------------------------------- species
 
 def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
-    if species == "sib_spruce":
+    if species == "sib_spruce" and street:
+        # the avenue tree of the north (critic N3: the bare birch was a grey-white wire tangle that hid whole
+        # streets): a young, narrow, dark spruce with frosted fronds. One sprite stands on every
+        # street, a tree per tile side, so it has to be small and solid: road and houses show between them.
+        conifer(rnd, stage, 11.5, 2.45, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.5,
+                tiers_per_m=1.1, snow=snow, snow_amount=0.6, snow_col=FROST)
+    elif species == "sib_spruce":
         conifer(rnd, stage, 17.0, 2.4, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.55,
                 tiers_per_m=1.0, snow=snow)
     elif species == "sib_pine":
@@ -303,7 +341,7 @@ def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
         larch(rnd, stage, 15.0, 3.0, winter=snow, autumn=autumn)
     elif species == "birch":
         if snow:
-            winter_birch(rnd, stage, seed, street=street)
+            winter_birch(rnd, stage, seed)
         else:
             TT.build("birch", stage, seed, autumn=autumn)
     elif species == "juniper":
@@ -344,6 +382,8 @@ def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
     elif species == "oleaster":
         shrub(rnd, stage, 5.5, 3.0, ("#7c9c48", "#88a456", "#70903e"), "#5c5044", stems=5, sparse=0.9, size=0.38,
               domes=2)
+    elif species == "kok_saghyz":
+        kok_saghyz(rnd)
     elif species == "camelthorn":
         shrub(rnd, stage, 1.8, 1.6, ("#7a9428", "#86a032", "#6c8622"), "#7a6448", stems=6, sparse=1.0, size=0.28,
               domes=3)

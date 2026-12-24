@@ -17,7 +17,8 @@ pixels never change, so the pnml stays valid and flicker / bbox audits are unaff
    stairs along every tile edge at 4x) gets the notches of that staircase filled, so its edge is the
    straight line through the stair tips, rasterised at 2x / 4x. The filled outline contains the old
    one (no gap against any neighbour, old or new), the extra pixels repeat the nearest edge pixel.
-   1x (8bpp and 32bpp) is untouched, so tiles still join exactly there.
+   1x (8bpp and 32bpp) is untouched, so tiles still join exactly there. Foundations get the same along
+   their rim and foot (found_outline).
 
 Standalone: finish.py OUTDIR ID... writes the finished files (png/, z1/, z2/, z4/) to OUTDIR, for sheets.
 """
@@ -28,7 +29,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-8"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-10"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -89,7 +90,39 @@ FOLIAGE_MODELS = {"terrain_trees", "climate_trees", "terrain_fences"}
 # per class: (weight on chroma above the 32bpp colour's, weight on chroma below a tinted colour's).
 # Foliage and ground: the palette's greens are louder than the graded ones, so keep them down. Flat things
 # (buildings, vehicles): the palette has few pale tints, so keep cream, pink and brick from going grey.
-CLASSES = {"ground": (0.7, 0.0), "foliage": (0.7, 0.0), "flat": (0.0, 0.5)}
+CLASSES = {"ground": (0.7, 0.0), "foliage": (0.7, 0.0), "flat": (0.0, 0.5), "cground": (0.7, 0.0),
+           "snowground": (0.7, 0.0)}
+# Sub-arctic and sub-tropical ground (critic N8): tundra and steppe are greyed olives between the palette's
+# olive, brown, green and grey ramps, and the free choice mixed all four (brown and green speckle, neutral grey
+# slopes, brown steppe). Each colour keeps to the ramp of its hue: olive (hue from OLIVE_HUE up) to the olive
+# ramp, earth and sand to the khaki and brown ramps, and only really grey things (stones: chroma / lightness
+# below GREY_CL; dark shades of olive have little chroma, too) to the greys. Half snow and
+# more may also mix its olive with the greys: snow over sedge is exactly that (quarter snow is tundra).
+OLIVE_RAMP = {24, 25, 26, 27, 28, 29, 30, 31}
+SAND_RAMP = {34, 35, 36, 37, 38, 39, 53, 54, 55, 56, 57, 58, 59, 104, 105, 107, 108, 109, 110, 111}
+OLIVE_HUE, GREY_CL = 88.0, 0.035
+SNOW_HUEMIX = 0.075
+# Quarter snow ("lightsnow") is an olive too grey for the olive ramp alone (it came out mustard) and too olive for
+# the greys, and the solver jumps from one to the other with the light: take the tundra's olive and swap a fixed
+# share of the pixels for the grey of the same lightness, crumbs of snow that are even on every slope.
+LIGHT_SNOW_N = 6              # of 16
+
+
+def _ramp_mask(L, C, cls):
+    """(n, P) bool: the palette entries each colour may use (climate ground classes)."""
+    ids = ALLOWED.tolist()
+    olive = np.array([i in OLIVE_RAMP for i in ids])
+    sand = np.array([i in SAND_RAMP for i in ids])
+    grey = PC < NEUTRAL_P
+    hue = np.degrees(np.arctan2(L[:, 2], L[:, 1])) % 360
+    if cls == "snowground":                      # the bluish greys only where the snow is blue (shade, ripples)
+        blue = (C > 0.006) & (hue > 200) & (hue < 300)
+        return np.where(blue[:, None], olive | grey, olive | (PC < 0.005))
+    is_grey = C < GREY_CL * L[:, 0]
+    is_olive = ~is_grey & (hue >= OLIVE_HUE) & (hue < 200)
+    return np.where(is_grey[:, None], grey, np.where(is_olive[:, None], olive, sand))
+
+
 
 
 def _solve(keys, cls):
@@ -99,11 +132,16 @@ def _solve(keys, cls):
     C = np.hypot(L[:, 1], L[:, 2])
     d = (((L[:, None, :] - PLAB[None, :, :]) ** 2) * WLAB).sum(-1)  # (n, P)
     chroma, deficit = CLASSES[cls]
-    dither = cls == "ground"
+    ramps = cls in ("cground", "snowground")
+    dither = cls == "ground" or ramps
+    huemix = SNOW_HUEMIX if cls == "snowground" else HUEMIX
     d += chroma * np.maximum(0.0, PC[None, :] - C[:, None]) ** 2
     d += deficit * (np.maximum(0.0, C[:, None] - PC[None, :]) ** 2) * (C[:, None] >= NEUTRAL_C)
-    neutral = C < NEUTRAL_C
-    d[np.ix_(neutral, PC >= NEUTRAL_P)] = np.inf
+    if ramps:
+        d[~_ramp_mask(L, C, cls)] = np.inf
+    else:
+        neutral = C < NEUTRAL_C
+        d[np.ix_(neutral, PC >= NEUTRAL_P)] = np.inf
     near = np.argsort(d, axis=1)[:, :K_NEAR]               # (n, K)
     best = d[np.arange(len(keys)), near[:, 0]]
     ba, bb, bn = near[:, 0].copy(), near[:, 0].copy(), np.zeros(len(keys), int)
@@ -119,7 +157,7 @@ def _solve(keys, cls):
             bias += chroma * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
             ab = (((PLAB[a] - PLAB[b]) ** 2) * WVAR).sum(-1)
             err = bias + NOISE * (r * (1 - r))[None, :] * ab[:, None]
-            bad = (((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2) | (((PLAB[a, 1:] - PLAB[b, 1:]) ** 2).sum(-1) > HUEMIX ** 2)
+            bad = (((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2) | (((PLAB[a, 1:] - PLAB[b, 1:]) ** 2).sum(-1) > huemix ** 2)
             bad |= ~np.isfinite(d[np.arange(len(keys)), a]) | ~np.isfinite(d[np.arange(len(keys)), b])
             err[bad] = np.inf
             k = err.argmin(1)
@@ -134,6 +172,14 @@ def _solve(keys, cls):
 
 def quantise(rgb, u, v, cls="flat"):
     """rgb (n, 3) uint8, u/v (n,) pixel positions relative to the sprite origin -> palette indices (n,)."""
+    if cls == "lightsnow":
+        lum = oklab(rgb.astype(float))[:, 0]
+        olive = quantise(rgb, u, v, "cground")
+        greys = ALLOWED[PC < 0.005]
+        gl = PLAB[PC < 0.005][:, 0]
+        grey = greys[np.abs(lum[:, None] - gl[None, :]).argmin(1)]
+        crumb = BAYER[np.mod(v + 1, 4), np.mod(u + 2, 4)]
+        return np.where(crumb < LIGHT_SNOW_N, grey, olive)
     keys = (rgb.astype(int) * 63 + 127) // 255
     flat = keys[:, 0] * 4096 + keys[:, 1] * 64 + keys[:, 2]
     memo = _memo.setdefault(cls, {})
@@ -149,18 +195,32 @@ def quantise(rgb, u, v, cls="flat"):
     return np.where(thr < tab[:, 2], tab[:, 1], tab[:, 0]).astype(np.uint8)
 
 
+def _ground_class(job):
+    """The climate grounds' own classes (the farm fields, also painted by climate_ground, stay "ground")."""
+    mat = job.get("args", {}).get("mat", "") if job["model"] == "climate_ground" else ""
+    if mat == "snow0":
+        return "lightsnow"
+    return "snowground" if mat in ("snow1", "snow2", "snow3") else "cground" if mat.startswith(("a_", "t_", "desert", "snow")) else None
+
+
 _models = None
 
 
-def sprite_class(sid):
+def model_of(sid):
     global _models
     if _models is None:
         try:
             import jobs
-            _models = {str(j["id"]): j["model"] for j in jobs.JOBS}
+            _models = {str(j["id"]): _ground_class(j) or j["model"] for j in jobs.JOBS}
         except Exception:
             _models = {}
-    model = _models.get(str(sid))
+    return _models.get(str(sid))
+
+
+def sprite_class(sid):
+    model = model_of(sid)
+    if model in ("cground", "lightsnow", "snowground"):
+        return model
     return "ground" if model in DITHER_MODELS else "foliage" if model in FOLIAGE_MODELS else "flat"
 
 
@@ -299,6 +359,9 @@ def outline(sid):
     if sid in _outline:
         return _outline[sid]
     _outline[sid] = None
+    if model_of(sid) == FOUND_MODEL:
+        _outline[sid] = found_outline(sid)
+        return _outline[sid]
     m = meta(sid)
     base = load("png/%s.png" % sid)
     if not m or base is None or "z4" not in m:
@@ -349,6 +412,74 @@ def outline(sid):
             out[z] = fill
     _outline[sid] = out or None
     return _outline[sid]
+
+
+FOUND_MODEL = "extra_found"
+
+
+def _chain_fill(edge, valid, sign, X, Y):
+    """Notches of one contour of a 1x mask. edge[c]: the contour's y in column c (sign +1: lower edge, filled
+    downwards; -1: upper edge, filled upwards), valid[c]: column used. Every monotone stretch of the stairs
+    is filled up to the straight line through its outer tips (their hull), at most one 1x pixel deep."""
+    fill = np.zeros(X.shape, bool)
+    n = len(edge)
+    c = 0
+    while c < n:
+        if not valid[c]:
+            c += 1
+            continue
+        e, way = c, 0
+        while e + 1 < n and valid[e + 1] and abs(edge[e + 1] - edge[e]) <= 1:
+            d = int(edge[e + 1]) - int(edge[e])
+            if d and way and d != way:
+                break
+            way = way or d
+            e += 1
+        if way and e - c >= 3:
+            pts = [(q + k, sign * int(edge[q])) for q in range(c, e + 1) for k in (0, 1)]
+            top = []                                               # upper hull of (x, sign * y)
+            for p in sorted(set(pts)):
+                while len(top) >= 2 and ((top[-1][0] - top[-2][0]) * (p[1] - top[-2][1])
+                                         - (top[-1][1] - top[-2][1]) * (p[0] - top[-2][0])) >= 0:
+                    top.pop()
+                top.append(p)
+            cols = np.floor(X).astype(int)
+            inx = (cols >= c) & (cols <= e)
+            line = np.interp(X, [p[0] for p in top], [p[1] for p in top])
+            here = sign * np.asarray(edge)[np.clip(cols, 0, n - 1)]
+            fill |= inx & (sign * Y > here) & (sign * Y < line) & (sign * Y < here + 1)
+        c = max(e, c + 1) if way else e + 1
+    return fill
+
+
+def found_outline(sid):
+    """{z: filled mask} for a foundation sprite (critic N22: 4 px stairs along the concrete rim and the foot of
+    the walls at 4x): the stair notches of its upper and lower contours at 2x / 4x. Pixels are only added,
+    inside the sprite's own rectangle, and 1x stays as it is, as for the ground tiles."""
+    m = meta(sid)
+    base = load("png/%s.png" % sid)
+    if not m or base is None:
+        return None
+    w, h, xo, yo = m["base"][:4]
+    s1 = np.asarray(base) != 0
+    if s1.shape != (h, w) or not s1.any():
+        return None
+    valid = s1.any(0)
+    upper = s1.argmax(0)
+    lower = h - s1[::-1].argmax(0)
+    out = {}
+    for z in (2, 4):
+        key = "z%d" % z
+        zim = load("%s/%s.png" % (key, sid))
+        if key not in m or zim is None:
+            continue
+        zw, zh, zx, zy = m[key][:4]
+        have = np.asarray(zim.convert("RGBA"))[..., 3] > 0
+        if have.shape != (zh, zw):
+            continue
+        X, Y = np.meshgrid((np.arange(zw) + zx + 0.5) / z - xo, (np.arange(zh) + zy + 0.5) / z - yo)
+        out[z] = have | _chain_fill(lower, valid, 1, X, Y) | _chain_fill(upper, valid, -1, X, Y)
+    return out or None
 
 
 def _extend(arr, have, want):
