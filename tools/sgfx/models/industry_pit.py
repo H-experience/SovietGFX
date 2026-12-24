@@ -68,8 +68,8 @@ def _road_path(stage):
     return np.stack([X, Y, Z], 1)
 
 
-def _road_dist(X, Y, path):
-    """Distance to the road centre, its height there, and which side (+1 = towards the pit centre)."""
+def _road_dist(X, Y, path, df=None):
+    """(df = the depth-in-from-the-rim function of the pit, default the iron pit's) Distance to the road centre, its height there, and which side (+1 = towards the pit centre)."""
     P = path[:, :2]
     dist = np.empty(X.size)
     idx = np.empty(X.size, dtype=int)
@@ -80,8 +80,9 @@ def _road_dist(X, Y, path):
         idx[a:a + 3000] = i
         dist[a:a + 3000] = np.sqrt(dd[np.arange(len(i)), i])
     zr = path[idx, 2]
-    pd = dfield(P[idx, 0], P[idx, 1])
-    side = np.sign(dfield(q[:, 0], q[:, 1]) - pd)
+    df = df or dfield
+    pd = df(P[idx, 0], P[idx, 1])
+    side = np.sign(df(q[:, 0], q[:, 1]) - pd)
     return dist.reshape(X.shape), zr.reshape(X.shape), side.reshape(X.shape), idx.reshape(X.shape)
 
 
@@ -158,9 +159,9 @@ PALETTES = {
                                     (0.36, "#a08458"), (0.47, "#8a7458"), (0.52, "#7c766c"), (0.58, "#8c4c36"),
                                     (0.8, "#7c4430"), (1.0, "#6c3c2c")),
                  debris="#7c6c58", road="#8e8676", rut="#5c564c", wet="#4c4034", toe="#5a5048", ore=True, snow=0.0),
-    "gold": dict(full=9.0, stops=((0.0, "#7c766c"), (0.06, "#5c564e"), (0.3, "#4e4842"), (0.7, "#5a524a"),
-                                   (1.0, "#4a4440")),
-                 debris="#6c665c", road="#8c8478", rut="#6c665c", wet="#a4b4ba", toe="#3c3834", ore=False, snow=1.0),
+    "gold": dict(full=11.0, stops=((0.0, "#6e6248"), (0.07, "#7c6442"), (0.2, "#9c7a4a"), (0.36, "#86694a"),
+                                    (0.5, "#6a6054"), (0.75, "#5a5650"), (1.0, "#524e4a")),
+                 debris="#7e7466", road="#94897a", rut="#64594c", wet="#6f8286", toe="#4a443c", ore=False, snow=0.75, thin=True),
     "diamond": dict(full=12.0, stops=((0.0, "#c4ac84"), (0.1, "#b89870"), (0.25, "#a87c58"), (0.55, "#8c6040"),
                                       (0.8, "#7c6a5c"), (0.92, "#6c7478"), (1.0, "#646c72")),
                     debris="#b09878", road="#b8a888", rut="#9c8c70", wet="#6c7470", toe="#8c6c50", ore=False,
@@ -276,8 +277,12 @@ def terrain_mat(pal="iron"):
     if P_["snow"]:
         # snow lies on everything flat enough, blown thin in patches; faces keep streaks of it
         flat = rng(sn.outputs[2], 0.72, 0.9, 0.0, 1.0)
-        patch = rng(noise(P, 1.3, 3.0), 0.38, 0.62, 0.55, 1.0)
-        streaks = math_("MULTIPLY", rng(noise(P, 1.6, 3.0, mul=(2.0, 2.0, 0.25)), 0.55, 0.7, 0.0, 0.7), face)
+        if P_.get("thin"):       # thin old snow in patches (rule in climate_industry_common.old_snow)
+            patch = rng(noise(P, 0.42, 5.0), 0.585, 0.65, 0.0, 1.0)
+            streaks = 0.0
+        else:
+            patch = rng(noise(P, 1.3, 3.0), 0.38, 0.62, 0.55, 1.0)
+            streaks = math_("MULTIPLY", rng(noise(P, 1.6, 3.0, mul=(2.0, 2.0, 0.25)), 0.55, 0.7, 0.0, 0.7), face)
         snowf = math_("MAXIMUM", math_("MULTIPLY", flat, patch), streaks)
         snowc = mix(_g("#dfe2e4"), rng(noise(P, 5.0, 2.0), 0.3, 0.7, 0.9, 1.04), 1.0, "MULTIPLY")
         col = mix(col, snowc, math_("MULTIPLY", snowf, P_["snow"]))

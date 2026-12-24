@@ -77,3 +77,21 @@ Limits:
   office, but identical sprites stay identical.
 - Runway lights: OpenGFX's NS runway and helipad lights blink through palette animation; ours are static lit
   lights.
+
+
+## Second pass: findings of the 1.2 critic review (branch r12works)
+
+| id(s) | finding | now |
+|---|---|---|
+| every industry, object and airport sprite | N4: pure black corners, coping lines and sign backgrounds | overlapping coplanar faces, moved apart by `decoplanar()` (models/industry.py); measured with `tools/sgfx/black_scan.py` |
+| 2093-2098 | N4 / N26: КАСПИЙ unreadable, ball flare | name board on its own frame over the roof edge; braced flare boom with gas line, burner and wind-blown flame (the refinery flares 2084-2086 too) |
+| 2095 (+ stages) | N6: refinery sign on airport offices | СЛАВА ТРУДУ! fits both |
+| 2087-2089 | N7/N17: bare decks | three stepped decks with drums, exchangers, two columns, air coolers, pumps, pipe run, stairs, railings |
+| 2161-2172 | N5: three towers | brick press hall with glazed sawtooth roof over (0,0)-(0,1), joining into one long hall; three-storey offices with the full name on (1,0); dock, paper reels and lorries on (1,1). Every layout repeats the whole 2 x 2 unit three times with the same four sprites, so a single tower cannot exist: the unit has none |
+| 2215-2265 | N13: gold mine pit | five benches, a haul road spiralling to the floor, shovel, three BelAZ, wash plant (hopper, belt, trommel, sluices, pump) by the settling pond |
+| 2072-2077 | N12: forest | spruce with one birch in three, uneven heights, leaf-card crowns, stumps, a corduroy logging road that runs on from tile to tile |
+| 2603-2610 | N14: small HQ | brick office with hipped iron roof, porch, notice board, bench, parked Volga; company colour only on the sign and the porch fascia |
+| 4070-4075 | N15: ship depot | both roof slopes alike: ribs, skylights, ridge ventilators, sheets, gutters |
+| 2194-2196 | N23: food plant tanks | railed catwalk with grating and bridges to the manholes, stair tower, filling manifold |
+| 2350-2352 | N24: tropic water supply | banked reservoir with gooseneck vents and hatch house; open two-lane settling basin with footbridge and sluice gates |
+| sub-arctic industries | N9: permanent snow | one snow rule, see docs/THEMING.md section 4 |
