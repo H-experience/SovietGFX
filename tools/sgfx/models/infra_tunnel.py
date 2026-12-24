@@ -42,8 +42,8 @@ PORTAL_U = {"NE": 7.5, "NW": 7.5, "SE": 5.0, "SW": 5.0}
 
 COVER, GUIDEWAY = None, None
 # cover -> (flat ground sprite, cap of the lit slopes: terrain_gen.LIT_CAP of that ground)
-GROUND = {None: (3981, None), "tundra": (103981, None), "snow": (4550, 0.17), "steppe": (203981, None),
-          "desert": (204550, None)}
+GROUND = {None: (3981, None), "tundra": (103981, None), "snow": (4550, 0.17), "steppe": (203981, 0.66),
+          "desert": (204550, 0.42)}
 
 
 class Shape:

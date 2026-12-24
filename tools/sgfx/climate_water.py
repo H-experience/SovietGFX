@@ -89,7 +89,7 @@ def edges(prefix, variant, style):
 ROCK_KINDS = {
     # first seed, light and dark stone, moss / lichen
     "arctic": (3520, "#83817d", "#595856", ("#646a48", "#a3a37e")),
-    "tropic": (4520, "#bca680", "#5e4c36", ("#8c7a56",)),
+    "tropic": (4520, "#a89068", "#5e4c36", ("#8c7a56",)),
 }
 
 
