@@ -121,6 +121,8 @@ def lamp(x, y, h=4.5):
 
 
 def park_ground(paths):
+    if kit.LOT:                  # lawn and paths: lots_spec.py
+        return
     box(0, 0, 0, 16, 16, 0.1, mat(GRASS))
     for (x0, y0, x1, y1) in paths:
         box(x0, y0, 0.1, x1, y1, 0.14, mat(PATH))

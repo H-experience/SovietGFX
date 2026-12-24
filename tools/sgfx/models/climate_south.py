@@ -96,30 +96,16 @@ def aryk(axis="x", at=15.0, a=G0, b=G1):
         box(at + 0.35, a, 0, at + 0.55, b, 0.08, c)
 
 
-def plot(style="yard", foot=None, ditch=True, seed=1):
-    """The ground of the plot: yard (loess and scrubby grass), paved (light concrete slabs), site."""
-    z = 0.002
-    rnd = random.Random(seed)
+def plot(style="yard", ditch=True, seed=1):
+    """What stands on the plot: paved (light concrete slabs), site (heaps of loess). The ground of yards and sites is the
+    landscape's own (lots_spec.py). ditch: an aryk along the street."""
     if style == "paved":
-        box(G0, G0, 0, G1, G1, z, mat("#b4aca0", tex="panel"))
+        box(G0, G0, 0, G1, G1, 0.002, mat("#b4aca0", tex="panel"))
     elif style == "site":
-        box(G0, G0, 0, G1, G1, z, mat("#a0845c", tex="roof"))
+        rnd = random.Random(seed)
         for i in range(3):
             x, y = rnd.uniform(2, 6), rnd.uniform(9, 14)
             ball(x, y, 0, rnd.uniform(0.8, 1.3), mat("#94784c", tex="roof"), sx=1.4, sz=0.5, n=10)
-    else:
-        # loess yard, watered from the aryk: grass along the street and round the trees, bare earth patches
-        box(G0, G0, 0, G1, G1, z, mat(LOESS, tex="roof"))
-        box(G0, 12.5, 0, G1, 14.4, z + 0.0004, mat("#647438", tex="roof"))            # lawn strip by the ditch
-        box(12.5, G0, 0, 14.6, 12.5, z + 0.0004, mat("#647438", tex="roof"))
-        for i in range(10):
-            x, y = rnd.uniform(0.5, 15.5), rnd.uniform(0.5, 15.5)
-            s = rnd.uniform(0.6, 1.4)
-            box(max(G0, x - s), max(G0, y - s * 0.8), 0, min(G1, x + s), min(G1, y + s * 0.8), z + 0.0006 + 0.00002 * i,
-                mat(("#6c7840", "#7c7c4c")[i % 2], tex="roof"))
-    if foot:
-        x0, y0, x1, y1 = foot
-        box(x0 - 0.6, y0 - 0.6, 0, x1 + 0.6, y1 + 0.6, z + 0.001, mat("#a49c90", tex="panel"))
     if ditch:
         aryk("x", 15.0)
 
@@ -487,7 +473,7 @@ def sun_block(x0, y0, x1, y1, floors, fh, wall, stage, z0=0.9, screens=(), fins=
 def tashkent9(stage=3):
     """9-storey block of the Tashkent series (after the 1966 earthquake): ochre panels, white ganch
     screens over the loggias, a water tank on the roof."""
-    plot("yard" if stage == 3 else "site", foot=(3.0, 2.5, 13.0, 14.0) if stage == 3 else None, seed=26)
+    plot("yard" if stage == 3 else "site", seed=26)
     if stage == 1:
         top = sun_block(3.0, 2.5, 13.0, 14.0, 9, 2.8, OCHRE, 1)
         crane(1.2, 1.2, top + 6, jib=9)
@@ -511,7 +497,7 @@ def tashkent9(stage=3):
 @gkind
 def ganch5(stage=3):
     """1973 5-storey block: white panels, every loggia behind a ganch screen, a mosaic on the end wall."""
-    plot("yard" if stage == 3 else "site", foot=(2.5, 2.0, 13.5, 14.0) if stage == 3 else None, seed=27)
+    plot("yard" if stage == 3 else "site", seed=27)
     if stage == 1:
         site.house(2.5, 2.0, 13.5, 14.0, 0.9, 2, 2.8, "#d8d4c8", crane=(1.2, 1.2, 6, "y", 9))
         return
@@ -531,7 +517,7 @@ def ganch5(stage=3):
 @gkind
 def brise4(stage=3):
     """1962 4-storey block: a Khrushchyovka for the heat, its windows in an egg-crate of concrete fins."""
-    plot("yard" if stage == 3 else "site", foot=(3.0, 2.0, 13.0, 14.0) if stage == 3 else None, seed=28)
+    plot("yard" if stage == 3 else "site", seed=28)
     if stage == 1:
         site.house(3.0, 2.0, 13.0, 14.0, 0.9, 1, 2.8, "#9cc0b8", seed=9)
         return
@@ -551,7 +537,7 @@ def brise4(stage=3):
 @gkind
 def flats4(stage=3):
     """A 4-storey block of yellow brick with arched loggias (1950s), flat roof with a cornice."""
-    plot("yard" if stage == 3 else "site", foot=(2.5, 2.5, 13.0, 13.5) if stage == 3 else None, seed=29)
+    plot("yard" if stage == 3 else "site", seed=29)
     x0, y0, x1, y1, fh, z0 = 2.5, 2.5, 13.0, 13.5, FH_PUBLIC, 0.8
     wall = "#d0ac74"
     if stage == 1:

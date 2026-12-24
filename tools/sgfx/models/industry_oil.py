@@ -344,19 +344,6 @@ def ref_office():
 
 # ---------------------------------------------------------------- oil wells
 
-@gkind
-def well_pad():
-    """The pad round a well: oily dirt, a gravel square inside the fence, oil stains by the wellhead,
-    tracks of the service lorry."""
-    from models.industry import ground
-    ground(style="dirt", seed=9)
-    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#7c7468", tex="roof"))
-    _speckle(3.0, 2.4, 14.2, 14.4, 14, ("#8c8478", "#6c665c", "#5c5850"), 21, z=0.007, s=(0.3, 0.9))
-    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
-    for xx in (14.9, 16.3):                                   # lorry ruts along the fence
-        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#5c4c34", tex="roof"))
-
-
 PJ_PAINT = "#5c7084"       # blue-grey factory paint of the SK frame and beam
 PJ_WEIGHT = "#8c3a2c"      # red-brown counterweights
 

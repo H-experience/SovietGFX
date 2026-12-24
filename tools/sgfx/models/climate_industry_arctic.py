@@ -874,39 +874,11 @@ def arctic_felled():
     _master("forest_felled")
 
 
-@ckind(ground=True)
-def arctic_forest_floor():
-    """Snow on the forest floor: drifts, a ski track, needles and twigs poking through."""
-    box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#dfe2e4", tex="roof"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 10, ("#c4c8cc", "#b8bcc0", "#6c7458"), 4, z=0.003, s=(0.5, 2.2))
-    for (a, b) in ((4.0, 4.3), (4.7, 5.0)):
-        box(G0 - 1, a, 0.003, G1 + 1, b, 0.0035, mat("#c0c4c8", tex="flat"))
-
-
 @ckind()
 def arctic_farm(kind_="cow_shed", part=(0, 0)):
     """A kolkhoz building in the north: the temperate one, without snow (the game founds farms below the
     snow line only)."""
     _master(kind_)
-
-
-@ckind(ground=True)
-def arctic_farm_ground(v="yard", seed=1):
-    """Kolkhoz grounds of the north (below the snow line, so without snow): thin tundra grass, trodden
-    earth, brown ruts; the office's front garden with its path."""
-    from models.industry import blotches
-    A, B = G0 - 1, G1 + 1
-    z = 0.002
-    if v == "office":
-        box(A, A, 0, B, B, z, mat("#66683c", tex="roof"))
-        blotches(0.0, 0.0, 16.0, 16.0, 22, ("#5c5f34", "#727044", "#7a7450"), seed, z + 0.0008, s=(0.4, 1.4))
-        box(A, 6.0, 0, B, 10.5, z + 0.003, mat("#8c8a84", tex="panel"))
-        return
-    box(A, A, 0, B, B, z, mat("#6c6448" if v == "yard" else "#5c5040", tex="roof"))
-    blotches(0.3, 0.3, 15.7, 15.7, 26 if v == "yard" else 18, ("#645a40", "#767052", "#5e6038"), seed + 2, z + 0.0008, s=(0.4, 1.5))
-    tm = mat("#4c4030", tex="roof")
-    for (a, b) in ((5.0, 5.8), (9.5, 10.3)):
-        box(A, a, 0, B, b, z + 0.003, tm)
 
 
 @ckind(snow=True)
@@ -920,16 +892,3 @@ def arctic_pumpjack(phase=0):
     box(x1, 6.0, 0.2, x1 + 0.05, 7.0, 2.1, mat("#5c6070", metal=0.4))
     box(x0 - 0.1, y0 - 0.1, 2.6, x1 + 0.1, y1 + 0.1, 2.75, mat(STEEL_D))
     box(x0 + 0.5, y1, 1.6, x0 + 1.9, y1 + 0.06, 2.2, mat(RED, tex="flat"))
-
-
-@ckind(ground=True)
-def arctic_well_pad():
-    """The pad round a Siberian well (the temperate pad's layout): tundra with old snow, the gravel
-    square inside the fence, ploughed snow along it, an oil stain by the wellhead, the lorry ruts."""
-    box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#6c6a50", tex="roof"))
-    blotches(0.0, 0.0, 16.0, 16.0, 24, ("#5e5e42", "#767456", "#c6cacb"), 11, 0.003, s=(0.25, 0.9))
-    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#8c8880", tex="roof"))
-    _speckle(3.0, 2.4, 14.2, 14.4, 16, ("#a8a89f", "#9c9890", "#6c665c"), 21, z=0.007, s=(0.3, 0.9))
-    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
-    for xx in (14.9, 16.3):
-        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#5c5850", tex="roof"))

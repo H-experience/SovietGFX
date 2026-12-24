@@ -296,25 +296,3 @@ def forest_felled():
     # TDT-55 skidder dragging a hitch of logs
     from models.industry_vehicles import put, tdt55
     put(tdt55, 12.6, 2.2, 0.0, 0.0)
-
-
-@gkind
-def forest_floor():
-    """The forest floor: moss and blueberry green, brown needle litter in irregular patches, and the
-    logging road (it runs on from tile to tile along x): packed earth, two muddy ruts, a grassy middle."""
-    A, B = -1.0, TILE + 1.0
-    z = 0.002
-    from models.industry import blotches
-    box(A, A, 0, B, B, z, mat("#5c6c30", tex="roof"))
-    blotches(0.0, 0.0, 16.0, 11.4, 46, ("#6a6238", "#54642a", "#70683c", "#4c5c26", "#685c3a"), 4, z + 0.001, s=(0.4, 1.3))
-    blotches(0.0, 15.2, 16.0, 16.0, 9, ("#6a6238", "#54642a", "#70683c"), 14, z + 0.001, s=(0.3, 0.7))
-    blotches(0.0, 0.0, 16.0, 16.0, 40, ("#7a7244", "#46542a"), 9, z + 0.0026, s=(0.1, 0.3))
-    y0, y1 = TRACK_Y
-    e = mat("#75684a", tex="roof")
-    box(A, y0, 0, B, y1, z + 0.004, e)
-    blotches(-0.5, y0 - 0.05, 16.5, y0 + 0.05, 16, ("#75684a", "#5c6c30"), 21, z + 0.0043, s=(0.25, 0.6))     # ragged edges
-    blotches(-0.5, y1 - 0.05, 16.5, y1 + 0.05, 16, ("#5c6c30", "#75684a"), 22, z + 0.0043, s=(0.25, 0.6))
-    for yy in (y0 + 0.75, y1 - 0.75):
-        box(A, yy - 0.26, 0, B, yy + 0.26, z + 0.0052, mat("#54472f", tex="roof"))
-    blotches(-0.5, (y0 + y1) / 2 - 0.1, 16.5, (y0 + y1) / 2 + 0.1, 22, ("#5e6a36", "#6a6c3c"), 23, z + 0.0052, s=(0.25, 0.45))
-    blotches(1.0, y0 + 0.7, 15.0, y1 - 0.7, 5, ("#453b2c",), 7, z + 0.0062, s=(0.3, 0.6))                      # puddled mud

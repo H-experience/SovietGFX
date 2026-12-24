@@ -145,17 +145,36 @@ tools/sgfx/jobs.py          add(sid, model, args=dict(...), cc=True, dir=0..7, s
   └─ jobs_climates.py + climate_jobs_*.py
 ```
 
-There are three ways to make a sprite, and every job uses exactly one of them:
+There are four ways to make a sprite, and every job uses exactly one of them:
 
 | How | Used for | Command |
 |---|---|---|
 | **Blender render** (`tools/sgfx/render.py` runs `models/<model>.py: build(**args)`) | houses, industries, vehicles, trees, stations, bridges | `blender -b -P tools/sgfx/render.py -- OUTDIR IDS…` then `palettize.py OUTDIR IDS…` |
 | **Render, then composite over the grass** | roads, track, crossings, tunnels: anything lying on the ground | `tools/sgfx/infra_build.sh MODEL…` (render, `infra_post.py`, palettize); monorail and maglev: `mono_build.sh` |
+| **Lot: render, then `lots.py` lays the landscape's ground under it** | house plots, gardens, building sites, farm yards, well pads, HQ and airport lawns, stadium pitches (list: `lots_spec.py`) | as a Blender render: `palettize.py` calls `lots.py`. After a ground repaint only `tools/sgfx/lots.py` (no Blender) |
 | **Painted in 2D (no Blender)** | ground tiles, fields, water edges, sea, foundations | `terrain_gen.py`, `water_gen.py`, `extra_found.py`, `climate_terrain.py` |
 
 **Never** run `render.py` on painted ids: their models (`terrain_ground`, `water_painted`, `extra_found`) build nothing.
 `tools/sgfx/rebuild_all.sh` knows which job goes which way and re-makes everything except the monorail and maglev junction
 overlays: run `tools/sgfx/mono_build.sh` after it.
+
+### Lots: lawns and yards that belong to the landscape
+
+A plot must never have a lawn colour of its own: a hard green diamond makes every house look pasted on. `tools/sgfx/lots_spec.py` lists
+every sprite that shows lawn or yard, with the ground it stands on (`base`), painted **traces** (trodden paths, bare earth, beds, ruts, puddles)
+and **props** (bench, woodpile, washing, well: `models/lots.py`). Coordinates are the tile's metres. `tools/sgfx/lots.py` puts three layers
+together at 1x, 2x and 4x: the base ground's own pixels at the same screen spot, the traces (their colours are pixels of other
+landscape grounds: bare land, concrete, desert), and the render with its shadow. The render is kept in `sprites/soviet/lots/`.
+
+- **After repainting grass, tundra, steppe, desert, snow, bare land or concrete: `python tools/sgfx/lots.py`** (all lots, no Blender,
+  10 s), then `icons.py`. `rebuild_all.sh` does it; `lots.py --check` and `stale_ground.py` say whether it is due.
+- Changing a trace needs `lots.py ID`; changing a prop, a house or its shadow needs `detail_render.sh ID`.
+- `flat=True`: a ground sprite of its own under the house. Such a house sprite draws no lawn, and at stages 1-2 the game shows bare land there.
+  `flat=False`: the house sprite brings its whole plot, because the game puts the house on concrete, on bare land, or (snowy houses) on the summer ground.
+- One sprite, one ground: houses that several climates build (1442, 1545, 1565, 4442) stand on concrete with trodden earth and beds, the large HQs
+  (2618-2631) have planted beds. The tiny to medium HQ grounds and the farm grounds have climate copies (`src=` shares the render).
+- In a model, `kit.LOT` is true while a lot renders: draw no lawn and no soil then. render.py adds a shadow catcher instead.
+- finish.py treats pixels in which the ground shows as ground (no grade, the ground's 8bpp dither in step with the tiles around).
 
 `tools/sgfx/palettize.py` takes a render, which is an RGBA image at 4x supersampling, and writes:
 - `sprites/soviet/png/<id>.png`: the 8bpp DOS-palette sprite.
@@ -173,6 +192,7 @@ before branches start** (table in section 2): two 1.2 branches both took 94000.
 | Area | Ids | Jobs | Models / generator |
 |---|---|---|---|
 | Town houses (temperate) | 1421–1575, 4405–4417 | jobs.py, jobs_town.py | models/bld.py, town.py |
+| Plots, yards, building sites, lawns of all buildings | 1424–1574 (grounds), farm grounds 2106–2116, 2077, 2173, HQ 2603–2617, airfield 2636–2675 + climate copies (all in `lots_spec.py`) | lots_spec.py | models/lots.py, lots.py |
 | Monuments, parks, company statue | 1454–1457, 2632 | jobs.py | models/monuments.py |
 | Ground: grass, clear, rough, rocky, concrete | 3924–4041, 1420 | jobs_terrain.py | terrain_gen.py (painted) |
 | Fields, field fences | 4126–4296, 4090–4125 | jobs_terrain.py | terrain_gen.py / models/terrain_fences.py |
@@ -398,8 +418,8 @@ E
 - **Shared helpers change other areas silently.** `bld.crane`, `town._clip`, `treeplace` or a window material are used by towns, industries and
   climates alike. Nothing changes until somebody re-renders, and then sprites change that nobody is looking at. After changing a
   helper, find its users, re-render them in the same round, and look at them.
-- **Ground is baked into other sprites.** Roads, track, crossings, tunnels and airport lawns contain a copy of the ground tile. After repainting a ground, composite
-  them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`), or the old ground shows as a strip
+- **Ground is baked into other sprites.** Roads, track, crossings, tunnels, house plots and airport lawns contain a copy of the ground tile. After repainting a ground, composite
+  them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`, and `lots.py` for every plot and lawn), or the old ground shows as a strip
   along every line. 1.2's new snow needed this twice. Only *full* snow (4550-4568) is baked into track, roads, crossings and tunnel
   portals; the game draws those as fully snowed at any density. Quarter, half and three-quarter snow are baked into the river banks only
   (`climate_water.py river_snowquarter river_snowhalf river_snowthree`).
@@ -602,6 +622,8 @@ different brightness, and no texture finer than a pixel.
   the connection patch and a blind test (section 0).
 - **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
   science fiction. Railway, monorail and maglev must be told apart at a glance (qa/MONO_DESIGN.md).
+- **Yards show people, not a colour.** The lawn is the landscape's; what makes it a yard is a path to the door, bare earth where one walks, a bed, a
+  woodpile, a bench. Few things, different for each house type, soft edges (section 1, "Lots").
 - **Slopes must read.** The player has to see hills at 1x, as in OpenGFX, but as soft shading, without hard bands or burnt-out white.
 - **Signs say something real,** in correct Russian, and rarely the same thing twice in view. Empty boards and random mosaics look cheap at once.
 - **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.

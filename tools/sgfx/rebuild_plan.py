@@ -9,6 +9,7 @@ and some get a post step:
   remap      trees and fences (terrain_gen.py --remap): 8bpp colours without the teal ramp
   remap8     climate houses (climate_remap8.py): stronger 8bpp colours
   water      jobs with a "water" key (aqueducts): trams_water.py gives them animated water
+  (lots.py)  jobs with a "lot" key (lots_spec.py): the landscape's ground goes under the render; palettize.py calls it
   defringe   vehicles (DEFRINGE models): veh_defringe.py takes the lavender fringe off company colour
 STEP is one of: painted-terrain painted-water painted-climate painted-found composite blender remap remap8 water
 defringe areas
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jobs
 
 AREAS = {
-    "town": {"bld", "town", "monuments", "empty"},
+    "town": {"bld", "town", "lots", "monuments", "empty"},
     "vehicles": {"veh", "rail", "ships", "planes", "climate_vehicles"},
     "terrain": {"terrain_ground", "terrain_trees", "terrain_fences"},
     "water": {"water_painted"},
@@ -55,7 +56,7 @@ def main():
     out = []
     for j in jobs.JOBS:
         m = j["model"]
-        if m == "test" or (only and area_of(m) not in only) or (ids and str(j["id"]) not in ids):
+        if m == "test" or "lot_copy" in j or (only and area_of(m) not in only) or (ids and str(j["id"]) not in ids):
             continue
         if step.startswith("painted-"):
             ok = PAINTED.get(m) == step
@@ -66,7 +67,7 @@ def main():
         elif step == "remap":
             ok = m in ("terrain_trees", "terrain_fences", "climate_trees") or j["id"] == 4626
         elif step == "remap8":
-            ok = m in ("climate_town", "climate_south")
+            ok = m in ("climate_town", "climate_south") and "lot" not in j
         elif step == "water":
             ok = "water" in j
         elif step == "defringe":

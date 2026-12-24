@@ -16,7 +16,7 @@ from models.town import (kind, gkind, put, door, shopfront, loggia, pilasters, f
                          DARK, ROOF, DOOR, GRASS, PAVE, DIRT, ASPHALT)
 from models.bld import crane, glz, HOLE, RAW, GLASS, GLASS2, CONCRETE, slab_block
 from models.bld import (FH, FH_PUBLIC, FH_SHOP, FH_VILLAGE, CAP, PATCH, TIN_GREEN, TIN_RED, TIN_GREY, tar_roof, cap,
-                        bush, LAWN, LAWN2)
+                        bush)
 
 TILE = kit.TILE
 SNOW = "#dce0e8"
@@ -58,7 +58,7 @@ def snowfall(objs, t=0.22, min_nz=0.5, min_w=0.15):
 
 
 # Trees and shrubs round the finished northern houses (tile metres, before the part/dx/dy shift); the lawns
-# are in the grounds (north_ground), so the heating mains there stay visible. Summer: birch, larch, shrubs;
+# and the heating mains are in the grounds (lots_spec.py). Summer: birch, larch, shrubs;
 # above the snow line: snowy Siberian spruces and bare larches, snow mounds instead of shrubs.
 GREEN_N = {
     "north_flats": dict(trees=((15.0, 2.2, "birch", 10.0), (15.2, 13.6, "larch", 11.0), (1.4, 15.2, "birch", 9.0)),
@@ -110,12 +110,6 @@ def north_green(g, snow, seed=1):
     return [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
 
 
-def snow_yard(edge=0.35):
-    """A snowed-in plot drawn with the house (its ground is OpenGFX's concrete): snow with a trodden path."""
-    box(edge, edge, 0, TILE - edge, TILE - edge, 0.03, mat(SNOW, rough=0.95, tex="plaster"))
-    box(12.5, 7.0, 0, TILE - edge, 9.0, 0.035, mat("#b0b4bc", tex="plaster"))
-
-
 def town_build(kind, part=None, dx=0, dy=0, **kw):
     """town.build, but with every new object's transform baked into its mesh before the part clip:
     town._clip/_shift move mesh vertices only, so trees (treeplace) and limbs/rods, which sit in their
@@ -136,20 +130,17 @@ def town_build(kind, part=None, dx=0, dy=0, **kw):
 @site.apart
 def build(kind, snow=False, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
-    if kind in ("north_ground", "grounded"):
-        kw["snow"] = snow                     # these paint their own snowy ground
     green_kind = kw.get("inner", kind)
     if kind in bld.KINDS and kind not in town.KINDS:
         if kind == "khrushchyovka" and snow:
-            kw["green"] = False               # no summer lawn under the snow: snow_yard() instead
-            snow_yard()
+            kw["green"] = False               # no summer trees: north_green() below
         bld.build(kind, **kw)
     else:
         town_build(kind, part, dx, dy, **kw)
     if snow:
         snowfall([o for o in bpy.data.objects if o not in before and o.type == "MESH"])
     g = GREEN_N.get(green_kind)
-    if g and kw.get("stage", 3) == 3 and kind != "north_ground":
+    if g and kw.get("stage", 3) == 3 :
         gb = set(bpy.data.objects)
         objs = [bake(o) for o in north_green(g, snow, seed=len(green_kind))]
         if part is not None:                  # the same clipping and shift as town.build
@@ -266,61 +257,9 @@ def picket(axis, at, a, b, h=1.2, color="#6c6458"):
         box(at - 0.04, a, h * 0.7, at, b, h * 0.7 + 0.1, m)
 
 
-@gkind
-def north_ground(snow=False, style="yard", foot=None, pipes=True, wood=False, fence=False, seed=1):
-    """Ground of a northern house. style: yard (gravel and tundra grass), paved (cleared concrete),
-    site (a building site: mud, piles going in). snow: everything under snow, trodden paths."""
-    z = 0.002
-    A, B = -1.0, TILE + 1.0
-    rnd = random.Random(seed)
-    if snow:
-        box(A, A, 0, B, B, z, mat(SNOW, tex="plaster"))
-        if style == "paved":
-            box(A, A, 0, B, B, z + 0.0005, mat("#b4b4b0", tex="panel"))
-        if foot:
-            x0, y0, x1, y1 = foot
-            box(x1, (y0 + y1) / 2 - 0.7, 0, B, (y0 + y1) / 2 + 0.7, z + 0.001, mat("#b8bcc0", tex="plaster"))
-            box((x0 + x1) / 2 - 0.7, y1, 0, (x0 + x1) / 2 + 0.7, B, z + 0.001, mat("#b8bcc0", tex="plaster"))
-        for i in range(5):             # drifts
-            x, y = rnd.uniform(1, 15), rnd.uniform(1, 15)
-            if foot and foot[0] - 1 < x < foot[2] + 1 and foot[1] - 1 < y < foot[3] + 1:
-                continue
-            kit.ball(x, y, 0, rnd.uniform(0.6, 1.2), mat(SNOW, tex="plaster"), sx=1.6, sy=1.0, sz=0.35, n=10)
-    elif style == "paved":
-        box(A, A, 0, B, B, z, mat("#8c8c88", tex="panel"))
-        for i in range(4):             # grey heaps of shovelled snow
-            x, y = rnd.choice(((rnd.uniform(0.5, 3), rnd.uniform(1, 15)), (rnd.uniform(1, 15), rnd.uniform(0.5, 3))))
-            kit.ball(x, y, 0, rnd.uniform(0.5, 0.9), mat("#c8ccd0", tex="plaster"), sx=1.4, sz=0.5, n=10)
-    elif style == "site":
-        box(A, A, 0, B, B, z, mat("#5c5040", tex="roof"))
-        if foot:
-            x0, y0, x1, y1 = foot
-            box(x0 - 0.5, y0 - 0.5, 0, x1 + 0.5, y1 + 0.5, z + 0.001, mat("#4c4438", tex="roof"))
-    else:
-        # a lawn of tough northern grass with worn gravel patches (no more bare gravel yards)
-        box(A, A, 0, B, B, z, mat("#506a32", tex="roof"))
-        for i in range(9):
-            x, y = rnd.uniform(0, 16), rnd.uniform(0, 16)
-            col = ("#5e7438", "#6c6854", "#465e2c")[i % 3]
-            box(x - 0.9, y - 0.7, 0, x + 0.9, y + 0.7, z + 0.00008 * (i + 1), mat(col, tex="roof"))
-        if foot:
-            x0, y0, x1, y1 = foot
-            box(x0 - 0.6, y0 - 0.6, 0, x1 + 0.6, y1 + 0.6, z + 0.001, mat("#7c7870", tex="panel"))
-            box(x1, (y0 + y1) / 2 - 0.7, 0, B, (y0 + y1) / 2 + 0.7, z + 0.0015, mat("#8c8880", tex="panel"))
-    if pipes:
-        heating_main("x", 14.6, -1.0, 17.0, loop=6.0)
-    if wood:
-        woodpile(1.2, 1.5, l=4.0)
-    if fence:
-        picket("y", 0.4, 0.0, 16.0)
-        picket("x", 0.4, 0.0, 16.0)
-
-
-@gkind
-def grounded(inner, ground="paved", snow=False, seed=1, **kw):
-    """A house whose table ground is bare land (3924): the house sprite brings its own paved plot
-    (palettized with alpha=200, clipped like a ground sprite). The snow pass leaves the plot alone."""
-    north_ground(snow=snow, style=ground, pipes=False, seed=seed)
+@kind
+def grounded(inner, **kw):
+    """A house whose table ground is bare land (3924): its plot is in lots_spec.py (palettized with alpha=200)."""
     town.KINDS[inner](**kw)
 
 
