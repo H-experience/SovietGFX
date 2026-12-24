@@ -32,7 +32,7 @@ def layers(rdir):
     stamp = hashlib.md5(open(os.path.join(HERE, "models", "infra_mono.py"), "rb").read() +
                         open(os.path.join(HERE, "mono_layers.py"), "rb").read()).hexdigest()
     sf = os.path.join(ldir, "stamp")
-    names = ["%s_%s_%s.png" % (rt, l, p) for rt in ("mono", "monodark", "maglev") for l in "STD" for p in PIECES]
+    names = ["%s_%s_%s.png" % (rt, l, p) for rt in ("mono", "monodark", "maglev") for l in "STDCGE" for p in PIECES]
     if not (os.path.exists(sf) and open(sf).read() == stamp and all(os.path.exists(os.path.join(ldir, n)) for n in names)):
         os.makedirs(ldir, exist_ok=True)
         lock = os.path.join(P.ROOT, "qa", ".blender.lock")
@@ -42,7 +42,7 @@ def layers(rdir):
         open(sf, "w").write(stamp)
     for rt in ("mono", "monodark", "maglev"):
         for p in PIECES:
-            _layers[rt, p] = tuple(Image.open(os.path.join(ldir, "%s_%s_%s.png" % (rt, l, p))).convert("RGBA") for l in "STD")
+            _layers[rt, p] = tuple(Image.open(os.path.join(ldir, "%s_%s_%s.png" % (rt, l, p))).convert("RGBA") for l in "STDCGE")
     return _layers
 
 
@@ -80,8 +80,37 @@ def full_notch(rdir, rt, piece, blk):
     return _full[key]
 
 
+_joined = {}
+FAINT = float(os.environ.get("MONO_FAINT", 0.35))
+
+
+def joined_top(rdir, rt, piece):
+    """The piece's top for a junction. Where it lies on another piece's top (whether that one is built or not: the sprite
+    can't know) it is drawn exactly as the other piece draws it: bare concrete with the running lanes of both and no
+    edge angles, edge lines or joints. So the drawing order doesn't show, and the outline runs round the junction."""
+    if (rt, piece) in _joined:
+        return _joined[rt, piece]
+    L = layers(rdir)
+    C, G, E = L[rt, piece][3:]
+    mine = C.getchannel("A")
+    before = PIECES[:PIECES.index(piece)]
+    others = Image.new("L", C.size, 0)
+    for q in before:
+        others = ImageChops.lighter(others, L[rt, q][3].getchannel("A"))
+    keep = others.point([255 - int(v * (1 - FAINT)) for v in range(256)])
+    masked = lambda im, m: Image.merge("RGBA", im.split()[:3] + (ImageChops.multiply(im.getchannel("A"), m),))
+    out = C.copy()
+    for q in before:
+        out.alpha_composite(masked(L[rt, q][4], mine))
+    out.alpha_composite(G)
+    out.alpha_composite(masked(E, keep))
+    _joined[rt, piece] = out
+    return out
+
+
 def overlay(rdir, rt, piece, blk):
-    S, T, D = layers(rdir)[rt, piece]
+    S, T, D = layers(rdir)[rt, piece][:3]
+    T = joined_top(rdir, rt, piece)
     out = D.copy()
     out.putalpha(ImageChops.multiply(D.getchannel("A"), ImageChops.invert(full_notch(rdir, rt, piece, blk))))
     body = S.copy()

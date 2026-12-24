@@ -26,7 +26,7 @@ def main():
     g["setup"]()
     for name, rt, dark in (("mono", "mono", False), ("monodark", "mono", True), ("maglev", "maglev", False)):
         for piece in infra_mono.PIECES:
-            for layer in "STD":
+            for layer in "STDCGE":
                 kit.reset()
                 for o in list(bpy.data.objects):
                     if o.type == "MESH":

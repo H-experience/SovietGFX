@@ -65,11 +65,19 @@ TILE_BOX = (0.0, 0.0, TILE, TILE)
 PAST_BOX = (0.0, 0.0, TILE + PAST, TILE + PAST)
 
 
+TOP_PARTS = {"C": ("gtop",), "G": ("gtop_wear", "gtop_rail"), "E": ("gtop_edge", "gtop_line", "gtop_joint")}
+
+
 def _layer(objs, what, layer):
     """Layer renders for the junction overlays (what: body, top or shadow): S the body with the top
     held out, T the top only, D the shadow on the ground with the piece itself held out."""
     hold = {"S": ("top",), "T": (), "D": ("body", "top")}.get(layer, ())
     show = {"S": ("body", "top"), "T": ("top",), "D": ("body", "top", "shadow")}.get(layer)
+    if layer in TOP_PARTS:       # one part of the top: its concrete, its running lanes, or its outline and joints
+        for o in objs:
+            if o.name.split(".")[0] not in TOP_PARTS[layer]:
+                o.hide_render = True         # not only from the camera: the lines lie so close that they would shade the concrete
+        return
     for o in objs:
         if what in hold:
             o.is_holdout = True
@@ -388,7 +396,7 @@ def track(rt="mono", tracks=("x",), slope=0, parts="all", seed=0, cover=None):
         for i, t in enumerate(tracks):
             a, b = TRACKS[t]
             L = math.hypot(b[0] - a[0], b[1] - a[1])
-            layer = parts if parts in ("S", "T", "D") else "all"
+            layer = parts if parts in ("S", "T", "D", "C", "G", "E") else "all"
             straight = slope and parts == "all" and set(tracks) <= {"x", "y"}
             guideway(a, b, rt, 0.0, layer=layer, piers=default_piers(L), k=i, clip=PAST_BOX if straight else TILE_BOX)
     drape(new_objs(before), slope, level_out=True)

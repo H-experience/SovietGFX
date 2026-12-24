@@ -3,6 +3,8 @@
 combination of the monorail and the maglev, stacked from the composites (mono_post.py) as
 rail_cmd.cpp DrawTrackBits() draws them. Per combination:
   covered  pixels of a present piece's beam top that something drawn later hides (must be 0)
+  cut      pixels of a present piece's running lanes that another piece's top paints over, so that the lane
+           stops in the middle of the junction (must be 0)
   phantom  pixels of the junction ground sprite that are not the plain ground (anything a shared ground
            holds of a piece shows where that piece isn't built) and that no overlay covers (must be 0)
   open     pixels cut out of a present piece's flank (its notch under the tops of earlier pieces) where
@@ -43,11 +45,11 @@ def main():
     for rt, off in OFF.items():
         tops = {}
         for p in M.PIECES:
-            t = L[rt, p][1].copy()
+            t = M.joined_top(rdir, rt, p).copy()
             t.putalpha(ImageChops.multiply(t.getchannel("A"), tile))
             tops[p] = t
         comp = {}
-        bad = phant = opened = shade = 0
+        bad = phant = opened = shade = cuts = 0
         for bits in range(1, 64):
             spr = T.sprites_for(bits)
             name = "+".join(T.NAMES[b] for b in (T.X, T.Y, T.UPPER, T.LOWER, T.LEFT, T.RIGHT) if bits & b)
@@ -73,6 +75,15 @@ def main():
                 core = ImageChops.lighter(core, tops[p].getchannel("A").point(lambda v: 255 if v > 250 else 0))
             diff = ImageChops.difference(F.convert("RGB"), G.convert("RGB")).convert("L").point(lambda v: 255 if v > 6 else 0)
             diff = ImageChops.multiply(diff, core)
+            lanes = Image.new("L", F.size, 0)
+            for p in present:
+                a = ImageChops.multiply(L[rt, p][4].getchannel("A").point(lambda v: 255 if v > 250 else 0), core)
+                lanes = ImageChops.lighter(lanes, a)
+            want = Image.new("RGBA", F.size)
+            for p in present:
+                want.alpha_composite(L[rt, p][4])
+            gone = ImageChops.subtract(F.convert("L"), want.convert("L")).point(lambda v: 255 if v > 32 else 0)      # (a pixel where lanes meet is a mix)
+            cut = count(ImageChops.multiply(gone, lanes))
             cover = Image.new("L", F.size, 0)
             for sid, _ in spr[1:]:
                 cover = ImageChops.lighter(cover, comp[sid + off].getchannel("A").point(lambda v: 255 if v > 128 else 0))
@@ -89,14 +100,15 @@ def main():
             shad = ImageChops.multiply(half(shad), ImageChops.invert(hole))
             c, f, o, s = count(diff), count(ph), count(hole), count(shad)
             bad += c
+            cuts += cut
             phant += f
             opened += o
             shade += s
-            if v_all or c or f or o or s:
-                print("%-6s %-16s covered %5d  phantom %5d  open %5d  shade %5d" % (rt, name, c, f, o, s))
-        print("%s: covered top pixels %d, phantom pixels %d, open flank pixels %d, shadow gaps %d" % (rt, bad, phant, opened, shade))
-        total += bad
-    print("total covered top pixels:", total)
+            if v_all or c or cut or f or o or s:
+                print("%-6s %-16s covered %5d  cut %5d  phantom %5d  open %5d  shade %5d" % (rt, name, c, cut, f, o, s))
+        print("%s: covered top pixels %d, cut lane pixels %d, phantom pixels %d, open flank pixels %d, shadow gaps %d" % (rt, bad, cuts, phant, opened, shade))
+        total += bad + cuts
+    print("total covered and cut pixels:", total)
     if sheet_out:
         cols = 9
         w, h = crops[0][1].size
