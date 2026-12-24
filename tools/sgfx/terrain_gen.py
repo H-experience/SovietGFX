@@ -180,24 +180,13 @@ def sstep(e0, e1, x):
 # --------------------------------------------------------------------------- materials
 # Each returns (albedo[N, N, 3] linear, height[N, N] in world units); textures are periodic.
 
-GRASS_A, GRASS_B, GRASS_DRY, GRASS_DARK = col("#556540"), col("#5c6a44"), col("#727056"), col("#424e36")
 SOIL, SOIL_DRY, SOIL_DARK = col("#654f39"), col("#7d6a4f"), col("#4c3b2b")   # warm enough (OKLab chroma > 0.04) that 8bpp keeps it brown (review M1)
 
 
 def grass():
-    # every grass tile shows the same texture, so anything big inside it would repeat as a grid:
-    # keep only small-scale variation (clumps, tussocks, blades) with even statistics
-    g2 = noise(12, 4.0, 9.0)                # clumps
-    g3 = noise(13, 12.0, 26.0)              # tussocks
-    blades = noise(14, 40.0, 120.0, aniso=3.5)
-    fine = noise(15, 90.0, 200.0)
-    a = mix(GRASS_A, GRASS_B, 0.5 + 0.25 * g2)
-    a = mix(a, GRASS_DRY, sstep(0.2, 2.2, 0.5 * g2 + 0.8 * g3) * 0.45)
-    a = mix(a, GRASS_DARK, sstep(0.0, 2.0, -0.4 * g2 - 0.7 * g3) * 0.6)
-    tone = (1.0 + 0.11 * blades + 0.05 * fine) * 1.14   # a little lighter (review H1): room for the slope shading to read
-    a = a * tone[..., None]
-    h = 0.07 * g3 + 0.02 * blades + 0.005 * fine
-    return a, h
+    """The meadow of every full grass tile (terrain_grass.py, terrain_meadow.py)."""
+    import terrain_grass
+    return terrain_grass.grass()
 
 
 def soil(wet=0.0, calm=1.0):
@@ -241,6 +230,11 @@ def regrowth(frac, grassf=None, soilf=None):
     q = np.quantile(f, 1 - share)
     t = lo + (hi - lo) * sstep(q - soft, q + soft, f)
     return mix(sa, ga, t), sh * (1 - t) + gh * t
+
+
+def _painted(what, *args):
+    import terrain_grass
+    return getattr(terrain_grass, what)(*args)
 
 
 # features that sit inside the tile (rough/rocky): placed away from the edges so they never get
@@ -400,9 +394,9 @@ def concrete():
 
 MATERIALS = {
     "grass": grass,
-    "bare0": lambda: regrowth(0.0),
-    "bare1": lambda: regrowth(1 / 3),
-    "bare2": lambda: regrowth(2 / 3),
+    "bare0": lambda: _painted("earth"),               # terrain_grass.py
+    "bare1": lambda: _painted("regrown", 1),
+    "bare2": lambda: _painted("regrown", 2),
     "rough0": lambda k=0: rough(0, k), "rough1": lambda: rough(1), "rough2": lambda: rough(2),
     "rough3": lambda: rough(3), "rough4": lambda: rough(4),
     "rocks": rocks, "rocksb": lambda k=0: rocks(k, "rocksb"),
@@ -614,6 +608,22 @@ def slope_streaks(name, k, x, y):
     return 1 + (np.array(tint) - 1) * (amt * st * np.clip((gx + gy) / G_ONE, 0, 1))[..., None]
 
 
+# Sunlit grass: only making it lighter gave a pale mint strip along the lit hillsides. Sunlit leaves turn yellower
+# and stronger in colour, not paler, so the light on them is tinted. Its luminance is kept: the height differences read as
+# before. material -> how much of the tint (the grass share of cleared land that grows over).
+LEAF_LIGHT = {"grass": 1.0, "rocks": 1.0, "bare1": 0.4, "bare2": 0.7}
+LEAF_LIGHT.update({"rough%d" % i: 1.0 for i in range(5)})
+LEAF_TINT = np.array([1.025, 1.0, 0.94])      # at twice the light of flat ground
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def leaf_light(c, shade, amt=1.0):
+    """Tint the linear colours c of grass where shade (slope_light) is above 1."""
+    t = np.clip(shade - 1, 0, 1.6)[..., None] * amt
+    out = c * LEAF_TINT ** t
+    return out * ((c @ LUMA) / np.maximum(out @ LUMA, 1e-6))[..., None]
+
+
 _lit_cache = {}
 
 
@@ -669,6 +679,8 @@ def paint(name, k, aa=3):
             c = sample(lit, x, y) * shade[..., None]
             if k and name in SLOPE_STREAKS:
                 c = c * slope_streaks(name, k, x, y)
+            if k and name.partition("@")[0] in LEAF_LIGHT:
+                c = leaf_light(c, shade, LEAF_LIGHT[name.partition("@")[0]])
             acc += c
     rgb = lin2srgb(acc / (aa * aa))
     base = name.partition("@")[0]
