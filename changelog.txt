@@ -16,6 +16,10 @@ screenshots, bugs and ideas!
   with each other; visible bogies and loads; new ship hulls
 - More colour in towns and industries, and crisper buildings at normal zoom
 - 8bpp: colours much closer to 32bpp, no speckles on buildings and vehicles
+- Small things: rail and road waypoints, snowy locks, tram track that looks like track, signals whose types can be
+  told apart, breakdown smoke you can see, explosions, a Soviet airship and submarines (the UFOs still come), toolbar
+  icons and airport previews that show our own buildings
+- Two country road bends are no longer much darker than the road
 - Fewer black corners and flickering pixels
 - Tip: the side signals stand on is your own setting ("Show signals")
 

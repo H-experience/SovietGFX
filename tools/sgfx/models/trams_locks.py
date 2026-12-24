@@ -237,8 +237,111 @@ def cabin(L, side):
     L.solid(t0 - 0.25, v0 - 0.25, t1 + 0.25, v1 + 0.25, top + 2.6, top + 2.85, mat("#6c6a64", tex="panel"), "roof")
 
 
+# ---------------------------------------------------------------- snow (sub-arctic, near and above the snow line)
+# snow = 1..4 as OpenGFX's sets: a tile just below the line (1/4) .. two levels above it (4/4). Level 1 leaves
+# old snow in the corners, 4 covers every top; from 3 on it also lies thick along the outer edge of the walls
+# and on the roofs. The ground around a lock is the game's own ground sprite, so nothing of it is baked in.
+SNOW_COL = "#bcc1c6"
+SNOW_FROM = {1: 0.60, 2: 0.50, 3: 0.40, 4: 0.20}        # noise above this is snow
+_snow_mats = {}
+
+
+def _snowy(m, level):
+    """A copy of material m with snow on its upward faces: patches of noise, wider with the level."""
+    key = (m.name, level)
+    if key in _snow_mats:
+        return _snow_mats[key]
+    c = m.copy()
+    nt, l = c.node_tree, c.node_tree.links
+    b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b is None or b.inputs["Emission Strength"].default_value > 0:
+        _snow_mats[key] = m
+        return m
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    l.new(geo.outputs["True Normal"], sep.inputs[0])
+    up = nt.nodes.new("ShaderNodeMapRange")
+    up.inputs["From Min"].default_value, up.inputs["From Max"].default_value = 0.55, 0.8
+    l.new(sep.outputs[2], up.inputs["Value"])
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 0.55, 4.0
+    l.new(geo.outputs["Position"], noise.inputs["Vector"])
+    cover = nt.nodes.new("ShaderNodeMapRange")
+    t = SNOW_FROM[level]
+    cover.inputs["From Min"].default_value, cover.inputs["From Max"].default_value = t - 0.02, t + 0.03
+    l.new(noise.outputs["Fac"], cover.inputs["Value"])
+    f = nt.nodes.new("ShaderNodeMath")
+    f.operation = "MULTIPLY"
+    l.new(up.outputs["Result"], f.inputs[0])
+    l.new(cover.outputs["Result"], f.inputs[1])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    l.new(f.outputs[0], mix.inputs["Factor"])
+    inp = b.inputs["Base Color"]
+    if inp.is_linked:
+        l.new(inp.links[0].from_socket, mix.inputs[6])
+    else:
+        mix.inputs[6].default_value = tuple(inp.default_value)
+    mix.inputs[7].default_value = kit.grade(kit.hexrgb(SNOW_COL), "flat", 0) + (1.0,)
+    l.new(mix.outputs[2], inp)
+    _snow_mats[key] = c
+    return c
+
+
+def _drift(L, t0, t1, v_out, v_in, z, h, rnd):
+    """Snow lying along the outer edge v_out of a wall top, its inner edge wandering about v_in."""
+    n = max(4, int((t1 - t0) / 0.6))
+    ts = [t0 + (t1 - t0) * k / n for k in range(n + 1)]
+    ends = v_in
+    vs = [ends if k in (0, n) else v_in + rnd.uniform(-0.28, 0.28) for k in range(n + 1)]   # tiles join
+    mid = [v_out + (v - v_out) * 0.55 for v in vs]
+    verts, faces = [], []
+    for t, v, m in zip(ts, vs, mid):
+        verts += [(*L.xy(t, v_out), z), (*L.xy(t, v_out), z + h), (*L.xy(t, m), z + h * 1.1), (*L.xy(t, v), z + 0.015)]
+    for k in range(n):
+        a, b = 4 * k, 4 * k + 4
+        faces += [(a + j, a + j + 1, b + j + 1, b + j) for j in range(3)]
+    faces += [(0, 1, 2, 3), (4 * n + 3, 4 * n + 2, 4 * n + 1, 4 * n)]
+    ob = kit.mesh(verts, faces, mat(SNOW_COL, tex="flat"), "snowdrift")
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if max(bm.faces, key=lambda f: abs(f.normal.z)).normal.z < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def snow_on(L, objs, part, side, level, rnd):
+    for o in objs:
+        for k, m in enumerate(o.data.materials):
+            o.data.materials[k] = _snowy(m, level)
+    if level < 3:
+        return
+    h = 0.10 if level == 3 else 0.2
+    v_out, v_in = (0.0, 0.62) if side < 0 else (TILE, TILE - 0.62)
+    if level == 4:
+        v_in = 0.95 if side < 0 else TILE - 0.95
+    top = L.top()
+    spans = {"lower": ((3.6, TILE),), "middle": ((0.0, TILE),),
+             "upper": ((0.0, 9.2), (14.3, TILE)) if side > 0 else ((0.0, TILE),)}[part]
+    for t0, t1 in spans:
+        _drift(L, t0, t1, v_out, v_in, top, h, rnd)
+    m = mat(SNOW_COL, tex="flat")
+    if part == "lower":
+        v0, v1 = (-0.2, WALL + 0.5) if side < 0 else (TILE - WALL - 0.5, TILE + 0.2)
+        z = top + 1.75 * LEVEL + 0.3
+        L.solid(0.35, v0 - 0.05, 3.45, v1 + 0.05, z, z + h, m, "snowcap")
+        if side > 0:                                       # the machine bridge between the towers
+            zb = top + 1.75 * LEVEL - 0.15
+            L.solid(0.7, WALL + 0.45, 3.1, TILE - WALL - 0.7, zb, zb + h, m, "snowcap")
+    if part == "upper" and side > 0:
+        L.solid(9.35, TILE - WALL - 0.35, 14.15, TILE + 0.15, top + 2.85, top + 2.85 + h, m, "snowcap")
+
+
 @kind
-def lock(d="NE", part="middle", side="rear", seed=0):
+def lock(d="NE", part="middle", side="rear", seed=0, snow=0):
     before = set(bpy.data.objects)
     L = LFrame(d, part)
     s = -1 if side == "rear" else 1
@@ -258,6 +361,8 @@ def lock(d="NE", part="middle", side="rear", seed=0):
         if s > 0:
             cabin(L, s)
         lamp(L, 13.0 if s < 0 else 4.0, s)
+    if snow:
+        snow_on(L, new_objs(before), part, s, snow, random.Random(seed * 5 + s + len(part)))
     if s > 0:
         objs = new_objs(before)
         _shift(objs, *((0.0, -15.0) if d in ("NE", "SW") else (-15.0, 0.0)))

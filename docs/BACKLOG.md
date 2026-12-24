@@ -12,6 +12,8 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 
 ## 1.3: open points from the 1.2 reviews
 
+- Toolbar icons still from OpenGFX: track and road directions, autorail, signals, convert, canal, lock and aqueduct
+  (`icons.py` draws the buildings, bridges, tunnels and airports).
 **Towns**
 - A Stalinist town hall with columns and a spire still appears in towns of a few hundred people.
 - Some sub-arctic houses have bare roofs above the snow line (a slate-roofed two-storey house, a five-storey brick block).
