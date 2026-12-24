@@ -70,6 +70,8 @@ There are four ways to make a sprite, and every job uses exactly one of them:
 | **Lot: render, then `lots.py` lays the landscape's ground under it** | house plots, gardens, building sites, farm yards, well pads, HQ and airport lawns, stadium pitches (list: `lots_spec.py`) | as a Blender render: `palettize.py` calls `lots.py` |
 | **Painted in 2D (no Blender)** | ground tiles, fields, water edges, sea, foundations | `terrain_gen.py`, `climate_terrain.py` (climates and all fields), `water_gen.py`, `climate_water.py`, `extra_found.py` |
 
+Flames and lamps that the game animates come last, in a step of their own: `glow.py` ([glow.md](glow.md)).
+
 You don't have to know which: these commands pick the right way and do every step after it.
 
 | Command | Does |

@@ -285,6 +285,9 @@ def crossing_post(x, y, face, closed):
     lit = mat("#ff3020", emit=6.0, tex="flat") if closed else mat("#5c2018", tex="flat")
     for dx in (-0.45, 0.45):
         box(x + dx - 0.18, y + face * 0.08, 2.47, x + dx + 0.18, y + face * 0.16, 2.83, lit)
+    if closed:                                                    # the two lamps blink in turn, on both sides of the plate
+        for dx, k in ((-0.62, "red_b"), (0.62, "red_a")):
+            kit.blinker(x + dx, y, 2.65, 0.46, k, 1.15)
     # St Andrew's cross sign above the lamps: white boards with red edges
     cyl(x, y, 3.2, 4.4, 0.08, mg, n=6)
     for z0, z1 in ((3.35, 4.3), (4.3, 3.35)):

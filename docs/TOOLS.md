@@ -58,6 +58,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `depth_compare.py` `A.png B.png [BLOCK]` | How alike two in-game shots of the same view are in colour (8bpp against 32bpp blitter) |
 | `depth_table.py` `[--raw]` | 8bpp against 32bpp, per sprite group and climate, from the sprite files |
 | `flicker_diff.py` `PREFIX [N ...]` | Compare flicker_ingame.sh's screenshot pairs |
+| `glow_diff.py` `FILM.mkv OUT [X Y W H]` | What changes in a film of glow_film.sh |
 | `ind_flicker.sh` | Flicker_ingame.sh with an industry (env IND, default "Steel Mill"; POS squirrel list of [dx, dy], default [[2, 10]] inside loop A, clear of its tracks) and LANDSCAPE added; ZOOM 0 really shoots at 4x (zoomto) |
 | `limb_axis_scan.py` | Run inside Blender |
 | `mono_check.py` `[RENDERDIR=qa/r] [COMPDIR=qa/rc] [--blk=4\|2\|1] [--sheet=OUT.png]` | Every flat junction combination of the monorail and the maglev, stacked from the composites (mono_post.py) as rail_cmd.cpp DrawTrackBits() draws them |
@@ -117,6 +118,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `climate_render.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `detail_render.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `env.sh` | Reads $SGFX_ENV, sgfx.env in the repo root or ~/.config/sgfx.env (see sgfx.env.example); the shell's own variables win |
+| `glow_film.sh` `BUNDLE_DIR SAVE.sav OUTDIR NAME:X:Y[:big\|normal[:SECONDS]] ...` | Film places in a savegame at the game's own speed |
 | `grass_half.py` `- make the airport half-grass overlays (extra airport sprites 13 and 14 = jobs 94013 GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981, so they match the grass next to them with no seam` | The right (y > x) or left half of the tile diamond, cut at the vertical diagonal |
 | `icons.py` `[ID ...]` | Toolbar icons, cursors, the bridge list and the airport previews, made from our own sprites |
 | `ind_rp.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
@@ -188,6 +190,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `climate_z4.py` `OUT.png ITEM ... [--z 4\|2]` | Our 32bpp sprites (GND+BLD stacks) side by side, origins aligned |
 | `climveh_shift.py` `[--write]` | Roadshift.py for the sub-arctic / sub-tropical lorries (climate_jobs_vehicles.ROAD) |
 | `finish.py` | The last step of the 8bpp / 32bpp output pipeline, applied at BUILD time |
+| `glow.py` `[--render] ID\|A-B\|MODEL ...` | Put the animated light (flames, molten metal, blinking lamps) into sprites |
 | `ind_shipz4.py` `OUT.png FIRSTID [...] [--z 1\|2\|4]` | Our ship sprites, all 8 directions per row, on sea blue |
 | `kit.py` | Blender-side modelling kit |
 | `mono_layout.py` | Mono_layout.py OUT.png [--rt mono\|maglev\|rail] [--zoom 1\|4] [--bpp 32\|8] [--seed N] [--answer] |

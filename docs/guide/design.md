@@ -27,6 +27,8 @@ different brightness, and no texture finer than a pixel.
 - **Painted lines need a calm ground.** The meadow grass broke up the stadium's white lines at 1x; the pitch has its own mown turf now (`turf` in `lots.py`).
 - **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.
 - **One scale.** Storey heights are constants (`FH*` in models/bld.py), all aircraft share one scale, and so do machines and buildings on one tile.
+- **Light has a source and stays small.** Molten iron at the tap hole, a flare, a lamp on a mast: yes. Lit window rows, neon and random bright spots: no.
+  How to make something glow or blink, and at which size: [glow.md](glow.md#rules).
 - **Even quality.** One weak sprite beside good ones is what people notice. Bring the average ones up before polishing the best.
 - **Loose material is matte and broken.** Coal, ore and rubble heaps come from `industry_coal.loose_heap()` / `stockpile()`: tipped
   loads at the angle of repose (37 degrees), a crumbly surface, angular pieces that get bigger towards the foot, dust on the yard,

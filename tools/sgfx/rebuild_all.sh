@@ -58,6 +58,7 @@ ids=$(plan water);    [ -z "$ids" ] || { step "aqueduct water"; logged qa/rebuil
 ids=$(plan defringe); [ -z "$ids" ] || { step "vehicle company-colour fringes"; logged qa/rebuild_defringe.log $PY tools/sgfx/veh_defringe.py $ids; }
 ids=$(plan remap);    [ -z "$ids" ] || { step "tree/fence 8bpp colours"; logged qa/rebuild_remap.log $PY tools/sgfx/terrain_gen.py --remap $ids; }
 ids=$(plan remap8);   [ -z "$ids" ] || { step "climate house 8bpp colours"; logged qa/rebuild_remap8.log $PY tools/sgfx/climate_remap8.py $ids; }
+step "light that the game animates: flames, molten metal, lamps"; logged qa/rebuild_glow.log $PY tools/sgfx/glow.py $all; tail -1 qa/rebuild_glow.log
 step "bridge joints"; $PY -W ignore tools/sgfx/bridge_joints.py
 step "airport half-grass overlays from the landscape grass"; $PY tools/sgfx/grass_half.py
 [ $IDS = 1 ] || { step "house plots, yards and lawns on the landscape's ground"; $PY tools/sgfx/lots.py; }

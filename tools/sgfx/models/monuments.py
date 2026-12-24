@@ -365,7 +365,7 @@ def war_memorial(stage=3):
     park_ground([(0.5, 6.5, 15.5, 9.5)])
     box(5.0, 5.0, 0.1, 11.0, 11.0, 0.3, mat(GREY_GRANITE))
     cyl(8.5, 8.5, 0.3, 0.6, 1.0, bronze(), n=10)                              # eternal flame
-    cone(8.5, 8.5, 0.6, 1.8, 0.45, mat("#f8a020", emit=3.0, tex="flat"), n=8)
+    kit.glow(cone(8.5, 8.5, 0.6, 1.8, 0.45, mat("#f8a020", emit=3.0, tex="flat"), n=8), "fire", 1.15, wave=2.0)
     box(6.0, 6.0, 0.3, 7.0, 10.5, 7.0, mat(GRANITE, rough=0.35))              # stele
     text("1941-1945", 7.0, 6.3, 4.6, 0.8, gold(), face="x", width=3.9, depth=0.06)
     star(7.1, 8.25, 6.0, 0.7, gold(), depth=0.12, face="x")

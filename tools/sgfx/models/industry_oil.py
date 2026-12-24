@@ -1,6 +1,7 @@
 """Oil refinery (NPZ), oil wells (SK pumpjacks) and the offshore oil rig."""
 import math
 import bpy
+import kit
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
                              stack, slogan, fence, tank, construct, _rand, _speckle, TILE,
@@ -35,6 +36,7 @@ def flame(x, y, z, s=1.0, lean=(0.25, 0.5)):
     def fm(c):
         return mat(c, emit=1.0, tex="flat")
     pale, yel, ora, red, dim = fm("#ffeeb0"), fm("#ffc850"), fm("#f89028"), fm("#d85a18"), fm("#9c3c18")
+    heat = {pale.name: 1.45, yel.name: 1.2, ora.name: 1.0, red.name: 0.85, dim.name: 0.6}      # root white-hot, tips dull red
     lx, ly = lean
 
     def tongue(pts, r, cols):
@@ -43,7 +45,9 @@ def flame(x, y, z, s=1.0, lean=(0.25, 0.5)):
         for i in range(n):
             t0, t1 = i / n, (i + 1) / n
             prof = lambda t: r * (0.55 + 1.7 * t * (1 - t) + 0.25 * (1 - t)) * (1 - t ** 3) + 0.02
-            limb(pts[i], pts[i + 1], prof(t0), prof(t1), cols[min(len(cols) - 1, int(t0 * len(cols)))], n=7)
+            c = cols[min(len(cols) - 1, int(t0 * len(cols)))]
+            kit.glow(limb(pts[i], pts[i + 1], prof(t0), prof(t1), c, n=7), "fire", heat[c.name],
+                     axis=(0.15 * lx, 0.15 * ly, 1.0), wave=3.4 * s, noise=0.22, grain=0.8 * s)
 
     def path(h, wob, k, dx=0.0, dy=0.0, z0=0.0):
         out = []
@@ -58,8 +62,9 @@ def flame(x, y, z, s=1.0, lean=(0.25, 0.5)):
     tongue(path(3.0, 0.28, 4.0, dx=0.15 * s, dy=0.25 * s), 0.52 * s, (yel, ora, ora, red))
     tongue(path(2.3, 0.12, 1.2, dx=0.35 * s, dy=0.3 * s), 0.42 * s, (pale, pale, yel, yel, ora))
     for (t, w, r) in ((1.12, 0.3, 0.16), (1.24, -0.1, 0.1)):                # torn-off licks
-        limb((x + (lx * 4.6 * t + w) * s, y + (ly * 4.6 * t - w) * s, z + 4.5 * t * s),
-             (x + (lx * 5.0 * t + w) * s, y + (ly * 5.0 * t - w) * s, z + 4.95 * t * s), r * s, 0.02, red, n=5)
+        kit.glow(limb((x + (lx * 4.6 * t + w) * s, y + (ly * 4.6 * t - w) * s, z + 4.5 * t * s),
+                      (x + (lx * 5.0 * t + w) * s, y + (ly * 5.0 * t - w) * s, z + 4.95 * t * s), r * s, 0.02, red, n=5),
+                 "fire", 0.85, wave=3.4 * s)
 
 
 burn = flame            # ref_flare has a parameter of the same name
@@ -285,7 +290,8 @@ def ref_furnace():
         stack(5.0, yy, 12.0, 0.7, 0.55, bands=False, z0=12.6, m=mat("#6c6c64", metal=0.4))
     for zz in (4.0, 8.0):                              # peep doors glowing
         for u in (3.5, 7.5, 11.5):
-            box(x1 - 0.5, u - 0.25, zz, x1 - 0.45, u + 0.25, zz + 0.4, mat("#ff8030", emit=3.0, tex="flat"))
+            kit.glow(box(x1 - 0.5, u - 0.25, zz, x1 - 0.45, u + 0.25, zz + 0.4, mat("#ff8030", emit=3.0, tex="flat")),
+                     "fire", 0.95, axis=(0, 1, 1), wave=9.0)
             box(x1 - 0.45, u - 0.35, zz - 0.1, x1 - 0.4, u + 0.35, zz - 0.04, mat(STEEL_D))
     from models.industry_detail import railing, cat_ladder, m_dark, flange_z
     # burner level: the fuel-gas header and burner pipes along the floor, a platform with handrails at
@@ -535,6 +541,8 @@ def oil_rig(stage=3):
     cyl(8.0, 7.0, hz + 0.32, hz + 0.34, 5.2, mat("#5c5c58", tex="roof"), n=24)
     for (a, b, c, d) in ((6.3, 5.8, 9.7, 6.3), (6.3, 7.7, 9.7, 8.2), (7.75, 5.8, 8.25, 8.2)):
         box(a, b, hz + 0.34, c, d, hz + 0.36, mat(WHITE, tex="flat"))
+    for a in (0.0, 0.5, 1.0, 1.5):                                             # four flashing lamps on the deck's edge
+        kit.blinker(8.0 + 5.9 * math.cos(a * math.pi), 7.0 + 5.9 * math.sin(a * math.pi), hz + 0.5, 0.3, "lamp0")
     # tile 1: living quarters, three storeys of white modules, lifeboats on the +X side
     qx0, qx1, qy0, qy1 = 3.0, 12.0, 17.0, 30.0
     box(qx0, qy0, deck_z + 1.3, qx1, qy1, deck_z + 10.3, mat("#d0ccc0", tex="panel"))
@@ -572,6 +580,7 @@ def oil_rig(stage=3):
         box(qx1, u - 0.06, deck_z + 9.6, qx1 + 0.1, u + 0.06, deck_z + 12.7, mat(STEEL_D))
     # radio mast on the quarters
     lattice(8.0, 26.0, 9.0, 27.0, deck_z + 10.3, deck_z + 18.0, mat("#c0c0b8", metal=0.4, tex="flat"), t=0.05, step=1.5)
+    kit.blinker(8.7, 26.7, deck_z + 17.4, 0.3, "red_a")
     # tile 2: the drilling derrick over the moon pool, pipe rack, crane, flare boom
     dx0, dx1, dy0, dy1 = 5.0, 11.0, 35.0, 41.0
     box(dx0 - 1.0, dy0 - 1.0, deck_z + 1.3, dx1 + 1.0, dy1 + 1.0, deck_z + 4.5, mat("#c8c4b8", tex="panel"))   # drill floor
@@ -599,6 +608,8 @@ def oil_rig(stage=3):
             rod(mx + phx, my + phy, pz, mx - hx, my + hy, z, 0.06, dm_)
         prev = (z, hx, hy)
     box((dx0 + dx1) / 2 - 1.0, (dy0 + dy1) / 2 - 1.0, top, (dx0 + dx1) / 2 + 1.0, (dy0 + dy1) / 2 + 1.0, top + 1.2, mat(RED))
+    kit.blinker(mx, my, top + 1.5, 0.35, "red_b")                              # obstruction lights: derrick, crane jib
+    kit.blinker(15.5, 46.0, deck_z + 19.0, 0.3, "red_a")
     # pipe rack
     for k in range(6):
         limb((3.5, 43.0 + k * 0.0, deck_z + 1.6 + k * 0.3), (12.5, 43.0, deck_z + 1.6 + k * 0.3), 0.15, 0.15, mat(RUST_D, metal=0.4), n=6)

@@ -211,6 +211,7 @@ def _apt_ground(v="apron", seed=1):
             xx = 2.0 + k * 4.0
             for yy in (0.4, 15.6):
                 box(xx - 0.12, yy - 0.12, 0, xx + 0.12, yy + 0.12, 0.35, mat("#f0e8c0", emit=1.5, tex="flat"))
+                kit.blinker(xx, yy, 0.3, 0.32, "lamp%d" % k, 1.2)                   # a light runs along the runway
         return
     if v in ("grass_left", "grass_right"):
         # half grass over the apron (drawn on top of it): the right (y > x) or left (x > y) half of the diamond
@@ -283,6 +284,8 @@ def terminal_a():
     # a rotunda waiting hall at the back
     cyl(5.5, 8.0, 0.8, 12.5, 2.6, mat("#c8c4b8", tex="panel"), n=24)
     cyl(5.5, 8.0, 12.5, 12.8, 2.8, mat(WHITE, tex="panel"), n=24)
+    for a, b, z, k in ((5.5, 8.0, 13.1, "red_b"), (x0 + 0.3, y1 - 0.3, 11.7, "red_a")):  # obstruction lights
+        kit.blinker(a, b, z, 0.32, k)
     # flagpole with the red flag
     box(x1 + 2.6, 0.8, 0, x1 + 2.7, 0.9, 10.0, mat(STEEL, metal=0.5))
     box(x1 + 2.6, 0.9, 8.6, x1 + 2.66, 2.8, 9.9, mat(RED, tex="flat"))
@@ -314,6 +317,7 @@ def control_tower():
         z0 = 23.7 + k * 1.2
         box(cx - 0.12, cy - 0.12, z0, cx + 0.12, cy + 0.12, z0 + 1.2, mat(RED if k % 2 == 0 else WHITE))
     ball(cx, cy, 28.6, 0.2, mat("#ff2010", emit=3.0, tex="flat"), n=6)
+    kit.blinker(cx, cy, 28.7, 0.32, "red_b")
     from models.industry_detail import railing, cat_ladder, m_dark
     # shaft: panel joints, a cable riser, a balcony under the cab, antennas and a radio dish on the roof
     for z in range(2, 20, 2):
@@ -325,6 +329,7 @@ def control_tower():
     railing((cx - 2.55, cy + 2.55), (cx + 2.55, cy + 2.55), 19.35, h=0.9, m=m_dark())
     for (ax, ay, hh) in ((cx - 2.6, cy - 2.6, 3.5), (cx + 2.4, cy + 2.4, 2.4)):
         cyl(ax, ay, 23.7, 23.7 + hh, 0.05, mat(STEEL_D), n=6)
+        kit.blinker(ax, ay, 23.8 + hh, 0.28, "red_a")
     limb((cx - 1.6, cy + 1.6, 24.6), (cx - 1.2, cy + 2.2, 24.4), 0.7, 0.05, mat("#c8c4bc", metal=0.3), n=14)  # dish
     box(cx - 1.75, cy + 1.45, 23.7, cx - 1.45, cy + 1.75, 24.4, m_dark())
     box(cx + 1.2, cy - 1.2, 23.7, cx + 1.3, cy - 1.1, 25.5, mat(STEEL_D))
@@ -347,6 +352,8 @@ def concourse():
     skylight_strip(7.0, 6.0, 12.6, 8.0, 8.6, along="x")
     mushroom_vent(10.0, 11.6, 8.6, r=0.45)
     roof_hatch(4.0, 11.6, 8.6)
+    for a, b, z, k in ((6.0, 6.4, 10.4, "red_b"), (10.0, 11.6, 10.2, "red_a")):         # obstruction lights
+        kit.blinker(a, b, z, 0.3, k)
     for u in (4.0, 11.0):                                                  # gate doors on the airside
         sdoor("x", x1, u, z=0.5, w=1.8, h=2.6, colour="#5a6470", canopy=True)
     downpipe("y", y1, x0 + 0.6, 0.5, 8.4)
@@ -420,6 +427,7 @@ def heliport():
     for k in range(8):                                         # edge lights
         a = 2 * math.pi * k / 8
         ball(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.75, 0.15, mat("#f0d040", emit=2.0, tex="flat"), n=6)
+        kit.blinker(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.8, 0.28, "lamp%d" % (k % 4), 1.2)
     from models.industry_detail import railing, door as sdoor, downpipe, m_dark
     # safety net round the roof edge, the stair head to the pad, an entrance canopy, downpipes
     for (p0, p1) in (((x1 + 0.3, y0), (x1 + 0.3, y1)), ((x0, y1 + 0.3), (x1, y1 + 0.3))):
@@ -557,6 +565,7 @@ def helipad(cx=8.0, cy=8.0, d=12.4, z=0.0):
         px, py = cx + (r + 0.1) * math.cos(a), cy + (r + 0.1) * math.sin(a)
         cyl(px, py, z, z + 0.14, 0.16, hm, n=8)
         cyl(px, py, z + 0.14, z + 0.24, 0.1, lm, n=8)
+        kit.blinker(px, py, z + 0.2, 0.28, "lamp%d" % (k % 4), 1.2)
     for a in (0.785, 2.356, 3.927, 5.498):                              # tie-down rings
         px, py = cx + rt * 0.75 * math.cos(a), cy + rt * 0.75 * math.sin(a)
         cyl(px, py, z0, z0 + 0.01, 0.16, mat("#2c2c2a", tex="flat"), n=10)

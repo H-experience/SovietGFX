@@ -1,8 +1,9 @@
-"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/render.py OUTDIR [ID ...]
+"""Run inside Blender: tools/sgfx/blend.sh tools/sgfx/render.py OUTDIR [--glow] [ID ...]
 
 Renders every job in jobs.JOBS (or only the given sprite ids) to OUTDIR/<id>.png as RGBA at
 SS times the game resolution. The world origin (the tile's north corner, or a vehicle's
 position) lands on pixel edge (W/2, H/2) of the 1x canvas; palettize.py relies on that.
+Models with animated light (kit.glow) get a second picture OUTDIR/glow/<id>.png for glow.py; --glow makes only that one.
 """
 import importlib, math, os, sys
 import bpy
@@ -94,7 +95,7 @@ def redraw_box(sid):
     return (-32 + 0.3 - 1 - min(at)) / 2.0, (32 - 0.3 - 1 - max(at)) / 2.0
 
 
-def render(job, outdir):
+def render(job, outdir, glow_only=False):
     kit.reset()
     kit.LOT = bool(job.get("lot"))        # plots on the landscape's own ground: the models draw no lawn (lots.py lays it under)
     size(*jobs.canvas(job))
@@ -117,8 +118,10 @@ def render(job, outdir):
             o.matrix_world = (__import__("mathutils").Matrix.Translation((wx, wy, 0.0)) @
                               __import__("mathutils").Matrix.Rotation(ang, 4, "Z") @
                               __import__("mathutils").Matrix.Scale(s, 4)) @ o.matrix_world
-    bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
-    bpy.ops.render.render(write_still=True)
+    if not glow_only:
+        bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
+        bpy.ops.render.render(write_still=True)
+    kit.glow_pass(os.path.join(outdir, "glow", "%s.png" % job["id"]))
 
 
 PAINTED = ("terrain_ground", "water_painted", "climate_ground", "extra_found")
@@ -126,8 +129,10 @@ PAINTED = ("terrain_ground", "water_painted", "climate_ground", "extra_found")
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
+    glow_only = "--glow" in argv
+    argv = [a for a in argv if a != "--glow"]
     outdir, only = argv[0], {a for a in argv[1:]}
-    os.makedirs(outdir, exist_ok=True)
+    os.makedirs(os.path.join(outdir, "glow"), exist_ok=True)
     bad = only - {str(j["id"]) for j in jobs.JOBS} - {j["model"] for j in jobs.JOBS}
     if bad:
         raise SystemExit("unknown ids or models: " + " ".join(sorted(bad)))
@@ -142,7 +147,7 @@ def main():
             if only:
                 raise SystemExit("%s is painted (%s), not rendered: use tools/sgfx/render.sh" % (job["id"], job["model"]))
             continue
-        render(job, outdir)
+        render(job, outdir, glow_only)
         n += 1
         print("rendered", job["id"], flush=True)
     print("ALL DONE rendered", n, flush=True)

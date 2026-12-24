@@ -50,6 +50,7 @@ Step-by-step recipes with exact commands (change a house, repaint a ground, add 
 | find out which sprite is what, and where its job and model are | [guide/sprite-map.md](guide/sprite-map.md) |
 | change or add a building, vehicle or piece of track so that it lines up | [guide/alignment.md](guide/alignment.md) |
 | repaint grass, snow, fields, water; change a yard or lawn | [guide/ground.md](guide/ground.md) |
+| make something glow, flicker or blink | [guide/glow.md](guide/glow.md) |
 | see it in the game, run the checks, find the right preview tool | [guide/testing.md](guide/testing.md) |
 | find out why it builds wrong, flickers, or changed something else | [guide/traps.md](guide/traps.md) |
 | judge a design: readability, roofs, signs, repetition | [guide/design.md](guide/design.md) |

@@ -12,7 +12,7 @@ so the torpedo cars' line joins from unit to unit and into the converter shop.
 Everything stays inside its tiles; multi-tile parts are cut at the tile edges by build(part=...).
 """
 import math
-from kit import box, cyl, cone, gable, mat, rod, limb, ball, mesh
+from kit import box, cyl, cone, gable, mat, rod, limb, ball, mesh, glow
 from models.industry import (kind, gkind, beam, lattice, ribbon_windows, windows_on, gate, flat_roof, stack,
                              slogan, _speckle, _rand, TILE, CONC, CONC_D, BRICK, RUST, RUST_D, STEEL, STEEL_D,
                              SHIFER, RED, WHITE, CC)
@@ -253,6 +253,35 @@ def works_stack(x, y, h, r0, r1, z0=0.0, m=None, bands=True):
 
 # ---------------------------------------------------------------- blast furnace unit (2 x 1)
 
+def casting_floor():
+    """The tapping side of the cast house (+X), raised over the hot-metal track as in a real works: the tap hole jet in the
+    dark doorway, the runner along the edge, iron flowing to the ladle on the left and slag to the pot on the right."""
+    z, sand = 2.3, mat("#5a5048", tex="panel")
+    box(11.2, 3.2, 0, 12.7, 12.0, z, mat("#6e675d", tex="panel"))
+    box(11.2, 3.2, z, 12.7, 12.0, z + 0.06, sand)
+    box(11.2, 5.4, z, 11.27, 9.8, 5.9, mat("#17110e", tex="flat"))                        # the doorway
+    box(11.2, 5.2, 5.9, 11.4, 10.0, 6.2, mat("#4a443c", metal=0.4, tex="metal"))
+
+    def hot(ob, bright, **k):
+        return glow(ob, "fire", bright, **k)
+    iron, slag, deep = mat("#ffb040", emit=1.6, tex="flat"), mat("#ff8428", emit=1.3, tex="flat"), mat("#a03c14", emit=0.7, tex="flat")
+    hot(box(11.27, 6.2, z + 0.06, 11.29, 9.0, z + 1.3, deep), 0.5, axis=(0, 0.3, 1), wave=3.0, noise=0.2)   # glow on its floor and walls
+    hot(limb((11.3, 7.6, z + 1.7), (11.75, 7.6, z + 0.2), 0.3, 0.42, iron, n=8), 1.6, axis=(0, 0, -1), wave=2.6)
+    for y0, y1, m, b, s in ((4.3, 7.6, iron, 1.35, -1), (7.6, 10.9, slag, 1.0, 1)):         # the light runs away from the tap hole
+        hot(box(11.7, y0, z + 0.06, 12.35, y1, z + 0.16, m), b, axis=(0, s, 0), wave=4.4, noise=0.1)
+        for x in (11.58, 12.35):
+            box(x, y0, z, x + 0.12, y1, z + 0.28, sand)
+    for y, m, b, r, s in ((4.6, iron, 1.4, 1.12, -1), (10.6, slag, 0.95, 1.0, 1)):
+        hot(limb((12.3, y, z + 0.1), (TRK_X - 0.35, y, 1.75), 0.2, 0.16, m, n=6), b, axis=(0.6, 0, -1), wave=2.6)     # spout
+        dk = mat("#332c28", rough=0.7, metal=0.4, tex="metal")
+        box(TRK_X - 1.0, y - 1.5, 0.3, TRK_X + 1.0, y + 1.5, 0.75, dk)                    # the ladle car
+        for by in (y - 1.0, y + 1.0):
+            box(TRK_X - 0.85, by - 0.4, 0.05, TRK_X + 0.85, by + 0.4, 0.45, mat("#22201e", tex="flat"))
+        cyl(TRK_X, y, 0.75, 1.9, r * 0.8, mat("#54443a", rough=0.6, metal=0.4, tex="metal"), n=18, r1=r + 0.12)
+        cyl(TRK_X, y, 1.88, 1.96, r + 0.16, dk, n=18)
+        hot(cyl(TRK_X, y, 1.96, 1.99, r - 0.08, m, n=18), b - 0.1, axis=(0.5, s, 0), wave=5.0, noise=0.3, grain=0.9)
+
+
 @kind
 def bf_unit():
     """Blast furnace (tile 0, x 0..16) and its stoves (tile 1, x 16..32). Built with part=(0|1, 0)."""
@@ -267,8 +296,7 @@ def bf_unit():
     box(11.2, 3.0, 6.6, 15.4, 12.2, 6.9, mat(SOOT, tex="roof"))
     for yy in (3.3, 7.6, 11.9):
         box(15.0, yy - 0.15, 0, 15.3, yy + 0.15, 6.6, fr)
-    box(11.2, 5.6, 0.6, 11.26, 9.6, 3.2, mat("#ff7020", emit=3.5, tex="flat"))         # tap hole doorway
-    box(11.26, 7.2, 0.6, 12.4, 8.0, 0.9, mat("#ff8a30", emit=3.0, tex="flat"))         # iron runner
+    casting_floor()
     # ---- the furnace: bosh, shaft and throat, a rusty shell with cooling-plate rings
     cyl(fx, fy, 8.0, 13.0, 4.0, sh, n=24, r1=4.3)
     cyl(fx, fy, 13.0, 29.0, 4.3, sh, n=24, r1=3.2)
@@ -418,6 +446,11 @@ def steel_works():
     # charging bay in front of it, lower: brick to the crane rail, sheeting and glass above
     clad_hall(10.8, 1.0, 15.2, 31.0, 17.0, 43, ((11.8, 2.6),), plinth=6.4, pal=CLAD_OXIDE, low=0.0)
     sheet_roof(10.8, 1.0, 15.2, 31.0, 17.0, 44)
+    # a converter being blown and one being tapped: fire behind a few panes of the glazing
+    for x, ys, za, zb in ((10.95, (10.95, 12.55), 18.95, 20.45), (15.35, (23.75, 25.35), 11.95, 14.25)):
+        for k, y in enumerate(ys):
+            glow(box(x + 0.1, y - 0.62, za, x + 0.13, y + 0.62, zb, m_frame()), "fire", (0.95, 0.8)[k], only=True,
+                 axis=(0, 0.2, 1), wave=7.0, noise=0.1, grain=2.0)
     gate("y", 15.2, 31.35, TRK_X, 0, 3.4, 5.6)                                         # hot-metal track in
     gate("x", 15.55, 31.0, 24.0, 0, 4.0, 6.0)
     slogan("СЛАВА ТРУДУ!", "x", 11.2, 31.0, 18.0, 29.8, 20.9, h=1.9)
@@ -547,4 +580,6 @@ def yard(seed):
         box(xx, 0.0, z, xx + 0.15, 16.0, z + 0.002, mat("#c8a050", tex="flat"))
     box(3.0, 1.0, 0.26, 5.0, 4.4, 0.8, mat(STEEL_D, metal=0.4))
     for k in range(2):
-        box(3.3, 1.4 + k * 1.6, 0.8, 4.7, 2.6 + k * 1.6, 1.9, mat("#3c3634", metal=0.5, tex="metal"))
+        ingot = box(3.3, 1.4 + k * 1.6, 0.8, 4.7, 2.6 + k * 1.6, 1.9, mat(("#6a2c18", "#d8541c")[k], emit=(0.4, 0.8)[k], tex="flat"))
+        if k:                                             # the last one is still red-hot
+            glow(ingot, "fire", 0.85, axis=(1, 1, 1), wave=14.0)

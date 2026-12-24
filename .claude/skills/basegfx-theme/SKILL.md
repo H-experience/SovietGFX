@@ -127,6 +127,7 @@ The BaNaNaS upload is done by a person on the website. Checklist and steps: [rel
 | A new theme | [new-theme.md](../../../docs/guide/new-theme.md) |
 | It flickers, builds oddly, or something else changed | [traps.md](../../../docs/guide/traps.md) |
 | Colours too grey, too bright, wrong in 8bpp | [build.md, the grade](../../../docs/guide/build.md#the-build-time-grade-finishpy-colour-lightness-and-1x-clarity-without-re-rendering) |
+| Flames or lamps don't move, or something should glow | [glow.md](../../../docs/guide/glow.md) |
 | "Can the set do …?" | [engine-limits.md](../../../docs/guide/engine-limits.md) |
 | Several agents at once (never use `EnterWorktree` then) | [agents.md](../../../docs/guide/agents.md) |
 | Monorail and maglev | [MONO_DESIGN.md](../../../docs/design/MONO_DESIGN.md) |

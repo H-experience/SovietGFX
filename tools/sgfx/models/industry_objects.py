@@ -27,8 +27,8 @@ def transmitter():
         for (ax, ay) in ((cx + 1.6, cy), (cx, cy + 1.6), (cx - 1.6, cy), (cx, cy - 1.6)):
             box(ax - 0.25, ay - 0.25, z + 0.15, ax + 0.25, ay + 0.25, z + 1.4, mat("#c8c4bc", metal=0.3))
     cyl(cx, cy, h, h + 6.0, 0.25, mat(WHITE, metal=0.4), n=8)        # top antenna
-    for z in (h + 6.0, 21.5, 12.5):
-        ball(cx, cy, z + 0.2, 0.3, mat("#ff2010", emit=4.0, tex="flat"), n=8)
+    for z, k in ((h + 6.0, "red_b"), (21.5, "red_a"), (12.5, "red_b")):
+        kit.glow(ball(cx, cy, z + 0.2, 0.3, mat("#ff2010", emit=4.0, tex="flat"), n=8), k, 1.15)
     # guy wires to the tile corners
     gm = mat("#3c3c3c", tex="flat")
     for (gx, gy) in ((0.6, 0.6), (15.4, 0.6), (0.6, 15.4), (15.4, 15.4)):
@@ -67,6 +67,11 @@ def lighthouse():
         box(cx + 2.2 * math.cos(a) - 0.03, cy + 2.2 * math.sin(a) - 0.03, h + 0.3, cx + 2.2 * math.cos(a) + 0.03, cy + 2.2 * math.sin(a) + 0.03, h + 1.3, mat(STEEL_D))
     cyl(cx, cy, h + 1.25, h + 1.33, 2.22, mat(STEEL_D), n=18)
     cyl(cx, cy, h + 0.3, h + 2.6, 1.1, mat("#ffe8a0", emit=3.0, tex="flat"), n=14)   # lantern
+    a0 = math.pi / 4                                                  # the way to the viewer; the beam goes round
+    for k, (a, w) in {"lamp0": (a0, 0.42), "lamp1": (a0 - 1.0, 0.55), "lamp3": (a0 + 1.0, 0.55)}.items():
+        pts = [(cx + r * math.cos(a + s * w), cy + r * math.sin(a + s * w)) for r, s in ((1.14, -1), (1.2, 0), (1.14, 1))]
+        kit.glow(mesh([(x, y, z) for z in (h + 0.65, h + 2.25) for x, y in pts], [(0, 1, 4, 3), (1, 2, 5, 4)],
+                      mat("#ffe8a0", emit=3.0, tex="flat")), k, 1.4, only=True)
     for k in range(6):
         a = 2 * math.pi * k / 6
         box(cx + 1.12 * math.cos(a) - 0.05, cy + 1.12 * math.sin(a) - 0.05, h + 0.3, cx + 1.12 * math.cos(a) + 0.05, cy + 1.12 * math.sin(a) + 0.05, h + 2.6, mat(STEEL_D))

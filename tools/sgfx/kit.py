@@ -405,3 +405,109 @@ def ball(x, y, z, r, m, sx=1.0, sy=1.0, sz=1.0, n=12):
 def rod(x0, y0, z0, x1, y1, z1, t, m):
     """A thin square bar between two points (lattice frames, railings)."""
     return limb((x0, y0, z0), (x1, y1, z1), t, t, m, n=4, smooth=False)
+
+
+# ---- light that moves ----------------------------------------------------------------------
+# OpenTTD animates some palette colours (docs/guide/glow.md). A model says which of its parts take part; render.py
+# then renders a second, exact picture of only those parts (glow_pass) and glow.py turns it into animated pixels.
+
+GLOW_CODES = ("fire", "red_a", "red_b", "lamp0", "lamp1", "lamp2", "lamp3")
+
+
+def glow(obs, kind, bright=1.0, only=False, axis=(0, 0, 1), wave=4.0, noise=0.0, grain=0.5):
+    """Mark an object (or a list of them) as light that the game animates; returns it.
+    kind    fire: flames and molten metal, seven steps from red-orange to yellow that run along `axis`, one round per
+            `wave` metres (noise: how much a random pattern with `grain` metres per blob breaks up the front, 0..1);
+            red_a, red_b: red lamps that blink in turn; lamp0 .. lamp3: yellow lamps lit one after the other, 3 2 1 0, dark in between
+    bright  1.0 = the palette's own colour, less is darker, up to 2.0 goes towards white
+    only    the part exists only as light: the normal render does not show it (a lamp drawn larger, to be readable at 1x)"""
+    assert kind in GLOW_CODES, kind
+    for ob in (obs if isinstance(obs, (list, tuple)) else (obs,)):
+        ob["glow"] = [GLOW_CODES.index(kind) + 1, bright, wave, noise, grain, *axis]
+        if only:
+            ob["glow_only"] = 1
+            ob.hide_render = True
+    return obs
+
+
+def blinker(x, y, z, r, kind, bright=1.1):
+    """A lamp that only exists as light (glow only=True), a ball of radius r."""
+    return glow(ball(x, y, z, r, mat("#ff2010", emit=1.0, tex="flat"), n=8), kind, bright, only=True)
+
+
+def glow_pass(path):
+    """Render only the glow parts, unlit and without anti-aliasing, hidden by whatever stands before them:
+    red = 30 x kind, green = the place in the colour wave, blue = brightness (128 = 1.0). No glow parts: no file."""
+    sc = bpy.context.scene
+    parts = [o for o in bpy.data.objects if o.type == "MESH" and "glow" in o]
+    if not parts:
+        import os
+        if os.path.exists(path):
+            os.remove(path)
+        return False
+
+    def emission(name):
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        em, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(em.outputs[0], out.inputs["Surface"])
+        return m, nt, em
+
+    def math_node(nt, op, a, b=0.0):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    dark, _, em = emission("glow_dark")
+    em.inputs["Color"].default_value = (0, 0, 0, 1)
+    made = {}
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        m = dark
+        if "glow" in o:
+            o.hide_render = False
+            key = tuple(round(float(v), 4) for v in o["glow"])
+            if key not in made:
+                code, bright, wave, noise, grain, *axis = key
+                m, nt, em = emission("glow")
+                pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+                dot = nt.nodes.new("ShaderNodeVectorMath")
+                dot.operation = "DOT_PRODUCT"
+                nt.links.new(pos, dot.inputs[0])
+                dot.inputs[1].default_value = axis
+                ph = math_node(nt, "DIVIDE", dot.outputs["Value"], wave)
+                if noise:
+                    tx = nt.nodes.new("ShaderNodeTexNoise")
+                    tx.inputs["Scale"].default_value = 1.0 / grain
+                    tx.inputs["Detail"].default_value = 1.0
+                    nt.links.new(pos, tx.inputs["Vector"])
+                    ph = math_node(nt, "ADD", ph, math_node(nt, "MULTIPLY", tx.outputs["Fac"], 2.5 * noise))
+                ph = math_node(nt, "MULTIPLY", math_node(nt, "FRACT", ph), 0.996)
+                col = nt.nodes.new("ShaderNodeCombineColor")
+                col.inputs[0].default_value = 30.0 * code / 255.0
+                nt.links.new(ph, col.inputs[1])
+                col.inputs[2].default_value = min(1.0, bright * 128.0 / 255.0)
+                nt.links.new(col.outputs[0], em.inputs["Color"])
+                made[key] = m
+            m = made[key]
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        o.data.materials.clear()
+        o.data.materials.append(m)
+        for p in o.data.polygons:
+            p.material_index = 0
+    c, v, r = sc.cycles, sc.view_settings, sc.render
+    old = c.samples, c.pixel_filter_type, c.filter_width, v.view_transform, r.film_transparent, r.filter_size
+    c.samples, c.pixel_filter_type, c.filter_width, v.view_transform = 1, "BOX", 0.01, "Raw"
+    r.filepath = path
+    bpy.ops.render.render(write_still=True)
+    c.samples, c.pixel_filter_type, c.filter_width, v.view_transform, r.film_transparent, r.filter_size = old
+    return True
