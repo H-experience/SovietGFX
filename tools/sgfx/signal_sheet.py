@@ -62,7 +62,7 @@ def main():
     for k, s in enumerate(SLOTS):
         d.text((k * cw * Z + 4, 4), s[3], fill=(255, 255, 255, 255))
     d.text((4, 30), "OpenGFX", fill=(255, 255, 0, 255))
-    d.text((4, 30 + 2 * ch * Z), "SovietGFX", fill=(255, 255, 0, 255))
+    d.text((4, 30 + 2 * ch * Z), os.environ.get("SET_NAME", "ours"), fill=(255, 255, 0, 255))
     sheet.save(out)
     print(out, sheet.size)
 

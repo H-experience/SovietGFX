@@ -9,7 +9,7 @@ SET_DIR=$(realpath "$1"); OUT=$(realpath -m "$2")
 HERE=$(cd "$(dirname "$0")" && pwd)
 H=$(mktemp -d); pid=; trap '[ -n "$pid" ] && kill -9 $pid 2>/dev/null; rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts" "$H/ai/SgfxMono"
-ln -s "$SET_DIR" "$H/baseset/sovietgfx"
+ln -s "$SET_DIR" "$H/baseset/$SET_FILE"
 cp "$HERE/monoai/info.nut" "$H/ai/SgfxMono/"; cp "$HERE/monoai/portals.nut" "$H/ai/SgfxMono/main.nut"
 cat > "$H/openttd.cfg" <<CFG
 [game_creation]
@@ -39,7 +39,7 @@ printf 'start_ai SgfxMono\nunpause\nschedule on-next-calendar-month scripts/wait
 printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$H/scripts/wait.scr"
 cd "$H"
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
-    nice -n 10 "$OTTD" -c "$H/openttd.cfg" -I SovietGFX -s null -m null -v sdl -r 1280x800 \
+    nice -n 10 "$OTTD" -c "$H/openttd.cfg" -I "$SET_NAME" -s null -m null -v sdl -r 1280x800 \
     -b "${BLITTER:-32bpp-optimized}" -G 12345 -g -d script=4 > "$H/log.txt" 2>&1 &
 pid=$!
 for _ in $(seq 240); do grep -q "SGFX DONE" "$H/log.txt" && break; kill -0 $pid 2>/dev/null || break; sleep 0.5; done

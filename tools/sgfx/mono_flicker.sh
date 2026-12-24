@@ -9,7 +9,7 @@ SAVE=$(realpath "$1"); OUT=$(realpath -m "$2"); TX=$3; TY=$4; ZOOM=${5:-2}; SHOT
 SET=$(realpath ${SET_DIR:?})
 H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/baseset" "$H/scripts"
-ln -s "$SET" "$H/baseset/sovietgfx"
+ln -s "$SET" "$H/baseset/$SET_FILE"
 cat > "$H/openttd.cfg" <<CFG
 [gui]
 zoom_min = $ZOOM
@@ -32,6 +32,6 @@ done
 printf 'quit\n' > "$H/scripts/t$((SHOTS+1)).scr"
 cd "$H"
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
-  timeout 900 "$OTTD" -c "$H/openttd.cfg" -I SovietGFX -s null -m null -v sdl -r 1280x800 -b 32bpp-optimized -g "$SAVE" > "$H/log.txt" 2>&1
+  timeout 900 "$OTTD" -c "$H/openttd.cfg" -I "$SET_NAME" -s null -m null -v sdl -r 1280x800 -b 32bpp-optimized -g "$SAVE" > "$H/log.txt" 2>&1
 for f in "$H"/screenshot/*.png; do [ -e "$f" ] && cp "$f" "$OUT-$(basename "$f")"; done
 ls "$OUT"-* | wc -l

@@ -1,13 +1,25 @@
 # Making a new theme: the fast route
 
-[Set up the machine](build.md#set-up-a-machine-once) first and build once unchanged. Then, in this order:
+A new theme is a repo of its own that keeps SovietGFX as `upstream`, so that later improvements of the tools and docs can be merged
+(`git fetch --no-tags upstream && git merge upstream/master`). In a *branch* of SovietGFX the two sets would overwrite each other's sprites.
 
-1. **Rename the set first** (a new base set must not reuse SovietGFX's ids):
-   - `Makefile.config`: `REPO_NAME`, `REPO_SHORTNAME` (exactly 4 characters), `PROJECT_FILENAME`, and the grf names in `BASE_FILENAME`
-     (with the `sgfx*.pnml` files they are made from).
-   - `sprites/extra/extra-header.pnml`, line 2: `grfid`, the only GRF id in the set (ours is `"\FFSG\01"`).
-   - The obg description, `lang/*`, `README.md`, `bananas.ini` and `bananas_description.txt`.
-   - Keep `LICENSE` (GPL v2; the build copies it into the set as license.txt) and the OpenGFX credits.
+```bash
+git clone --no-tags -o upstream https://github.com/H-experience/SovietGFX MyGFX && cd MyGFX      # no tags: 1.0, 1.1 ... are SovietGFX's
+git remote set-url --push upstream no-push
+# set up the machine (build.md), then
+. tools/sgfx/env.sh && python3 tools/sgfx/rename_set.py MyGFX MYGX --url https://github.com/YOU/MyGFX --author YOU
+git add -A && git commit -m "MyGFX, based on SovietGFX" && make -j8 bundle
+```
+
+On GitHub make an empty repo and push to it (`git remote add origin ...`). GitHub's own Fork button doesn't work inside the same account.
+[Set up the machine](build.md#set-up-a-machine-once) first. Then, in this order:
+
+1. **Rename the set first,** with `rename_set.py` as above. It changes `Makefile.config`, the GRF id, `lang/`, `bananas.ini`, `.gitignore` and the
+   changelog, and prints the texts that a person must write. The scripts take the name from `Makefile.config`. Keep `LICENSE` (GPL v2) and the credits of
+   OpenGFX and SovietGFX. Files and folders called `sgfx` or `sprites/soviet` can keep their names: merging from upstream needs them.
+   Then go through [design.md](design.md) and sort its rules: those about readability, scale, repetition, track and ground hold for every theme;
+   those about roofs, signs, materials, trees and future rail are Soviet and need their counterpart. Write that down **before** the first model, with
+   sources: which place, which years, what the three climates stand for, what a player must recognise at 1x.
 2. **Retune the three global knobs.** This alone changes the whole game's mood in an hour:
    - `scripts/nmlc_override.py`: the GRADE (`GRADE_SATURATION`, `GRADE_DARKEN`, `_lut()`). It is a palette
      remap of every remaining OpenGFX sprite. For cyberpunk you would map to dark, slightly blue-purple

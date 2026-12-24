@@ -57,7 +57,7 @@ printf 'start_ai SgfxRail\nunpause\nschedule on-next-calendar-month scripts/s0.s
 printf 'schedule on-next-calendar-month scripts/s1.scr\n' > "$H/scripts/s0.scr"
 cd "$H"
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
-    timeout 1800 "$OTTD" -c "$H/openttd.cfg" -I SovietGFX -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
+    timeout 1800 "$OTTD" -c "$H/openttd.cfg" -I "$SET_NAME" -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
     -b ${BLIT:-32bpp-optimized} -G 12345 -g -d script=4 > "$H/log.txt" 2>&1 &
 pid=$!
 for _ in $(seq 120); do grep -q "SGFX BASE" "$H/log.txt" 2>/dev/null && break; sleep 0.5; done

@@ -130,7 +130,7 @@ The BaNaNaS upload is done by a person on the website. Checklist and steps: [rel
 
 | Task | Read |
 |---|---|
-| A new theme | [new-theme.md](../../../docs/guide/new-theme.md) |
+| A new theme: own repo, `rename_set.py`, then the look | [new-theme.md](../../../docs/guide/new-theme.md) |
 | It flickers, builds oddly, or something else changed | [traps.md](../../../docs/guide/traps.md) |
 | Colours too grey, too bright, wrong in 8bpp | [build.md, the grade](../../../docs/guide/build.md#the-build-time-grade-finishpy-colour-lightness-and-1x-clarity-without-re-rendering) |
 | Flames or lamps don't move, or something should glow | [glow.md](../../../docs/guide/glow.md) |

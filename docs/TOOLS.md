@@ -195,6 +195,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `kit.py` | Blender-side modelling kit |
 | `mono_layout.py` | Mono_layout.py OUT.png [--rt mono\|maglev\|rail] [--zoom 1\|4] [--bpp 32\|8] [--seed N] [--answer] |
 | `mono_peek.py` `OUT.png DIR ID...` | Crop composites (4x canvases from infra_post / mono_post) around the tile and lay them side by side at 4x, with a 1x (box-downsampled, nearest blown up 4x) copy below |
+| `rename_set.py` `NAME SHORT [--url URL] [--author NAME]` | Turn a copy of this repo into a set of its own |
 | `roadshift.py` `[--write]` | Compare our road vehicle sprites (sprites/soviet/meta) with OpenGFX's and compute, per sprite, the world shift (x, y) in metres that puts ours where OpenGFX draws its vehicle |
 | `sgfx_env.py` | The settings of env.sh for Python tools, --help from the docstring, and argument checks |
 | `shipshift.py` `FIRST [FIRST ...]` | Compare our rendered ship sprites (sprites/soviet/meta) with OpenGFX's and print the world shift (x, y) per sprite that puts ours where OpenGFX draws its ship |

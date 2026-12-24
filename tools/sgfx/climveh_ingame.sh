@@ -59,7 +59,7 @@ printf 'start_ai SgfxClimVeh\nunpause\nschedule on-next-calendar-month scripts/w
 printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$H/scripts/wait.scr"
 cd "$H"
 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$H XDG_CONFIG_HOME=$H HOME=$H \
-    timeout 3000 "$OTTD" -c "$H/openttd.cfg" -I SovietGFX -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
+    timeout 3000 "$OTTD" -c "$H/openttd.cfg" -I "$SET_NAME" -S "No Sound" -M "No Music" -s null -m null -v sdl -r 1280x800 \
     -b 32bpp-optimized -G "$SEED" -g -d script=4 > "$H/log.txt" 2>&1 &
 pid=$!
 for _ in $(seq 1200); do grep -q "SGFX DONE" "$H/log.txt" 2>/dev/null && break; kill -0 $pid 2>/dev/null || break; sleep 0.5; done

@@ -1,6 +1,6 @@
 # env.sh - settings and helpers for every script here. Source it, don't run it: . "$(dirname "$(realpath "$0")")/env.sh"
 # Reads $SGFX_ENV, sgfx.env in the repo root and ~/.config/sgfx.env (see sgfx.env.example). The first that sets a variable wins, the shell's own before all.
-# Gives ROOT, BLENDER, SGFX_GPU, SGFX_THREADS, OTTD, OPENGFX, PATH with .venv/bin, and -h/--help for the calling script.
+# Gives ROOT, SET_NAME and SET_FILE (SovietGFX, sovietgfx: from Makefile.config), BLENDER, SGFX_GPU, SGFX_THREADS, OTTD, OPENGFX, PATH with .venv/bin, and -h/--help for the calling script.
 SGFX_TOOLS=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 ROOT=$(dirname "$(dirname "$SGFX_TOOLS")")
 if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
@@ -19,6 +19,7 @@ if [ -z "${BLENDER:-}" ]; then
     [ -x "$BLENDER" ] || BLENDER=$(command -v blender || echo "$BLENDER")
 fi
 OTTD=${OTTD:-$HOME/.local/opt/openttd-16.0-linux-generic-amd64/openttd}
-export BLENDER OTTD SGFX_GPU=${SGFX_GPU-OPTIX} SGFX_THREADS=${SGFX_THREADS:-14} OPENGFX=${OPENGFX:-}
+SET_NAME=$(sed -n 's/^REPO_NAME *?*= *//p' "$ROOT/Makefile.config"); SET_FILE=$(sed -n 's/^PROJECT_FILENAME *?*= *//p' "$ROOT/Makefile.config")
+export SET_NAME SET_FILE BLENDER OTTD SGFX_GPU=${SGFX_GPU-OPTIX} SGFX_THREADS=${SGFX_THREADS:-14} OPENGFX=${OPENGFX:-}
 case ":$PATH:" in *":$ROOT/.venv/bin:"*) ;; *) export PATH=$ROOT/.venv/bin:$HOME/.local/bin:$PATH;; esac
 unset _f _k _v

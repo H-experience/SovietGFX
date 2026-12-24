@@ -16,7 +16,7 @@ cp "$T/c/scripts/on_client.scr" "$T/c/scripts/game_start.scr"
 (cd "$T/s" && XDG_DATA_HOME=$T/s XDG_CONFIG_HOME=$T/s HOME=$T/s exec "$OTTD" -c "$T/s/openttd.cfg" -D 127.0.0.1:$PORT -d net=3 > "$T/s/log" 2>&1) & S=$!; disown $S
 for _ in $(seq 60); do ss -lnt | grep -q ":$PORT " && break; sleep 0.5; done
 (cd "$T/c" && SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$T/c XDG_CONFIG_HOME=$T/c HOME=$T/c exec "$OTTD" -c "$T/c/openttd.cfg" \
-    -I SovietGFX -s null -m null -v sdl -b 32bpp-anim -r 1280x800 -n 127.0.0.1:$PORT -d net=3 -d grf=1 > "$T/c/log" 2>&1) & C=$!; disown $C
+    -I "$SET_NAME" -s null -m null -v sdl -b 32bpp-anim -r 1280x800 -n 127.0.0.1:$PORT -d net=3 -d grf=1 > "$T/c/log" 2>&1) & C=$!; disown $C
 for _ in $(seq 60); do grep -qi "tester.*joined\|tester has joined" "$T/s/log" && break; kill -0 $C 2>/dev/null || break; sleep 0.5; done
 rc=0; ok() { echo "ok    $1"; }; no() { echo "FAIL  $1"; rc=1; }
 grep -qi "tester.*joined" "$T/s/log" && ok "joins a server that has only OpenGFX" || { no "did not join the server"; tail -5 "$T/s/log" "$T/c/log"; }
