@@ -163,7 +163,7 @@ SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their 
     0.25: (0.14, 1.0, 0.36, 0.3),
     0.5: (0.42, 1.3, 0.68, 0.7),
 }
-SNOW_FIELD = dict(seed=623, bands=((2.6, 5.0, 0.85), (5.0, 10.0, 0.55)), aniso=1.1, ang=0.8, ragged=0.9)
+SNOW_FIELD = dict(seed=874, bands=((2.6, 5.0, 0.85), (5.0, 10.0, 0.55)), aniso=1.1, ang=0.8, ragged=0.9)
 SNOW_COVER, SNOW_DRIFT, SNOW_GRAIN = 0.63, 0.065, 0.24          # three-quarter snow
 STRAW, SNOW_THIN = col("#86834a"), col("#d3dbe4")
 
