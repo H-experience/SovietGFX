@@ -70,11 +70,3 @@ path as SovietGFX (obs file, BaNaNaS "Base Sounds").
 Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
 (Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
-
-## For the next changelog
-- Rail bridges: the ramp's track ends at the tile edge, so diagonal track in front of a bridge is no longer covered
-- Coal, ore and scrap heaps: loose, matte material instead of smooth shiny cones; the same for coal in lorries, wagons and tenders
-- Lights and flames are animated: steel mill, refinery and oil rig flares, level crossings, lighthouse, transmitter, airports
-- Sub-tropical water tower: a worn concrete saucer on a shaft
-- Company colour reaches the faint edge pixels at the largest zoom
-- Monorail and maglev: three diagonal pieces keep their lowest pixel rows at the larger zooms

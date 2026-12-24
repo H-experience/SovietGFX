@@ -1,3 +1,13 @@
+SovietGFX 1.3 (24 Dec 2026)
+---------------------------
+- Lights and flames move: glowing iron at the steel mill, flares at the refinery and oil rig, level crossings,
+  lighthouse, transmitter and airports
+- Sub-tropical water tower: a worn concrete saucer on a shaft
+- Coal, ore and scrap heaps: loose, matte material instead of smooth shiny cones, also in lorries, wagons and tenders
+- Rail bridges: the ramp no longer covers diagonal track in front of it
+- Monorail and maglev: three diagonal pieces no longer lose their lowest pixel rows when zoomed in
+- Company colour reaches the edge pixels at the largest zoom
+
 SovietGFX 1.2.1 (24 Dec 2026)
 -----------------------------
 - Monorail and maglev junctions: the running lanes go through every crossing, and the outline runs around the
