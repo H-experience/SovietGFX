@@ -191,6 +191,9 @@ before branches start** (table in section 2): two 1.2 branches both took 94000.
 | Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |
 | Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003 | jobs_extra.py | models/extra_*.py, extra_found.py |
 | Trams, sloped track, locks, aqueducts | extra 93000–93407 | jobs_trams.py | models/trams*.py |
+| Rail waypoint, snowy locks, disaster vehicles | extra 97000–97105, base 3905–3923 | jobs_small.py | models/extra_waypoint.py, trams_locks.py (snow=), disaster.py |
+| Smoke, sparks, explosions | 3073–3089, 3701–3740 | jobs_industry.py | models/effects.py (painted) |
+| Toolbar icons and cursors of buildings, bridge list, airport previews | about 60 base ids, extra 97120–97138 (list: `icons.py`) | – | icons.py: puts the current 4x sprites together and scales them. **Run it again after changing a depot, station, stop, bridge, tunnel, airport, dock, HQ, lighthouse or transmitter** (12 s, no Blender) |
 | Shared helpers | | | roofs.py (slate, iron, felt, chimneys), site.py (building sites), industry_detail.py (fans, hoppers, cranes, railings), treeplace.py (trees and shrubs), infra_shade.py (side shading) |
 | Sub-arctic / sub-tropical (houses, industries, terrain, climate copies) | 100000+ / 200000+, 4418–4625, 2161–2364 | jobs_climates.py, climate_jobs_*.py | models/climate_*.py, climate_terrain.py |
 
