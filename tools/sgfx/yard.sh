@@ -5,11 +5,12 @@
 # The AI logs "YARD SPOT name x y" for every place worth a picture (tile coordinates), "FAIL ..." for what it could not build,
 # and "YARD DONE". Failures are printed and make the exit code 1. The finished yard is kept as OUTDIR/yard.sav with yard.spots:
 # give that .sav instead of the AI to photograph the same yard with another bundle (a save doesn't store its graphics).
+# A line of yard.spots is "name x y [big|normal [WxH]]"; for places in any other savegame use saveshot.sh.
 # SPOT: only these spots. A new test: copy ends_ai, change name and short name in info.nut.
 . "$(dirname "$(realpath "$0")")/env.sh"
 set -u
 [ $# -ge 3 ] || { "$0" --help; exit 2; }
-SET=$(realpath "$1"); OUT=$(realpath -m "$2"); SRC=$(realpath "$3"); shift 3; mkdir -p "$OUT"
+SET=$(realpath "$1"); OUT=$(realpath -m "$2"); SRC=$(realpath -s "$3"); shift 3; mkdir -p "$OUT"
 NAME=$(grep -h -m1 '^name' "$SET"/*.obg | sed 's/^name *= *//'); [ -n "$NAME" ] || { echo "no .obg in $SET" >&2; exit 1; }
 T=$(mktemp -d); trap 'kill -9 $(cat "$T"/*.pid 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
 game() {   # game FOLDER ARGS...: start OpenTTD offscreen and silent with its own data folder, pid in FOLDER.pid
@@ -61,7 +62,7 @@ CFG
     kill -9 "$(cat "$h.pid")"; SRC=$OUT/yard.sav
 fi
 shot() {
-    local name=$1 x=$2 y=$3 h=$T/$1; mkdir -p "$h/baseset" "$h/scripts" "$h/ai"; ln -s "$SET" "$h/baseset/set"
+    local name=$1 x=$2 y=$3 Z=${4:-${Z:-big}} SIZE=${5:-${SIZE:-1920x1080}} h=$T/$1; mkdir -p "$h/baseset" "$h/scripts" "$h/ai"; ln -s "$SET" "$h/baseset/set"
     printf '[misc]\nscreenshot_format = png\n[gui]\nerrmsg_duration = 0\n' > "$h/openttd.cfg"
     # the picture starts at the window's top left corner, so the window must show the same area to be centred on the tile
     local w=${SIZE:-1920x1080} zoom=0; local r=$w
@@ -75,9 +76,9 @@ shot() {
     [ -s "$h/screenshot/shot.png" ] && cp "$h/screenshot/shot.png" "$OUT/$name.png" || { echo "no picture of $name: $(tail -2 "$h/log.txt")" >&2; return 1; }
 }
 n=0; pids=()
-while read -r name x y; do
+while read -r name x y z size; do
     [ $# = 0 ] || [[ " $* " == *" $name "* ]] || continue
-    shot "$name" "$x" "$y" & pids+=($!); n=$((n+1))
+    shot "$name" "$x" "$y" "$z" "$size" & pids+=($!); n=$((n+1))
     [ $((n % ${JOBS:-8})) != 0 ] || { for p in "${pids[@]}"; do wait $p || rc=1; done; pids=(); }
 done < "${SRC%.sav}.spots"
 for p in "${pids[@]}"; do wait $p || rc=1; done

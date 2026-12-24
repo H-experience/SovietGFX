@@ -580,7 +580,8 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
             o.data.update()
     else:
         shear(deck, F, 0.0, LEVEL, tf)
-    cut_at_edge(track, F, LEVEL if sloped else 0.0)
+    # at the far edge (north heads) the neighbour's sprite ends two 4x pixels short of the line: reach half a metre further
+    cut_at_edge(track, F, LEVEL if sloped else 0.0, 0.06 if south else 0.6)
     # substructure: side walls under the deck edges down to the ground, abutment at the bridge end
     mc = mat("#5c4430", tex="wood") if wood else mat(CONCRETE2, tex="panel")
     from models.infra_tunnel import prism

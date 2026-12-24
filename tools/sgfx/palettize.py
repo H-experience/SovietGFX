@@ -248,7 +248,7 @@ def hires(job, src):
         for y in range(src.height):
             for x in range(src.width):
                 r, g, b, a = sp[x, y]
-                if a > (23 if job.get("paint") else 127) and is_magenta(r, g, b):
+                if a > 23 and is_magenta(r, g, b):      # faint edge pixels too, else they stay pink
                     mp[x, y] = 255
     out = {}
     for z, _ in ZOOMS:
@@ -273,7 +273,7 @@ def hires(job, src):
             for y in range(spr.height):
                 for x in range(spr.width):
                     # (paint: of what is opaque there, so thin hangers against the sky do not stay magenta)
-                    if sp2[x, y][3] and mm[x, y] >= (102 * sp2[x, y][3] // 255 if job.get("paint") else 102):
+                    if sp2[x, y][3] and mm[x, y] >= (102 * sp2[x, y][3] // 255 if z == SS or job.get("paint") else 102):
                         r, g, b, a = sp2[x, y]
                         v = max(0, min(255, max(r, b) * 128 // (PAINT_REF if job.get("paint") else CC_REF)))
                         sp2[x, y] = (v, v, v, a)
@@ -281,6 +281,8 @@ def hires(job, src):
                         has_mask = True
             if has_mask:
                 mask.save(os.path.join(base, "%s_m.png" % job["id"]), transparency=0)
+        if not has_mask and os.path.exists(os.path.join(base, "%s_m.png" % job["id"])):
+            os.remove(os.path.join(base, "%s_m.png" % job["id"]))         # left from a render with company colour
         spr.save(os.path.join(base, "%s.png" % job["id"]))
         out[z] = (spr.width, spr.height, bbox[0] - z * (W // 2 - 1), bbox[1] - z * H // 2, has_mask)
     return out
