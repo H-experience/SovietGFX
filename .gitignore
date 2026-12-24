@@ -22,3 +22,6 @@ sovietgfx-*
 .venv/
 __pycache__/
 sprites/soviet/png/99[0-9][0-9][0-9].png
+
+# Test renders, game shots and logs (reports worth keeping are force-added)
+qa/

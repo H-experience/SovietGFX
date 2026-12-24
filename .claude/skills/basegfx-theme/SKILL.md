@@ -9,12 +9,20 @@ Read `docs/THEMING.md` first. It holds the architecture, the sprite id map (whic
 their job and model live), the alignment rules, the test tools and the pitfalls. Do not rediscover them.
 
 ## Quality first (THEMING.md section 0)
-A base set appears in OpenTTD's own graphics menu; treat a release as a responsibility, not a demo.
-- Start at version 0.x and call it work in progress until it holds up; never rush a public release.
-- Say openly that it was made with AI help.
-- Every change is looked at in game (1x 8bpp, 1x 32bpp, 4x, every replaced climate) before it ships.
-- Every area gets an independent in-game review against master and OpenGFX before merging; fix what it finds.
-- Nothing may look worse than the OpenGFX sprite it replaces; otherwise keep OpenGFX's.
+**QA is the most important part of this work.** Generating sprites is easy; quality comes from looking at them in the running
+game, by people and by independent reviewers who didn't make them. Plan more time for it than for making sprites.
+
+**Every round of work:**
+1. **Check savegames** (section 0.2): saves that show exactly what changed (every industry in a grid, all 63 track combinations, a patch of
+   deliberately disconnected track, a town per climate), with a README of tile coordinates. They load with any
+   graphics, so build them while the sprites are still being made. Look at each save before handing it out.
+2. **Author's check** in game: 1x 32bpp first, then 1x 8bpp and 4x, every replaced climate. Make sure the picture shows the thing.
+3. **Independent review per branch**, from a clean clone, next to the last release and OpenGFX. Then fixes.
+4. **Whole-set critic** after the merges, 1x first, OpenGFX at the same tiles. Then fixes, and again.
+5. **Fact-check feedback** against sources before acting on it.
+
+Nothing may look worse than the OpenGFX sprite it replaces; otherwise keep OpenGFX's. A base set appears in the game's own menu:
+start at 0.x, don't rush a release, and say openly that it was made with AI help.
 
 ## Setup (once per machine)
 - Python venv with NML 0.9+, Pillow and numpy: `python3 -m venv .venv && .venv/bin/pip install nml pillow numpy`.
@@ -31,29 +39,36 @@ A base set appears in OpenTTD's own graphics menu; treat a release as a responsi
    This restyles every remaining OpenGFX sprite at once.
 3. **Restyle materials and colours in the model modules** (`tools/sgfx/models/*.py`), area by area, starting with town houses.
    Use emissive materials for neon. Copy a module rather than rewriting the geometry.
-4. **Re-render:** `tools/sgfx/rebuild_all.sh --only AREA` while iterating, and the full `tools/sgfx/rebuild_all.sh` at the end.
+4. **Re-render:** `tools/sgfx/rebuild_all.sh --only AREA` while iterating, and the full `tools/sgfx/rebuild_all.sh` at the end
+   (then `tools/sgfx/mono_build.sh` for monorail and maglev).
 5. **Build:** `make -j8 bundle`. Check the "N … sprites replaced" lines and test in game with `tools/sgfx/ingame.sh`
    (giant shot, plus a 4x shot with a TILE argument). Look at the images, crop them, fix, and repeat.
-6. **For big jobs, fan out agents:** one git worktree and one jobs module per area. After merging, run
-   `palettize.py --pnml` and `climate_pnml.py`.
+6. **For big jobs, fan out agents** (section 10): one git worktree, one jobs module and one reserved block of extra-grf ids per area.
+   After merging, run `palettize.py --pnml` and `climate_pnml.py`.
+
+## Design rules (THEMING.md section 11)
+Readable at 1x before detail at 4x. No bare geometry without a clue to what it is. Roofs by real material. No sphere trees or bushes.
+Ground that repeats: low contrast, no motif. It must be obvious which track is connected. Future rail types look as if the theme's
+own country had built them. What a base set can't do at all: section 12.
 
 ## Never
 - Publish a first version as 1.0, or publish anything nobody has reviewed in game.
 - Run `render.py` on painted ids (terrain, water, foundations): use their generators (see THEMING.md §1).
 - Paint company colour (magenta) without `cc=True` on the job.
-- Test with an old bundle folder: delete `*-2026*/` bundles first.
+- Test with an old bundle folder: delete all `sovietgfx-*/` bundles first.
+- Trust a build's exit code through a pipe or from the background: check that the grfs are new.
+- Change a shared helper (`bld.crane`, `town._clip`, `treeplace`) without re-rendering and looking at everything that uses it.
+- Repaint a ground tile without compositing the roads, track and lawns that contain it again.
 - Remove `GIMP :=` from Makefile.config, or push to the upstream OpenGFX remote.
 
-## Before you ship (each one caught real bugs in SovietGFX 1.0)
-- `rm -rf sovietgfx-*/ && make bundle`, then compare `md5sum sgfx1_base.grf` with the bundle's copy (stale bundles fooled us twice).
-- Flicker: `tools/sgfx/flicker_ingame.sh` must show 0 differing pixels between partial and full redraws, with trains, buses and planes moving.
-- Lanes: `tools/sgfx/roadshift.py` within 0.5 px in every direction; trains and ships via their shift tables.
-- Water: calm and animating at every zoom level, in and out (water_ingame.sh + water_diff.py).
-- Smoke and effects start at the chimney (industry_cmd.cpp spawn points).
-- Raw-magenta scan (THEMING.md section 5); duplicate job ids; no ball trees (`treeplace.py`).
-- Read THEMING.md sections 7 (release) and 8 (bugs players found) before anything else.
-- Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (signal_ingame.sh).
-- Junctions: track_check.py over all 63 combinations, 0 rail pixels under another track's sleepers.
-- Bridges and crossings: rails continue without a step (overlay with plain track at 1x and 4x).
-- Read THEMING.md section 9 (what was never verified) and section 10 (process traps) before you start a new theme.
-
+## Before you ship (each one caught real bugs)
+- `git status --short sprites/` is empty, and a **clean clone** builds. Then `rm -rf sovietgfx-*/ && make bundle`, and compare
+  `md5sum sgfx1_base.grf` with the bundle's copy.
+- Flicker: `flicker_ingame.sh` shows 0 differing pixels between partial and full redraws, at 1x and 4x, with trains, buses and planes moving.
+- Black faces: `black_scan.py`. New model modules use `@site.apart`; foliage carries `open_cut` (section 4).
+- Lanes: `roadshift.py` within 0.5 px in every direction; trains and ships via their shift tables.
+- Junctions: `track_check.py` and `mono_check.py` over all 63 combinations, 0 covered rail pixels. Bridges and crossings: rails continue without a step.
+- Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (`signal_ingame.sh`).
+- Water: calm and animating at every zoom level (`water_ingame.sh` + `water_diff.py`). Smoke starts at the chimney.
+- Raw-magenta scan (section 5); no duplicate job ids; signs suit every object that shares the sprite.
+- Read THEMING.md sections 6 (traps), 7 (release), 8 (bugs that only show in a running game) and 9 (never verified).
