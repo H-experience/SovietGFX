@@ -114,7 +114,8 @@ def pylon(dx, dy, seed=0):
 # What tells the signal types apart, at 1x and in the signal window: a plate on the mast under the head, in
 # OpenGFX's scheme that players know. Each type has its own shape and colour, never a colour alone.
 #   block  nothing        entry  yellow lying bar      exit  white standing oval     combo  yellow standing oval
-#   path   mast banded red and white, wide sleeve      path1 white board with a red bar (no entry from behind)
+#   path   mast banded red and white, wide sleeve      path1 white board with a red bar, only on the back:
+#          no entry from behind (on the front it told the driver to stop), where its bare metal shows
 YELLOW, WHITE, RED, INK = "#f2c21c", "#f4f2ea", "#d02818", "#161616"
 PLATES = {"entry": ("bar", 0.80, 0.42, YELLOW), "exit": ("oval", 0.48, 0.78, WHITE),
           "combo": ("oval", 0.48, 0.78, YELLOW), "path1": ("bar", 0.80, 0.56, WHITE)}
@@ -147,7 +148,8 @@ def _paint(col):
 
 def _plates(face, sig, z, r=0.16):
     """The type marker round the mast centred at height z: a plate on the front and the same shape,
-    darker, on the back, so the type can also be read from behind."""
+    darker, on the back, so the type can also be read from behind. path1 has its board only on the back, square
+    on the mast; from the front one sees the bare metal of its other side, behind the mast (as in OpenGFX)."""
     if sig == "path":
         for k, col in enumerate((RED, WHITE, RED, WHITE)):
             zz = z + 0.9 - k * 0.45
@@ -157,14 +159,22 @@ def _plates(face, sig, z, r=0.16):
         return
     shape, hw, hh, col = PLATES[sig]
     ang = math.atan2(*reversed(infra_rail.FACING[face]))
-    if face in ("E", "W"):                        # seen almost edge-on: turned further to the viewer (S)
+    if face in ("E", "W") and sig != "path1":     # seen edge-on: turned to the viewer (S), or the type could not be read
         ang += math.radians(-32 if face == "E" else 32)
     for back in (False, True):
         nx, ny = math.cos(ang + math.pi * back), math.sin(ang + math.pi * back)
         if nx + ny < 0:                           # never seen; its rim would only thicken the outline
             continue
-        k = 0.82 if back else 1.0
+        k = 0.82 if back and sig != "path1" else 1.0
         d = r + 0.08
+        if sig == "path1" and not back:
+            # it hangs behind the mast: folded rim, sheet metal, two brackets across
+            _sheet(_outline(shape, hw + 0.1, hh + 0.1), nx, ny, -d, z, mat("#2e3234", rough=0.6, tex="flat"))
+            _sheet(_outline(shape, hw, hh), nx, ny, -d + 0.03, z, mat("#5e6365", rough=0.7, tex="flat"))
+            for w in (-0.3, 0.3):
+                _sheet([(-hw, w - 0.06), (hw, w - 0.06), (hw, w + 0.06), (-hw, w + 0.06)], nx, ny, -d + 0.06, z,
+                       mat("#8b9092", rough=0.6, tex="flat"))
+            continue
         _sheet(_outline(shape, hw + 0.1, hh + 0.1), nx, ny, d, z, mat(INK, rough=0.6, tex="flat"))
         _sheet(_outline(shape, hw, hh), nx, ny, d + 0.03, z, _paint(_dim(col, k)))
         if sig == "path1":

@@ -54,7 +54,12 @@ GEO = {
                    wear="#44464a", pier="#9a968c", edge="#55534e", edge_w=0.12),
 }
 PIER_PITCH = 8.0          # piers at 4 m and 12 m along straight pieces (every tile), mid-way on diagonals
-TILE_BOX = (0.0, 0.0, TILE, TILE)
+# The beam stands above the ground, so on screen its last bit at the two edges that face the viewer lies over this tile's
+# ground, but belongs to the neighbour in front. The game draws a tile on a foundation after its flat neighbours: its
+# ground then covered that bit and left a gap in the beam. So every run goes on PAST beyond those two edges; the
+# sprite's outline (infra_post.finish) cuts off what lies outside the tile.
+PAST = 3.5
+TILE_BOX = (0.0, 0.0, TILE + PAST, TILE + PAST)
 
 
 def _layer(objs, what, layer):
@@ -113,8 +118,8 @@ def clip_poly(pts, box):
 
 class Run:
     """A straight run of guideway from a to b: band(h0, h1) gives the plan polygon of a strip between
-    the offsets h0 and h1 across, cut to `clip` (the tile: piece ends exactly on the tile edges, cut
-    along them, so a joint lines up with any neighbouring piece and an end without one shows)."""
+    the offsets h0 and h1 across, cut to `clip` (TILE_BOX: cut along the tile's
+    edges, so a joint lines up with any neighbouring piece; a little longer at the two edges in front)."""
 
     def __init__(self, a, b, clip=TILE_BOX):
         self.a, self.b, self.clip = a, b, clip
@@ -163,7 +168,9 @@ HAUNCH = {"straight": (1.0, 2.5), "diagonal": (1.7, 3.9)}      # (thin up to, fu
 
 def haunch(t, L, phase=0.0):
     """0 (thin slab) .. 1 (full depth) at t along a run. Diagonals (L != TILE, not on a bridge) have
-    their joints at both ends, everything else every 8 m of the tile."""
+    their joints at both ends, everything else every 8 m of the tile. Past the tile's edge it stays thin."""
+    if (t < 0 or t > L) and phase == 0:
+        return 0.0
     if abs(L - TILE / math.sqrt(2)) < 0.01:
         d, (a, b) = min(t, L - t), HAUNCH["diagonal"]
     else:
@@ -174,16 +181,16 @@ def haunch(t, L, phase=0.0):
 
 def haunch_breaks(L, phase=0.0):
     """The distances along a run where the underside changes slope (with the ends, run past them)."""
-    out = {-2.0, L + 2.0}
+    out = {-4.0, 0.0, L, L + 4.0}
     if abs(L - TILE / math.sqrt(2)) < 0.01:
         a, b = HAUNCH["diagonal"]
         out |= {a, b, L - b, L - a}
     else:
         a, b = HAUNCH["straight"]
-        k = math.floor((-2.0 + phase) / PIER_PITCH)
-        while k * PIER_PITCH - phase < L + 2.0 + b:
+        k = math.floor((-4.0 + phase) / PIER_PITCH)
+        while k * PIER_PITCH - phase < L + 4.0 + b:
             j = k * PIER_PITCH - phase
-            out |= {t for t in (j - b, j - a, j + a, j + b) if -2.0 < t < L + 2.0}
+            out |= {t for t in (j - b, j - a, j + a, j + b) if -4.0 < t < L + 4.0}
             k += 1
     return sorted(out)
 
@@ -380,7 +387,7 @@ def track(rt="mono", tracks=("x",), slope=0, parts="all", seed=0, cover=None):
             L = math.hypot(b[0] - a[0], b[1] - a[1])
             layer = parts if parts in ("S", "T", "D") else "all"
             guideway(a, b, rt, 0.0, layer=layer, piers=default_piers(L), k=i)
-    drape(new_objs(before), slope)
+    drape(new_objs(before), slope, level_out=True)
 
 
 CROSS_WIDE = {"mono": 0.5, "maglev": 0.2}    # the slab across the road is this much wider on both sides
@@ -409,7 +416,7 @@ def crossing(rt="mono", axis="x", closed=False, town=False, seed=0, cover=None):
     # the guideway goes down to the road over the whole verge and on across it as a flush concrete slab
     # of the same make: same top, wear lanes (or reaction rail) and dark edges, so one ribbon runs
     # through from tile edge to tile edge
-    prof = [(-0.0, gt), (xr, gt), (x0, zs), (x1, zs), (16.0 - xr, gt), (16.0, gt)]
+    prof = [(-0.0, gt), (xr, gt), (x0, zs), (x1, zs), (16.0 - xr, gt), (16.0 + PAST, gt)]
     mside = mat(g["side"], tex="panel")
     before_b = set(bpy.data.objects)
     for (xa, za), (xb, zb) in ((prof[0], prof[1]), (prof[1], prof[2]), (prof[3], prof[4]), (prof[4], prof[5])):

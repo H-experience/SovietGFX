@@ -116,8 +116,9 @@ def height(x, y, slope):
     return h["S"] + (h["W"] - h["S"]) * (1 - v) + (h["E"] - h["S"]) * (1 - u)
 
 
-def drape(objs, slope):
-    """Bend flat-built meshes over the slope (cut along the fold first so faces stay planar)."""
+def drape(objs, slope, level_out=False):
+    """Bend flat-built meshes over the slope (cut along the fold first so faces stay planar).
+    level_out: what runs past the tile's edges goes on level from there instead of on up or down the slope."""
     if not slope:
         return
     if split_ns(slope):
@@ -127,9 +128,16 @@ def drape(objs, slope):
     for o in objs:
         bm = bmesh.new()
         bm.from_mesh(o.data)
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+        cuts = [(co, no)]
+        if level_out:
+            cuts += [((TILE, 0, 0), (1, 0, 0)), ((0, TILE, 0), (0, 1, 0))]
+        for co_, no_ in cuts:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co_, plane_no=no_)
         for v in bm.verts:
-            v.co.z += height(v.co.x, v.co.y, slope)
+            x, y = v.co.x, v.co.y
+            if level_out:
+                x, y = min(max(x, 0.0), TILE), min(max(y, 0.0), TILE)
+            v.co.z += height(x, y, slope)
         bm.to_mesh(o.data)
         bm.free()
         o.data.update()
