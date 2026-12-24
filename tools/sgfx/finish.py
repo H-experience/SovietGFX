@@ -34,7 +34,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-12"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-13"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -208,7 +208,7 @@ def quantise(rgb, u, v, cls="flat"):
 # a fitting ramp (brick, dark green), high for pale mint, which only has loud greens.
 FLAT_L, FLAT_LOUD, FLAT_PALE = 0.6, 0.6, 0.6
 FLAT_HUE, FLAT_HUE_BLUE = 3.0, 0.6      # the blue ramps change hue with the lightness
-TINTED = ((340, 390, 0.014), (30, 55, 0.018), (55, 100, 0.022), (100, 200, 0.014), (200, 340, 0.020))    # hue from, to, least chroma
+TINTED = ((340, 390, 0.009), (30, 55, 0.018), (55, 100, 0.022), (100, 200, 0.014), (200, 340, 0.020))    # hue from, to, least chroma
 MINT_L, MINT_C = 0.60, 0.040
 DARK_RED_C = 0.045
 DUSTY_PINK = 127
@@ -235,12 +235,14 @@ def smooth_ab(lab, ok):
             s += l[..., 1:] * w[..., None]
             n += w
         out[..., 1:] = np.where((n > 0.5)[..., None], s / n[..., None], out[..., 1:])
-    s, n = np.zeros(lab.shape[:2]), np.full(lab.shape[:2], 1e-9)
-    for l, o in zip(_spread(lab[..., 0], 1), _spread(ok, 1)):
-        w = o & (np.abs(l - lab[..., 0]) < 0.045)
-        s += l * w
-        n += w
-    out[..., 0] = np.where(n > 0.5, s / n, lab[..., 0])
+    for step in (1, 2, 4):                       # wide too: a wall's soft gradient across a palette step came out in patches
+        L = out[..., 0]
+        s, n = np.zeros(lab.shape[:2]), np.full(lab.shape[:2], 1e-9)
+        for l, o in zip(_spread(L, step), _spread(ok, step)):
+            w = o & (np.abs(l - L) < 0.045)
+            s += l * w
+            n += w
+        out[..., 0] = np.where(n > 0.5, s / n, L)
     return out
 
 
