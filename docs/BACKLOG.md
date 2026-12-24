@@ -42,7 +42,7 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Cargo ship hatch covers are entirely in company colour, which glows for a bright company.
 
 **Tools**
-- `rebuild_all.sh` doesn't build the monorail and maglev junction overlays; it should call `mono_build.sh`. Its last step also hides a failed build.
+- `rebuild_all.sh` doesn't build the monorail and maglev junction overlays; it should call `mono_build.sh`.
 - Bring the check savegame scripts (THEMING.md section 0.2) into the repo.
 - A flicker test scene with town houses and buses.
 - `black_scan.py --all` still finds dark spots on aqueduct heads, drive-through stops and three steam locomotives: look at them and fix what isn't meant.
