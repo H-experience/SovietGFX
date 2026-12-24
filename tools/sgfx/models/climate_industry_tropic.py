@@ -384,9 +384,9 @@ def water_tower(stage=3):
             cyl(X, Y, z0, z1, r0, roof, n=N, r1=r1)
         cyl(X, Y, 24.4, 25.7, 1.1, conc, n=16)             # hatch house, vent and obstruction lamp mast
         cyl(X, Y, 25.7, 25.9, 1.35, mat(CONC_D, tex="panel"), n=16)
-        rod(X, Y, 25.9, X, Y, 28.6, 0.07, dk)
+        rod(X, Y, 25.9, X, Y, 28.4, 0.2, dk)              # thick enough to stay in the 8bpp sprite, the lamp with it
         rod(X - 0.6, Y, 27.4, X + 0.6, Y, 27.4, 0.05, dk)
-        kit.blinker(X, Y, 28.7, 0.52, "red_a")             # obstruction light
+        kit.glow(ball(X, Y, 28.3, 0.5, mat("#a03028", tex="flat")), "red_a", 1.1)             # obstruction light
         n = 24
         for k in range(n):                                # railing on the rim, two bays gone
             if k in (3, 11):
