@@ -86,6 +86,8 @@ LAND = "grass"             # the ground material on the land side (climate_water
 
 def land_at(k, x, y):
     """The land at world (x, y) as its own ground sprite shows it, before the slope's light."""
+    if k and LAND in TG.HEIGHT_LEVELS:                  # snow that deepens up the slope
+        return TG.level_colour(LAND, k, x, y) / land_light(k, x, y)
     return sample(lit("grass"), x, y) * TG.slope_streaks(LAND, k, x, y)
 
 

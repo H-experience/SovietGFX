@@ -95,27 +95,20 @@ ROCK_KINDS = {
 
 def land_rocks(d, kind="arctic"):
     """Rock overlay for rocky ground under snow or in the desert (SPR_OVERLAY_ROCKS_BASE + 19 * d, d = snow
-    density 0..4): the angular boulders and scree of the rocky tiles (terrain_gen.granite), another scatter
-    on every slope sprite, with snow lying on their flatter tops, more of it the deeper the snow around them.
+    density 0..4): the angular boulders and scree of the rocky tiles (terrain_gen.granite; the tundra's lie as in
+    climate_terrain.rocks_tundra), another scatter on every slope sprite, with snow lying
+    on their flatter tops, more of it the deeper the snow around them.
     Tropic: bare sandstone, one set for every density (d = 0)."""
     seed, light, dark, moss = ROCK_KINDS[kind]
     out = []
     for k in range(19):
         rng = np.random.default_rng(seed + k)
-        few = kind == "arctic"                                    # the sand needs more blocks to stand out
-        st = TG._scatter_stones(rng, *((2 + k % 2, 6, 30) if few else (4 + k % 2, 11, 50)))
+        st = CT.stones(rng) if kind == "arctic" else TG._scatter_stones(rng, 4 + k % 2, 11, 50)
         zero = np.zeros((TG.N, TG.N))
         a, h = TG.granite(np.zeros((TG.N, TG.N, 3)), zero, st, rng, light, dark, moss, 0.8, seed=seed)
         lit_ = a * TG.micro_light(h, 0.3)[..., None]
         if d:
-            dx = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * TG.T / TG.N)
-            dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * TG.T / TG.N)
-            up = 1.0 / np.sqrt(1.0 + dx * dx + dy * dy)          # normal's z: 1 on the flat tops
-            nz = TG.noise(281, 6.0, 16.0)
-            t = 0.99 - 0.11 * d
-            cover = TG.sstep(t - 0.06, t + 0.06, up + 0.05 * nz) * (h > 0.03)
-            if d < 3:                                            # thin snow: a dusting in patches, the stone shows
-                cover = cover * (0.28 if d == 1 else 0.6) * TG.sstep(-0.5, 0.4, nz)
+            cover = CT.snow_caps(h, (0, 0.35, 0.6, 0.8, 1.0)[d])
             # paint_rocks shades the slope without the snow's cap (terrain_gen.LIT_CAP): take it back here
             c = np.full(1, TG.T / 2)
             over = float(TG.slope_light(k, c, c, cap=TG.LIT_CAP["snow3"])[0] / TG.slope_light(k, c, c)[0])

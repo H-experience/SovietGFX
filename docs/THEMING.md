@@ -433,12 +433,15 @@ E
   (`infra_post.fill_notches`, run by `infra_post.py --zooms`). Only ever add pixels: smoothing the foundations by removing some made them flicker.
 - **Ground that covers the map:** a tile sprite repeats, so any blob with an outline (snow patch, dome, haystack) turns into
   a pattern. Judge a 20 x 20 field at 1x first, then hills. The opposite fails too: detail finer than a 1x pixel
-  averages out, and white crumbs on olive came out as concrete grey. Quarter, half and three-quarter snow therefore differ from the sedge
-  in hue more than in brightness (straw-olive against bluish white), in soft drifts of one field spread evenly over the tile
-  (climate_terrain.SNOW_LOOK, snow_field); sharper or bolder patches turned into camouflage in game. Three-quarter snow is that field nearly
-  filled up, with full snow's own texture between the last gaps: a closed grey cover of its own drew a hard band round every hilltop.
+  averages out, and white crumbs on olive came out as concrete grey; sharp or bold patches turned into camouflage, and a closed grey
+  three-quarter cover drew a hard band round every hilltop. What works (climate_terrain.py): soft drifts of many sizes at once with small
+  evenly spread tufts sticking out (`even_points`), stages whose mean lightness rises without a jump (`SNOW_MEAN`), and a snow cover that follows the *height* on slopes
+  (`terrain_gen.HEIGHT_LEVELS`): the foot of a slope has its own density, its top edge the next one, as the tiles above have, so the snow line has no
+  edges above the first quarter. River banks take the same mix (`water_gen.land_at`).
   Regrowing land (bare1, bare2 and the climate copies) uses the same method (`terrain_gen.even_field`, `REGROW`): the stages differ in their mean
   colour, the patches have soft edges and never show pure soil or pure grass.
+- **Lines from nowhere:** a repeated tile also repeats every chance row of plants: along the tile edges and straight up, down or across the screen such a
+  row runs on through the whole map as a line. `climate_terrain.even_light` takes out those rows and all waves longer than a quarter tile.
 - **Slope light:** lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and asphalt infra_post.LIT_CAP_*), and the shade has a
   soft floor (`shade_floor`): the steepest slope keeps about 0.68 of the flat tile's screen brightness, the others lie in order above it
   (0.75, 0.80, 0.90), so hills read without black wedges. `infra_tunnel._light` repeats the formula, because Blender's Python can't import it.
