@@ -51,6 +51,7 @@ Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa
 
 **Tools**
 - A flicker test scene with town houses and buses.
+- 8bpp desert: the grey dither dots form a visible grid on large flat areas (32bpp is not affected).
 - Climate lorries were rendered before their last change of scale: 3622 comes out 2 px longer when re-rendered. Re-render all of
   them once (models climate_vehicles) and look at the lanes. A re-render of one sprite of each other kind matched the committed files.
 - Scripts that look unneeded, kept until the owner decides: the old names of `render.sh` (`climate_infra_build.sh`,
