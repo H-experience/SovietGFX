@@ -18,7 +18,7 @@ from kit import box, cyl, cone, gable, hip, mat, windows, bands, text, ball
 def rod(*a, **kw):
     """kit.rod, transform baked into the mesh (climate_town.bake)."""
     return bake(kit.rod(*a, **kw))
-from models import town
+from models import town, site
 from models.town import (gkind, put, door, shopfront, loggia, pilasters, faces_box, cornice, parapet_roof,
                          antenna, scaffold, block, raw_top, wins, ribbon, roof_bits, TRIM, DARK, DOOR, G0, G1)
 from models.climate_town import parapet, bake, town_build
@@ -34,6 +34,7 @@ TURQ = "#3ca0b0"
 LEAF = "#58703c"
 
 
+@site.apart
 def build(kind, **kw):
     town_build(kind, **kw)
 
@@ -249,8 +250,8 @@ def south_villa(stage=3):
     behind a wall."""
     plot("yard", seed=22)
     x0, y0, x1, y1, fh = 3.0, 2.0, 11.0, 12.0, FH
-    if stage == 1:
-        box(x0, y0, 0, x1, y1, 1.0, mat("#a8a090", tex="brick"))
+    if stage < 3:
+        site.house(x0, y0, x1, y1, 0.5, stage, fh, "#a89c84", tex="brick", win_w=1.1, win_h=1.6, pitch=2.5)
         return
     wall = mat(WHITE, tex="plaster") if stage == 3 else mat("#a89c84", tex="brick")
     box(x0, y0, 0, x1, y1, 0.5, mat("#8c8478"))
@@ -260,9 +261,6 @@ def south_villa(stage=3):
     for face in ("x", "y"):
         wins(face, x0, y0, x1, y1, 0.5, 2, fh, g, w=1.1, h=1.6, sill=0.8, pitch=2.5,
              frame=mat("#4c7ca0") if stage == 3 else None)
-    if stage == 2:
-        raw_top(x0, y0, x1, y1, top)
-        return
     # gallery on the +Y side, upstairs, on wooden posts
     box(x0, y1, 0.5 + fh, x1, y1 + 1.6, 0.5 + fh + 0.2, mat("#7c5c3c", tex="wood"))
     for k in range(5):
@@ -289,8 +287,7 @@ def south_cottage(stage=3):
     x0, y0, x1, y1, h = 3.5, 3.0, 10.5, 11.0, 0.6 + FH_VILLAGE
     if stage == 1:
         box(x0, y0, 0, x1, y1, 0.6, mat("#8c8478", tex="panel"))
-        for k in range(3):
-            box(x0, y0 + k * 3.5, 0.6, x0 + 0.4, y0 + k * 3.5 + 2, 1.4, mat("#a8604c", tex="brick"))
+        site.shell(x0, y0, x1, y1, 0.6, 1, FH_VILLAGE, wall="#a8604c", tex="brick", win_w=1.1, win_h=1.4, pitch=2.4, seed=23)
         return
     wall = mat("#bcc8cc", tex="plaster") if stage == 3 else mat("#a8604c", tex="brick")
     box(x0, y0, 0, x1, y1, 0.6, mat("#8c8478"))
@@ -299,7 +296,9 @@ def south_cottage(stage=3):
     for face in ("x", "y"):
         wins(face, x0, y0, x1, y1, 0.6, 1, h, g, w=1.1, h=1.4, sill=0.8, pitch=2.4,
              frame=mat(WHITE) if stage == 3 else None)
-    if stage == 2:
+    if stage == 2:                                         # rafters and boarding on, no slates yet
+        roofs.roof(x0, y0, x1, y1, h, 1.8, cover="boards", fresh=True, along="y", over=0.3, seed=22,
+                   gable_m=mat("#a8604c", tex="brick"), fascia="#a08c6c", ridge=False)
         return
     box(x1, 4.5, 0, x1 + 2.2, 9.5, 0.6, mat("#9c948c", tex="panel"))
     for c in (4.7, 7.0, 9.3):
@@ -418,9 +417,8 @@ def south_house2(stage=3):
     plot("yard", seed=25)
     x0, y0, x1, y1, fh = 3.0, 2.5, 11.5, 12.0, FH_PUBLIC
     wall = "#d4b47c"
-    if stage == 1:
-        box(x0, y0, 0, x1, y1, 0.8, mat("#8c8478", tex="panel"))
-        box(x0, y0, 0.8, x1, y1, 2.0, mat(wall, tex="brick"))
+    if stage < 3:
+        site.house(x0, y0, x1, y1, 0.8, stage, fh, wall, tex="brick", win_w=1.1, win_h=1.7, pitch=2.4)
         return
     top = 0.8 + 2 * fh
     box(x0, y0, 0, x1, y1, 0.8, mat("#8c8478", tex="panel"))
@@ -429,9 +427,6 @@ def south_house2(stage=3):
     for face in ("x", "y"):
         wins(face, x0, y0, x1, y1, 0.8, 2, fh, g, w=1.1, h=1.7, sill=0.8, pitch=2.4,
              frame=mat(WHITE) if stage == 3 else None, arch=True)
-    if stage == 2:
-        raw_top(x0, y0, x1, y1, top)
-        return
     # two-storey arcade on +X
     box(x1, 4.0, 0, x1 + 2.0, 10.5, 0.8, mat("#9c948c", tex="panel"))
     for fl in range(2):
@@ -457,14 +452,13 @@ def sun_block(x0, y0, x1, y1, floors, fh, wall, stage, z0=0.9, screens=(), fins=
     """A panel block of the south: deep loggias behind ganch screens on the sunny faces, optional
     concrete fins. screens = (face, u0, u1) stacks of screened loggias. Returns the top."""
     built = floors if stage >= 2 else max(1, floors // 3)
-    w = mat(wall, tex="panel") if stage == 3 else mat(RAW, tex="panel")
-    box(x0, y0, 0, x1, y1, z0, mat("#8c8478" if stage == 3 else RAW))
+    if stage < 3:
+        return site.house(x0, y0, x1, y1, z0, built, fh, wall, win_w=win_w, win_h=1.5, sill=0.75, pitch=2.8)
+    w = mat(wall, tex="panel")
+    box(x0, y0, 0, x1, y1, z0, mat("#8c8478"))
     top = z0 + built * fh
     box(x0, y0, z0, x1, y1, top, w)
     windows(x0, y0, x1, y1, z0, built, fh, glz(GLASS if stage == 3 else HOLE), w=win_w, h=1.5, sill=0.75, pitch=2.8)
-    if stage < 3:
-        raw_top(x0, y0, x1, y1, top)
-        return top
     bands(x0, y0, x1, y1, z0, built, fh, mat("#a89c88"), t=0.16, out=0.04)
     for face, u0, u1 in screens:
         put(face, x0, y0, x1, y1, u0, u1, z0, top, 0, 0.02, mat("#3c3830", tex="flat"))
@@ -495,16 +489,14 @@ def tashkent9(stage=3):
     screens over the loggias, a water tank on the roof."""
     plot("yard" if stage == 3 else "site", foot=(3.0, 2.5, 13.0, 14.0) if stage == 3 else None, seed=26)
     if stage == 1:
-        for k in range(3):
-            box(3.0, 2.5 + k * 4.0, 0, 13.0, 2.9 + k * 4.0, 0.9, mat("#a8a49c", tex="panel"))
-        crane(1.2, 1.2, 14.0, jib=9)
+        top = sun_block(3.0, 2.5, 13.0, 14.0, 9, 2.8, OCHRE, 1)
+        crane(1.2, 1.2, top + 6, jib=9)
         return
     top = sun_block(3.0, 2.5, 13.0, 14.0, 9, 2.8, OCHRE, stage, screens=(("y", 4.0, 7.0), ("y", 9.0, 12.0), ("x", 6.5, 10.0)))
     if stage < 3:
         crane(1.2, 1.2, top + 5, jib=9)
         return
-    box(5.0, 5.0, top, 9.0, 8.0, top + 2.4, mat(OCHRE, tex="panel"))
-    tar_roof(4.9, 4.9, 9.1, 8.1, top + 2.4, seed=41, t=0.15)
+    roofs.machine_room(5.0, 5.0, 9.0, 8.0, top, 2.4, mat(OCHRE, tex="panel"), seed=41)
     cyl(10.5, 6.0, top, top + 2.8, 1.0, mat("#8c8c88", metal=0.5, tex="metal"), n=12)
     box(13.0, 7.0, 0.9, 14.6, 9.0, 3.2, mat(WHITE, tex="panel"))
     tar_roof(13.0, 7.0, 14.6, 9.0, 3.2, seed=42, t=0.05)
@@ -521,9 +513,7 @@ def ganch5(stage=3):
     """1973 5-storey block: white panels, every loggia behind a ganch screen, a mosaic on the end wall."""
     plot("yard" if stage == 3 else "site", foot=(2.5, 2.0, 13.5, 14.0) if stage == 3 else None, seed=27)
     if stage == 1:
-        box(2.5, 2.0, 0, 13.5, 14.0, 0.9, mat("#a8a49c", tex="panel"))
-        box(2.5, 2.0, 0.9, 13.5, 14.0, 3.6, mat(RAW, tex="panel"))
-        crane(1.2, 1.2, 12.0, jib=9)
+        site.house(2.5, 2.0, 13.5, 14.0, 0.9, 2, 2.8, "#d8d4c8", crane=(1.2, 1.2, 6, "y", 9))
         return
     top = sun_block(2.5, 2.0, 13.5, 14.0, 5, 2.8, "#d8d4c8", stage,
                     screens=(("y", 3.5, 6.5), ("y", 9.5, 12.5), ("x", 3.5, 6.5), ("x", 9.5, 12.5)))
@@ -543,8 +533,7 @@ def brise4(stage=3):
     """1962 4-storey block: a Khrushchyovka for the heat, its windows in an egg-crate of concrete fins."""
     plot("yard" if stage == 3 else "site", foot=(3.0, 2.0, 13.0, 14.0) if stage == 3 else None, seed=28)
     if stage == 1:
-        box(3.0, 2.0, 0, 13.0, 14.0, 0.9, mat("#a8a49c", tex="panel"))
-        box(3.0, 2.0, 0.9, 13.0, 14.0, 2.4, mat(RAW, tex="panel"))
+        site.house(3.0, 2.0, 13.0, 14.0, 0.9, 1, 2.8, "#c8b08c", seed=9)
         return
     top = sun_block(3.0, 2.0, 13.0, 14.0, 4, 2.8, "#c8b08c", stage, fins=True, roof="#d8d4c8")
     if stage < 3:
@@ -566,8 +555,7 @@ def flats4(stage=3):
     x0, y0, x1, y1, fh, z0 = 2.5, 2.5, 13.0, 13.5, FH_PUBLIC, 0.8
     wall = "#d0ac74"
     if stage == 1:
-        box(x0, y0, 0, x1, y1, z0, mat("#8c8478", tex="panel"))
-        box(x0, y0, z0, x1, y1, z0 + 1.5, mat(wall, tex="brick"))
+        site.house(x0, y0, x1, y1, z0, 1, fh, wall, tex="brick", win_w=1.2, win_h=1.7, pitch=2.4)
         return
     top = block(x0, y0, x1, y1, 4, fh, wall, stage, tex="brick", plinth="#8c8478", plinth_h=z0, win_w=1.2,
                 win_h=1.7, pitch=2.4, frame=WHITE)
@@ -605,11 +593,19 @@ def hotel_uzb(stage=3):
     box(G0, G0, 0, TILE + G1, G1, z, mat("#b4aca0" if stage == 3 else "#a0845c", tex="panel" if stage == 3 else "roof"))
     aryk("x", 15.0, G0, TILE + G1)
     if stage == 1:
-        for k in range(6):
-            box(x0 + k * 5.0, y0, 0, x0 + k * 5.0 + 0.6, y1, 0.9, mat("#a8a49c", tex="panel"))
+        site.house(1.5, 2.0, 30.5, 14.0, 0.3, 2, 2.1, RAW, frame=True, pitch=4.0, win_w=2.6, win_h=1.3, sill=0.5, seed=74,
+                   scaf=False)
         crane(16.0, 2.0, 22.0, jib=10)
         return
-    built = n if stage == 3 else 8
+    if stage == 2:
+        site.shell(1.5, 2.0, 30.5, 14.0, 0.0, 2, 2.25, wall=RAW, pitch=4.0, win_w=2.6, win_h=1.4, sill=0.5, seed=74, n_open=0)
+        box(1.8, 2.3, 4.45, 30.2, 13.7, 4.55, mat("#b8b4a8", tex="panel"))
+        top = site.shell(x0, y0, x1, y1, 4.5, 9, fh, wall="#d8d0c0", pitch=2.0, win_w=1.4, win_h=1.6, sill=0.7, seed=75,
+                         frame=True)
+        site.yard(1.5, 2.0, 30.5, 14.0, seed=74)
+        crane(16.0, 2.0, top + 5, jib=10)
+        return
+    built = n
     box(1.5, 2.0, 0, 30.5, 14.0, 4.5, mat("#3c3c40", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
     if stage == 3:
         ribbon("y", 1.5, 2.0, 30.5, 14.0, 0.3, 3.6, glz(GLASS2), mull_pitch=2.0)
@@ -619,10 +615,6 @@ def hotel_uzb(stage=3):
     top = zt + built * fh
     box(x0, y0, zt, x1, y1, top, mat("#3c3830", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
     windows(x0, y0, x1, y1, zt, built, fh, glz(GLASS if stage == 3 else HOLE), w=1.4, h=1.6, sill=0.7, pitch=2.0)
-    if stage < 3:
-        raw_top(x0, y0, x1, y1, top)
-        crane(16.0, 2.0, top + 5, jib=10)
-        return
     # the lattice: horizontal slabs, vertical fins, and a ganch rhomb in every bay of the long +Y face
     w = mat("#e4dccc", tex="panel")
     for fl in range(built + 1):
@@ -658,21 +650,20 @@ def ministry_uzb(stage=3):
     plot("paved" if stage == 3 else "site", seed=31)
     x0, y0, x1, y1, fh, n, z0 = 3.0, 3.0, 13.0, 13.0, FH_PUBLIC, 9, 1.4
     if stage == 1:
-        box(x0, y0, 0, x1, y1, z0, mat("#a8a49c", tex="panel"))
-        for (cx, cy) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
-            box(cx - 0.4, cy - 0.4, z0, cx + 0.4, cy + 0.4, 8.0, mat(RAW, tex="panel"))
-        crane(1.2, 1.2, 20.0, jib=9)
+        site.house(x0, y0, x1, y1, z0, 2, fh, "#d8d0c0", frame=True, pitch=2.5, win_w=2.0, win_h=2.2, sill=0.5, seed=31,
+                   crane=(1.2, 1.2, 9, "y", 9))
         return
-    built = n if stage == 3 else 5
+    if stage == 2:
+        site.house(x0, y0, x1, y1, z0, 6, fh, "#d8d0c0", frame=True, pitch=2.5, win_w=2.0, win_h=2.2, sill=0.5, seed=31,
+                   crane=(1.2, 1.2, 5, "y", 9))
+        return
+    built = n
     for k in range(4):
         box(x1, 5.0, 0, x1 + 2.2 - k * 0.4, 11.0, z0 * (k + 1) / 4, mat("#c8c0b0", tex="panel"))
     box(x0 - 1.0, y0 - 1.0, 0, x1 + 0.6, y1 + 0.6, z0, mat("#c8c0b0", tex="panel"))
     top = z0 + built * fh
     box(x0 + 0.6, y0 + 0.6, z0, x1 - 0.6, y1 - 0.6, top, mat("#3c3c40", tex="flat") if stage == 3 else mat(RAW, tex="panel"))
     windows(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, z0, built, fh, glz(GLASS2 if stage == 3 else HOLE), w=2.0, h=2.2, sill=0.5, pitch=2.3)
-    if stage < 3:
-        crane(1.2, 1.2, top + 5, jib=9)
-        return
     for face in ("x", "y"):
         grille(face, x0, y0, x1, y1, (y0 if face == "x" else x0) + 0.2, (y1 if face == "x" else x1) - 0.2,
                z0 + fh, top - 1.6, d=-0.1, color="#ece8dc", cell=0.9)

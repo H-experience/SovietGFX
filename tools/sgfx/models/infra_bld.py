@@ -12,6 +12,7 @@ import math
 import random
 import bpy
 import kit
+from models import site
 from kit import box, cyl, mat, gable, text, rod
 from models.infra import TILE, gmat, new_objs, KINDS, kind, poly, rect_pts, strip
 from models.town import _clip, _shift
@@ -402,5 +403,6 @@ def bulldozer():
         rod(1.1, s * 1.0, 0.6, 1.85, s * 1.0, 0.7, 0.07, my)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)
