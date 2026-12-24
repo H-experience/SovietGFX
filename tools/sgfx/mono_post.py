@@ -81,13 +81,17 @@ def full_notch(rdir, rt, piece, blk):
 
 
 _joined = {}
-FAINT = float(os.environ.get("MONO_FAINT", 0.35))
+FAINT = 0.35                                  # how much of its own edges and joints a piece keeps on earlier pieces
+# How strongly a piece shows the running lanes of the earlier pieces that may cross it. Full strength joins real crossings
+# perfectly, but leaves dark stubs where the other piece isn't built (each sprite serves both cases).
+LANE = {"mono": 0.7, "monodark": 0.7, "maglev": 0.5}
 
 
 def joined_top(rdir, rt, piece):
     """The piece's top for a junction. Where it lies on another piece's top (whether that one is built or not: the sprite
-    can't know) it is drawn exactly as the other piece draws it: bare concrete with the running lanes of both and no
-    edge angles, edge lines or joints. So the drawing order doesn't show, and the outline runs round the junction."""
+    can't know) it is bare concrete with its own running lanes, the other one's (LANE) and only a trace of
+    edge angles, edge lines and joints (FAINT). So the drawing order hardly shows, and the outline runs round the junction.
+    Only the pieces drawn before count: a later one paints over this one anyway."""
     if (rt, piece) in _joined:
         return _joined[rt, piece]
     L = layers(rdir)
@@ -101,7 +105,7 @@ def joined_top(rdir, rt, piece):
     masked = lambda im, m: Image.merge("RGBA", im.split()[:3] + (ImageChops.multiply(im.getchannel("A"), m),))
     out = C.copy()
     for q in before:
-        out.alpha_composite(masked(L[rt, q][4], mine))
+        out.alpha_composite(masked(L[rt, q][4], mine.point([int(v * LANE[rt]) for v in range(256)])))
     out.alpha_composite(G)
     out.alpha_composite(masked(E, keep))
     _joined[rt, piece] = out

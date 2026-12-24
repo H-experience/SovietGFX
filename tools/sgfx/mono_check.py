@@ -13,6 +13,7 @@ rail_cmd.cpp DrawTrackBits() draws them. Per combination:
 --sheet writes a contact sheet of all combinations (1x-sized crops of the 4x canvases, 2x enlarged).
 """
 import os, sys
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,7 +83,12 @@ def main():
             want = Image.new("RGBA", F.size)
             for p in present:
                 want.alpha_composite(L[rt, p][4])
-            gone = ImageChops.subtract(F.convert("L"), want.convert("L")).point(lambda v: 255 if v > 32 else 0)      # (a pixel where lanes meet is a mix)
+            # gone: closer to bare concrete than to the lane, by more than the fading (mono_post.LANE) explains
+            conc = Image.new("RGBA", F.size)
+            for p in present:
+                conc.alpha_composite(L[rt, p][3])
+            f_, w_, c_ = (np.asarray(im.convert("L")).astype(int) for im in (F, want, conc))
+            gone = Image.fromarray(((f_ - w_ > 0.65 * (c_ - w_) + 8) * 255).astype(np.uint8))
             cut = count(ImageChops.multiply(gone, lanes))
             cover = Image.new("L", F.size, 0)
             for sid, _ in spr[1:]:
