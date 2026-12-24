@@ -72,21 +72,15 @@ def add_jobs(add):
     for k in range(4):
         b(A + 2072 + k, "arctic_forest", 3, age=k)
     b(A + 2076, "arctic_felled")
-    g(A + 2077, "arctic_forest_floor")
 
     # ---- arctic grf: kolkhoz in winter (gfx 33-38), master's buildings under snow
-    g(A + 2106, "arctic_farm_ground", v="office", seed=1)
-    g(A + 2107, "arctic_farm_ground", v="office", seed=2)
     b(A + 2108, "arctic_farm", kind_="kolkhoz_office", part=(0, 0), cc=True)
     b(A + 2109, "arctic_farm", kind_="kolkhoz_office", part=(0, 1), cc=True)
-    g(A + 2110, "arctic_farm_ground", v="cattle", seed=3)
     b(A + 2111, "arctic_farm", kind_="cow_shed", cc=True)
     for gid, bid, kk, sd in ((2112, 2113, "machine_yard", 4), (2114, 2115, "silage_towers", 5), (2116, 2117, "grain_dryer", 6)):
-        g(A + gid, "arctic_farm_ground", v="yard", seed=sd)
         b(A + bid, "arctic_farm", kind_=kk)
 
     # ---- arctic grf: oil wells (gfx 29-32): the snowy pad and six pumpjack phases
-    g(A + 2173, "arctic_well_pad")
     for k in range(6):
         b(A + 2174 + k, "arctic_pumpjack", phase=k)
 
@@ -145,17 +139,12 @@ def add_jobs(add):
 
     # ---- tropic grf: cotton kolkhoz (gfx 33-38)
     T = TROPIC
-    g(T + 2106, "tropic_farm_ground", v="office", seed=1)
-    g(T + 2107, "tropic_farm_ground", v="office", seed=2)
     b(T + 2108, "cotton_office", part=(0, 0), cc=True)
     b(T + 2109, "cotton_office", part=(0, 1), cc=True)
-    g(T + 2110, "tropic_farm_ground", v="cattle", seed=3)
     b(T + 2111, "cotton_barn", cc=True)
     for gid, bid, kk, sd in ((2112, 2113, "cotton_machines", 4), (2114, 2115, "cotton_khirman", 5), (2116, 2117, "cotton_water", 6)):
-        g(T + gid, "tropic_farm_ground", v="yard", seed=sd)
         b(T + bid, kk)
 
     # ---- tropic grf: oil wells (gfx 29-32)
-    g(T + 2173, "tropic_well_pad")
     for k in range(6):
         b(T + 2174 + k, "tropic_pumpjack", phase=k)

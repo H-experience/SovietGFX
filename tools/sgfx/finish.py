@@ -34,7 +34,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-16"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-17"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -306,14 +306,14 @@ _baked = None
 
 
 def baked_ground(sid):
-    """Id of the ground sprite that sid has copied under it (roads, track, crossings, airport lawns), or None."""
+    """Id of the ground sprite that sid has copied under it (roads, track, crossings, airport half lawns), or None."""
     global _baked
     if _baked is None:
         _baked = {}
         try:
             import jobs, grass_half
             _baked = {str(j["id"]): j["ground"] for j in jobs.JOBS if "ground" in j}
-            _baked.update({str(s): grass_half.GRASS for s in (94013, 94014, *grass_half.REGRASS)})
+            _baked.update({str(s): grass_half.GRASS for s in (94013, 94014)})
         except ImportError:
             pass
     return _baked.get(str(sid))
@@ -332,6 +332,22 @@ def on_ground(sid, px, X, Y):
     q = a[y[ok], x[ok]]
     out[ok] = (q[:, 3] > 0) & (np.abs(q[:, :3].astype(int) - px[ok, :3]).max(-1) <= 2)
     return out
+
+
+_lot = {}
+
+
+def lot(sid, z=1):
+    """For a plot on the landscape's own ground (lots_spec.py): (bool image of the z sprite: the ground shows here, class of
+    the ground, tile corner x, y in the sprite's 1x px); None for every other sprite."""
+    key = str(sid), z
+    if key not in _lot:
+        _lot[key] = None
+        import lots
+        sp, m = lots.LOTS.get(int(sid)), meta(str(sid))
+        if sp and m and "z%d" % z in m:
+            _lot[key] = (lots.soft(int(sid), z, *m["z%d" % z][:4]), sprite_class(sp.base), *lots.origin(sid))
+    return _lot[key]
 
 
 # The game recolours 0x46-0x4F on most bridges by bridge type: the nearest browns outside that ramp.
@@ -404,6 +420,8 @@ def requant8(sid, im):
         cls = sprite_class(sid)
         if cls == "flat" and family(sid) in ("build", "vehicle"):      # grounds must match the tiles round them
             keep = src[..., 3] > 0
+            if lot(sid):
+                keep = keep & ~lot(sid)[0]
             if zmask is not None:
                 keep = keep & (zmask == 0)
             lab = smooth_ab(oklab(src[..., :3].astype(float)), keep)[ys + yo - zy, xs + xo - zx]
@@ -431,6 +449,18 @@ def requant8(sid, im):
         same = on_ground(sid, px, xs + xo, ys + yo)
         if same.any():                           # the ground round a road or track: the colours of the tile next to it
             new[same] = quantise(px[same, :3], xs[same] + xo, ys[same] + yo, sprite_class(baked_ground(sid)))
+        plot = lot(sid)
+        if plot:                                 # lawns, paths and shadows on them: as the ground tiles, dither in step with them
+            soft, k, ox, oy = plot
+            sel = soft[ys + yo - zy, xs + xo - zx]
+            if sel.any():
+                new[sel] = quantise(px[sel, :3], xs[sel] + xo - ox, ys[sel] + yo - oy, k)
+            if family(sid) is None:              # plants in the beds
+                lab = oklab(px[:, :3].astype(float))
+                hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360
+                sel = ~sel & (np.hypot(lab[:, 1], lab[:, 2]) > 0.025) & (hue > 95) & (hue < 150)
+                if sel.any():
+                    new[sel] = quantise(px[sel, :3], xs[sel] + xo, ys[sel] + yo, "foliage")
         if is_bridge(sid):                       # only the painted steel may lie on the ramp the game recolours
             new = OFF_PAINT[new]
         idx[ys, xs] = new
@@ -673,8 +703,26 @@ def _extend(arr, have, want):
     return arr
 
 
+def lot_outline(sid, sp):
+    """outline() of a lot that is a ground sprite: its base ground's, whatever stands on the plot."""
+    out = {}
+    m, b, o = meta(str(sid)), meta(str(sp.base)), outline(str(sp.base)) or {}
+    for z, fill in o.items():
+        w, h, x, y = m["z%d" % z][:4]
+        g = np.zeros((h, w), bool)
+        dx, dy = b["z%d" % z][2] - x, b["z%d" % z][3] - y
+        if min(dx, dy) < 0 or dy + fill.shape[0] > h or dx + fill.shape[1] > w:
+            return None                                    # not composed yet
+        g[dy:dy + fill.shape[0], dx:dx + fill.shape[1]] = fill
+        im = np.asarray(load("z%d/%s.png" % (z, sid)).convert("RGBA"))
+        out[z] = g | (im[..., 3] > 0)
+    return out
+
+
 def smooth_edge(sid, z, im, is_mask):
-    o = outline(sid)
+    import lots
+    sp = lots.LOTS.get(int(sid))
+    o = lot_outline(sid, sp) if sp and sp.flat and meta(str(sid)) else outline(sid)
     if not o or z not in o:
         return im
     fill = o[z]
@@ -819,6 +867,8 @@ def grade32(sid, z, im):
     mz = load("z%d/%s_m.png" % (z, sid)) if m["z%d" % z][4] else None
     if mz is not None:                                        # company colour and animated pixels
         ok &= np.asarray(mz) == 0
+    if lot(sid, z):                                           # the landscape's ground keeps its colours
+        ok &= ~lot(sid, z)[0]
     rgb = a[..., :3].astype(float)
     ok &= ~((rgb[..., 0] > 120) & (rgb[..., 2] > 120) & (rgb[..., 1] < 0.55 * np.minimum(rgb[..., 0], rgb[..., 2])))
     if not ok.any():

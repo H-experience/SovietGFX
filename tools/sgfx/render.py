@@ -96,10 +96,13 @@ def redraw_box(sid):
 
 def render(job, outdir):
     kit.reset()
+    kit.LOT = bool(job.get("lot"))        # plots on the landscape's own ground: the models draw no lawn (lots.py lays it under)
     size(*jobs.canvas(job))
     model = importlib.import_module("models." + job["model"])
     objs_before = set(bpy.data.objects)
     model.build(**job.get("args", {}))
+    if kit.LOT:
+        importlib.import_module("models.lots").finish(job)
     parts = [o for o in bpy.data.objects if o not in objs_before and o.type == "MESH"]
     box = redraw_box(job["id"])
     if box:                               # houses, industries, objects: nothing may lean out of the redrawn area
@@ -125,6 +128,8 @@ def main():
     setup()
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only and job["model"] not in only:
+            continue
+        if job.get("lot_copy"):           # another climate's copy of a lot: same render (lots.py)
             continue
         render(job, outdir)
         print("rendered", job["id"], flush=True)

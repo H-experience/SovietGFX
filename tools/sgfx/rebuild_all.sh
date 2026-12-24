@@ -50,6 +50,7 @@ ids=$($PLAN defringe "${FILTER[@]}"); [ -n "$ids" ] && { step "vehicle company-c
 ids=$($PLAN remap "${FILTER[@]}");  [ -n "$ids" ] && { step "tree/fence 8bpp colours"; $PY tools/sgfx/terrain_gen.py --remap $ids; }
 ids=$($PLAN remap8 "${FILTER[@]}"); [ -n "$ids" ] && { step "climate house 8bpp colours"; $PY tools/sgfx/climate_remap8.py $ids; }
 step "airport half-grass overlays from the landscape grass"; $PY tools/sgfx/grass_half.py
+step "house plots, yards and lawns on the landscape's ground"; $PY tools/sgfx/lots.py
 
 step "toolbar icons, cursors, bridge list, airport previews from the current sprites"; $PY tools/sgfx/icons.py
 

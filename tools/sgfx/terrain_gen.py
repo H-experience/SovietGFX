@@ -254,40 +254,10 @@ def _blob_field(points, shape_fn):
     return out
 
 
-def rough(variant=0):
-    """Rough land: tussocks, low willow scrub, dead grass, a puddle."""
-    a, h = grass()
-    rng = np.random.default_rng(100 + variant)
-    X, Y = grid()
-    # dry dead grass patches, soft
-    dead = sstep(0.6, 1.6, noise(41 + variant, 5.0, 12.0)) * _interior(X, Y, 2.0)
-    a = mix(a, col("#80784f"), dead * 0.7)
-    # tussocks
-    for _ in range(26):
-        cx, cy = rng.uniform(1.8, 14.2, 2)
-        r = rng.uniform(0.35, 0.75)
-        d = np.hypot(X - cx, (Y - cy))
-        m = np.clip(1 - d / r, 0, 1)
-        h = np.maximum(h, 0.35 * r * m ** 0.7 + 0.03 * noise(14, 40.0, 120.0, aniso=3.5) * (m > 0))
-        a = mix(a, col("#4f5a34") if rng.random() < 0.6 else col("#77714a"), (m > 0.05) * 0.8)
-    # low scrub (willow / alder bushes)
-    for _ in range(rng.integers(2, 4)):
-        cx, cy = rng.uniform(3, 13, 2)
-        r = rng.uniform(0.9, 1.5)
-        d = np.hypot(X - cx, Y - cy)
-        leaf = noise(45, 25.0, 70.0)
-        m = np.clip(1 - d / r + 0.15 * leaf, 0, 1)
-        h = np.maximum(h, 1.1 * r * np.sqrt(m))
-        a = mix(a, col("#3f4a2e") * (1 + 0.25 * leaf)[..., None], (m > 0.02) * 1.0)
-    if variant in (1, 3):           # a muddy puddle
-        cx, cy = rng.uniform(5, 11, 2)
-        d = np.hypot((X - cx) / 1.6, (Y - cy) / 1.0) + 0.15 * noise(47, 4.0, 10.0)
-        w = d < 1.0
-        rim = (d >= 1.0) & (d < 1.35)
-        a = mix(a, col("#4e463b"), rim * 0.8)
-        a[w] = col("#5a6470") * (0.9 + 0.1 * noise(48, 20.0, 60.0)[w])[..., None]
-        h = np.where(w, -0.05, h)
-    return a, h
+def rough(variant=0, k=0):
+    """Rough land: tussocks, a meadow in flower, willow scrub, a boggy hollow, an old track (terrain_rough.py)."""
+    import terrain_rough
+    return terrain_rough.ground("rough%d" % variant, k)
 
 
 def _interior(X, Y, m):
@@ -386,19 +356,10 @@ def granite(a, h, stones, rng, light, dark, moss, moss_amt=1.0, seed=53, foot=0.
 GRANITE, GRANITE_DK, MOSS_COL = "#87857f", "#5f5e5b", ("#59663a", "#8f8d62")
 
 
-def rocks(k=0):
-    """Rocky land: angular granite boulders with some moss, and scree, in thin grass."""
-    a, h = grass()
-    sa, _ = soil()
-    X, Y = grid()
-    rng = np.random.default_rng(520 + k)
-    st = _scatter_stones(rng, 2 + k % 2, 6, 30)
-    talus = np.zeros((N, N))                                # thin, stony earth round the blocks
-    for cx, cy, r in st:
-        talus = np.maximum(talus, np.clip(1.25 - np.hypot(X - cx, Y - cy) / (r + 1.1), 0, 1))
-    bare = sstep(0.1, 0.9, talus + 0.22 * noise(51, 5.0, 12.0)) * _interior(X, Y, 2.2)
-    a = mix(a, mix(sa, col("#7a766c"), np.full(bare.shape, 0.5)), bare * 0.55)
-    return granite(a, h, st, rng, GRANITE, GRANITE_DK, MOSS_COL)
+def rocks(k=0, name="rocks"):
+    """Rocky land: a few glacial boulders half sunk in the grass (terrain_rough.py)."""
+    import terrain_rough
+    return terrain_rough.ground(name, k)
 
 
 def concrete():
@@ -442,12 +403,13 @@ MATERIALS = {
     "bare0": lambda: regrowth(0.0),
     "bare1": lambda: regrowth(1 / 3),
     "bare2": lambda: regrowth(2 / 3),
-    "rough0": lambda: rough(0), "rough1": lambda: rough(1), "rough2": lambda: rough(2),
+    "rough0": lambda k=0: rough(0, k), "rough1": lambda: rough(1), "rough2": lambda: rough(2),
     "rough3": lambda: rough(3), "rough4": lambda: rough(4),
-    "rocks": rocks,
+    "rocks": rocks, "rocksb": lambda k=0: rocks(k, "rocksb"),
     "concrete": concrete,
 }
-ROCKY = {"rocks"}         # materials with a different scatter on every slope sprite
+ROCKY = {"rocks", "rocksb", "rough0"}         # materials with a different scatter on every slope sprite
+SCENES = {"rough0", "rough1", "rough2", "rough3", "rough4", "rocks", "rocksb"}     # plants and stones on top: terrain_rough.py
 _mat_cache = {}
 
 
@@ -472,7 +434,7 @@ LIT_BOOST = 1.5           # ... the sunlit side more (its true light gain is sma
 AMBIENT = 0.5
 
 
-AMB = {"field0": 0.35, "field1": 0.4, "field8": 0.35, "rocks": 0.25, "rough0": 0.35, "rough1": 0.35, "rough2": 0.35, "rough3": 0.35, "rough4": 0.35}
+AMB = {"field0": 0.35, "field1": 0.4, "field8": 0.35}
 
 
 def micro_light(h, ambient=AMBIENT):
@@ -732,6 +694,10 @@ def paint(name, k, aa=3):
                 c = c * slope_streaks(name, k, x, y)
             acc += c
     rgb = lin2srgb(acc / (aa * aa))
+    base = name.partition("@")[0]
+    if base in SCENES:
+        import terrain_rough
+        rgb = terrain_rough.draw(base, k, rgb, xo, yo)
     alpha = np.kron(m, np.ones((SS, SS))) * 255
     return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8), xo, yo
 
@@ -833,4 +799,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules["terrain_gen"] = sys.modules["__main__"]       # terrain_rough / terrain_fields use this very module
     main()

@@ -1,5 +1,6 @@
 """Objects: the Soviet TV transmitter mast, the lighthouse, and the company headquarters (a ministry-like
 HQ in five sizes, 2 x 2 tiles: N = part (0, 0), W = (1, 0), E = (0, 1), S = (1, 1))."""
+import kit
 import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
@@ -93,16 +94,29 @@ def hq_ground(size=0):
     """The HQ's plaza over its 2 x 2 tiles: granite paving, lawns with clipped bushes, a fountain on the
     forecourt (south tile), the company's flags; for the tiny and small HQ the office itself (_small_plaza)."""
     z = 0.002
-    box(-1.0, -1.0, 0, 33.0, 33.0, z, mat("#9c9890", tex="panel"))
-    jm = mat("#7c7a74", tex="flat")
-    for k in range(1, 16):
-        c = k * 2.0
-        box(c - 0.03, -1.0, z, c + 0.03, 33.0, z + 0.0005, jm)
-        box(-1.0, c - 0.03, z, 33.0, c + 0.03, z + 0.0005, jm)
     # lawns along the outer edges, right to the rim: a strip of paving left there shows as white chips at the tile corners
-    gm = mat("#4c6c2c", tex="roof")
-    box(29.0, 1.0, 0, 33.0, 33.0, z + 0.002, gm)
-    box(1.0, 29.0, 0, 29.0, 33.0, z + 0.002, gm)          # stops at the other lawn: coplanar overlap shades black
+    lawns = [(29.0, 1.0, 33.0, 33.0), (1.0, 29.0, 29.0, 33.0)]
+    if size == 0:
+        lawns += [(1.0, 1.0, 6.4, 27.0), (6.4, 21.6, 20.6, 28.0)]
+    elif size == 1:
+        lawns += [(1.0, 1.0, 7.4, 27.0)]
+    xs = sorted({-1.0, 33.0} | {v for l in lawns for v in (l[0], l[2])})
+    ys = sorted({-1.0, 33.0} | {v for l in lawns for v in (l[1], l[3])})
+    pm, jm = mat("#9c9890", tex="panel"), mat("#7c7a74", tex="flat")
+    for a0, a1 in zip(xs, xs[1:]):
+        for b0, b1 in zip(ys, ys[1:]):
+            if any(l[0] <= a0 and a1 <= l[2] and l[1] <= b0 and b1 <= l[3] for l in lawns):
+                continue
+            box(a0, b0, 0, a1, b1, z, pm)
+            for k in range(1, 16):
+                c = k * 2.0
+                if a0 < c < a1:
+                    box(c - 0.03, b0, z, c + 0.03, b1, z + 0.0005, jm)
+                if b0 < c < b1:
+                    box(a0, c - 0.03, z, a1, c + 0.03, z + 0.0005, jm)
+    if not kit.LOT:                       # the big HQs are one sprite in every climate: planted beds, no lawn (lots_spec.HQ)
+        for l in lawns:
+            box(l[0], l[1], 0, l[2], l[3], z, mat("#6a5a44", tex="roof"))
     from models.treeplace import shrub
     for k, u in enumerate((3.0, 7.0, 11.0, 20.0, 24.0, 28.0)):
         shrub(30.2, u, r=0.8, seed=11 + k)
@@ -133,18 +147,14 @@ def _small_plaza(size):
     for k in range(6):
         box(24.0, 3.4 + k * 3.0, 0, 28.4, 3.5 + k * 3.0, z + 0.001, wl)
     _speckle(22.6, 1.0, 28.2, 27.0, 7, ("#4a4a48", "#545452"), 5, z=z + 0.0007, s=(0.5, 1.6))
-    gm = mat("#4c6c2c", tex="roof")
     if size == 0:
         _small_office(8.0, 8.0, 17.0, 19.0, floors=1)
         _volga(26.2, 4.9)
-        box(1.0, 1.0, 0, 6.4, 27.0, z, gm)
         trees = ((12.0, 25.0, "birch", 7.0, 3), (18.6, 26.2, "lime", 6.0, 2), (4.6, 24.0, "birch", 6.0, 6))
-        box(6.4, 21.6, 0, 20.6, 28.0, z, gm)
     else:
         _small_office(9.0, 9.4, 18.2, 27.4, floors=2)
         _volga(26.2, 4.9)
         _volga(26.2, 7.9, colour="#a8a498")
-        box(1.0, 1.0, 0, 7.4, 27.0, z, gm)
         trees = ((17.0, 30.0, "birch", 7.0, 3), (30.2, 1.6, "lime", 5.0, 2))
     for (x, y, sp, h, sd) in trees:
         tree(x, y, sp, h=h, seed=sd)

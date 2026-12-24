@@ -453,6 +453,14 @@ def main():
     for job in jobs.JOBS:
         if only and str(job["id"]) not in only:
             continue
+        if job.get("lot"):                 # plots on the landscape's ground: lots.py makes the sprite
+            if not job.get("lot_copy") and os.path.exists(os.path.join(renderdir, "%s.png" % job["id"])):
+                import lots
+                lots.store(job, renderdir)
+                for i in [job["id"]] + [k for k, l in lots.LOTS.items() if l.src == job["id"]]:
+                    lots.write(i, next(j for j in jobs.JOBS if j["id"] == i))
+                print("lot", job["id"])
+            continue
         if os.path.exists(os.path.join(renderdir, "%s.png" % job["id"])):
             m = {"base": list(convert(job, renderdir)) + [job.get("flags", "")]}
             if job.get("extra"):           # ("extra-signals.pnml", n): n-th real sprite of sprites/extra/<file>

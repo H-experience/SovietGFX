@@ -20,6 +20,7 @@ def add_jobs(add):
     for i in range(4):                      # SPR_FLAT_ROUGH_LAND_1..4: flat variants
         add(4019 + i, "terrain_ground", args=dict(mat="rough%d" % (i + 1), slope=0), alpha=128)
     ground_set(add, 4023, "rocks")          # SPR_FLAT_ROCKY_LAND_1
+    ground_set(add, 4042, "rocksb")         # SPR_FLAT_ROCKY_LAND_2: every other rocky tile (sprites/extra/extra-rocks.pnml)
     add(1420, "terrain_ground", args=dict(mat="concrete", slope=0), alpha=128)   # SPR_CONCRETE_GROUND
     # field boundaries: 6 kinds x 6 pieces (SW / SE edge, level or sloped; models/terrain_fences.py)
     for t, kind in enumerate(("hedge", "hedge_gate", "wire", "dryhedge", "lilac", "wall")):

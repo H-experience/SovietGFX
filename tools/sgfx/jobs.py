@@ -11,7 +11,7 @@ JOBS = []
 # composites renders, e.g. infra_post.py) keeps the standard 160 x 320.
 CANVAS = (160, 320)
 TALL = (160, 480)
-TALL_MODELS = {"bld", "town", "monuments", "climate_town", "climate_south"}
+TALL_MODELS = {"bld", "lots", "town", "monuments", "climate_town", "climate_south"}
 
 
 def canvas(job):
@@ -51,24 +51,7 @@ house((1508, 1510, 1512), "village", k="twostorey")
 house((1514, 1516, 1518), "village", k="veranda")
 house((1571, 1573, 1575), "village", k="redbrick")
 
-# village grounds: our own yards instead of OpenGFX's footprint shadows (models/town.py ground())
-def ground(sid, style, foot):
-    add(sid, "town", args=dict(kind="ground", style=style, foot=foot), alpha=200)
-
-
-IZBA_FOOT = (4.0, 4.0, 11.5, 12.0)
-for sid in (1487, 1489, 1491, 1493, 1495):
-    ground(sid, "yard", IZBA_FOOT)
-for sids, foot in (((1501, 1503, 1505), (5.0, 2.0, 12.0, 14.0)),        # long house
-                   ((1507, 1509, 1511), (3.5, 3.0, 12.5, 13.0)),        # two-storey izba
-                   ((1513, 1515, 1517), (4.0, 3.0, 11.0, 14.0)),        # izba with veranda
-                   ((1570, 1572, 1574), (4.0, 4.0, 12.0, 12.5))):       # red-brick house
-    ground(sids[0], "dirt", foot)
-    ground(sids[1], "dirt", foot)
-    ground(sids[2], "yard", foot)
-ground(1497, "dirt", (3.0, 3.0, 13.0, 13.0))                            # Stalin-era house
-ground(1498, "dirt", (3.0, 3.0, 13.0, 13.0))
-ground(1499, "garden", (3.0, 3.0, 13.0, 13.0))
+# the grounds of houses (yards, gardens, building sites): lots_spec.py
 
 # monuments and parks
 house((1454,), "honour_board", model="monuments")
@@ -87,3 +70,7 @@ jobs_vehicles.add_vehicles(add)
 import jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water, jobs_extra, jobs_climates, jobs_trams, jobs_mono, jobs_small
 for _m in (jobs_terrain, jobs_infra, jobs_industry, jobs_rail, jobs_water, jobs_extra, jobs_climates, jobs_trams, jobs_mono, jobs_small):
     _m.add_jobs(add)
+
+# plots that show the landscape's ground: marks the jobs above, adds the ground sprites and the climate copies
+import lots_spec
+lots_spec.apply(JOBS)

@@ -461,25 +461,6 @@ def kok_saghyz():
 
 # ---------------------------------------------------------------- cotton kolkhoz (gfx 33-38, tropic grf)
 
-@ckind(ground=True)
-def tropic_farm_ground(v="yard", seed=1):
-    """Kolkhoz grounds: dusty yard with ruts, the office's courtyard (rose beds, a vine trellis path), the
-    trampled cattle yard."""
-    A, B = G0 - 1, G1 + 1
-    z = 0.002
-    if v == "office":
-        box(A, A, 0, B, B, z, mat("#b8a07c", tex="roof"))
-        box(A, 6.0, 0, B, 10.5, z + 0.001, mat("#a8a090", tex="panel"))
-        _speckle(0.5, 0.5, 15.5, 15.5, 10, ("#5c7c30", "#b03c3c", "#4c6c28"), seed, z=z + 0.0008, s=(0.4, 1.0))
-        return
-    box(A, A, 0, B, B, z, mat("#c0a47c" if v == "yard" else "#a48c68", tex="roof"))
-    tm = mat("#8c7454", tex="roof")
-    for (a, b) in ((5.0, 5.8), (9.5, 10.3)):
-        box(A, a, 0, B, b, z + 0.0012, tm)
-    _speckle(1.0, 1.0, 15.0, 15.0, 10 if v == "yard" else 16, ("#a88c68", "#d0b890", "#7c6448"), seed + 2,
-             z=z + 0.0015, s=(0.6, 2.0))
-
-
 @ckind()
 def cotton_office(part=(0, 0)):
     """Kolkhoz board («ПАХТАКОР», the cotton grower) over two tiles along y: a long whitewashed house with
@@ -580,18 +561,6 @@ def cotton_water():
 
 
 # ---------------------------------------------------------------- oil wells (gfx 29-32, tropic grf)
-
-@ckind(ground=True)
-def tropic_well_pad():
-    """A pad in the Karakum: sand, a gravel square, oil soaked into the sand round the wellhead."""
-    box(G0 - 1, G0 - 1, 0, G1 + 1, G1 + 1, 0.002, mat("#c8b088", tex="roof"))
-    _speckle(0.5, 0.5, 15.5, 15.5, 8, ("#b89c74", "#d4bc94"), 5, z=0.003, s=(0.8, 2.6))
-    box(2.6, 2.0, 0, 14.6, 14.8, 0.006, mat("#9c9080", tex="roof"))
-    _speckle(3.0, 2.4, 14.2, 14.4, 14, ("#a89c8c", "#8c8070", "#6c6458"), 21, z=0.007, s=(0.3, 0.9))
-    _speckle(5.0, 10.5, 10.0, 14.4, 7, ("#1c1c1c", "#2c2824"), 3, z=0.008, s=(0.6, 2.0))
-    for xx in (14.9, 16.3):
-        box(xx - 0.2, -1.0, 0.004, xx + 0.2, 17.0, 0.0065, mat("#a08c6c", tex="roof"))
-
 
 @ckind()
 def tropic_pumpjack(phase=0):

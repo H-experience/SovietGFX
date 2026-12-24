@@ -100,55 +100,39 @@ GROUNDS = set()
 
 
 # Greenery round the finished houses (bld.yard), in tile metres before the dx/dy/part shift:
-# lawns, a concrete strip round the walls, paths to the doors and shop fronts, shrubs, trees.
+# shrubs and trees (lawns, paths and the strip round the walls: lots_spec.py).
 L, B_, P_ = "lime", "birch", "poplar"
 GREEN = {
-    ("stalinka", "brick"): dict(foot=(2.0, 2.0, 13.2, 13.2), paths=((13.2, 3.4, 15.7, 5.0), (13.2, 10.2, 15.7, 11.8)),
-                                trees=((14.6, 7.6, L, 10.0), (1.2, 14.8, P_, 13.0), (14.8, 14.8, B_, 9.0)),
+    ("stalinka", "brick"): dict(trees=((14.6, 7.6, L, 10.0), (1.2, 14.8, P_, 13.0), (14.8, 14.8, B_, 9.0)),
                                 bushes=((14.3, 2.0, 0.7), (14.3, 13.4, 0.7), (8.0, 14.5, 0.7), (4.5, 14.5, 0.7))),
-    ("stalinka", "shop"): dict(foot=(2.0, 2.0, 13.2, 13.2), paths=((13.2, 0.5, 15.7, 8.0), (0.5, 13.2, 15.7, 15.7),
-                                                                   (13.2, 7.5, 15.7, 9.1)),
-                               trees=((14.6, 11.8, L, 9.5),), bushes=((14.3, 10.0, 0.7), (14.3, 14.0, 0.6))),
-    ("townhouse", None): dict(foot=(3.0, 2.5, 12.8, 13.0), paths=((14.4, 7.0, 15.7, 8.6),), strip=0.4,
-                              trees=((1.4, 14.6, B_, 10.0), (14.6, 14.6, L, 8.0), (14.6, 2.0, "oak", 9.0)),
+    ("stalinka", "shop"): dict(trees=((14.6, 11.8, L, 9.5),), bushes=((14.3, 10.0, 0.7), (14.3, 14.0, 0.6))),
+    ("townhouse", None): dict(trees=((1.4, 14.6, B_, 10.0), (14.6, 14.6, L, 8.0), (14.6, 2.0, "oak", 9.0)),
                               bushes=((8.0, 14.3, 0.7), (5.0, 14.3, 0.7), (14.3, 4.6, 0.8), (14.3, 12.6, 0.6))),
-    ("smallflats", None): dict(foot=(1.2, 1.0, 10.6, 11.0), paths=((10.6, 5.2, 15.7, 6.8),),
-                               trees=((13.6, 2.6, B_, 10.0), (13.2, 9.8, L, 9.0), (3.6, 13.6, B_, 9.5),
+    ("smallflats", None): dict(trees=((13.6, 2.6, B_, 10.0), (13.2, 9.8, L, 9.0), (3.6, 13.6, B_, 9.5),
                                       (14.4, 14.4, P_, 12.0)),
                                bushes=((12.6, 4.4, 0.8), (8.5, 12.6, 0.8), (12.2, 12.6, 0.7), (6.0, 12.6, 0.6))),
-    ("polyclinic", None): dict(foot=(1.5, 1.5, 11.5, 14.5), paths=((11.5, 5.1, 15.7, 10.9),),
-                               trees=((14.6, 2.2, L, 9.0), (14.6, 13.6, L, 9.0), (1.2, 15.2, B_, 10.0)),
+    ("polyclinic", None): dict(trees=((14.6, 2.2, L, 9.0), (14.6, 13.6, L, 9.0), (1.2, 15.2, B_, 10.0)),
                                bushes=((13.0, 12.6, 0.7), (13.0, 3.4, 0.7), (6.0, 15.2, 0.6), (9.0, 15.2, 0.6))),
-    ("ministry", "admin"): dict(foot=(1.5, 1.5, 12.0, 12.5), paths=((12.0, 4.0, 15.7, 10.0),),
-                                trees=((14.6, 13.4, B_, 11.0), (2.0, 14.6, B_, 10.0), (14.6, 1.6, L, 9.0)),
+    ("ministry", "admin"): dict(trees=((14.6, 13.4, B_, 11.0), (2.0, 14.6, B_, 10.0), (14.6, 1.6, L, 9.0)),
                                 bushes=((13.4, 11.4, 0.7), (8.0, 14.0, 0.7), (5.0, 14.0, 0.7), (11.0, 14.0, 0.7))),
-    ("ministry", "nii"): dict(foot=(1.5, 1.5, 12.0, 12.5), paths=((12.0, 5.8, 15.7, 8.2),),
-                              trees=((14.6, 13.4, P_, 12.0), (2.0, 14.6, B_, 10.0), (14.6, 1.8, B_, 9.5)),
+    ("ministry", "nii"): dict(trees=((14.6, 13.4, P_, 12.0), (2.0, 14.6, B_, 10.0), (14.6, 1.8, B_, 9.5)),
                               bushes=((13.4, 4.0, 0.8), (13.4, 10.4, 0.8), (7.0, 14.0, 0.7))),
-    ("stalin_corner", None): dict(foot=(1.0, 1.0, 14.0, 14.0), lawn=False,
-                                  paths=((14.0, 0.4, 15.7, 15.7), (0.4, 14.0, 14.0, 15.7)),
+    ("stalin_corner", None): dict(lawn=False,
                                   trees=((15.0, 1.6, L, 9.0), (1.6, 15.0, L, 9.0))),
-    ("constructivist", "grey"): dict(foot=(1.5, 3.3, 13.0, 13.3), paths=((0.5, 13.3, 15.7, 15.7), (13.0, 10.0, 15.7, 11.6)),
-                                     trees=((14.8, 3.6, L, 9.0), (1.2, 1.4, B_, 10.0)),
+    ("constructivist", "grey"): dict(trees=((14.8, 3.6, L, 9.0), (1.2, 1.4, B_, 10.0)),
                                      bushes=((14.3, 6.0, 0.7), (14.3, 8.6, 0.6), (14.0, 1.6, 0.7))),
-    ("constructivist", "pink"): dict(foot=(1.5, 1.5, 13.2, 13.5), paths=((0.5, 13.5, 9.0, 15.7), (13.2, 5.4, 15.7, 7.0)),
-                                     trees=((14.6, 10.6, L, 9.0), (14.6, 2.0, B_, 9.5)),
+    ("constructivist", "pink"): dict(trees=((14.6, 10.6, L, 9.0), (14.6, 2.0, B_, 9.5)),
                                      bushes=((14.6, 4.0, 0.6), (11.0, 15.0, 0.7))),
-    ("merchant", None): dict(foot=(3.3, 1.3, 13.6, 14.6), paths=((13.6, 0.4, 15.7, 15.7),),
-                             trees=((2.0, 15.2, L, 9.0),), bushes=((6.5, 15.3, 0.6), (10.5, 15.3, 0.6))),
-    ("stalin_arch", None): dict(foot=(2.5, 1.0, 13.8, 15.0), paths=((13.8, 0.4, 15.7, 15.7),),
-                                trees=((1.4, 15.4, L, 9.0),), bushes=((6.0, 15.5, 0.5), (10.0, 15.5, 0.5))),
-    ("gastronom_corner", None): dict(foot=None, lawn=False, trees=((15.0, 1.8, L, 9.0), (1.8, 15.0, L, 9.0))),
-    ("hotel", None): dict(foot=(1.5, 1.5, 13.0, 30.5), area=(0.0, 0.0, 16.0, 32.0), paths=((13.0, 11.5, 15.7, 20.5),),
-                          trees=((14.6, 3.0, L, 10.0), (14.6, 7.5, L, 10.0), (14.8, 28.5, L, 10.0), (2.0, 31.0, B_, 11.0)),
+    ("merchant", None): dict(trees=((2.0, 15.2, L, 9.0),), bushes=((6.5, 15.3, 0.6), (10.5, 15.3, 0.6))),
+    ("stalin_arch", None): dict(trees=((1.4, 15.4, L, 9.0),), bushes=((6.0, 15.5, 0.5), (10.0, 15.5, 0.5))),
+    ("gastronom_corner", None): dict(trees=((15.0, 1.8, L, 9.0), (1.8, 15.0, L, 9.0))),
+    ("hotel", None): dict(trees=((14.6, 3.0, L, 10.0), (14.6, 7.5, L, 10.0), (14.8, 28.5, L, 10.0), (2.0, 31.0, B_, 11.0)),
                           bushes=((14.2, 10.0, 0.7), (14.4, 22.0, 0.6), (8.0, 31.2, 0.7), (11.0, 31.2, 0.7))),
-    ("dom_byta", None): dict(foot=(1.5, 2.5, 14.0, 13.6), paths=((14.0, 4.6, 15.7, 10.4),),
-                             trees=((1.2, 15.0, B_, 10.0), (15.0, 1.4, L, 8.5)),
+    ("dom_byta", None): dict(trees=((1.2, 15.0, B_, 10.0), (15.0, 1.4, L, 8.5)),
                              bushes=((15.0, 12.0, 0.6), (9.0, 14.8, 0.6), (5.0, 14.8, 0.6))),
-    ("admin85", None): dict(foot=(1.5, 1.0, 13.0, 14.0), paths=((13.0, 4.0, 15.7, 11.0),),
-                            trees=((14.8, 1.8, B_, 10.0), (14.8, 13.2, L, 9.0), (2.0, 15.2, B_, 10.0)),
+    ("admin85", None): dict(trees=((14.8, 1.8, B_, 10.0), (14.8, 13.2, L, 9.0), (2.0, 15.2, B_, 10.0)),
                             bushes=((14.4, 12.0, 0.6), (7.0, 15.0, 0.6), (10.5, 15.0, 0.6))),
-    ("cinema", None): dict(foot=None, lawn=False, trees=((0.9, 15.3, B_, 10.0),),
+    ("cinema", None): dict(trees=((0.9, 15.3, B_, 10.0),),
                            bushes=((3.0, 15.3, 0.5), (15.4, 1.0, 0.6), (15.4, 15.0, 0.6))),
 }
 
@@ -546,55 +530,6 @@ def stage_crane(stage, x, y, top, jib=8):
 GRASS, GRASS2, PAVE, DIRT = "#4c7034", "#5c7c3c", "#8c8c84", "#6c5434"
 
 
-@gkind
-def ground(style="paved", foot=None, path=None, walls=None, bushes=(), stage=3):
-    """A flat tile: paved (concrete slabs), garden (lawn, pavements, paved strip round the house),
-    dirt (building site, optional low foundation walls). foot = (x0, y0, x1, y1) of the house."""
-    z = 0.002          # thin: the slab's sides must not darken the diamond's edge pixels
-    A, B = -1.0, TILE + 1.0
-    if style == "dirt":
-        box(A, A, 0, B, B, z, mat(DIRT, tex="roof"))
-        if foot:
-            x0, y0, x1, y1 = foot
-            box(x0 - 0.5, y0 - 0.5, 0, x1 + 0.5, y1 + 0.5, z + 0.001, mat("#7c7468", tex="panel"))
-        if walls:
-            x0, y0, x1, y1, h = walls
-            m = mat(RAW, tex="panel")
-            for (a0, b0, a1, b1) in ((x0, y0, x0 + 0.4, y1), (x1 - 0.4, y0, x1, y1), (x0, y0, x1, y0 + 0.4), (x0, y1 - 0.4, x1, y1)):
-                box(a0, b0, 0, a1, b1, h, m)
-            box(x0 + 2, y0 + 2, 0, x0 + 3.5, y0 + 4, 0.6, mat("#a85c4c", tex="brick"))     # stack of bricks
-        return
-    if style == "paved":
-        # no slab joints: 6 cm lines are sub-pixel and aliased into a checker (owner bug fzdzpk/fhaxo8)
-        box(A, A, 0, B, B, z, mat(PAVE, tex="panel"))
-        return
-    if style == "yard":
-        # village yard: rough grass, a beaten earth path to the door, vegetable beds behind the house
-        box(A, A, 0, B, B, z, mat("#5c6c38", tex="roof"))
-        if foot:
-            x0, y0, x1, y1 = foot
-            box(x0 - 0.5, y0 - 0.5, 0, x1 + 0.5, y1 + 0.5, z + 0.001, mat(DIRT, tex="roof"))
-            box(x1, (y0 + y1) / 2 - 0.6, 0, B, (y0 + y1) / 2 + 0.6, z + 0.0015, mat("#7c6440", tex="roof"))
-        for k in range(4):
-            y = 1.0 + k * 0.9
-            box(0.8, y, 0, 3.4, y + 0.55, z + 0.06, mat("#5c4424", tex="roof"))
-            for j in range(5):
-                x = 1.0 + j * 0.5
-                box(x, y + 0.1, z + 0.06, x + 0.3, y + 0.45, z + 0.3, mat("#4c7c2c", tex="flat"))
-        return
-    box(A, A, 0, B, B, z, mat(GRASS, tex="roof"))
-    box(TILE - 0.45, A, 0, B, B, z + 0.001, mat(PAVE, tex="panel"))          # a kerb, not a pavement
-    box(A, TILE - 0.45, 0, B, B, z + 0.0012, mat(PAVE, tex="panel"))
-    if foot:
-        x0, y0, x1, y1 = foot
-        box(x0 - 0.7, y0 - 0.7, 0, x1 + 0.7, y1 + 0.7, z + 0.0015, mat("#7c7c74", tex="panel"))
-    if path:
-        a, b = path
-        box(a, b - 0.8, 0, TILE, b + 0.8, z + 0.0015, mat(ASPHALT, tex="panel"))
-    for (tx, ty) in bushes:
-        box(tx - 0.7, ty - 0.7, 0, tx + 0.7, ty + 0.7, z + 0.02, mat(GRASS2, tex="roof"))
-
-
 # ---------------------------------------------------------------- residential
 
 @kind
@@ -783,7 +718,7 @@ def polyclinic(stage=3):
     c, w = 8.0, 5.0
     box(x1, c - w / 2 - 0.4, 0, x1 + 2.6, c + w / 2 + 0.4, z0, mat("#b0aca0"))
     for k in range(3):
-        box(x1 + 2.6 + k * 0.4, c - w / 2, 0, x1 + 3.0 + k * 0.4, c + w / 2, z0 - 0.3 * (k + 1), mat("#b0aca0"))
+        box(x1 + 2.6 + k * 0.4, c - w / 2, 0, x1 + 3.0 + k * 0.4, c + w / 2, z0 * (3 - k) / 4, mat("#b0aca0"))
     for k in range(4):
         cyl(x1 + 2.1, c - w / 2 + 0.4 + k * (w - 0.8) / 3, z0, z0 + 2 * fh - 0.4, 0.3, trim, n=10)
     box(x1, c - w / 2 - 0.2, z0 + 2 * fh - 0.4, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, trim)
@@ -1269,7 +1204,7 @@ def tower(stage=3):
     box(x1, y1 - 1.2, PLINTH, x1 + 0.05, y1, top, acc)
     box(x0, y1, PLINTH, x0 + 1.2, y1 + 0.05, top, acc)
     antenna(5.0, 5.0, top + 0.5, 3.0)
-    yard((x0, y0, x1, y1), paths=((x1, 7.2, 15.7, 8.8), (7.2, y1, 8.8, 15.7)), seed=36,
+    yard(seed=36,
          trees=((15.0, 3.0, "birch", 10.0), (14.8, 14.6, "lime", 9.0), (2.0, 15.0, "poplar", 13.0)),
          bushes=((14.4, 5.6, 0.8), (14.4, 11.0, 0.8), (5.0, 14.4, 0.7), (11.0, 14.4, 0.7)))
 
@@ -1356,22 +1291,42 @@ def _mast(x, y, h):
 
 @gkind
 def stadium_ground(v=1):
-    """Pitch with markings and a red cinder running track over 2 x 2 tiles."""
-    A, B = -1.0, 33.0
+    """A red cinder running track and the pitch's markings over 2 x 2 tiles; v = 2 with paving round it. The grass is
+    the landscape's (lots_spec.py mows it): nothing is drawn there."""
     z = 0.002
-    box(A, A, 0, B, B, z, mat("#7c7c74" if v == 2 else "#5c6c44", tex="panel" if v == 2 else "roof"))
     tx0, ty0, tx1, ty1 = (5.5, 6.0, 26.5, 26.0) if v == 1 else (6.5, 7.0, 25.5, 25.0)
-    tr = mat("#a85030", tex="roof")
     r = (ty1 - ty0) / 2
-    box(tx0 + r * 0.5, ty0, z, tx1 - r * 0.5, ty1, z + 0.001, tr)
-    cyl(tx0 + r * 0.5, (ty0 + ty1) / 2, z, z + 0.0013, r, tr, n=32)     # not coplanar with the straight
-    cyl(tx1 - r * 0.5, (ty0 + ty1) / 2, z, z + 0.0016, r, tr, n=32)     # (that made a black lens)
-    px0, py0, px1, py1 = tx0 + 2.2, ty0 + 2.0, tx1 - 2.2, ty1 - 2.0
-    box(px0, py0, z, px1, py1, z + 0.002, mat("#3c7428", tex="roof"))
-    for k in range(6):                      # mown stripes
-        a = px0 + k * (px1 - px0) / 6
-        if k % 2:
-            box(a, py0, z, a + (px1 - px0) / 6, py1, z + 0.0025, mat("#4c8434", tex="roof"))
+    pitch = (tx0 + 2.2, ty0 + 2.0, tx1 - 2.2, ty1 - 2.0)
+    xa, xb, cy = tx0 + r * 0.5, tx1 - r * 0.5, (ty0 + ty1) / 2           # the bends' centres
+    if v == 2:
+        _round_pitch(pitch, lambda x, y: -1.0 < x < 33.0 and -1.0 < y < 33.0, z, mat("#7c7c74", tex="panel"))
+    _round_pitch(pitch, lambda x, y: math.hypot(x - min(max(x, xa), xb), y - cy) < r, z + 0.001, mat("#a85030", tex="roof"))
+    _markings(*pitch, z)
+
+
+def _round_pitch(pitch, inside, z, m, n=96):
+    """A flat ring from the pitch's rim out to where inside(x, y) ends."""
+    px0, py0, px1, py1 = pitch
+    cx, cy = (px0 + px1) / 2, (py0 + py1) / 2
+    verts = []
+    for k in range(n):
+        ux, uy = math.cos(2 * math.pi * (k + 0.5) / n), math.sin(2 * math.pi * (k + 0.5) / n)
+        t = min((px1 - cx) / abs(ux), (py1 - cy) / abs(uy))
+        lo, hi = t, 60.0
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if inside(cx + ux * mid, cy + uy * mid) else (lo, mid)
+        verts += [(cx + ux * t, cy + uy * t, z), (cx + ux * lo, cy + uy * lo, z)]
+    for q in (0, 1):                                        # the corners of the pitch (and of the paving) exactly
+        for sx in (px0, px1) if q == 0 else (-1.0, 33.0):
+            for sy in (py0, py1) if q == 0 else (-1.0, 33.0):
+                if q == 0 or inside(sx * 0.99 + 0.1, sy * 0.99 + 0.1):
+                    k = min(range(n), key=lambda i: math.hypot(verts[2 * i + q][0] - sx, verts[2 * i + q][1] - sy))
+                    verts[2 * k + q] = (sx, sy, z)
+    kit.mesh(verts, [(2 * k, 2 * k + 1, (2 * k + 3) % (2 * n), (2 * k + 2) % (2 * n)) for k in range(n)], m, "ring")
+
+
+def _markings(px0, py0, px1, py1, z):
     w = mat("#f0f0e8", tex="flat")
     t = 0.12
     for (a0, b0, a1, b1) in ((px0, py0, px1, py0 + t), (px0, py1 - t, px1, py1), (px0, py0, px0 + t, py1),
@@ -1494,13 +1449,13 @@ def mall_ground(stage=3):
     # forecourt: flower beds with red flowers and a ring of benches around a round bed
     for (bx, by) in ((21.0, 18.9), (26.0, 18.9), (21.0, 28.2)):
         box(bx - 1.6, by - 1.6, 0, bx + 1.6, by + 1.6, 0.35, mat("#b8b8b0"))
-        box(bx - 1.4, by - 1.4, 0.35, bx + 1.4, by + 1.4, 0.4, mat("#4c7034", tex="roof"))
+        box(bx - 1.4, by - 1.4, 0.35, bx + 1.4, by + 1.4, 0.4, mat("#5a5238", tex="roof"))
         rnd = random.Random(int(bx * 10 + by))
         for k in range(10):
             fx, fy = bx - 1.2 + rnd.random() * 2.4, by - 1.2 + rnd.random() * 2.4
             box(fx - 0.15, fy - 0.15, 0.4, fx + 0.15, fy + 0.15, 0.5, mat("#c43c30", tex="flat"))
     cyl(26.6, 28.0, 0, 0.4, 2.0, mat("#b8b8b0"), n=20)
-    cyl(26.6, 28.0, 0.4, 0.45, 1.8, mat("#4c7034", tex="roof"), n=20)
+    cyl(26.6, 28.0, 0.4, 0.45, 1.8, mat("#5a5238", tex="roof"), n=20)
     for (bx, by) in ((23.4, 26.0), (28.8, 21.0), (23.4, 20.9)):                    # benches
         box(bx - 0.8, by - 0.2, 0.3, bx + 0.8, by + 0.2, 0.42, mat("#7c5438", tex="wood"))
         for dx in (-0.6, 0.6):
