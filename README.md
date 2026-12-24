@@ -19,6 +19,10 @@ to match.
 
 Screenshots from real games on our servers and a single-player map, with SovietGFX 1.1 (32bpp, 4x zoom on the close-ups).
 
+**How it is made:** the 3D models are Python scripts for Blender, written with an AI coding assistant (Claude Code).
+The sprites are rendered from those models or painted by scripts, not by an image generator. A person directs the
+work, checks it in the game and decides what ships. Found something that looks wrong? Please open an issue.
+
 What it covers:
 
 - **Towns:** panel blocks, Stalinist houses, wooden village houses, shops with lettered signs, monuments,

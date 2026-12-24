@@ -58,5 +58,6 @@ $PY tools/sgfx/climate_pnml.py
 if [ $BUILD = 1 ]; then
     step "build"
     rm -rf .nmlcache
-    make -j8 bundle 2>&1 | grep -E "replaced|rror" || true
+    make -j8 bundle > qa/rebuild_make.log 2>&1 || { grep -E "rror" qa/rebuild_make.log | head -5; echo "BUILD FAILED, see qa/rebuild_make.log"; exit 1; }
+    grep -E "replaced" qa/rebuild_make.log || true
 fi

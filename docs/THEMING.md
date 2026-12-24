@@ -329,7 +329,7 @@ E
   dominates the time, so run a GPU process and a CPU process on halves of the job list rather than relying on the GPU alone.
 - **State between jobs:** render.py builds many jobs in one Blender process. A module global that one model sets
   (lumpy loads for lorries) leaks into the next job, so the result depends on render order. Reset it after the job.
-- **Disk space:** render into `qa/` inside the repo, not `/tmp`, which may be a small tmpfs. Add `qa/` to `.git/info/exclude` first.
+- **Disk space:** render into `qa/` inside the repo, not `/tmp`, which may be a small tmpfs.
 
 **Testing**
 - **Test the build you just made.** `make bundle` makes a `sovietgfx-<version>/` folder and leaves older ones next to it. Delete them all first
