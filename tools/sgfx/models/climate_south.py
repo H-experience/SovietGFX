@@ -533,9 +533,9 @@ def brise4(stage=3):
     """1962 4-storey block: a Khrushchyovka for the heat, its windows in an egg-crate of concrete fins."""
     plot("yard" if stage == 3 else "site", foot=(3.0, 2.0, 13.0, 14.0) if stage == 3 else None, seed=28)
     if stage == 1:
-        site.house(3.0, 2.0, 13.0, 14.0, 0.9, 1, 2.8, "#c8b08c", seed=9)
+        site.house(3.0, 2.0, 13.0, 14.0, 0.9, 1, 2.8, "#9cc0b8", seed=9)
         return
-    top = sun_block(3.0, 2.0, 13.0, 14.0, 4, 2.8, "#c8b08c", stage, fins=True, roof="#d8d4c8")
+    top = sun_block(3.0, 2.0, 13.0, 14.0, 4, 2.8, "#9cc0b8", stage, fins=True, roof="#d8d4c8")
     if stage < 3:
         crane(1.2, 1.2, top + 6, jib=9)
         return

@@ -15,7 +15,7 @@ from kit import box, cyl, cone, gable, hip, mat, windows, bands
 from models import roofs, site
 from models.bld import crane, glz, slab_block, HOLE, RAW, GLASS, GLASS2, CONCRETE
 from models.bld import (FH, FH_PUBLIC, FH_SHOP, PLINTH, BITUMEN, CAP, PATCH, TIN_GREEN, TIN_RED, TIN_GREY, tar_roof,
-                        cap, flat_roof, yard, bush)
+                        cap, flat_roof, yard, bush, set_roof)
 
 TILE = kit.TILE
 TRIM = "#f0e8d4"          # white plaster trim
@@ -156,6 +156,7 @@ GREEN = {
 @site.apart
 def build(kind, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
+    set_roof(kind, kw.get("v"))
     KINDS[kind](**kw)
     g = GREEN.get((kind, kw.get("v")))
     if g and kw.get("stage", 3) == 3:
@@ -743,8 +744,8 @@ def smallflats(stage=3):
         raw_top(x0, y0, x1, y1, top)
         return
     for fl in (1, 2):
-        loggia("y", x0, y0, x1, y1, 3.6, z0 + fl * fh, w=2.4, depth=0.9, rail="#e8e0d0", slab="#e8e0d0")
-        loggia("y", x0, y0, x1, y1, 8.2, z0 + fl * fh, w=2.4, depth=0.9, rail="#e8e0d0", slab="#e8e0d0")
+        loggia("y", x0, y0, x1, y1, 3.6, z0 + fl * fh, w=2.4, depth=0.9, rail="#84a884", slab="#e8e0d0")
+        loggia("y", x0, y0, x1, y1, 8.2, z0 + fl * fh, w=2.4, depth=0.9, rail="#84a884", slab="#e8e0d0")
     box(x1, 5.0, z0 - 0.3, x1 + 1.3, 7.0, 2.8, mat("#e8e0d0"))       # entrance porch
     box(x1, 5.4, z0, x1 + 1.32, 6.6, 2.5, mat(DOOR, tex="wood"))
     parapet_roof(x0, y0, x1, y1, top, mat("#e8e0d0"))
@@ -761,7 +762,7 @@ def polyclinic(stage=3):
     """1957 polyclinic: three storeys of ochre plaster, white pilasters, columned porch, hipped roof
     (house box 14 x 16)."""
     x0, y0, x1, y1 = 1.5, 1.5, 11.5, 14.5
-    fh, z0, wall = FH_PUBLIC, 0.9, "#d8b868"
+    fh, z0, wall = FH_PUBLIC, 0.9, "#e4b044"
     top = block(x0, y0, x1, y1, 3, fh, wall, stage, plinth="#9c8c78", plinth_h=z0, win_w=1.2, win_h=1.9,
                 pitch=2.2, frame=TRIM, sill=0.7)
     if stage == 1:
@@ -792,7 +793,7 @@ def polyclinic(stage=3):
     box(x1 + 2.62, c - 2.2, z0 + 2 * fh - 0.25, x1 + 2.7, c + 2.2, z0 + 2 * fh + 0.15, mat("#2c4c8c", tex="flat"))
     sign_text("x", x1, 0, x1 + 2.7, 16, c - 2.2, c + 2.2, z0 + 2 * fh - 0.25, 0.4, "ПОЛИКЛИНИКА", d=0.0, fill=0.95)
     for cx, cy in ((4.0, 4.5), (4.0, 11.5)):
-        chimney(cx, cy, top + 1.0, h=2.6, color="#d8b868")
+        chimney(cx, cy, top + 1.0, h=2.6, color="#e4b044")
 
 
 @kind
@@ -824,8 +825,8 @@ def ministry(stage=3, v="admin"):
             for face in ("x", "y"):
                 ribbon(face, x0, y0, x1, y1, z, 1.5, glz(GLASS), mull_pitch=1.3, mull="#c8c8c0")
         # vertical blue-grey end strips and a canopy over the door
-        box(x1 - 1.2, y1, z0 + fh + 0.6, x1 + 0.08, y1 + 0.08, top, mat("#7c8ca4", tex="panel"))
-        box(x1, y0, z0 + fh + 0.6, x1 + 0.08, y0 + 1.2, top, mat("#7c8ca4", tex="panel"))
+        box(x1 - 1.2, y1, z0 + fh + 0.6, x1 + 0.08, y1 + 0.08, top, mat("#5c84ac", tex="panel"))
+        box(x1, y0, z0 + fh + 0.6, x1 + 0.08, y0 + 1.2, top, mat("#5c84ac", tex="panel"))
         box(x1, 4.0, z0 + fh, x1 + 2.5, 10.0, z0 + fh + 0.3, mat("#d8d8d8"))
         for c in (4.3, 9.7):
             box(x1 + 2.2, c - 0.1, 0, x1 + 2.4, c + 0.1, z0 + fh, mat("#9c9c9c"))
@@ -863,7 +864,7 @@ def stalin_corner(stage=3):
     """1951 office block (box 16 x 16 x 42): five storeys of ochre Stalinist plaster with a corner
     tower, a small spire with a star, shops on the ground floor."""
     x0, y0, x1, y1 = 1.0, 1.0, 14.0, 14.0
-    fh, z0, floors, wall = FH_PUBLIC, 1.0, 5, "#d8b070"
+    fh, z0, floors, wall = FH_PUBLIC, 1.0, 5, "#dca856"
     if stage < 3:
         top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.2, win_w=1.1, win_h=1.8)
         raw_top(x0, y0, x1, y1, top)
@@ -1017,7 +1018,7 @@ def stalin_arch(stage=3):
     """1930-60 office (box x 2..15): six storeys of mint plaster, an arcade on the ground floor,
     white columns over two storeys and an attic with a balustrade."""
     x0, y0, x1, y1 = 2.5, 1.0, 13.8, 15.0
-    fh, z0, floors, wall = FH_PUBLIC, 0.8, 6, "#a8c4a0"
+    fh, z0, floors, wall = FH_PUBLIC, 0.8, 6, "#98c09a"
     if stage < 3:
         top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.0, win_w=1.0, win_h=1.7)
         raw_top(x0, y0, x1, y1, top)
@@ -1064,10 +1065,10 @@ def stalin_arch(stage=3):
 
 @kind
 def gastronom_corner(stage=3):
-    """Shops & offices up to 1955: five storeys of cream plaster, a cut front corner with the shop
+    """Shops & offices up to 1955: five storeys of pale blue plaster, a cut front corner with the shop
     entrance under a corner turret, Gastronom shop windows along both streets."""
     x0, y0, x1, y1 = 1.0, 1.0, 14.0, 14.0
-    fh, z0, floors, wall = FH_PUBLIC, 0.8, 5, "#e0c898"
+    fh, z0, floors, wall = FH_PUBLIC, 0.8, 5, "#90b0d0"
     trim = mat(TRIM)
     top = z0 + floors * fh
     ch = 3.2                                       # the cut front corner
@@ -1098,7 +1099,7 @@ def gastronom_corner(stage=3):
         iron_balcony("x", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
         iron_balcony("y", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
     prism(ring(0.5), top, top + 0.6, trim)
-    r = roofs.roof(x0, y0, x1, y1 - 1.5, top + 0.6, 2.4, cover="tin", paint="red", shape="hip", over=0.5, seed=98,
+    r = roofs.roof(x0, y0, x1, y1 - 1.5, top + 0.6, 2.4, cover="tin", paint="grey", shape="hip", over=0.5, seed=98,
                    fascia=TRIM, gutter=True, pipes=False)
     roofs.railing(r)
     # corner turret
@@ -1115,10 +1116,10 @@ def gastronom_corner(stage=3):
 
 @kind
 def hotel(stage=3):
-    """1959 hotel over two tiles (y 0..32): seven storeys of cream plaster in vertical strips, a glazed
+    """1959 hotel over two tiles (y 0..32): seven storeys of pale yellow plaster in vertical strips, a glazed
     restaurant floor, a flat roof with a red sign frame and a lift tower."""
     x0, y0, x1, y1 = 1.5, 1.5, 13.0, 30.5
-    fh, z0, floors, wall = FH_PUBLIC, 0.8, 7, "#e4d8b8"
+    fh, z0, floors, wall = FH_PUBLIC, 0.8, 7, "#e8cc8c"
     if stage < 3:
         built = 2 if stage == 1 else floors
         top = block(x0, y0, x1, y1, floors if stage == 2 else 2, fh, wall, 2, plinth_h=z0, pitch=2.0, win_w=1.2,
@@ -1215,7 +1216,7 @@ def admin85(stage=3):
         st = (b - a) / n
         for i in range(n):
             c = a + st * (i + 0.5)
-            put(face, x0, y0, x1, y1, c - 0.55, c + 0.55, z0 + 2 * fh + 0.2, top - 0.8, 0, 0.08, mat("#4c5468", tex="flat"))
+            put(face, x0, y0, x1, y1, c - 0.55, c + 0.55, z0 + 2 * fh + 0.2, top - 0.8, 0, 0.08, mat("#5c7c94", tex="flat"))
             for fl in range(2, floors):
                 put(face, x0, y0, x1, y1, c - 0.5, c + 0.5, z0 + fl * fh + 0.6, z0 + fl * fh + 2.6, 0, 0.12, g)
         for i in range(n + 1):
@@ -1245,24 +1246,24 @@ def admin85(stage=3):
 def tower(stage=3):
     """House 36 (2000, box 16 x 16 x 100): a 16-storey residential panel tower of the P-3 / II-68 kind,
     the point block of every late-Soviet district: panel joints, stacked loggias on both visible faces,
-    a stairwell strip with its narrow windows, terracotta corner panels, a lift room on the roof.
+    a stairwell strip with its narrow windows, blue corner panels, a lift room on the roof.
     Housing, so mass repetition in big towns is plausible (it used to be an Intourist hotel)."""
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
     floors = 16
-    slab_block(x0, y0, x1, y1, floors, FH, "#c4c0b4", "#7c7a72", stage=stage, pitch=2.5, win_w=1.3,
-               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc="#a8664c", crane_at=(1.2, 1.2))
+    slab_block(x0, y0, x1, y1, floors, FH, "#dcdad2", "#94948c", stage=stage, pitch=2.5, win_w=1.3,
+               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc="#6088b8", crane_at=(1.2, 1.2))
     if stage < 3:
         return
     top = PLINTH + floors * FH
-    wall = mat("#c4c0b4", tex="panel")
+    wall = mat("#dcdad2", tex="panel")
     # stairwell strip on the +Y face: a shallow riser with a narrow window every half landing
     box(6.6, y1, PLINTH, 8.4, y1 + 0.35, top + 1.4, wall)
     for k in range(2 * floors - 1):
         z = PLINTH + 1.6 + k * FH / 2
         box(7.15, y1 + 0.35, z, 7.85, y1 + 0.38, z + 0.9, glz(GLASS))
     tar_roof(6.6, y1 - 0.2, 8.4, y1 + 0.35, top + 1.4, seed=95, t=0.05)
-    # terracotta corner panels: the painted accent the II-68 towers carried
-    acc = mat("#a8604c", tex="panel")
+    # blue corner panels: the painted accent the II-68 towers carried
+    acc = mat("#6088b8", tex="panel")
     box(x1, y0, PLINTH, x1 + 0.05, y0 + 1.2, top, acc)
     box(x1 - 1.2, y1, PLINTH, x1, y1 + 0.05, top, acc)
     box(x1, y1 - 1.2, PLINTH, x1 + 0.05, y1, top, acc)
@@ -1581,13 +1582,13 @@ def univermag(stage=3):
     above them; beside it the delivery yard with its loading dock. Every part stays inside its own tile: anything
     over the forecourt tile would be cut off."""
     CONC, CONC2, PALE = "#ccc6b8", "#b4aea0", "#d8d2c4"
-    fin, attic = mat(CONC, tex="panel"), mat(PALE, tex="panel")
+    fin, attic = mat(CONC, tex="panel"), mat("#b87858", tex="panel")      # attic and canopies: terracotta tiles
     ax0, ay0, ax1, ay1 = 1.5, 1.5, 14.2, 30.4                 # main hall
     P, F1, F2, ZT, TOP = 0.5, 4.1, 6.7, 9.3, 11.0             # plinth, floors, underside and top of the attic
     box(ax0 - 0.2, ay0 - 0.2, 0, ax1 + 0.95, ay1 + 0.95, P, mat("#7c7870", tex="panel"))
     box(ax0, ay0, P, ax1, ay1, ZT, mat("#33373c", tex="flat"))
     g, gs = glz("#4c6076"), glz("#5c7088")
-    mull, sp = mat("#a4a69e", tex="flat"), mat("#525c62", tex="flat")
+    mull, sp = mat("#a4a69e", tex="flat"), mat("#4c8494", tex="flat")
     ENT = (19.9, 26.3)                                       # the entrance bay (y)
     for face, a, b in (("x", ay0, ay1), ("y", ax0, ax1)):
         n = round((b - a) / 2.05)
@@ -1632,7 +1633,7 @@ def univermag(stage=3):
                 continue
             put(face, 0, 0, w, w, u - 0.06, u + 0.06, ZT + 0.12, TOP - 0.45, 0, 0.06, mat(CONC2, tex="flat"))
         put(face, 0, 0, w, w, a, b, ZT, ZT + 0.12, 0, 0.08, mat(CONC2, tex="panel"))
-    put("x", 0, 0, ax1 + 1.0, 32, 17.0, 29.6, ZT + 0.12, TOP - 0.4, 0, 0.05, mat("#6c3a30", tex="metal"))       # sign board
+    put("x", 0, 0, ax1 + 1.0, 32, 17.0, 29.6, ZT + 0.12, TOP - 0.4, 0, 0.05, mat("#a83026", tex="flat"))        # sign board
     kit.text("УНИВЕРМАГ", ax1 + 1.05, 17.7, ZT + 0.22, 1.32, mat("#ece4d0", tex="flat"), face="x", width=11.2, depth=0.12)
     cap(ax0 - 0.1, ay0 - 0.1, ax1 + 1.0, ay1 + 1.0, TOP - 0.35, h=0.4, m_wall=attic)
     # entrance: doors in a light frame, a warm hall behind, a canopy on two brackets
@@ -1647,7 +1648,7 @@ def univermag(stage=3):
         put("x", ax0, ay0, ax1, ay1, u1 - 0.28, u1 - 0.22, P + 0.9, P + 1.5, 0.12, 0.17, mull)     # handles
     put("x", ax0, ay0, ax1, ay1, e0 - 0.4, e1 + 0.4, F1 - 0.5, F1 - 0.15, 0.0, 1.72, attic)
     put("x", ax0, ay0, ax1, ay1, e0 - 0.35, e1 + 0.35, F1 - 0.15, F1 - 0.1, 0.13, 1.67, mat(PATCH, tex="roof"))
-    put("x", ax0, ay0, ax1, ay1, e0 - 0.42, e1 + 0.42, F1 - 0.42, F1 - 0.24, 1.72, 1.75, mat("#6c3a30", tex="flat"))
+    put("x", ax0, ay0, ax1, ay1, e0 - 0.42, e1 + 0.42, F1 - 0.42, F1 - 0.24, 1.72, 1.75, mat("#a83026", tex="flat"))
     # roof of the main hall: lanterns over the sales floors, plant rooms, stacks
     zr = tar_roof(ax0 + 0.2, ay0 + 0.2, ax1 + 0.7, ay1 + 0.7, TOP - 0.35, seed=31, gravel=False)
     for (y0, y1) in ((9.0, 15.0), (17.0, 22.4), (23.6, 29.0)):

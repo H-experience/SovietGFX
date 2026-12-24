@@ -22,9 +22,34 @@ FH_PUBLIC = 3.3    # Stalinist and pre-revolution buildings, offices, schools, c
 FH_SHOP = 4.2      # a ground floor of shops, a lobby or a restaurant under housing / offices
 FH_VILLAGE = 3.0   # the one storey of a log or brick village house (eaves height above the plinth)
 PLINTH = 0.9       # the raised ground floor of a block of flats
-# Flat roofs are bitumen / rubiroid / tar: dark grey-brown, patched; parapet caps are dark flashing.
-# (Tops catch the full overcast sky, so these come out a mid-dark grey-brown in game.)
+# Flat roofs: a mix, so that a skyline is not one black (docs/THEMING.md). field, darker strips, lighter patches:
 BITUMEN, BITUMEN2, PATCH, GRAVEL = "#34302b", "#28241f", "#4a443c", "#55504a"
+ROOF_PAL = {
+    "bitumen": (BITUMEN, BITUMEN2, PATCH),                 # a fresh coat of tar
+    "ruberoid": ("#4c4945", "#3c3935", "#5c5851"),         # roofing felt weathered grey
+    "gravel": ("#5f594f", "#4a453d", "#6e675b"),           # felt with gravel bedded in the tar
+    "aluminium": ("#70757a", "#5c6064", "#82878a"),        # felt with aluminium paint (БТ-177), gone dull
+}
+# which roof a building has: by kind, or kind:v. Not listed = bitumen (industry, stations). Parts of one
+# building always share it. build() of every town module calls set_roof().
+ROOF_OF = dict(
+    khrushchyovka="ruberoid", panel9="ruberoid", brick_khrushchyovka="gravel", modern_office="gravel",
+    house_of_soviets="ruberoid", palace="gravel", tile_tower="bitumen",
+    smallflats="gravel", tower="gravel", univermag="gravel", hotel="ruberoid", dom_byta="ruberoid", stalin_arch="ruberoid",
+    admin85="aluminium", cinema="aluminium", stalinka="ruberoid",
+    north_flats="ruberoid", admin9="gravel", polar_tower="aluminium", hotel_tower="ruberoid", trading_house="aluminium",
+    dk="ruberoid", hotel_north="gravel", modern_store="ruberoid", color_tower="ruberoid", long_slab="gravel",
+    tashkent9="ruberoid", ganch5="gravel", brise4="aluminium", flats4="ruberoid", hotel_uzb="gravel", ministry_uzb="aluminium")
+ROOF_OF.update({"ministry:admin": "aluminium", "ministry:nii": "bitumen", "constructivist:grey": "gravel",
+                "constructivist:pink": "ruberoid"})
+_roof = ["bitumen"]
+
+
+def set_roof(kind, v=None):
+    """Choose the flat roofs (tar_roof) of the building that is built next."""
+    _roof[0] = ROOF_OF.get("%s:%s" % (kind, v)) or ROOF_OF.get(kind, "bitumen")
+
+
 CAP = "#3c3b39"            # galvanised flashing gone dark on parapets
 TIN_GREEN, TIN_RED, TIN_GREY = "#4c5a40", "#6c4a3e", "#5a5a58"   # muted painted metal pitched roofs
 
@@ -34,15 +59,15 @@ _CALM = {}
 
 def glz(c):
     """Window glass, or a dark hole while the building is going up. Calm glazing: kit's glass varies every
-    pane a lot (a quilt of beige, blue and grey panes); here about 85 % of the panes are the same dark glass
-    (in two close shades, ~94 %) and only the odd one shows curtains, a blue-grey reflection or a lit room."""
+    pane a lot (a quilt of beige, blue and grey panes); here 86 % of the panes are the same dark glass
+    (in two close shades) and about one in seven shows curtains, a blue-grey reflection or a lit room."""
     if c == HOLE:
         return mat(c, tex="flat")
     if c not in _CALM:
         m = mat(c, rough=0.1, tex="glass").copy()
         ramp = next(n for n in m.node_tree.nodes if n.type == "VALTORGB")
         e = ramp.color_ramp.elements
-        for el, pos in zip(list(e), (0.0, 0.45, 0.94, 0.97, 0.988)):
+        for el, pos in zip(list(e), (0.0, 0.45, 0.86, 0.92, 0.965)):
             el.position = pos
         kit._tex_of[m.name] = "glass"
         _CALM[c] = m
@@ -80,11 +105,13 @@ def crane(x, y, top, jib_dir="y", jib=9.0):
 
 
 def tar_roof(x0, y0, x1, y1, z, seed=0, gravel=False, t=0.12):
-    """A flat bitumen roof from x0..x1, y0..y1 at height z: a dark membrane with rubiroid repair strips,
-    a few lighter worn patches and (gravel=True) a gravel ballast field. Returns the roof's top."""
+    """A flat felt roof from x0..x1, y0..y1 at height z in the building's roof kind (set_roof, ROOF_PAL): the field
+    with repair strips, a few lighter worn patches, on weathered roofs one or two fresh black ones, and
+    (gravel=True) a gravel ballast field. Returns the roof's top."""
     import random
     rnd = random.Random(seed * 101 + int(x0 * 7 + y1 * 3))
-    box(x0, y0, z, x1, y1, z + t, mat(BITUMEN, rough=0.95, tex="roof"))
+    field, strip, patch = ROOF_PAL[_roof[0]]
+    box(x0, y0, z, x1, y1, z + t, mat(field, rough=0.95, tex="roof"))
     top = z + t
     if gravel:
         box(x0 + 0.5, y0 + 0.5, top, x1 - 0.5, y1 - 0.5, top + 0.01, mat(GRAVEL, tex="roof"))
@@ -94,7 +121,10 @@ def tar_roof(x0, y0, x1, y1, z, seed=0, gravel=False, t=0.12):
         L = (0.35 + rnd.random() * 0.5) * (w if along_x else d)
         a = rnd.random() * ((w if along_x else d) - L)
         b = rnd.random() * ((d if along_x else w) - 1.0)
-        m = mat(BITUMEN2 if rnd.random() < 0.6 else PATCH, rough=0.95, tex="roof")
+        c = strip if rnd.random() < 0.6 else patch
+        if k in (1, 6) and w * d > 60:
+            c = BITUMEN                                    # a leak mended lately
+        m = mat(c, rough=0.95, tex="roof")
         if along_x:
             box(x0 + a, y0 + b, top, x0 + a + L, y0 + b + 1.0, top + 0.012 + 0.002 * k, m)
         else:
@@ -192,8 +222,10 @@ def yard(foot, paths=(), trees=(), bushes=(), hedges=(), seed=1, edge=0.35, stri
 
 
 def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, balconies=(), balc="#8c4c40",
-               plinth="#686868", roof="#585858", machine=True, pitch=3.0, vjoints=True, win_w=1.4, crane_at=None):
-    """A prefabricated panel block (Khrushchyovka, 9- or 12-storey)."""
+               plinth="#686868", roof="#585858", machine=True, pitch=3.0, vjoints=True, win_w=1.4, crane_at=None,
+               spandrel=None):
+    """A prefabricated panel block (Khrushchyovka, 9- or 12-storey). spandrel: painted panels between the
+    windows of every second bay on the +X face."""
     built = floors if stage >= 2 else max(2, floors // 3)
     w = mat(wall, tex="panel")
     box(x0, y0, 0, x1, y1, 0.9, mat(plinth))
@@ -227,6 +259,15 @@ def slab_block(x0, y0, x1, y1, floors, fh, wall, joint, glass=GLASS, stage=3, ba
         for (face, c) in balconies:          # stacked loggias: (face, centre along that face)
             for fl in range(1, built):
                 lived_in_balcony(face, c, 0.9 + fl * fh, x1 if face == "x" else y1, balc, seed=fl * 7 + int(c * 3))
+        if spandrel:
+            n = max(1, int((y1 - y0) / pitch))
+            for i in range(0, n, 2):
+                c = y0 + (y1 - y0) * (i + 0.5) / n
+                if any(f == "x" and abs(c - u) < 2.0 for (f, u) in balconies):
+                    continue
+                for fl in range(1, built):
+                    z = 0.9 + fl * fh
+                    box(x1, c - win_w / 2, z - 0.55, x1 + 0.06, c + win_w / 2, z + 0.7, mat(spandrel, tex="panel"))
         clutter(x0, y0, x1, y1, 0.9, built, fh, pitch)
         flat_roof(x0, y0, x1, y1, top, m_wall=w, h=0.5, seed=floors)
         if machine:
@@ -338,9 +379,9 @@ def clutter(x0, y0, x1, y1, z0, floors, fh, pitch):
                     _on(face, wall, c - 0.4, c + 0.4, z + 0.05, z + 0.55, 0, 0.35, mat("#e4e4e0"))
 
 
-def khrushchyovka(stage=3, wall="#a8a8a4", joint="#787878", green=True):
+def khrushchyovka(stage=3, wall="#bcae8c", joint="#7c7468", green=True):
     """Five-storey panel Khrushchyovka (series 1-464 / K-7), the commonest house in the set."""
-    slab_block(3.0, 1.5, 12.5, 14.5, 5, FH, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#7c8898",
+    slab_block(3.0, 1.5, 12.5, 14.5, 5, FH, wall, joint, stage=stage, balconies=(("y", 6.0),), balc="#5c98a0",
                machine=False, crane_at=(1.5, 1.5))
     if stage == 3 and green:
         yard((3.0, 1.5, 12.5, 14.5), paths=((12.5, 7.0, 15.7, 9.0),), seed=2,
@@ -373,8 +414,8 @@ def brick_khrushchyovka(stage=3):
     windows(x0, y0, x1, y1, shop, built, FH, glz(GLASS if stage == 3 else HOLE), w=1.3, h=1.45, sill=0.85,
             pitch=2.7, frame=mat("#e0dcd0"))
     for fl in range(1, built):                                      # stacked balconies
-        lived_in_balcony("y", 5.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 2)
-        lived_in_balcony("y", 10.5, shop + fl * FH, y1, "#8c6058", seed=fl * 3 + 5)
+        lived_in_balcony("y", 5.5, shop + fl * FH, y1, "#6c946c", seed=fl * 3 + 2)
+        lived_in_balcony("y", 10.5, shop + fl * FH, y1, "#6c946c", seed=fl * 3 + 5)
     clutter(x0, y0, x1, y1, shop, built, FH, 2.7)
     # the shop: glass band, a sign band with the name, the entrance on the corner
     for face, (a, b) in (("x", (y0 + 0.6, y1 - 0.6)), ("y", (x0 + 0.6, x1 - 0.6))):
@@ -405,7 +446,7 @@ def brick_khrushchyovka(stage=3):
 def panel9(stage=3):
     """Nine-storey panel block (series II-49 / 1-467), the 1960s-70s mass housing."""
     slab_block(3.0, 1.0, 13.0, 15.0, 9, FH, "#b4b0a4", "#808078", stage=stage,
-               balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#8c6058", crane_at=(1.2, 1.2))
+               balconies=(("y", 5.0), ("y", 11.0), ("x", 8.0)), balc="#c08434", spandrel="#b88c4c", crane_at=(1.2, 1.2))
     if stage == 3:
         roof_slogan("СЛАВА ТРУДУ!", 12.0, 1.8, 14.2, PLINTH + 9 * FH + 0.5)
         yard((3.0, 1.0, 13.0, 15.0), paths=((13.0, 3.0, 15.7, 4.6), (13.0, 11.4, 15.7, 13.0)), seed=5,
@@ -560,7 +601,7 @@ def stalin_house(stage=3):
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
     top = 0.8 + 2 * FH_PUBLIC
     box(x0, y0, 0, x1, y1, 0.8, mat("#7c6848"))
-    box(x0, y0, 0.8, x1, y1, top, mat("#d8b868", tex="plaster"))
+    box(x0, y0, 0.8, x1, y1, top, mat("#e4b044", tex="plaster"))
     windows(x0, y0, x1, y1, 0.8, 2, FH_PUBLIC, glz(GLASS), w=1.1, h=1.8, sill=0.8, pitch=2.5, frame=mat("#f4ecd8"))
     for c in (x0 + 0.2, x1 - 0.2):
         box(c - 0.25, y1, 0.8, c + 0.25, y1 + 0.15, top, mat("#f4ecd8"))
@@ -751,7 +792,7 @@ def village(k="long", stage=3):
 def palace(stage=3):
     """Palace of culture (theatre slot, built often): two tall storeys, a portico of six columns, a pediment,
     the stage tower with a flag; a small square with flower beds and lime trees in front."""
-    cream, trim = "#e0c898", "#f4ecd8"
+    cream, trim = "#e4b048", "#f4ecd8"
     x0, y0, x1, y1 = 0.8, 2.0, 10.3, 14.0
     top = 1.0 + 2 * FH_SHOP
     box(x0, y0, 0, x1 + 2.6, y1, 1.0, mat("#a8a8a8"))                     # stylobate
@@ -949,7 +990,7 @@ def modern_office(stage=3, ox=-2.0):
     box(x0, y0, pod, x1, y1, top, glass)
     for fl in range(built + 1):                                                 # ribbon spandrels
         z = pod + fl * fh
-        box(x0 - 0.05, y0 - 0.05, z - 0.45, x1 + 0.1, y1 + 0.1, z + 0.45, fin)
+        box(x0 - 0.05, y0 - 0.05, z - 0.45, x1 + 0.1, y1 + 0.1, z + 0.45, mat("#7898b4", tex="panel"))
     for i in range(7):                                                          # vertical fins
         c = y0 + i * (y1 - y0) / 6
         box(x1, c - 0.18, pod, x1 + 0.7, c + 0.18, top + 3.0, fin)
@@ -975,4 +1016,5 @@ KINDS = dict(tile_tower=tile_tower, modern_office=modern_office, khrushchyovka=k
 
 @site.apart
 def build(kind, **kw):
+    set_roof(kind, kw.get("v"))
     KINDS[kind](**kw)

@@ -85,7 +85,7 @@ EDGE = 0.1
 
 GUT = 0.85                    # the vault springs from behind a gutter this wide on both eaves
 SKY0, SKY1 = 5.9, 10.1        # the glazed strip along the ridge
-STEEL_R, STEEL_D = "#50565a", "#3e4346"
+STEEL_R, STEEL_D = "#666c70", "#50565a"
 
 
 def vault_z(w):
@@ -123,7 +123,7 @@ def skin(F, u0, u1, w0, w1, m, lift=0.0, th=0.1, step=1.0):
 # replaced by a tin sheet, "p" by plywood. Rows: across the ridge (rear eave side first); columns: along the track.
 PANES = {"a": ("ss....dd........", ".sss...d....ss..", "..ss..n.....sss.", "..........t...s."),
          "b": ("...ss.....dd....", ".dd..sss........", "....ps......n...", "s........ss...ss")}
-PANE = {"s": "#586772", "d": "#5c5e52", "n": "#74848e", "t": "#7e817e", "p": "#74603f"}
+PANE = {"s": "#74889a", "d": "#74766a", "n": "#8c9ea8", "t": "#8e918e", "p": "#84704f"}
 
 
 def roof(F, tile="a", glass=False):
@@ -147,18 +147,18 @@ def roof(F, tile="a", glass=False):
     ms = mat(STEEL_R, rough=0.6, metal=0.4, tex="metal")
     md = mat(STEEL_D, rough=0.6, metal=0.4, tex="metal")
     # the sheets: 1 m wide, three lengths up each slope, each with its own weathering
-    tones = ["#7f837f"] * 6 + ["#777b78"] * 4 + ["#888c88"] * 3 + ["#75706a", "#7a6a5e"]
+    tones = ["#929692"] * 6 + ["#8a8e8b"] * 4 + ["#9b9f9b"] * 3 + ["#88827b", "#8a786a"]
     for w0, w1 in ((GUT, SKY0), (SKY1, TILE - GUT)):
         L = (w1 - w0) / 3
         for k in range(16):
             u0, u1 = max(k + 0.0, a0), min(k + 1.0, a1)
             for j in range(3):
                 upper = j == (2 if w0 < 8 else 0)                # next to the glazing: engine soot
-                c = rnd.choice(tones) if not upper else rnd.choice(("#6b6d69", "#666764", "#70726d"))
+                c = rnd.choice(tones) if not upper else rnd.choice(("#7f827e", "#7a7c78", "#858782"))
                 skin(F, u0, u1, w0 + j * L, w0 + (j + 1) * L, mat(c, rough=0.75, metal=0.15, tex="metal"),
                      lift=0.004 * ((k + j) % 2))
             if k:                                                 # standing seam
-                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#686c69", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
+                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#7a7e7b", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
                      step=1.7)
     # one replaced sheet, still bright, and a rust run below a leaking lap
     q = 3 if tile == "a" else 11

@@ -441,7 +441,7 @@ def admin9(stage=3):
             z = z0 + fl * fh
             for face in ("x", "y"):
                 ribbon(face, x0, y0, x1, y1, z + 0.7, 1.6, glz(GLASS), mull_pitch=1.4)
-            faces_box(x0, y0, x1, y1, z - 0.1, z + 0.12, mat("#a8a8a0"), out=0.08)
+            faces_box(x0, y0, x1, y1, z - 0.1, z + 0.12, mat("#6c94b0"), out=0.08)
         for face in ("x", "y"):
             for i in range(9):
                 c = (y0 if face == "x" else x0) + 0.6 + i * 1.23
@@ -570,7 +570,7 @@ def finnish_house(stage=3):
     """A Finnish prefab house (1940s-50s): one and a half storeys of painted boards, steep roof with a
     gable window, a glazed veranda."""
     x0, y0, x1, y1, z0 = 4.0, 4.0, 11.5, 12.0, 0.6
-    wall = "#8c7c5c"
+    wall = "#7c9c74"
     box(x0, y0, 0, x1, y1, z0, mat("#5c5c58", tex="panel"))
     top = z0 + FH_VILLAGE
     if stage == 1:
@@ -670,9 +670,9 @@ def izba_north(stage=3, v="log"):
 
 @kind
 def shlak_house(stage=3):
-    """1950s two-storey house of plastered slag blocks, ochre with white trim, hipped roof, two entrances."""
+    """1950s two-storey house of plastered slag blocks, pale green with white trim, hipped roof, two entrances."""
     x0, y0, x1, y1, fh, z0 = 3.0, 2.0, 12.5, 14.0, FH_PUBLIC, 0.8
-    wall = "#d0b078"
+    wall = "#a4c49c"
     top = block(x0, y0, x1, y1, 2, fh, wall, stage, plinth="#7c7468", plinth_h=z0, win_w=1.2, win_h=1.6,
                 pitch=2.4, frame=TRIM)
     if stage == 1:
@@ -691,7 +691,7 @@ def shlak_house(stage=3):
     r = roofs.roof(x0, y0, x1, y1, top + 0.4, 2.8, cover="slate", shape="hip", over=0.4, seed=14, fascia=TRIM,
                    gutter=True)
     for k, c in enumerate((5.0, 11.0)):
-        roofs.stack(7.75, c, r.z_at(7.75, c), h=1.2, w=0.65, color="#d0b078", plaster="#d0b078",
+        roofs.stack(7.75, c, r.z_at(7.75, c), h=1.2, w=0.65, color="#a4c49c", plaster="#a4c49c",
                     cap=("slab", "hood")[k], seed=k)
     antenna(7.75, 8.0, r.z_at(7.75, 8.0), 2.2)
 
@@ -737,10 +737,10 @@ def stalin_north(stage=3, v="yellow"):
 
 @kind
 def trading_house(stage=3):
-    """A two-storey stone shop (Univermag Polyarny): grey rendered walls, a big shop window, a glazed
+    """A two-storey stone shop (Univermag Polyarny): pink rendered walls, a big shop window, a glazed
     cold porch on the corner, the sign on the roof."""
     x0, y0, x1, y1, fh, z0 = 2.0, 2.0, 13.5, 14.0, FH_PUBLIC, 0.8
-    wall = "#a8a49c"
+    wall = "#d4a48c"
     top = block(x0, y0, x1, y1, 2, fh, wall, stage, tex="panel", plinth="#5c5c58", plinth_h=z0, win_w=1.4,
                 win_h=1.8, pitch=2.6, frame="#d8d4c8", skip=(0,))
     if stage < 3:
