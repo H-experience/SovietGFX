@@ -13,6 +13,7 @@ the tropics); this paints the same sprites with each climate's ground (climate_t
   - river banks: sub-arctic tundra, half snow and full snow (by height over the snow line, as
     OpenGFX switches them), sub-tropical steppe
   - canal dikes: tundra / snow, steppe / desert (by the tile's terrain type)
+  - the rocks on snowy (sub-arctic) and desert (sub-tropical) ground: granite, sandstone
   - the sea rocks (granite, climate-neutral): the temperate sprites for every climate
 
     .venv/bin/python tools/sgfx/climate_water.py            (all; then it runs climate_pnml.py)
@@ -81,23 +82,43 @@ def edges(prefix, variant, style):
     return out
 
 
-def land_rocks(d):
-    """Rock overlay for rocky ground under snow (sub-arctic, SPR_OVERLAY_ROCKS_BASE + 19 * d, d = snow
-    density 0..4): the sea rocks' lichen granite boulders (water_gen.boulders), with snow lying on
-    their flatter tops, more of it the deeper the snow around them, and no wet foot."""
-    W._lit.pop("boulders", None)
-    lit_, h = W.boulders()
-    if d:
-        dx = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * TG.T / TG.N)
-        dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * TG.T / TG.N)
-        up = 1.0 / np.sqrt(1.0 + dx * dx + dy * dy)          # normal's z: 1 on the flat tops
-        nz = TG.noise(281, 6.0, 16.0)
-        t = 0.97 - 0.13 * d
-        cover = TG.sstep(t - 0.06, t + 0.06, up + 0.05 * nz) * (h > 0.03)
-        snow = col("#d8dcdf") * TG.micro_light(h, 0.6)[..., None]
-        lit_ = lit_ + (snow - lit_) * cover[..., None]
-    W._lit["boulders"] = (lit_, h)
-    out = [W.write_named("landrocks%d_%d" % (d, k), W.paint_rocks(k)) for k in range(19)]
+ROCK_KINDS = {
+    # first seed, light and dark stone, moss / lichen
+    "arctic": (3520, "#83817d", "#595856", ("#646a48", "#a3a37e")),
+    "tropic": (4520, "#bca680", "#5e4c36", ("#8c7a56",)),
+}
+
+
+def land_rocks(d, kind="arctic"):
+    """Rock overlay for rocky ground under snow or in the desert (SPR_OVERLAY_ROCKS_BASE + 19 * d, d = snow
+    density 0..4): the angular boulders and scree of the rocky tiles (terrain_gen.granite), another scatter
+    on every slope sprite, with snow lying on their flatter tops, more of it the deeper the snow around them.
+    Tropic: bare sandstone, one set for every density (d = 0)."""
+    seed, light, dark, moss = ROCK_KINDS[kind]
+    out = []
+    for k in range(19):
+        rng = np.random.default_rng(seed + k)
+        few = kind == "arctic"                                    # the sand needs more blocks to stand out
+        st = TG._scatter_stones(rng, *((2 + k % 2, 6, 30) if few else (4 + k % 2, 11, 50)))
+        zero = np.zeros((TG.N, TG.N))
+        a, h = TG.granite(np.zeros((TG.N, TG.N, 3)), zero, st, rng, light, dark, moss, 0.8, seed=seed)
+        lit_ = a * TG.micro_light(h, 0.3)[..., None]
+        if d:
+            dx = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * TG.T / TG.N)
+            dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * TG.T / TG.N)
+            up = 1.0 / np.sqrt(1.0 + dx * dx + dy * dy)          # normal's z: 1 on the flat tops
+            nz = TG.noise(281, 6.0, 16.0)
+            t = 0.99 - 0.11 * d
+            cover = TG.sstep(t - 0.06, t + 0.06, up + 0.05 * nz) * (h > 0.03)
+            if d < 3:                                            # thin snow: a dusting in patches, the stone shows
+                cover = cover * (0.28 if d == 1 else 0.6) * TG.sstep(-0.5, 0.4, nz)
+            # paint_rocks shades the slope without the snow's cap (terrain_gen.LIT_CAP): take it back here
+            c = np.full(1, TG.T / 2)
+            over = float(TG.slope_light(k, c, c, cap=TG.LIT_CAP["snow3"])[0] / TG.slope_light(k, c, c)[0])
+            snow = col("#d8dcdf") * TG.micro_light(h, 0.6)[..., None] * min(1.0, over)
+            lit_ = lit_ + (snow - lit_) * cover[..., None]
+        W._lit["boulders"] = (lit_, h)
+        out.append(W.write_named("%srocks%d_%d" % ("land" if kind == "arctic" else "desert", d, k), W.paint_rocks(k)))
     W._lit.pop("boulders", None)
     return out
 
@@ -128,6 +149,15 @@ def write_pnml(sets):
         W._entries(L, sets["landrocks"], flags="NOCROP")
         L.append("}")
         W._alts(L, "sov_land_rocks", sets["landrocks"])
+        L.append("}")
+        L.append("")
+    if "desertrocks" in sets:                    # the desert draws the overlay of its sand density (1..4)
+        dr = [tuple(e) for e in sets["desertrocks"]] * 5
+        L.append("if (climate == CLIMATE_TROPICAL) {")
+        L.append('replacenew sov_desert_rocks(OVERLAY_ROCKS, "%spng/%s.png") {' % (W.REL, dr[0][0]))
+        W._entries(L, dr, flags="NOCROP")
+        L.append("}")
+        W._alts(L, "sov_desert_rocks", dr)
         L.append("}")
         L.append("")
     rocks = json.load(open(W.SETS)).get("rocks") if os.path.exists(W.SETS) else None
@@ -199,6 +229,8 @@ def main():
                 sets["%s_%s" % (style, v)] = edges(v, v, style)
     if do("landrocks"):
         sets["landrocks"] = [e for d in range(5) for e in land_rocks(d)]
+    if do("desertrocks"):
+        sets["desertrocks"] = land_rocks(0, "tropic")
     json.dump(sets, open(SETS, "w"))
     write_pnml(sets)
     subprocess.run([os.path.join(ROOT, ".venv", "bin", "python"), os.path.join(HERE, "climate_pnml.py")], check=True)

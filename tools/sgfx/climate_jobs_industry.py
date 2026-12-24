@@ -141,7 +141,7 @@ def add_jobs(add):
     # ---- fruit and rubber plantations (gfx 116, 117): the irrigated ground, orchard, kok-saghyz rows
     g(2341, "plantation_ground")
     b(2342, "orchard")
-    b(2343, "kok_saghyz")
+    add(2343, "climate_trees", args=dict(species="kok_saghyz", stage=3, seed=9))      # leaf-card rows
 
     # ---- tropic grf: cotton kolkhoz (gfx 33-38)
     T = TROPIC

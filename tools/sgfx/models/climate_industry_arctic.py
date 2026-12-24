@@ -403,7 +403,7 @@ def pm_logs():
     cm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
     cyl(6.25, 8.0, 0, 9.0, 0.35, cm, n=10)
     box(5.6, 7.4, 9.0, 6.9, 8.6, 10.2, cm)
-    box(5.9, 7.6, 9.4, 6.6, 8.4, 10.0, mat("#4c5060", tex="glass"))
+    box(5.9, 7.6, 9.4, 6.6, 8.4, 10.0, mat("#4c5462", rough=0.1, tex="flat"))
     beam((6.25, 8.0, 10.2), (6.25, 15.0, 12.5), 0.5, 0.5, cm)
     rod(6.25, 14.8, 12.4, 6.25, 14.8, 7.0, 0.03, mat("#202020", tex="flat"))
 
@@ -482,7 +482,9 @@ def print_works(stage=3, part=(0, 0)):
     def editorial():
         # (0, 0): five-storey editorial and office block with a glazed stair tower
         stilt_block(1.5, 2.0, 15.0, 15.0, 5, h0=1.2, fh=3.0, wall="#b8b0a0", stripe=CC)
-        box(12.0, 12.0, 0, 15.6, 15.6, 18.2, mat("#4c5060", rough=0.1, tex="glass"))
+        from models.industry_detail import curtain
+        curtain(12.0, 12.0, 15.6, 15.6, 0, 18.2, colour="#4c5462", row=1.5)
+        box(12.1, 12.1, 0, 15.5, 15.5, 18.1, mat(RAW, tex="panel"))     # stair core: caps the cut tower in the stages
         for z in range(2, 18, 3):
             box(12.0, 12.0, z, 15.65, 15.65, z + 0.2, mat("#d8d4c8", tex="flat"))
         roof_letters("ТИПОГРАФИЯ", 14.0, 2.5, 11.5, 16.7, h=2.0)
@@ -498,7 +500,7 @@ def print_works(stage=3, part=(0, 0)):
             mesh([(xa, y0, 8.0), (xa + 3.0, y0, 8.0), (xa + 3.0, y1, 8.0), (xa, y1, 8.0),
                   (xa, y0, 10.2), (xa, y1, 10.2)], [(0, 1, 2, 3), (1, 4, 5, 2), (0, 4, 1), (3, 2, 5), (0, 3, 5, 4)],
                  mat(SHIFER, tex="roof"), "saw")
-            box(xa - 0.05, y0, 8.0, xa + 0.05, y1, 10.2, mat("#5c6070", rough=0.1, tex="glass"))
+            box(xa - 0.05, y0, 8.0, xa + 0.05, y1, 10.2, mat("#5c6472", rough=0.1, tex="flat"))
         windows_on("y", x0, y0, x1, y1, 2.6, 1, 3.0, w=2.0, h=3.4, pitch=3.0)
 
     def store():

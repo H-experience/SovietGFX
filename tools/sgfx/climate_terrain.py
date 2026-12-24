@@ -102,49 +102,20 @@ def rough_tundra(variant=0):
     return a, h
 
 
-def boulders(a, h, rng, stones, light, dark, lichen_cols, lichen_amt=1.0, seed=353):
-    X, Y = grid()
-    rough_s = noise(seed, 30.0, 80.0)
-    for cx, cy, r in stones:
-        ang = rng.uniform(0, math.pi)
-        dx, dy = X - cx, Y - cy
-        u = (dx * math.cos(ang) + dy * math.sin(ang)) / (r * rng.uniform(1.0, 1.5))
-        v = (-dx * math.sin(ang) + dy * math.cos(ang)) / r
-        d = np.sqrt(u * u + v * v) + 0.03 * rough_s
-        m = np.clip(1 - d * d, 0, 1)
-        stone_h = (r * 0.75 * m ** 0.6 + 0.015 * r * rough_s) * (m > 0)
-        top = (stone_h > h) & (m > 0)
-        shade = rng.uniform(0.85, 1.15)
-        c = mix(col(light) * shade, col(dark) * shade, np.clip(0.5 + 0.5 * rough_s, 0, 1))
-        a[top] = c[top]
-        for k, lc in enumerate(lichen_cols):
-            lm = (noise(seed + 1 + k, 15.0, 40.0) > 1.3 - 0.4 * lichen_amt) & top
-            a[lm] = mix(a[lm], col(lc), np.full(lm.sum(), 0.55))
-        h = np.where(top, stone_h, h)
-    return a, h
-
-
-def _stones(rng, big, n_small, s_lo=0.2, s_hi=0.45):
-    out = [(cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4), r) for cx, cy, r in big]
-    out += [(rng.uniform(1.8, 14.2), rng.uniform(1.8, 14.2), rng.uniform(s_lo, s_hi)) for _ in range(n_small)]
-    return out
-
-
-def rocks_tundra():
-    """Frost-shattered granite, grey with pale green and yellow map lichen, in thin tundra."""
+def rocks_tundra(k=0):
+    """Frost-shattered granite, grey with moss and pale map lichen, in thin tundra."""
     a, h = tundra()
     sa, _ = TG.soil()
     X, Y = grid()
-    bare = sstep(0.3, 1.4, noise(351, 3.0, 8.0)) * TG._interior(X, Y, 2.5)
-    a = mix(a, mix(sa, col("#77746c"), np.full(bare.shape, 0.6)), bare * 0.75)
-    rng = np.random.default_rng(352)
-    st = _stones(rng, ((5.0, 5.5, 1.6), (10.5, 9.5, 1.5), (4.5, 11.5, 1.0), (11.5, 3.8, 1.0), (8.2, 7.6, 0.8),
-                       (7.0, 12.5, 0.7)), 30, 0.18, 0.4)
-    return boulders(a, h, rng, st, "#6e6d6a", "#504f4d", ("#8a9078", "#8c8658"), 1.2)
+    bare = sstep(0.5, 1.6, noise(351, 4.0, 9.0)) * TG._interior(X, Y, 2.5)
+    a = mix(a, mix(sa, col("#77746c"), np.full(bare.shape, 0.6)), bare * 0.5)
+    rng = np.random.default_rng(3520 + k)
+    st = TG._scatter_stones(rng, 2 + k % 2, 6, 34)
+    return TG.granite(a, h, st, rng, "#83817d", "#595856", ("#646a48", "#a3a37e"), seed=353)
 
 
 SNOW, SNOW_SH, SNOW_DIRTY = col("#dfe2e4"), col("#aeb8c4"), col("#c3c1b8")
-FROST = col("#959a8e")
+WINTER_GROUND = col("#878070")       # dead sedge under the snow: frost-greyed, grey-brown
 
 
 def patch_field(seed):
@@ -181,46 +152,36 @@ def _lowpass(fc):
     return np.exp(-(kx * kx + ky * ky) / (fc * fc))
 
 
-def snow_amount():
-    """Where snow lies first. Fewer, larger drifts than patch_field (critic L8: the old field was a
-    50/50 olive and white camouflage of small blobs): energy at 2..5 cycles per tile (any lower and
-    every tile shows the same big blob, a lattice across the map), soft edges, evened out over the
-    tile so no corner is much barer than another."""
-    rng = np.random.default_rng(171)
-    X, Y = grid()
-    f = 0.8 * noise(174, 2.0, 4.0) + 0.4 * noise(175, 4.0, 8.0) + 0.15 * noise(176, 12.0, 24.0)
-    for _ in range(6):                                   # a few long wind drifts, random directions
-        cx, cy = rng.uniform(0, T, 2)
-        r = rng.uniform(1.0, 1.8)
-        ang, el = rng.uniform(0, math.pi), rng.uniform(1.6, 2.6)
-        dx = np.abs(X - cx)
-        dx = np.minimum(dx, T - dx) * np.sign(X - cx)
-        dy = np.abs(Y - cy)
-        dy = np.minimum(dy, T - dy) * np.sign(Y - cy)
-        u = (dx * math.cos(ang) + dy * math.sin(ang)) / el
-        v = -dx * math.sin(ang) + dy * math.cos(ang)
-        f = f + rng.uniform(0.4, 0.7) * np.exp(-(u * u + v * v) / (r * r))
-    lo = np.real(np.fft.ifft2(np.fft.fft2(f) * _lowpass(1.6)))
-    f = f - lo
+# Snow cover per density (critic N2). OpenTTD has one sprite per density and slope, so whatever has an
+# outline inside the tile is stamped over the whole map ("?" and dash shapes that read as static at 1x).
+# So nothing larger than a tuft has an edge: snow lies between the sedge in small crumbs (about one 1x
+# pixel, SNOW_GRAIN: texture at 4x, an even tone at 1x), and how densely it lies varies in large soft
+# drifts (SNOW_DRIFT: +- cover, 1..4 per tile, running on over the tile edges). The covers step the
+# lightness evenly: bare > quarter (just dusted) > half > three-quarter > full.
+SNOW_COVER = {0.25: 0.07, 0.5: 0.31, 0.75: 0.63}
+SNOW_DRIFT = {0.25: 0.018, 0.5: 0.055, 0.75: 0.065}
+SNOW_GRAIN = {0.25: 0.10, 0.5: 0.26, 0.75: 0.24}
+
+
+def snow_drifts():
+    """Soft drift field, unit variance and bounded (no lone peaks that would show as a spot per tile).
+    The 1-cycle waves are weak: they are what lines up as a lattice across the map."""
+    f = 0.5 * noise(171, 1.5, 3.2) + 0.5 * noise(172, 2.5, 5.0) + 0.25 * noise(176, 5.0, 11.0)
+    f = f / f.std()
+    f = np.tanh(0.8 * f)
+    f = f - f.mean()
     return f / f.std()
-
-
-# snow cover of the four densities: mostly white from the first snowy tile on, the ground showing in
-# fewer and fewer bare drifts (OpenTTD's densities 1/4..3/4 are a gradient, not a measured fraction)
-# (coverage plus the dusting steps the mean brightness evenly from the tundra to full snow, critic L8)
-SNOW_COVER = {0.25: 0.1, 0.5: 0.28, 0.75: 0.64}
-SNOW_EDGE = 0.9                     # soft, wide patch edges: thin snow where the ground shows through
-WINTER_GROUND = col("#878070")       # dead sedge under the snow: frost-greyed, grey-brown
 
 
 def snow_cover(frac):
     """Snow layer (albedo, height) and its coverage 0..1 for snow density frac."""
-    amt = snow_amount()
     if frac >= 1:
         t = np.ones((N, N))
     else:
-        q = np.quantile(amt, 1 - SNOW_COVER.get(frac, frac))
-        t = sstep(q - SNOW_EDGE, q + SNOW_EDGE, amt)
+        # crumbs: caught by the tundra's own sedge and tussocks, a little longer across the wind
+        grain = noise(177, 24.0, 60.0, aniso=1.8, along=(1, -1)) - 0.5 * noise(114, 40.0, 120.0, aniso=3.0)
+        t = SNOW_COVER[frac] + SNOW_DRIFT[frac] * snow_drifts() + SNOW_GRAIN[frac] * np.tanh(1.2 * grain)
+        t = np.clip(t, 0, 1)
     drift = noise(74, 5.0, 14.0, aniso=3.0, along=(1, -1))           # wind-packed drifts
     ripple = noise(75, 30.0, 70.0, aniso=4.0, along=(1, -1))         # sastrugi
     fine = noise(76, 90.0, 220.0)
@@ -235,18 +196,11 @@ def snow(frac):
     ga, gh = tundra()
     sa, sh, t = snow_cover(frac)
     if frac < 1:
-        # thin snow at the patch edges: the sedge tips poke through, in streaks
-        blades = noise(114, 40.0, 120.0, aniso=3.0)
-        thin = (t > 0.05) & (t < 0.95)
-        t = np.where(thin, t * (1 - 0.5 * sstep(0.3, 1.4, blades)), t)
-        # the bare ground is winter tundra: frosted grey-brown, not summer olive (low contrast to
-        # the snow); a little less so on the 1/4 tile, which borders the snow-free tundra
-        ga = mix(ga, WINTER_GROUND, np.full(t.shape, 0.05 + 0.8 * frac))
-        ga = mix(ga, FROST, sstep(0.0, 0.5, t) * (0.15 + 0.5 * frac))               # hoar frost round the patches
-        # a dusting of snow in the sedge even on the bare drifts
-        t = np.maximum(t, 0.24 * frac + 0.1 * sstep(-0.5, 1.5, noise(178, 20.0, 60.0)))
+        # the ground under the snow is winter tundra: the sedge a little frost-greyed, the more the deeper
+        ga = mix(ga, WINTER_GROUND, np.full(t.shape, 0.4 * frac))
+        sa = mix(sa, SNOW, np.full(t.shape, 0.5))            # thin snow: no wind-packed ripples yet
     a = mix(ga, sa, t)
-    h = gh * (1 - t) + np.maximum(gh, sh) * t
+    h = gh * (1 - 0.6 * t) + sh * t
     return a, h
 
 
@@ -318,16 +272,19 @@ def rough_steppe(variant=0):
     return a, h
 
 
-def rocks_steppe():
-    """Ochre limestone and sandstone rubble on bare loess, sparse steppe in between."""
+SANDSTONE, SANDSTONE_DK = "#a8906a", "#6f5c42"
+
+
+def rocks_steppe(k=0):
+    """Ochre limestone and sandstone blocks on bare loess, sparse steppe in between."""
     a, h = steppe()
     la, _ = loess()
     X, Y = grid()
-    bare = sstep(0.0, 1.2, noise(451, 3.0, 8.0)) * TG._interior(X, Y, 2.5)
-    a = mix(a, la, bare * 0.85)
-    rng = np.random.default_rng(452)
-    st = _stones(rng, ((5.0, 5.5, 1.5), (10.5, 9.5, 1.4), (4.5, 11.5, 1.1), (11.5, 3.8, 0.9), (8.2, 7.6, 0.7)), 26)
-    return boulders(a, h, rng, st, "#8c7c60", "#665a48", ("#7a7656",), 0.6, seed=453)
+    bare = sstep(0.0, 1.2, noise(451, 4.0, 9.0)) * TG._interior(X, Y, 2.5)
+    a = mix(a, la, bare * 0.7)
+    rng = np.random.default_rng(4520 + k)
+    st = TG._scatter_stones(rng, 2 + k % 2, 6, 30)
+    return TG.granite(a, h, st, rng, "#94846a", "#625644", ("#7a7656",), 0.6, seed=453)
 
 
 SAND, SAND_L, SAND_D = col("#a28e6a"), col("#b09e7a"), col("#8a7756")
@@ -414,6 +371,11 @@ for _i in range(5):
 for _d in range(4):
     TG.MATERIALS["snow%d" % _d] = (lambda f: lambda: snow(f))((_d + 1) / 4 if _d < 3 else 1.0)
     TG.MATERIALS["desert%d" % _d] = (lambda f: lambda: desert(f))((0.3, 0.55, 0.8, 1.0)[_d])
+# sunlit snow slopes: capped short of white, with blue-grey wind ripples (critic N10)
+TG.LIT_CAP.update({"snow0": 0.75, "snow1": 0.45, "snow2": 0.28, "snow3": 0.17})
+_BLUE = (0.70, 0.77, 0.86)
+TG.SLOPE_STREAKS.update({"snow1": (0.4, _BLUE), "snow2": (0.7, _BLUE), "snow3": (0.9, _BLUE)})
+TG.ROCKY.update(("a_rocks", "t_rocks"))
 TG.AMB.update({"a_rocks": 0.25, "t_rocks": 0.25})
 
 

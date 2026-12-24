@@ -128,10 +128,13 @@ def drying_kilns():
         for yy in (u - 1.0, u + 1.0):          # rails out of the chamber
             box(x1, yy - 0.06, 0, 16.0, yy + 0.06, 0.12, mat("#5c5c58", metal=0.6, tex="flat"))
     # fans and vents on the roof
-    for k in range(3):
+    from models.industry_detail import mushroom_vent, vent_unit, cat_ladder, downpipe
+    for k in range(3):                                   # each chamber's exhaust and its circulation fan
         u = y0 + 2.2 + k * 4.3
-        cyl(4.5, u, 5.4, 6.6, 0.5, mat(STEEL, metal=0.4))
-        cone(4.5, u, 6.6, 7.0, 0.65, mat(STEEL_D))
+        mushroom_vent(3.2, u, 5.52, r=0.5)
+        vent_unit(5.6, u - 1.0, 7.8, u + 1.0, 5.52, h=0.9, colour="#7c7e78")
+    cat_ladder("x", x1, y1 - 0.8, 0.0, 5.4, cage=True)
+    downpipe("y", y1, x0 + 0.5, 0.0, 5.4)
     # trolley with stacked planks waiting on the rails
     box(10.5, 9.0, 0.12, 14.5, 12.0, 0.5, mat(STEEL_D, metal=0.5))
     pm, sm = mat(PLANK, tex="wood"), mat(WOOD_D, tex="flat")
@@ -185,20 +188,9 @@ def log_yard():
     """Round-log stacks under a gantry crane (kozlovoy kran) spanning the yard."""
     log_stack(1.0, 1.0, 6.0, 15.0, 6, seed=1)
     log_stack(9.0, 1.5, 14.0, 14.5, 5, seed=2)
-    # gantry crane along x at y = 6: two legs on rails, a girder across
-    cm = mat("#c8a030", rough=0.6, metal=0.3, tex="metal")
-    gy = 7.2
-    for yy in (gy - 0.6, gy + 0.6):
-        box(0.0, yy - 0.05, 0, 16.0, yy + 0.05, 0.12, mat("#5c5c58", metal=0.6, tex="flat"))
-    for xx in (1.0, 15.0):
-        for yy in (gy - 0.6, gy + 0.6):
-            limb((xx, yy, 0.3), (xx + (0.4 if xx < 8 else -0.4), gy, 9.0), 0.18, 0.15, cm, n=6, smooth=False)
-        box(xx - 0.6, gy - 0.9, 0, xx + 0.6, gy + 0.9, 0.5, mat(STEEL_D, metal=0.4))
-    lattice(0.6, gy - 0.5, 15.4, gy + 0.5, 9.0, 10.4, cm, t=0.1, step=1.4, faces="yY")
-    box(9.0, gy - 0.8, 10.4, 11.0, gy + 0.8, 11.6, cm)                   # trolley
-    box(7.8, gy - 0.7, 7.6, 9.0, gy + 0.7, 9.0, mat("#4c5060", tex="glass"))   # cab
-    rod(10.0, gy, 10.4, 10.0, gy, 5.6, 0.03, mat("#202020", tex="flat"))
-    limb((10.0, gy - 2.0, 5.4), (10.0, gy + 2.0, 5.4), 0.32, 0.3, mat(LOG, tex="wood"), n=8)
+    # gantry crane (kozlovoy kran) spanning the yard, travelling along y on two rails
+    from models.industry_detail import gantry_crane
+    gantry_crane(0.5, 15.5, 7.2, h=9.0, colour="#c8a030", trolley_x=9.5, cab_left=False)
 
 
 @kind

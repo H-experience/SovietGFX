@@ -140,7 +140,8 @@ def bank2(stage=3):
     def structure():
         x0, y0, x1, y1 = 1.0, 1.5, 14.5, 14.5
         box(x0, y0, 0, x1, y1, 0.6, mat("#6c6460", tex="panel"))
-        box(x0, y0, 0.6, x1, y1, 4.0, mat("#3c4454", rough=0.1, tex="glass"))
+        from models.industry_detail import curtain
+        curtain(x0, y0, x1, y1, 0.6, 4.0, colour="#3c4454", pitch=2.1, row=3.4)
         for k in range(7):
             yy = y0 + 0.5 + k * 2.1
             box(x1 - 0.1, yy, 0.6, x1 + 0.1, yy + 0.3, 4.0, mat("#9c9890", tex="panel"))

@@ -12,6 +12,7 @@ import bmesh
 import bpy
 import kit
 from kit import box, cyl, cone, gable, hip, mat, windows, bands
+from models import roofs
 from models.bld import crane, glz, slab_block, HOLE, RAW, GLASS, GLASS2, CONCRETE
 from models.bld import (FH, FH_PUBLIC, FH_SHOP, PLINTH, BITUMEN, CAP, PATCH, TIN_GREEN, TIN_RED, TIN_GREY, tar_roof,
                         cap, flat_roof, yard, bush)
@@ -63,6 +64,9 @@ def _clip(objs, x0, y0, x1, y1):
             continue
         if lo_x >= x0 - eps and hi_x <= x1 + eps and lo_y >= y0 - eps and hi_y <= y1 + eps:
             continue
+        # foliage (terrain_trees leaf cards and cores, also joined into one tree object) is cut but never
+        # capped: capping the cut cards and lobe cores made big dark n-gons (black patches in trees)
+        open_cut = bool(o.get("open_cut")) or any(m is not None and m.get("open_cut") for m in o.data.materials)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         for co, no, lo, hi in (((x0, 0, 0), (-1, 0, 0), lo_x, x0), ((x1, 0, 0), (1, 0, 0), x1, hi_x),
@@ -72,7 +76,7 @@ def _clip(objs, x0, y0, x1, y1):
             geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
             res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
             cut = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-            if cut:
+            if cut and not open_cut:                 # foliage (leaf cards): cut, never capped
                 bmesh.ops.holes_fill(bm, edges=cut, sides=0)
         bm.to_mesh(o.data)
         bm.free()
@@ -191,16 +195,17 @@ def parapet_roof(x0, y0, x1, y1, z, m_par, roof=ROOF, h=0.6, t=0.3, seed=0, grav
 
 
 def antenna(x, y, z, h=2.6):
-    m = mat("#9c9c9c", rough=0.5, metal=0.6, tex="flat")
-    box(x - 0.05, y - 0.05, z, x + 0.05, y + 0.05, z + h, m)
-    for k in (0.55, 0.8, 1.0):
-        zz = z + h * k
-        box(x - 0.7 * (1.1 - k), y - 0.04, zz - 0.04, x + 0.7 * (1.1 - k), y + 0.04, zz, m)
+    """A TV aerial: a wave-channel (Yagi) boom on a pole (models/roofs.tv_mast)."""
+    roofs.tv_mast(x, y, z, h=h, along="x" if int(x * 3 + y) % 2 else "y", seed=int(x * 7 + y * 3))
 
 
 def chimney(x, y, z, h=1.6, w=0.6, color="#8c4c40"):
-    box(x - w / 2, y - w / 2, z, x + w / 2, y + w / 2, z + h, mat(color, tex="brick"))
-    box(x - w / 2 - 0.08, y - w / 2 - 0.08, z + h, x + w / 2 + 0.08, y + w / 2 + 0.08, z + h + 0.15, mat(DARK))
+    """A brick chimney from z up h: corbelled head, soot and a sheet-metal hood (or a slab) on top."""
+    # the shaft below roofs.stack's own (which starts 0.8 m under its base): a hair narrower, so no face of
+    # the two boxes is coplanar (Cycles shades coplanar overlapping faces black: a black square on the chimney)
+    box(x - w / 2 + 0.01, y - w / 2 + 0.01, z, x + w / 2 - 0.01, y + w / 2 - 0.01, z + h - 0.5, mat(color, tex="brick"))
+    roofs.stack(x, y, z + h - 0.5, h=0.5, w=w, color=color, cap="hood" if int(x + y) % 3 else "slab",
+                seed=int(x * 5 + y))
 
 
 def put(face, x0, y0, x1, y1, u0, u1, z0, z1, d0, d1, m):
@@ -515,12 +520,15 @@ def ribbon(face, x0, y0, x1, y1, z, h, m, u0=None, u1=None, mull_pitch=1.5, mull
 
 
 def roof_bits(x0, y0, x1, y1, z, seed=0, vents=3, ants=2):
+    """Things on a flat bitumen roof: brick vent stacks with caps, a roof exit hatch, drains, TV aerials."""
     rnd = random.Random(seed)
     for i in range(vents):
         x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
         y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
-        box(x - 0.35, y - 0.35, z, x + 0.35, y + 0.35, z + 0.9, mat("#7c7c7c"))
-        box(x - 0.45, y - 0.45, z + 0.9, x + 0.45, y + 0.45, z + 1.0, mat(DARK))
+        roofs.vent_stack(x, y, z, h=0.7 + rnd.random() * 0.4, brick=rnd.random() < 0.6)
+    if vents and (x1 - x0) > 4 and (y1 - y0) > 4:
+        roofs.roof_hatch(x0 + 1.4 + rnd.random() * (x1 - x0 - 2.8), y0 + 1.3 + rnd.random() * (y1 - y0 - 2.6), z)
+        roofs.drain(x0 + (x1 - x0) * 0.7, y0 + (y1 - y0) * 0.3, z)
     for i in range(ants):
         x = x0 + 1 + rnd.random() * (x1 - x0 - 2)
         y = y0 + 1 + rnd.random() * (y1 - y0 - 2)
@@ -642,18 +650,15 @@ def stalinka(stage=3, v="brick"):
         door("x", x0, y0, x1, y1, 4.2, z0 - 0.3, stage=stage)
         door("x", x0, y0, x1, y1, 11.0, z0 - 0.3, stage=stage)
         cornice(x0, y0, x1, y1, top, trim, out=0.4, h=0.5)
-        hip(x0, y0, x1, y1, top + 0.5, 3.2, mat(roofc, rough=0.6, tex="metal"), over=0.45)
+        # green roof iron with standing seams, gutters, an eaves railing, dormers (qa/ROOF_RESEARCH.md)
+        r = roofs.roof(x0, y0, x1, y1, top + 0.5, 3.2, cover="tin", paint="green", shape="hip", over=0.45, seed=81,
+                       fascia=TRIM, gutter=True)
+        roofs.railing(r)
         for (cx, cy) in ((5.0, 5.0), (10.5, 5.5), (5.5, 10.5)):
-            chimney(cx, cy, top + 1.5, h=2.6)
-        # dormers
-        for (cx, cy, face) in ((x1 - 0.8, 7.6, "x"), (7.6, y1 - 0.8, "y")):
-            if face == "x":
-                box(cx - 0.9, cy - 0.6, top + 0.9, cx + 0.1, cy + 0.6, top + 2.1, mat(roofc, tex="metal"))
-                box(cx + 0.1, cy - 0.35, top + 1.1, cx + 0.15, cy + 0.35, top + 1.8, glz(GLASS))
-            else:
-                box(cx - 0.6, cy - 0.9, top + 0.9, cx + 0.6, cy + 0.1, top + 2.1, mat(roofc, tex="metal"))
-                box(cx - 0.35, cy + 0.1, top + 1.1, cx + 0.35, cy + 0.15, top + 1.8, glz(GLASS))
-        antenna(7.0, 8.0, top + 3.6, 2.4)
+            roofs.stack(cx, cy, r.z_at(cx, cy), h=1.3, w=0.7, color="#8c4c40", cap="hood", seed=int(cx))
+        roofs.dormer(r, "x", 7.6, cover="tin", paint="green", frame="#e8e0cc", seed=82)
+        roofs.dormer(r, "y", 9.6, cover="tin", paint="green", frame="#e8e0cc", seed=83)
+        antenna(7.0, 8.0, r.z_at(7.0, 8.0), 2.4)
     else:
         for c in (y1 - 0.25,):
             pass
@@ -667,7 +672,8 @@ def stalinka(stage=3, v="brick"):
         box(x0, y0, top + 0.55, x1, y1, top + 1.4, m_wall(wall, tex, stage))         # attic storey
         box(x0 - 0.1, y0 - 0.1, top + 1.4, x1 + 0.1, y1 + 0.1, top + 1.6, mat(CAP, tex="metal"))
         tar_roof(x0 + 0.3, y0 + 0.3, x1 - 0.3, y1 - 0.3, top + 1.5, seed=27)
-        hip(x0 + 1.0, y0 + 1.0, x1 - 1.0, y1 - 1.0, top + 1.5, 1.6, mat(roofc, rough=0.6, tex="metal"), over=0.2)
+        roofs.roof(x0 + 1.0, y0 + 1.0, x1 - 1.0, y1 - 1.0, top + 1.5, 1.6, cover="tin", paint="red", shape="hip",
+                   over=0.2, seed=84)
         chimney(5.0, 5.5, top + 1.6, h=2.0)
         roof_bits(x0 + 1, y0 + 1, x1 - 1, y1 - 1, top + 2.4, seed=3, vents=0, ants=2)
 
@@ -702,19 +708,24 @@ def townhouse(stage=3):
     for (cx, cy) in ((x1, y1), (x1, y0 + 0.15), (x0 + 0.15, y1)):                    # corner boards
         box(cx - 0.15, cy - 0.15, z0, cx + 0.08, cy + 0.08, top, mat(trim))
     box(x0 - 0.15, y0 - 0.15, top, x1 + 0.15, y1 + 0.15, top + 0.2, mat("#6c5434", tex="wood"))
-    gable(x0, y0, x1, y1, top + 0.2, 2.8, mat(roofc, rough=0.7, tex="metal"), along="y", over=0.45)
-    for c in (5.0, 10.5):
-        chimney(7.9, c, top + 1.2, h=2.4, color="#8c4c40")
+    # 1950s wooden двухэтажка: grey asbestos slate, aged, plain bargeboards (qa/ROOF_RESEARCH.md)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.2, 2.8, cover="slate", old=True, along="y", over=0.45, seed=91,
+                   gable_m=mat(wall, tex="wood"), barge=trim, fascia="#6c5434")
+    for k, c in enumerate((5.0, 10.5)):
+        roofs.stack(7.9, c, r.z_at(7.9, c), h=1.2, w=0.6, color="#8c4c40", cap=("hood", "pipe")[k], seed=k)
+    antenna(9.4, 8.0, r.z_at(9.4, 8.0), 2.4)
     # porch on the +X side: steps, posts, a lean-to roof, a bench
     door("x", x0, y0, x1, y1, 7.75, z0 - 0.2, w=1.2, canopy=False, stage=stage)
     box(x1, 6.3, 0, x1 + 1.6, 9.2, 0.5, mat("#6c5a44", tex="wood"))
     for c in (6.4, 9.1):
         box(x1 + 1.4, c - 0.08, 0.5, x1 + 1.56, c + 0.08, 2.9, mat("#6c5434", tex="wood"))
-    gable(x1, 6.1, x1 + 1.8, 9.4, 2.9, 0.5, mat(roofc, tex="metal"), along="x", over=0.1)
+    roofs.roof(x1, 6.1, x1 + 1.8, 9.4, 2.9, 0.5, cover="slate", along="x", over=0.1, seed=92,
+               gable_m=mat("#6c5434", tex="wood"), fascia="#6c5434")
     box(x1 + 0.2, 9.6, 0.45, x1 + 0.6, 11.4, 0.55, mat("#7c4c2c", tex="wood"))      # bench
     # woodshed and a woodpile behind, a washing line in the yard
     box(0.6, 0.6, 0, 2.6, 4.0, 2.2, mat("#6c5a44", tex="wood"))
-    gable(0.5, 0.5, 2.7, 4.1, 2.2, 0.6, mat(TIN_GREY, tex="metal"), along="y", over=0.0)
+    roofs.roof(0.6, 0.6, 2.6, 4.0, 2.2, 0.5, cover="felt", along="y", over=0.1, seed=93,
+               gable_m=mat("#6c5a44", tex="wood"), fascia="#5c4c3c")              # woodshed: roofing felt
     for k in range(4):
         box(0.8 + k * 0.5, 4.3, 0, 1.2 + k * 0.5, 6.0, 0.9, mat("#8c6c44", tex="wood"))
 
@@ -763,7 +774,9 @@ def polyclinic(stage=3):
     pilasters(x0, y0, x1, y1, z0, top, trim, pitch=4.4, w=0.5, out=0.15)
     faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.2, trim, out=0.15)
     cornice(x0, y0, x1, y1, top, trim, out=0.45, h=0.6)
-    hip(x0, y0, x1, y1, top + 0.6, 2.8, mat(TIN_RED, rough=0.7, tex="metal"), over=0.5)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.6, 2.8, cover="tin", paint="red", shape="hip", over=0.5, seed=95,
+                   fascia=TRIM, gutter=True)
+    roofs.railing(r)
     # porch with four columns and a pediment on the +X side
     c, w = 8.0, 5.0
     box(x1, c - w / 2 - 0.4, 0, x1 + 2.6, c + w / 2 + 0.4, z0, mat("#b0aca0"))
@@ -772,7 +785,8 @@ def polyclinic(stage=3):
     for k in range(4):
         cyl(x1 + 2.1, c - w / 2 + 0.4 + k * (w - 0.8) / 3, z0, z0 + 2 * fh - 0.4, 0.3, trim, n=10)
     box(x1, c - w / 2 - 0.2, z0 + 2 * fh - 0.4, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, trim)
-    gable(x1, c - w / 2 - 0.2, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, 1.4, trim, along="x", over=0.0)
+    roofs.roof(x1, c - w / 2 - 0.2, x1 + 2.6, c + w / 2 + 0.2, z0 + 2 * fh + 0.2, 1.4, cover="tin", paint="red",
+               along="x", over=0.05, og=0.1, seed=99, gable_m=trim, fascia=TRIM)
     box(x1, c - 0.9, z0, x1 + 0.1, c + 0.9, z0 + 2.8, mat(DOOR, tex="wood"))
     box(x1 + 2.62, c - 2.2, z0 + 2 * fh - 0.25, x1 + 2.7, c + 2.2, z0 + 2 * fh + 0.15, mat("#2c4c8c", tex="flat"))
     sign_text("x", x1, 0, x1 + 2.7, 16, c - 2.2, c + 2.2, z0 + 2 * fh - 0.25, 0.4, "ПОЛИКЛИНИКА", d=0.0, fill=0.95)
@@ -875,7 +889,9 @@ def stalin_corner(stage=3):
         iron_balcony("x", x0, y0, x1, y1, 6.5, z0 + fl * fh, w=3.0)
         iron_balcony("y", x0, y0, x1, y1, 6.5, z0 + fl * fh, w=3.0)
     cornice(x0, y0, x1, y1, top, trim, out=0.5, h=0.6)
-    hip(x0, y0, x1, y1, top + 0.6, 2.6, mat(TIN_GREEN, rough=0.7, tex="metal"), over=0.5)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.6, 2.6, cover="tin", paint="green", shape="hip", over=0.5, seed=96,
+                   fascia=TRIM, gutter=True)
+    roofs.railing(r)
     # corner tower on the front corner
     tx0, ty0, tx1, ty1 = x1 - 3.8, y1 - 3.8, x1 + 0.2, y1 + 0.2
     box(tx0, ty0, top, tx1, ty1, top + 3.6, mat(wall, tex="plaster"))
@@ -945,6 +961,10 @@ def constructivist(stage=3, v="grey"):
         shopfront("y", x0, y0, x1, y1, x0 + 0.5, x1 - 5.0, 0.2, fh + 0.4, "#2c7848", sign_h=0.6, label="ОВОЩИ")
     parapet_roof(x0, y0, x1, y1, top, mat(wall, tex="plaster"), h=0.9)
     box(x0 + 1.0, y0 + 1.0, top, x0 + 4.5, y0 + 5.0, top + 2.6, mat(wall, tex="plaster"))     # roof pavilion
+    tar_roof(x0 + 0.9, y0 + 0.9, x0 + 4.6, y0 + 5.1, top + 2.6, seed=23, t=0.15)
+    put("x", x0 + 1.0, y0 + 1.0, x0 + 4.5, y0 + 5.0, y0 + 2.4, y0 + 3.3, top + 0.15, top + 2.2, 0, 0.05,
+        mat("#4c5048", rough=0.6, metal=0.3))                                           # steel door
+    ribbon("y", x0 + 1.0, y0 + 1.0, x0 + 4.5, y0 + 5.0, top + 1.3, 0.8, glz(GLASS), u0=x0 + 1.4, u1=x0 + 4.1)
     m = mat("#3c3c3c", tex="flat")
     box(x0 + 4.5, y0 + 1.0, top + 1.6, x1 - 1.0, y0 + 1.06, top + 1.66, m)
     roof_bits(x0, y0, x1, y1, top + 0.15, seed=21, vents=2, ants=2)
@@ -983,7 +1003,8 @@ def merchant(stage=3):
             put(face, x0, y0, x1, y1, u, u + 0.25, top - 0.45, top - 0.1, 0, 0.2, trim)
             u += 0.55
     cornice(x0, y0, x1, y1, top + 0.35, trim, out=0.45, h=0.3)
-    hip(x0, y0, x1, y1, top + 0.65, 2.2, mat(TIN_GREY, rough=0.7, tex="metal"), over=0.5)
+    r = roofs.roof(x0, y0, x1, y1, top + 0.65, 2.2, cover="tin", paint="grey", shape="hip", over=0.5, seed=97,
+                   fascia=TRIM, gutter=True)
     # a little attic gable over the shop door with a round window
     box(x1, 7.0, top, x1 + 0.3, 9.0, top + 1.8, mat(wall, tex="brick"))
     gable(x1 - 1.0, 6.8, x1 + 0.4, 9.2, top + 1.8, 0.9, trim, along="x", over=0.0)
@@ -1078,7 +1099,9 @@ def gastronom_corner(stage=3):
         iron_balcony("x", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
         iron_balcony("y", x0, y0, x1, y1, 4.5, z0 + fl * fh, w=2.0)
     prism(ring(0.5), top, top + 0.6, trim)
-    hip(x0, y0, x1, y1 - 1.5, top + 0.6, 2.4, mat(TIN_RED, rough=0.7, tex="metal"), over=0.5)
+    r = roofs.roof(x0, y0, x1, y1 - 1.5, top + 0.6, 2.4, cover="tin", paint="red", shape="hip", over=0.5, seed=98,
+                   fascia=TRIM, gutter=True, pipes=False)
+    roofs.railing(r)
     # corner turret
     cyl(x1 - 1.0, y1 - 1.0, top, top + 4.0, 1.8, mat(wall, tex="plaster"), n=8)
     for k in range(8):
