@@ -169,7 +169,7 @@ def dm_crusher(stage=3):
              [(0, 3, 2, 1), (1, 2, 5, 4), (0, 1, 4), (3, 5, 2), (0, 4, 5, 3)], mat("#a89070", tex="roof"), "ramp")
         box(6.0, 10.0, 0, 9.0, 14.5, 5.0, mat(CONC_D, tex="panel"))
         beam((5.5, 2.0, 7.0), (5.5, -0.4, 9.5), 1.6, 1.6, mat("#b8b0a0", rough=0.6, metal=0.3, tex="metal"))
-        stockpile(13.0, 4.5, 3.0, 2.2, "#7c6c5c", seed=6, lumps=20)
+        stockpile(13.0, 4.5, 3.0, 2.2, "#7c6c5c", seed=6)
     staged(stage, structure, yard=lambda: yard_dust(33), site=lambda: site_dust(33))
 
 

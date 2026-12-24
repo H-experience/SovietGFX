@@ -209,7 +209,7 @@ def ore_crusher():
     # (6, 6), 43 px up; the lip sits on that view ray, at (9.4, 9.4) and 20.3 m
     box(8.6, 8.6, 0, 10.4, 10.2, 3.2, mat("#7c4c3c", tex="brick"))
     stack(9.4, 9.4, 20.0, 1.0, 0.62, bands=False, m=mat("#8a5444", tex="brick"))
-    stockpile(13.5, 13.5, 2.0, 1.4, "#7c4434", seed=3, lumps=14)
+    stockpile(13.5, 13.5, 2.0, 1.4, "#7c4434", seed=3)
 
 
 @kind
@@ -242,8 +242,8 @@ def ore_bins():
         box(x0 - 0.3, cy - 2.0, 4.0, x1 + 0.3, cy + 2.0, 7.0, mat("#9c9890", tex="panel"))
         gable(x0 - 0.3, cy - 2.0, x1 + 0.3, cy + 2.0, 7.0, 1.2, mat("#7c5c4c", metal=0.3, tex="roof"), along="x", over=0.2)
         cone((x0 + x1) / 2, cy, 3.0, 4.0, 1.2, mat(RUST_D, metal=0.3), n=4)
-    stockpile(14.5, 4.0, 1.6, 1.4, "#7c4434", seed=5, lumps=12)
-    stockpile(14.0, 12.0, 1.8, 1.6, "#7c4434", seed=6, lumps=12)
+    stockpile(14.5, 4.0, 1.6, 1.4, "#7c4434", seed=5)
+    stockpile(14.0, 12.0, 1.8, 1.6, "#7c4434", seed=6)
     # red dust
     box(x1, y0, 0, x1 + 0.03, y1, 1.5, mat("#7c4c3c", tex="flat"))
 

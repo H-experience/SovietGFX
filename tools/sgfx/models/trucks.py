@@ -349,14 +349,14 @@ def tipper(x0, x1, b, z0, h=0.9, load=None, col=None, ribs=4, canopy=True):
         load_heap(load, x0 + 0.1, x1 - 0.1, b - 0.1, z1, z1 + 0.85)
 
 
-LOADS = {"coal": ("#0c0c0c", 0.35), "ore": ("#6a3a26", 0.8), "grain": ("#c8a048", 0.9),
+LOADS = {"coal": ("#1c1d1f", 1.0), "ore": ("#6a3a26", 0.8), "grain": ("#c8a048", 0.9),
          "gravel": ("#8a8478", 0.9), "copper": ("#4e5a48", 0.8)}
 
 
 # vehicles (veh.py, rail.py) set this: loose loads get a crust of separate lumps instead of a smooth
 # heap. Off by default so other areas that borrow load_heap (industry tiles) keep their look.
 CHUNKY = [False]
-LUMP_COLS = {"coal": (("#141414", 0.25), ("#262628", 0.3), ("#0a0a0a", 0.4), ("#3a3a3e", 0.2)),
+LUMP_COLS = {"coal": (("#1e1f21", 1.0), ("#2a2b2e", 1.0), ("#38383a", 1.0), ("#3e3a36", 1.0)),
              "ore": (("#6a3a26", 0.8), ("#8a4e30", 0.75), ("#4a2a1a", 0.85), ("#9a6040", 0.7), ("#3e3430", 0.8)),
              "gravel": (("#8a8478", 0.9), ("#a09a8c", 0.9), ("#6e6a60", 0.9)),
              "copper": (("#4e5a48", 0.8), ("#6a7a5a", 0.75), ("#3a3a34", 0.85), ("#5e8068", 0.7), ("#6a5240", 0.8))}

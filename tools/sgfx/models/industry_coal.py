@@ -223,90 +223,224 @@ def _tones(c, k=(0.8, 1.0, 1.16)):
     return ["#%02x%02x%02x" % tuple(min(255, int(v * f)) for v in (r, g, b)) for f in k]
 
 
-def stockpile(x, y, r, h, col, seed=0, sx=1.0, sy=1.0, top=0.25, n=40, rings=12, lumps=40, rough=0.85, metal=0.0):
-    """A real bulk stockpile (coal, ore, spoil, slag): an angle-of-repose heap with a slumped, lobed
-    outline, a flattened top (top = plateau fraction), faceted crumbly faces in three tones of col
-    (finer and darker at the foot), scattered lumps on the slopes and a spill apron round the foot."""
+def stockpile(x, y, r, h, col, seed=0, sx=1.0, sy=1.0, density=11.0):
+    """A stockpile of rock, ore, slag or scrap in one colour, r metres wide (times sx, sy) and h high, on whatever ground the
+    model has: loose_heap() in tones of col."""
+    d = max(0.0, r - h / REPOSE)                  # wider than one tipped load: several side by side
+    if d < 0.3:
+        tips = [(x, y, h)]
+    else:
+        rnd = _rand(seed * 31 + 7)
+        tips = [(x + d * sx * math.cos(a), y + d * sy * math.sin(a), h * (0.8 + 0.2 * rnd()))
+                for a in (0.5 + 6.283 * k / 4 + rnd() * 0.6 for k in range(4))] + [(x, y, h)]
+    return loose_heap(tips, _tones(col, (0.8, 1.12, 0.8)), seed=seed, density=density)
+
+
+def _loose_mat():
+    """Dry broken rock or coal: fully matte (no sheen at all), its colour comes from the mesh's "tint" attribute."""
     import bpy
+    m = bpy.data.materials.get("loose")
+    if m is None:
+        m = bpy.data.materials.new("loose")
+        m.use_nodes = True
+        nt = m.node_tree
+        b = nt.nodes["Principled BSDF"]
+        b.inputs["Roughness"].default_value = 1.0
+        b.inputs["Specular IOR Level"].default_value = 0.0
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_name = "tint"
+        nt.links.new(at.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def _tinted(verts, faces, cols, name):
+    """A flat-shaded mesh of loose material with one linear colour per vertex."""
     from kit import mesh
-    rnd = _rand(seed * 31 + 7)
-    tones = [mat(c, rough=rough, metal=metal, tex="roof") for c in _tones(col)]
-    ph = [rnd() * 6.283 for _ in range(4)]
+    ob = mesh(verts, faces, _loose_mat(), name)
+    at = ob.data.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", [v for c in cols for v in (c[0], c[1], c[2], 1.0)])
+    return ob
 
-    def lobe(a):                                     # low-frequency outline wobble
-        return 1.0 + 0.09 * math.sin(2 * a + ph[0]) + 0.06 * math.sin(3 * a + ph[1]) + 0.04 * math.sin(5 * a + ph[2])
 
-    def prof(f):                                     # height at radius fraction f (0 = axis, 1 = foot)
-        if f <= top:
-            return h * (1.0 - 0.06 * f / max(top, 1e-3))
-        t = (f - top) / (1 - top)
-        return h * 0.94 * (1 - t) ** 1.12
-    verts = []
-    for i in range(rings + 1):
-        f = i / rings
-        for j in range(n):
-            a = 2 * math.pi * (j + (0.5 if i % 2 else 0.0)) / n
-            jr = 1.0 + (rnd() - 0.5) * 0.05 if 0 < i < rings else 1.0
-            rr = r * f * jr * lobe(a)
-            zz = prof(f) + (rnd() - 0.5) * 0.12 if i < rings else 0.0
-            verts.append((x + rr * sx * math.cos(a), y + rr * sy * math.sin(a), max(0.0, zz)))
-    faces, fmat = [], []
-    for i in range(rings):
-        for j in range(n):
-            a, b = i * n + j, i * n + (j + 1) % n
-            c, d = a + n, b + n
-            faces.append((a, c, d) if i % 2 == 0 else (a, c, b))
-            faces.append((a, d, b) if i % 2 == 0 else (b, c, d))
-            for _ in range(2):
-                v = rnd()
-                lo = i / rings
-                fmat.append(0 if v < 0.15 + 0.4 * lo else (2 if v > 0.82 - 0.25 * (1 - lo) else 1))
-    ob = mesh(verts, faces, tones[1], "stockpile")
-    ob.data.materials.clear()
-    for t in tones:
-        ob.data.materials.append(t)
-    for p_, k in zip(ob.data.polygons, fmat):
-        p_.material_index = k
-    # lumps tumbled down the slopes, more near the foot
-    for k in range(lumps):
-        a = rnd() * 2 * math.pi
-        f = 0.35 + 0.6 * rnd() ** 0.7
-        rr = r * f * lobe(a)
-        lx, ly = x + rr * sx * math.cos(a), y + rr * sy * math.sin(a)
-        lz = prof(f)
-        s_ = 0.1 + rnd() ** 2 * 0.28
-        ball(lx, ly, lz + s_ * 0.2, s_, tones[int(rnd() * 3)], sx=1.0 + rnd() * 0.6, sy=0.8 + rnd() * 0.5, sz=0.6, n=6)
-    # spill apron: fines spread round the foot
-    for k in range(28):
-        a = 2 * math.pi * (k + rnd() * 0.7) / 28
-        rr = r * (0.98 + rnd() * 0.14) * lobe(a)
-        cx, cy = x + rr * sx * math.cos(a), y + rr * sy * math.sin(a)
-        e = 0.15 + rnd() * 0.35
-        ball(cx, cy, 0.0, e, tones[0], sx=1.0 + rnd(), sy=0.7 + rnd() * 0.6, sz=0.15, n=6)
+def _mix(a, b, t):
+    t = max(0.0, min(1.0, t))
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def _smooth(a, b, v):
+    t = max(0.0, min(1.0, (v - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+# (fresh broken faces, dusty weathered surface, dust on the ground)
+COAL_TONES = ("#2d2f33", "#524e49", "#44403c")
+YARD = "#6c6458"
+REPOSE = 0.76             # tan of the angle of repose of broken coal, about 37 degrees
+
+
+def loose_heap(tips, tones=COAL_TONES, seed=0, yard=False, tracks=(), size=(0.1, 0.5), density=11.0, cell=0.11, rough=1.0):
+    """Tipped bulk material (coal, ore, rubble). tips = [(x, y, height)]: every load tipped there stands at the angle of
+    repose, and together they make an uneven crest. The surface is a fine crumbly height field with run-off streaks of dust
+    and fresh material, under broken angular pieces in a natural size mix: most are small, the big ones have rolled to the
+    foot and a little beyond. yard=True: the mesh is the whole tile's floor too, with dust thinning out from the foot and
+    the wheel tracks: [((x0, y0), (x1, y1), gauge, width)]. Without it the heap ends at its foot.
+    Matte on purpose: any sheen or big smooth facet makes coal look like moulded plastic."""
+    from kit import grade, hexrgb
+    from mathutils import Vector, noise
+    rnd = _rand(seed * 37 + 11)
+    fresh, dusty, spill = (grade(hexrgb(c), "roof", 0) for c in tones)
+    floor = grade(hexrgb(YARD), "roof", 0)
+    off = seed * 13.7
+
+    def fbm(x, y, s, o=3):
+        return noise.fractal(Vector((x * s + off, y * s - off, off * 0.37)), 0.9, 2.1, o)
+
+    def base(x, y):
+        """(height, nearest tip's distance over its foot radius, streak noise); negative heights lie outside the foot."""
+        # warp the plan a little, so that no outline is a circle
+        wx, wy = x + 0.55 * fbm(x, y, 0.42), y + 0.55 * fbm(x + 40, y, 0.42)
+        best, acc, st = -9.0, 0.0, 0.0
+        for i, (tx, ty, h) in enumerate(tips):
+            dx, dy = wx - tx, wy - ty
+            d = math.hypot(dx, dy)
+            a = math.atan2(dy, dx)
+            # shallow run-off gullies: noise along the angle, hardly changing down the slope
+            g = noise.noise(Vector((math.cos(a) * 2.6 + i * 7 + off, math.sin(a) * 2.6, d * 0.16)))
+            rr = math.sqrt(d * d + 0.18) - 0.42                    # the tip is blunt, not a needle
+            z = h - REPOSE * rr + 0.30 * g * min(1.0, d / 1.5)
+            acc += math.exp(z * 5.0)
+            if z > best:
+                best, st = z, g
+        return math.log(acc) / 5.0, st
+
+    def surf(x, y):
+        z, st = base(x, y)
+        if z > 0.0:
+            k = min(1.0, z / 0.5)
+            z += rough * k * (0.16 * fbm(x, y, 1.1, 2) + 0.07 * noise.noise(Vector((x * 3.4, y * 3.4, off))))
+            z = max(0.0, z)
+        elif z > -0.4:                                             # the toe runs out flat instead of cutting the floor
+            pass
+        return z, st
+
+    def coal_col(x, y, z, st):
+        dust = 0.20 + 0.9 * st + 0.6 * fbm(x + 9, y, 0.55, 2) + 0.25 * noise.noise(Vector((x * 2.1, y * 2.1, 5 + off)))
+        # broad light and shade a little stronger than the overcast sky gives, or the heap is one flat dark patch at 1x
+        lit = ((base(x - 0.5, y)[0] - base(x + 0.5, y)[0]) - 0.6 * (base(x, y - 0.5)[0] - base(x, y + 0.5)[0])) / REPOSE
+        k = 1.0 + 0.42 * max(-1.0, min(1.0, lit))
+        return tuple(v * k for v in _mix(fresh, dusty, dust))
+
+    if yard:
+        x0, y0, x1, y1 = -1.0, -1.0, TILE + 1.0, TILE + 1.0
+    else:
+        r = [1.35 * h / REPOSE + 0.6 for _, _, h in tips]
+        x0, x1 = min(t[0] - q for t, q in zip(tips, r)), max(t[0] + q for t, q in zip(tips, r))
+        y0, y1 = min(t[1] - q for t, q in zip(tips, r)), max(t[1] + q for t, q in zip(tips, r))
+    nx, ny = int((x1 - x0) / cell) + 1, int((y1 - y0) / cell) + 1
+    verts, cols, high = [], [], []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            edge = i in (0, nx) or j in (0, ny)
+            x = x0 + (x1 - x0) * i / nx + (0 if edge else (rnd() - 0.5) * cell * 0.6)
+            y = y0 + (y1 - y0) * j / ny + (0 if edge else (rnd() - 0.5) * cell * 0.6)
+            z, st = surf(x, y)
+            on = z > 0.02
+            if on:
+                c = coal_col(x, y, z, st)
+                c = tuple(v * (0.86 + 0.28 * rnd()) for v in c)
+                zz = z + (rnd() - 0.5) * 0.05 * min(1.0, z / 0.2) * rough
+            else:
+                c = floor
+                if yard:
+                    n = fbm(x, y, 0.5, 3)
+                    c = tuple(v * (1.0 + 0.10 * n + 0.06 * (rnd() - 0.5)) for v in floor)
+                    rim = _smooth(0.0, 2.2, min(x, y, TILE - x, TILE - y))       # calm, equal edges from tile to tile
+                    d = max(0.0, -z / REPOSE)                                      # metres from the foot
+                    k = 0.95 * math.exp(-max(0.0, d - 0.1) / 0.6) + 0.35 * _smooth(0.05, 0.6, fbm(x + 70, y, 0.38, 3)) * math.exp(-d / 5.0)
+                    for (a, b, gauge, w) in tracks:
+                        ux, uy = b[0] - a[0], b[1] - a[1]
+                        ln = math.hypot(ux, uy)
+                        ux, uy = ux / ln, uy / ln
+                        s, q = (x - a[0]) * ux + (y - a[1]) * uy, (x - a[0]) * -uy + (y - a[1]) * ux
+                        q += 0.25 * math.sin(s * 0.5 + off)
+                        if -0.2 < s < ln + 0.2:
+                            t = 1 - _smooth(w * 0.42, w * 0.58, abs(abs(q) - gauge / 2))
+                            k += 0.6 * t * _smooth(0, 1.0, s) * _smooth(0, 1.0, ln - s) * (0.8 + 0.5 * fbm(x, y, 1.3, 2))
+                    c = _mix(c, spill, k * (0.35 + 0.65 * rim) if d < 0.5 else k * rim)
+                zz = 0.003
+            verts.append((x, y, zz if on or yard else 0.0))
+            cols.append(c)
+            high.append(on)
+    faces = []
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            q = (a, a + 1, a + nx + 2, a + nx + 1)
+            if yard or any(high[k] for k in q):
+                faces += [(q[0], q[1], q[2]), (q[0], q[2], q[3])] if (i + j) % 2 else [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
+    ob = _tinted(verts, faces, cols, "heap_field")
+
+    # the pieces: broken blocks, not balls
+    area = sum(math.pi * (h / REPOSE) ** 2 for _, _, h in tips)
+    vs, fs, cs = [], [], []
+    hmax = max(h for _, _, h in tips)
+    want, tries = int(area * density), 0
+    while want > 0 and tries < 200000:
+        tries += 1
+        x, y = x0 + (x1 - x0) * rnd(), y0 + (y1 - y0) * rnd()
+        z, st = surf(x, y)
+        if z <= -1.3 * REPOSE or not (0.4 < x < TILE - 0.4 and 0.4 < y < TILE - 0.4 or not yard):
+            continue
+        s = min(size[1], size[0] * max(rnd(), 1e-3) ** -0.5)         # many small, few big
+        low = 1.0 - max(0.0, z) / hmax                             # 0 at the crest, 1 at the foot
+        if z <= 0.02:                                              # rolled out on to the yard: thinning out fast
+            if rnd() > math.exp(z / REPOSE / 0.38) * 0.75:
+                continue
+            z = 0.0
+        elif rnd() > 0.25 + 0.75 * low ** 2 and s > size[0] * 1.4:  # big ones roll down
+            continue
+        want -= 1
+        a = Vector((rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).normalized()
+        b = a.cross(Vector((rnd() - 0.5, rnd() - 0.5, rnd() + 0.1))).normalized()
+        c_ = a.cross(b)
+        la, lb, lc = s * (0.5 + 0.25 * rnd()), s * (0.36 + 0.2 * rnd()), s * (0.24 + 0.2 * rnd())
+        o = Vector((x, y, z + s * 0.12))
+        n0 = len(vs)
+        t = coal_col(x, y, z, st)
+        t = _mix(t, dusty if rnd() < 0.35 else fresh, 0.5)
+        k = 0.75 + 0.95 * rnd() ** 2          # a few fresh faces are lighter: grey, never shiny
+        for (p, q, r_) in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)):
+            j_ = [0.62 + 0.5 * rnd() for _ in range(3)]
+            v = o + a * (p * la * j_[0]) + b * (q * lb * j_[1]) + c_ * (r_ * lc * j_[2])
+            vs.append((v.x, v.y, max(0.001, v.z)))
+            cs.append(tuple(w * k for w in t))
+        fs += [tuple(n0 + w for w in f) for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))]
+    if vs:
+        _tinted(vs, fs, cs, "heap_lumps")
     return ob
 
 
 @gkind
-def coal_yard(v=0, ore=False):
-    """Coal (or ore) stockyard ground: blackened dirt, real stockpiles, a bulldozer, a lorry."""
-    from models.industry import ground
-    ground(style="ore" if ore else "coal", seed=11 + v)
-    col = "#7c4434" if ore else "#202022"
-    kw = dict(rough=0.8 if ore else 0.45, metal=0.0 if ore else 0.15)
-    if v == 0:          # one long windrow along y, flat-topped from the stacker
-        stockpile(8.0, 8.0, 6.8, 3.2, col, seed=1, sx=0.7, sy=1.12, top=0.35, **kw)
+def coal_yard(v=0):
+    """Coal stockyard: tipped heaps of loose, dusty coal on trodden dirt, coal dust and wheel tracks round them,
+    a lorry or a bulldozer at work."""
+    from models import trucks
+    from models.industry_vehicles import put, lorry, dozer
+    if v == 0:          # one long windrow along y, tipped load by load
+        loose_heap([(8.2, 3.9, 2.5), (7.6, 6.6, 3.3), (8.3, 9.4, 2.9), (7.7, 11.9, 2.3)], seed=1, yard=True,
+                   tracks=[((13.6, 0.5), (13.2, 15.5), 2.0, 0.6)])
     elif v == 1:        # two piles
-        stockpile(5.0, 6.0, 4.4, 2.8, col, seed=2, **kw)
-        stockpile(11.0, 11.0, 4.2, 2.5, col, seed=3, top=0.15, **kw)
-        from models.industry_vehicles import put, lorry
-        put(lorry, 13.4, 3.8, 0.0, 90.0, scale=0.9, cab="zil130", body="tipper", col="#3c5c7c",
-            load="ore" if ore else "coal")
-    else:               # a pile being dozed and the cleared floor with a T-130 dozer
-        stockpile(5.5, 9.0, 4.8, 3.0, col, seed=4, sy=1.2, top=0.3, **kw)
-        from models.industry_vehicles import put, dozer
+        loose_heap([(4.9, 5.4, 2.9), (5.6, 7.6, 2.1), (11.0, 11.2, 2.7), (9.2, 12.0, 1.9)], seed=2, yard=True,
+                   tracks=[((13.4, 0.5), (13.4, 8.0), 1.7, 0.5)])
+        was, trucks.CHUNKY[0] = trucks.CHUNKY[0], True
+        try:
+            put(lorry, 13.4, 3.8, 0.0, 90.0, scale=0.9, cab="zil130", body="tipper", col="#3c5c7c", load="coal")
+        finally:
+            trucks.CHUNKY[0] = was
+    else:               # a heap being dozed together, the cleared floor with a T-130 dozer
+        loose_heap([(5.3, 7.6, 3.0), (5.0, 10.6, 2.5), (7.6, 9.4, 1.9)], seed=4, yard=True,
+                   tracks=[((6.5, 4.8), (15.5, 4.8), 1.9, 0.6), ((9.0, 12.6), (15.5, 11.0), 1.9, 0.6)])
         put(dozer, 12.0, 4.8, 0.0, 0.0)
-        for k in range(3):                         # dozer blade scrapes on the floor
-            box(9.0 + k * 0.4, 3.6, 0.0, 15.0, 3.7 + k * 0.05, 0.007, mat("#3c3834" if not ore else "#5c3428", tex="roof"))
     # flagpole with a red flag
     box(14.5, 3.0, 0, 14.6, 3.1, 8.0, mat(STEEL, metal=0.5))
     box(14.5, 3.1, 6.6, 14.56, 5.0, 7.9, mat(RED, tex="flat"))

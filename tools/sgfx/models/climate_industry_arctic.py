@@ -249,8 +249,8 @@ def wash_plant():
     box(25.2, 20.9, 0, 26.2, 24.1, 0.55, mat(CONC_D, tex="panel"))       # catch box
     box(25.3, 21.0, 0.55, 26.1, 24.0, 0.56, water)
     # washed gravel under the drum's end, sand tail beside the hopper
-    stockpile(20.6, 18.9, 1.5, 1.5, "#a09884", seed=8, lumps=30)
-    stockpile(18.0, 27.0, 1.3, 1.2, "#8a7050", seed=9, lumps=24)
+    stockpile(20.6, 18.9, 1.5, 1.5, "#a09884", seed=8)
+    stockpile(18.0, 27.0, 1.3, 1.2, "#8a7050", seed=9)
     # cabin
     box(24.0, 26.6, 0, 26.6, 28.6, 0.3, dk)
     box(24.0, 26.6, 0.3, 26.6, 28.6, 2.6, mat("#a8643c", rough=0.6, metal=0.2, tex="metal"))
@@ -418,7 +418,7 @@ def gold_yard(stage=3):
         from models.industry_vehicles import put, loader
         put(loader, 10.3, 11.8, 0.0, 180.0)
     else:
-        stockpile(6.5, 8.0, 3.0, 1.2, "#5c5850", seed=3, lumps=16)
+        stockpile(6.5, 8.0, 3.0, 1.2, "#5c5850", seed=3)
 
 
 @ckind(snow=True)

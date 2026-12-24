@@ -402,7 +402,7 @@ def bf_unit():
     limb((bx0, 9.0, 5.0), (sx + 2.0, 9.0, 5.0), 0.5, 0.5, sm, n=10)
     # gravel and a dump of skulls by the blower house
     from models.industry_coal import stockpile
-    stockpile(30.0, 3.0, 1.4, 0.8, "#3c3634", seed=7, lumps=10)
+    stockpile(30.0, 3.0, 1.4, 0.8, "#3c3634", seed=7)
 
 
 # ---------------------------------------------------------------- steel shop (2 x 2)
