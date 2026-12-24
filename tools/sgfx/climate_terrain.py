@@ -51,19 +51,6 @@ def tundra():
     return a, h
 
 
-def regrow(frac, grassf, soilf, young_col, seed=31):
-    """Cleared land with frac (1/3, 2/3) grown over (terrain_gen.regrowth with other materials)."""
-    ga, gh = grassf()
-    sa, sh = soilf()
-    amt = 0.75 * noise(seed, 3.0) + 0.45 * noise(seed + 1, 8.0, 20.0) + 0.15 * noise(seed + 2, 30.0, 60.0)
-    q = np.quantile(amt, 1 - frac)
-    t = sstep(q - 0.18, q + 0.18, amt)
-    a = mix(sa, ga, t)
-    young = sstep(q - 0.6, q, amt) * (1 - t) * 0.45
-    a = mix(a, mix(ga, young_col, np.full(t.shape, 0.4)), young)
-    return a, sh * (1 - t) + gh * t
-
-
 def _scatter(rng, n, lo=1.8, hi=14.2):
     return [(rng.uniform(lo, hi), rng.uniform(lo, hi)) for _ in range(n)]
 
@@ -114,7 +101,6 @@ def rocks_tundra(k=0):
 
 
 SNOW, SNOW_SH, SNOW_DIRTY = col("#dfe2e4"), col("#aeb8c4"), col("#c3c1b8")
-WINTER_GROUND = col("#878070")       # dead sedge under the snow: frost-greyed, grey-brown
 
 
 def patch_field(seed):
@@ -156,67 +142,36 @@ def _lowpass(fc):
 # for the eye average out to the grey of concrete. Two things avoid both:
 # * hue, not brightness: the sedge that sticks out is dry and straw-olive (STRAW), the snow slightly blue
 #   (SNOW_THIN) and not quite covering, so the two stay apart at 1x although their brightness differs little;
-# * quarter and half snow lie in soft drifts of one shared field (snow_field), 1/10 .. 1/5 of a tile across, which run on
+# * quarter, half and three-quarter snow lie in soft drifts of one shared field (snow_field), 1/10 .. 1/5 of a tile across, which run on
 #   over the tile edges and are equally many and equally bold everywhere on the tile, so no spot shows as a motif.
-# Three-quarter snow is a closed cover with sedge poking through in small crumbs (SNOW_GRAIN).
-SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw)
-    0.25: (0.14, 1.0, 0.36, 0.3),
-    0.5: (0.42, 1.3, 0.68, 0.7),
+# Three-quarter snow is the same field again, filled up until only the last gaps show sedge, with nearly the full
+# snow's own texture between them, so it fades into both neighbours (critic 4, M1: a closed grey cover drew hard bands
+# round every hilltop and looked like concrete on plateaus).
+SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw, thinness)
+    0.25: (0.14, 1.0, 0.36, 0.3, 0.8),
+    0.5: (0.42, 1.3, 0.68, 0.7, 0.8),
+    0.75: (0.82, 1.4, 0.94, 1.0, 0.35),
 }
 SNOW_FIELD = dict(seed=874, bands=((2.6, 5.0, 0.85), (5.0, 10.0, 0.55)), aniso=1.1, ang=0.8, ragged=0.9)
-SNOW_COVER, SNOW_DRIFT, SNOW_GRAIN = 0.63, 0.065, 0.24          # three-quarter snow
 STRAW, SNOW_THIN = col("#86834a"), col("#d3dbe4")
 
 
-def snow_drifts():
-    """Soft drift field, unit variance and bounded (no lone peaks that would show as a spot per tile).
-    The 1-cycle waves are weak: they are what lines up as a lattice across the map."""
-    f = 0.5 * noise(171, 1.5, 3.2) + 0.5 * noise(172, 2.5, 5.0) + 0.25 * noise(176, 5.0, 11.0)
-    f = f / f.std()
-    f = np.tanh(0.8 * f)
-    f = f - f.mean()
-    return f / f.std()
-
-
-def _band(seed, lo, hi, aniso, ang):
-    """Periodic noise around lo..hi cycles per tile without the 1-cycle waves, stretched by aniso along ang."""
-    wn = np.random.default_rng(seed).standard_normal((N, N))
-    kx, ky = TG._freq()
-    ka = kx * math.cos(ang) + ky * math.sin(ang)
-    kb = -kx * math.sin(ang) + ky * math.cos(ang)
-    k = np.maximum(np.sqrt((ka * aniso) ** 2 + (kb / aniso ** 0.3) ** 2), 1e-6)
-    filt = np.exp(-(np.log(k / math.sqrt(lo * hi)) / math.log(hi / lo) * 1.7) ** 2) * (np.hypot(kx, ky) > 1.5)
-    f = np.real(np.fft.ifft2(np.fft.fft2(wn) * filt))
-    return f / f.std()
-
-
 def snow_field():
-    """Where the first snow lies: drifts evened out in number and boldness over the tile (local mean and
-    contrast are equalised), so that a hundred tiles side by side show no spot that stands out in each."""
+    """Where the first snow lies: terrain_gen.even_field, with ragged edges: the snow is caught by the sedge."""
     p = SNOW_FIELD
-    f = sum(w * _band(p["seed"] + 31 * i, lo, hi, p["aniso"], p["ang"]) for i, (lo, hi, w) in enumerate(p["bands"]))
-    for _ in range(6):
-        f = f - TG.smooth(f, 2.2)
-        f = f / np.sqrt(np.maximum(TG.smooth(f * f, 2.2), 1e-3))
-    f = f / f.std()
-    # ragged edges: the snow is caught by the sedge
     g = 0.8 * noise(177, 24.0, 60.0) - 0.5 * noise(114, 40.0, 120.0, aniso=3.0)
-    return f + p["ragged"] * g / g.std()
+    return TG.even_field(p["seed"], p["bands"], p["aniso"], p["ang"]) + p["ragged"] * g / g.std()
 
 
 def snow_cover(frac):
     """Snow layer (albedo, height) and its coverage 0..1 for snow density frac."""
     if frac >= 1:
         t = np.ones((N, N))
-    elif frac in SNOW_LOOK:
-        share, soft, top, _ = SNOW_LOOK[frac]
+    else:
+        share, soft, top = SNOW_LOOK[frac][:3]
         f = snow_field()
         q = np.quantile(f, 1 - share)
         t = top * sstep(q - soft, q + soft, f)
-    else:
-        # crumbs: caught by the tundra's own sedge and tussocks, a little longer across the wind
-        grain = noise(177, 24.0, 60.0, aniso=1.8, along=(1, -1)) - 0.5 * noise(114, 40.0, 120.0, aniso=3.0)
-        t = np.clip(SNOW_COVER + SNOW_DRIFT * snow_drifts() + SNOW_GRAIN * np.tanh(1.2 * grain), 0, 1)
     drift = noise(74, 5.0, 14.0, aniso=3.0, along=(1, -1))           # wind-packed drifts
     ripple = noise(75, 30.0, 70.0, aniso=4.0, along=(1, -1))         # sastrugi
     fine = noise(76, 90.0, 220.0)
@@ -233,11 +188,7 @@ def snow(frac):
     if frac in SNOW_LOOK:
         lum = ga.mean(-1, keepdims=True) / ga.mean()
         ga = mix(ga, STRAW * lum ** 0.8, np.full(t.shape, SNOW_LOOK[frac][3]))
-        sa = mix(sa, SNOW_THIN, np.full(t.shape, 0.8))       # thin snow: no wind-packed ripples yet
-    elif frac < 1:
-        # the ground under the snow is winter tundra: the sedge a little frost-greyed
-        ga = mix(ga, WINTER_GROUND, np.full(t.shape, 0.4 * frac))
-        sa = mix(sa, SNOW, np.full(t.shape, 0.5))
+        sa = mix(sa, SNOW_THIN, np.full(t.shape, SNOW_LOOK[frac][4]))       # thin snow: no wind-packed ripples yet
     a = mix(ga, sa, t)
     h = gh * (1 - 0.6 * t) + sh * t
     return a, h
@@ -269,8 +220,8 @@ def loess():
     s2 = noise(222, 6.0, 16.0)
     s3 = noise(223, 30.0, 90.0)
     grit = noise(224, 120.0, 250.0)
-    a = mix(LOESS, LOESS_L, 0.45 + 0.3 * s1 + 0.15 * s2)
-    a = mix(a, LOESS_D, sstep(0.5, 1.7, -s2) * 0.7)
+    a = mix(LOESS, LOESS_L, 0.45 + 0.1 * s1 + 0.12 * s2)      # (s1: tile-sized, stands on every tile)
+    a = mix(a, LOESS_D, sstep(0.5, 1.7, -s2) * 0.5)
     a = a * (1.0 + 0.08 * s3 + 0.07 * grit)[..., None]
     rng = np.random.default_rng(225)
     pebble = rng.random((N, N)) > 0.997
@@ -395,12 +346,12 @@ def desert(frac):
 
 TG.MATERIALS.update({
     "a_grass": tundra,
-    "a_bare1": lambda: regrow(1 / 3, tundra, lambda: TG.soil(calm=0.35), col("#77744a")),
-    "a_bare2": lambda: regrow(2 / 3, tundra, lambda: TG.soil(calm=0.35), col("#77744a")),
+    "a_bare1": lambda: TG.regrowth(1 / 3, tundra, lambda: TG.soil(calm=0.35)),
+    "a_bare2": lambda: TG.regrowth(2 / 3, tundra, lambda: TG.soil(calm=0.35)),
     "a_rocks": rocks_tundra,
     "t_grass": steppe,
-    "t_bare1": lambda: regrow(1 / 3, steppe, loess, col("#8a8458"), seed=231),
-    "t_bare2": lambda: regrow(2 / 3, steppe, loess, col("#8a8458"), seed=231),
+    "t_bare1": lambda: TG.regrowth(1 / 3, steppe, loess),
+    "t_bare2": lambda: TG.regrowth(2 / 3, steppe, loess),
     "t_rocks": rocks_steppe,
 })
 for _i in range(5):

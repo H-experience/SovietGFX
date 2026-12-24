@@ -8,7 +8,7 @@ pixels never change, so the pnml stays valid and flicker / bbox audits are unaff
 
 1. 8bpp = a faithful quantisation of the 32bpp 1x sprite (sprites/soviet/png/<id>.png is re-coloured
    from z1/<id>.png, the graded result the 32bpp blitter shows). Perceptual (OKLab) choice in the DOS
-   palette without transparent / animated / company colours, with light ordered dithering between two
+   palette without transparent / animated / company colours; for ground only, a regular dither between two
    near palette colours where no single colour is close (the palette has hardly any greyed greens and
    reds: nearest-colour alone turned grass a saturated green, green roofs grey and brick pink). The
    Bayer pattern is anchored to the sprite origin, so tiles (origins on the 32 x 16 lattice) join.
@@ -34,7 +34,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-13"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-16"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -69,14 +69,8 @@ def oklab(rgb):
 PLIN = lin(PAL[ALLOWED])
 PLAB = oklab_lin(PLIN)
 
-# dithering: total error = bias^2 + NOISE x variance of the 2-colour pattern (r (1 - r) |a - b|^2), both in
-# OKLab. Small NOISE: a mix is only used where it brings the mean much closer than any single colour.
-NOISE = 0.3
 LEVELS = 16                   # mix ratios n/16, picked by a 4 x 4 Bayer matrix
-K_NEAR = 8
-WVAR = np.array([1.0, 1.5, 1.5])  # noise weights: a light/dark pattern reads as texture, a hue speckle as noise
 WLAB = np.array([1.0, 1.0, 1.0])  # weights of the L, a, b errors
-DMAX = 0.09                   # OKLab distance limit between the two mixed colours
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 _memo = {}                    # 6-bit rgb key -> (a, b, n) palette indices and ratio
 
@@ -84,107 +78,95 @@ _memo = {}                    # 6-bit rgb key -> (a, b, n) palette indices and r
 PC = np.hypot(PLAB[:, 1], PLAB[:, 2])
 # No colour speckle: flat surfaces (facades, roofs, vehicles, anything not ground) get one palette colour per
 # pixel, never a dither. Near-neutral colours (whites, greys, concrete) take the nearest NEUTRAL entry, so
-# they stay clean grey instead of picking up a tint. Only ground sprites (DITHER_MODELS: smooth painted
-# shading where single colours would band) may dither, and then only between two entries of nearly the
-# same hue (a light/dark dither, HUEMIX), never between hues.
+# they stay clean grey instead of picking up a tint. Only ground sprites (DITHER_MODELS) may dither (below).
 NEUTRAL_C = 0.02             # target chroma (OKLab) below which a colour counts as neutral
 NEUTRAL_P = 0.03              # palette entries this grey or greyer are the neutral ones
-HUEMIX = 0.025                # max a/b-plane distance of two mixed entries
 DITHER_MODELS = {"terrain_ground", "climate_ground", "water_painted"}
 FOLIAGE_MODELS = {"terrain_trees", "climate_trees", "terrain_fences"}
 # per class: (weight on chroma above the 32bpp colour's, weight on chroma below a tinted colour's).
-# Foliage and ground: the palette's greens are louder than the graded ones, so keep them down. Flat things
+# Foliage: the palette's greens are louder than the graded ones, so keep them down. Flat things
 # (buildings, vehicles): the palette has few pale tints, so keep cream, pink and brick from going grey.
-CLASSES = {"ground": (0.7, 0.0), "foliage": (0.7, 0.0), "flat": (0.0, 0.5), "cground": (0.7, 0.0),
-           "snowground": (0.7, 0.0)}
-# Sub-arctic and sub-tropical ground (critic N8): tundra and steppe are greyed olives between the palette's
-# olive, brown, green and grey ramps, and the free choice mixed all four (brown and green speckle, neutral grey
-# slopes, brown steppe). Each colour keeps to the ramp of its hue: olive (hue from OLIVE_HUE up) to the olive
-# ramp, earth and sand to the khaki and brown ramps, and only really grey things (stones: chroma / lightness
-# below GREY_CL; dark shades of olive have little chroma, too) to the greys. Half snow and
-# more may also mix its olive with the greys: snow over sedge is exactly that (quarter snow is tundra).
-OLIVE_RAMP = {24, 25, 26, 27, 28, 29, 30, 31}
-SAND_RAMP = {34, 35, 36, 37, 38, 39, 53, 54, 55, 56, 57, 58, 59, 104, 105, 107, 108, 109, 110, 111}
-OLIVE_HUE, GREY_CL = 88.0, 0.035
-SNOW_HUEMIX = 0.075
-# Quarter snow ("lightsnow") is an olive too grey for the olive ramp alone (it came out mustard) and too olive for
-# the greys, and the solver jumps from one to the other with the light: take the tundra's olive and swap a fixed
-# share of the pixels for the grey of the same lightness, crumbs of snow that are even on every slope.
-LIGHT_SNOW_N = 6              # of 16
+CLASSES = {"foliage": (0.7, 0.0), "flat": (0.0, 0.5)}
+# Ground that covers the map (critic N8, critic 4 M3): earth, grass and tundra are greyed colours between the palette's
+# loud ramps, and the nearest entry turned tundra mustard with dark red slopes, ploughed fields slate and green fields
+# teal. So the hue is fixed first: a colour may only use entries close to its own hue (GROUND_HUE), none louder
+# than GROUND_LOUD and no blue-grey, and its chroma comes from a regular dither of such an entry with a true grey of
+# about the same lightness. The mean of the pattern (hue, chroma, lightness) has to match, so a tile's 8bpp
+# colour is its 32bpp colour, on every slope. Stones and concrete (chroma below GROUND_GREY) stay plain grey.
+GROUND_CLASSES = ("ground", "snowground")
+GROUND_HUE = ((0, 82, 16, 35), (82, 117, 16, 16), (117, 180, 21, 16))    # hue from, to: degrees below, above. Dark earth
+                              # and shaded grass have no entry of their own hue: they mix from either side (brown + olive, olive + green)
+GROUND_LIT = 0.54
+GROUND_LOUD, GROUND_GREY = 0.0855, 0.012
+GROUND_CALM = 0.92            # aim a little below the 32bpp chroma: single coloured dots read louder than their mean
+GROUND_NOISE, GROUND_WVAR = 0.05, np.array([1.6, 0.35, 0.35])      # a lightness step reads as texture sooner than a tint
+GROUND_DL = 0.085             # most lightness difference between the two mixed entries
+PHUE = np.degrees(np.arctan2(PLAB[:, 2], PLAB[:, 1])) % 360
 
 
-def _ramp_mask(L, C, cls):
-    """(n, P) bool: the palette entries each colour may use (climate ground classes)."""
-    ids = ALLOWED.tolist()
-    olive = np.array([i in OLIVE_RAMP for i in ids])
-    sand = np.array([i in SAND_RAMP for i in ids])
-    grey = PC < NEUTRAL_P
+def _ground_mask(L, C, cls):
+    """(n, P) bool: the palette entries each ground colour may use."""
     hue = np.degrees(np.arctan2(L[:, 2], L[:, 1])) % 360
+    grey = PC < 0.005
+    dh = (PHUE[None, :] - hue[:, None] + 180) % 360 - 180
+    near = np.zeros(dh.shape, bool)
+    for lo, hi, below, above in GROUND_HUE:
+        near |= ((hue >= lo) & (hue < hi))[:, None] & (dh > -below) & (dh < above)
+    near &= ~((hue >= 121) & (hue < 180) & (L[:, 0] > GROUND_LIT))[:, None] | (dh > -12)      # sunlit grass has its own green ramp
+    ok = grey[None, :] | (near & (PC < GROUND_LOUD) & (C >= GROUND_GREY)[:, None])
     if cls == "snowground":                      # the bluish greys only where the snow is blue (shade, ripples)
         blue = (C > 0.006) & (hue > 200) & (hue < 300)
-        return np.where(blue[:, None], olive | grey, olive | (PC < 0.005))
-    is_grey = C < GREY_CL * L[:, 0]
-    is_olive = ~is_grey & (hue >= OLIVE_HUE) & (hue < 200)
-    return np.where(is_grey[:, None], grey, np.where(is_olive[:, None], olive, sand))
+        ok = np.where(blue[:, None], PC < NEUTRAL_P, ok)
+    return ok
 
 
+def _solve_ground(keys, cls):
+    """As _solve, for the ground classes: the best pair of allowed entries and its mix."""
+    L = oklab(keys * (255.0 / 63.0))
+    C = np.hypot(L[:, 1], L[:, 2])
+    may = _ground_mask(L, C, cls)
+    L = L * np.array([1.0, GROUND_CALM, GROUND_CALM])
+    n = len(keys)
+    r = np.arange(0, LEVELS) / LEVELS
+    best = np.full(n, np.inf)
+    ba, bb, bn = np.zeros(n, int), np.zeros(n, int), np.zeros(n, int)
+    use = np.nonzero(may.any(0))[0]
+    for i in use:
+        for j in use:
+            if i == j or PC[i] < PC[j] or (PC[i] == PC[j] and i > j) or abs(PLAB[i, 0] - PLAB[j, 0]) > GROUND_DL:
+                continue
+            k = np.nonzero(may[:, i] & may[:, j])[0]
+            if not len(k):
+                continue
+            mix = oklab_lin(PLIN[i] * (1 - r)[:, None] + PLIN[j] * r[:, None])            # (R, 3)
+            err = ((L[k, None, :] - mix[None]) ** 2).sum(-1)
+            err += GROUND_NOISE * (r * (1 - r))[None] * (((PLAB[i] - PLAB[j]) ** 2) * GROUND_WVAR).sum()
+            q = err.argmin(1)
+            e = err[np.arange(len(k)), q]
+            better = e < best[k]
+            k, q = k[better], q[better]
+            best[k], ba[k], bb[k], bn[k] = e[better], i, j, q
+    return ALLOWED[ba], ALLOWED[bb], bn
 
 
 def _solve(keys, cls):
     """keys (n, 3) of 6-bit colours -> (a, b, n) arrays: palette index a, b and mix level n (b where Bayer < n)."""
-    rgb = keys * (255.0 / 63.0)
-    L = oklab(rgb)                                         # (n, 3)
+    if cls in GROUND_CLASSES:
+        return _solve_ground(keys, cls)
+    L = oklab(keys * (255.0 / 63.0))                       # (n, 3)
     C = np.hypot(L[:, 1], L[:, 2])
     d = (((L[:, None, :] - PLAB[None, :, :]) ** 2) * WLAB).sum(-1)  # (n, P)
     chroma, deficit = CLASSES[cls]
-    ramps = cls in ("cground", "snowground")
-    dither = cls == "ground" or ramps
-    huemix = SNOW_HUEMIX if cls == "snowground" else HUEMIX
     d += chroma * np.maximum(0.0, PC[None, :] - C[:, None]) ** 2
     d += deficit * (np.maximum(0.0, C[:, None] - PC[None, :]) ** 2) * (C[:, None] >= NEUTRAL_C)
-    if ramps:
-        d[~_ramp_mask(L, C, cls)] = np.inf
-    else:
-        neutral = C < NEUTRAL_C
-        d[np.ix_(neutral, PC >= NEUTRAL_P)] = np.inf
-    near = np.argsort(d, axis=1)[:, :K_NEAR]               # (n, K)
-    best = d[np.arange(len(keys)), near[:, 0]]
-    ba, bb, bn = near[:, 0].copy(), near[:, 0].copy(), np.zeros(len(keys), int)
-    if not dither:
-        return ALLOWED[ba], ALLOWED[bb], bn
-    r = np.arange(1, LEVELS) / LEVELS                      # (R,)
-    for i in range(K_NEAR):
-        for j in range(i + 1, K_NEAR):
-            a, b = near[:, i], near[:, j]
-            mix = PLIN[a][:, None, :] * (1 - r)[None, :, None] + PLIN[b][:, None, :] * r[None, :, None]
-            ml = oklab_lin(mix)                            # (n, R, 3)
-            bias = (((ml - L[:, None, :]) ** 2) * WLAB).sum(-1)
-            bias += chroma * np.maximum(0.0, np.hypot(ml[..., 1], ml[..., 2]) - C[:, None]) ** 2
-            ab = (((PLAB[a] - PLAB[b]) ** 2) * WVAR).sum(-1)
-            err = bias + NOISE * (r * (1 - r))[None, :] * ab[:, None]
-            bad = (((PLAB[a] - PLAB[b]) ** 2).sum(-1) > DMAX ** 2) | (((PLAB[a, 1:] - PLAB[b, 1:]) ** 2).sum(-1) > huemix ** 2)
-            bad |= ~np.isfinite(d[np.arange(len(keys)), a]) | ~np.isfinite(d[np.arange(len(keys)), b])
-            err[bad] = np.inf
-            k = err.argmin(1)
-            e = err[np.arange(len(keys)), k]
-            better = e < best
-            best = np.where(better, e, best)
-            ba = np.where(better, a, ba)
-            bb = np.where(better, b, bb)
-            bn = np.where(better, k + 1, bn)
-    return ALLOWED[ba], ALLOWED[bb], bn
+    neutral = C < NEUTRAL_C
+    d[np.ix_(neutral, PC >= NEUTRAL_P)] = np.inf
+    one = ALLOWED[d.argmin(1)]
+    return one, one, np.zeros(len(keys), int)
 
 
 def quantise(rgb, u, v, cls="flat"):
     """rgb (n, 3) uint8, u/v (n,) pixel positions relative to the sprite origin -> palette indices (n,)."""
-    if cls == "lightsnow":
-        lum = oklab(rgb.astype(float))[:, 0]
-        olive = quantise(rgb, u, v, "cground")
-        greys = ALLOWED[PC < 0.005]
-        gl = PLAB[PC < 0.005][:, 0]
-        grey = greys[np.abs(lum[:, None] - gl[None, :]).argmin(1)]
-        crumb = BAYER[np.mod(v + 1, 4), np.mod(u + 2, 4)]
-        return np.where(crumb < LIGHT_SNOW_N, grey, olive)
     keys = (rgb.astype(int) * 63 + 127) // 255
     flat = keys[:, 0] * 4096 + keys[:, 1] * 64 + keys[:, 2]
     memo = _memo.setdefault(cls, {})
@@ -278,11 +260,9 @@ def quantise_flat(lab):
 
 
 def _ground_class(job):
-    """The climate grounds' own classes (the farm fields, also painted by climate_ground, stay "ground")."""
+    """Snow has its own class; every other ground is "ground"."""
     mat = job.get("args", {}).get("mat", "") if job["model"] == "climate_ground" else ""
-    if mat == "snow0":
-        return "lightsnow"
-    return "snowground" if mat in ("snow1", "snow2", "snow3") else "cground" if mat.startswith(("a_", "t_", "desert", "snow")) else None
+    return "snowground" if mat.startswith("snow") else None
 
 
 _models = None
@@ -294,6 +274,8 @@ def model_of(sid):
         try:
             import jobs
             _models = {str(j["id"]): _ground_class(j) or j["model"] for j in jobs.JOBS}
+            # the coasts of the other climates (climate_water.shores_base) are painted without a job
+            _models.update({str(c + s): "water_painted" for c in (100000, 200000) for s in range(4062, 4070)})
         except Exception:
             _models = {}
     return _models.get(str(sid))
@@ -314,10 +296,42 @@ def tunnel_earth(sid):
                 a = j.get("args", {})
                 if "infra_tunnel" in (j["model"], a.get("model")):
                     cover = a.get("cover")
-                    _tunnels[str(j["id"])] = "ground" if not cover else "snowground" if cover == "snow" else "cground"
+                    _tunnels[str(j["id"])] = "snowground" if cover == "snow" else "ground"
         except ImportError:
             pass
     return _tunnels.get(str(sid))
+
+
+_baked = None
+
+
+def baked_ground(sid):
+    """Id of the ground sprite that sid has copied under it (roads, track, crossings, airport lawns), or None."""
+    global _baked
+    if _baked is None:
+        _baked = {}
+        try:
+            import jobs, grass_half
+            _baked = {str(j["id"]): j["ground"] for j in jobs.JOBS if "ground" in j}
+            _baked.update({str(s): grass_half.GRASS for s in (94013, 94014, *grass_half.REGRASS)})
+        except ImportError:
+            pass
+    return _baked.get(str(sid))
+
+
+def on_ground(sid, px, X, Y):
+    """Which of the pixels px at (X, Y) from the tile's origin are untouched ground: the same as in the copied ground sprite."""
+    g = baked_ground(sid)
+    out = np.zeros(len(px), bool)
+    im = load("z1/%s.png" % g) if g is not None else None
+    if im is None:
+        return out
+    a = np.asarray(im.convert("RGBA"))
+    x, y = X - meta(g)["z1"][2], Y - meta(g)["z1"][3]
+    ok = (x >= 0) & (y >= 0) & (x < a.shape[1]) & (y < a.shape[0])
+    q = a[y[ok], x[ok]]
+    out[ok] = (q[:, 3] > 0) & (np.abs(q[:, :3].astype(int) - px[ok, :3]).max(-1) <= 2)
+    return out
 
 
 # The game recolours 0x46-0x4F on most bridges by bridge type: the nearest browns outside that ramp.
@@ -339,7 +353,7 @@ def is_bridge(sid):
 
 def sprite_class(sid):
     model = model_of(sid)
-    if model in ("cground", "lightsnow", "snowground"):
+    if model == "snowground":
         return model
     return "ground" if model in DITHER_MODELS else "foliage" if model in FOLIAGE_MODELS else "flat"
 
@@ -414,6 +428,9 @@ def requant8(sid, im):
                 sel = (c > 0.022) & (hue > 60) & (hue < 160) | (earth == "snowground") & (lab[:, 0] > 0.45)
                 if sel.any():
                     new[sel] = quantise(px[sel, :3], xs[sel] + xo, ys[sel] + yo, earth)
+        same = on_ground(sid, px, xs + xo, ys + yo)
+        if same.any():                           # the ground round a road or track: the colours of the tile next to it
+            new[same] = quantise(px[same, :3], xs[same] + xo, ys[same] + yo, sprite_class(baked_ground(sid)))
         if is_bridge(sid):                       # only the painted steel may lie on the ramp the game recolours
             new = OFF_PAINT[new]
         idx[ys, xs] = new
