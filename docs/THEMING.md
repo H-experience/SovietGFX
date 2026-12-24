@@ -349,7 +349,8 @@ Everything else in this file was checked in game. These were only checked on spr
 
 **Never seen in a running game**
 - Track junctions on snow and desert ground; signals with left-hand traffic, and the final semaphore sprites.
-- Sloped track sprites (OpenTTD only shows them as red path reservations), monorail on bridges, tram tracks on crossings with catenary.
+- Monorail and maglev level crossings with closed barriers, and in towns (sheets only).
+- Sloped track sprites (OpenTTD only shows them as red path reservations), tram tracks on crossings with catenary.
 - The station building (vokzal): the test AI never builds one. Canal edges and river rapids (sheets only).
 - Locomotives P36, TEP60, D1, DR1A, ER200, Lev2/Lev3, Millennium and all loaded wagon variants (sheets only).
 - Diesel exhaust and pantograph sparks (never caught in a screenshot); switchyard sparks (offline composite only).

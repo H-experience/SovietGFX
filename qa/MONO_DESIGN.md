@@ -126,6 +126,13 @@ Screenshots with `tools/sgfx/mono_shot.sh` (the coordinator's shot.sh with SET_D
 Flicker: `tools/sgfx/mono_flicker.sh` + `flicker_diff.py`, results and what the non-zero lines are in
 `qa/mono/flicker_result.txt`.
 
+Climates: `CLIMATE=arctic|tropic tools/sgfx/mono_portals.sh BUNDLE OUTPREFIX` builds a tunnel of each type on
+snow / desert and on plain ground, along both axes, most with a level crossing in front. All 32 portals were
+looked at in game at 4x (24.12.2026, `qa/mono/portals_arctic_4x.jpg`, `portals_tropic_4x.jpg`): the beam runs
+into every one; the break at 6 of them is explained in section 7. Buses on both types of crossing, both road
+directions: `qa/mono/crossing_buses_4x.jpg`. Not seen in game: closed barriers, crossings in towns (sheets only).
+The `train_*` shots and `design_A_junctions.png` show the first version of the guideway.
+
 ## 6. Numbers (`tools/sgfx/mono_check.py`, all 63 combinations of each type, temperate ground)
 
 Sums over all combinations, in pixels of the 4x canvas. "Phantom" is anything in the shared junction ground
@@ -156,6 +163,6 @@ are missing for the same reason ("shade" in the output).
 - **Break beside a foundation.** A raised beam stands above the upper edges of its own tile's outline, over the
   tile behind. OpenTTD draws flat ground first and tiles on foundations later (as sorted sprites), so if the tile
   behind stands on a foundation and the near one doesn't, the foundation tile covers the first bit of the near
-  beam (5 px at 1x for the monorail, 4 for the maglev, less for the railway because its rails lie low). Seen in
-  game at two tunnel portals with track levelled into a slope behind them. Only a lower beam would shrink the gap;
-  letting every piece run on past its lower edge would put false stubs beside every curve.
+  beam (a few px at 1x; hardly visible on the railway, whose rails lie low). Seen in
+  game at 6 of 32 tunnel portals, those with track levelled into a slope behind them. Only a lower beam would
+  shrink the gap; letting every piece run on past its lower edge would put false stubs beside every curve.
