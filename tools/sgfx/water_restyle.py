@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""water_restyle.py ID ... - give sprites whose water was keyed in by trams_water.py (aqueducts) the
+"""water_restyle.py ID ... - NOT IN USE (don't run it on aqueducts): give sprites whose water was keyed in by trams_water.py (aqueducts) the
 mixed water of water_gen.py: a share P_DEEP of the animated water pixels becomes still STEEL pixels
 (plain colour, no mask; 8bpp: the nearest non-animated palette colour), with the same position hash
 (water_gen.still_rand), so aqueduct water matches the canals and the sea; then the out levels again
-(water_zoomout.make). Run it after trams_water.py (which writes all-animated water):
+(water_zoomout.make). The sea, canals and aqueducts are all-animated since 1.2, so the set no longer needs it. It was run after
+trams_water.py:
 
     .venv/bin/python tools/sgfx/trams_water.py qa/r 93400 ...   then
     .venv/bin/python tools/sgfx/water_restyle.py 93400 93401 93402 93403 93404 93405

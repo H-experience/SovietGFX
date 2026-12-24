@@ -107,7 +107,11 @@ def fix(sid, rdir):
 def main():
     rdir, only = sys.argv[1], set(sys.argv[2:])
     for j in jobs.JOBS:
-        if j.get("water") and (not only or str(j["id"]) in only) and os.path.exists(os.path.join(rdir, "%s.png" % j["id"])):
+        if j.get("water") and (not only or str(j["id"]) in only):
+            if not os.path.exists(os.path.join(rdir, "%s.png" % j["id"])):
+                if only:
+                    sys.exit("no render of %s in %s" % (j["id"], rdir))
+                continue
             fix(j["id"], rdir)
 
 

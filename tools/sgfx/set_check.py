@@ -4,7 +4,7 @@
 lists      soviet.pnml, arctic.pnml and tropic.pnml say what the sprite files are (sizes, offsets), so they were written last
 files      every sprite of the lists exists in all zoom levels with a meta file, and nothing belonging to it is uncommitted
 ids        no sprite id has two jobs
-magenta    no visible company-colour marker (pure magenta) (more than 8 px) is left in a 4x sprite (the build cleans 1x and 2x: finish.py cc_fringe)
+keys       no visible key colour, company magenta or water cyan (more than 8 px) is left in a 4x sprite (the build cleans 1x and 2x: finish.py cc_fringe)
 links      every relative link and every tools/ path in the documentation exists
 index      docs/TOOLS.md matches the scripts (tool_index.py)
 private    no home folder, e-mail address, token or webhook in the files of the repository
@@ -66,14 +66,15 @@ def ids():
     return ["sprite %d has %d jobs" % (i, n) for i, n in c.items() if n > 1]
 
 
-def magenta():
+def keys():
     from concurrent.futures import ThreadPoolExecutor
     from PIL import Image
 
     def one(f):
         a = np.asarray(Image.open(f).convert("RGBA")).astype(int)
         n = int(((a[..., 3] > 24) & (a[..., 0] > 200) & (a[..., 1] < 60) & (a[..., 2] > 200)).sum())
-        return n > 8 and "%s: %d magenta pixels" % (f, n)
+        c = int(((a[..., 3] > 24) & (a[..., 0] < 40) & (a[..., 1] > 230) & (a[..., 2] > 230)).sum())
+        return (n > 8 or c > 8) and "%s: %d magenta, %d cyan pixels" % (f, n, c)
     fs = [f for z in ("z4",) for f in glob.glob(S + z + "/*.png") if not f.endswith("_m.png")]
     with ThreadPoolExecutor(8) as ex:
         return [r for r in ex.map(one, fs) if r]
@@ -109,7 +110,7 @@ def qa():
     return ["in git: " + f for f in git("ls-files", "qa")]
 
 
-CHECKS = dict(lists=lists, files=files, ids=ids, magenta=magenta, links=links, index=index, private=private, qa=qa)
+CHECKS = dict(lists=lists, files=files, ids=ids, keys=keys, links=links, index=index, private=private, qa=qa)
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in CHECKS:

@@ -54,7 +54,7 @@ ids=$(plan composite); [ -z "$ids" ] || { step "ground pieces: $(wc -w <<< "$ids
 ids=$(plan mono);      [ -z "$ids" ] || { step "monorail and maglev: $(wc -w <<< "$ids")"; logged qa/rebuild_mono.log tools/sgfx/mono_build.sh $ids; }
 
 # 4. post steps
-ids=$(plan water);    [ -z "$ids" ] || { step "aqueduct water"; logged qa/rebuild_aqua.log $PY tools/sgfx/trams_water.py qa/rc $ids; logged qa/rebuild_aqua.log $PY tools/sgfx/water_restyle.py $ids; }
+ids=$(plan water);    [ -z "$ids" ] || { step "aqueduct water"; logged qa/rebuild_aqua.log $PY tools/sgfx/trams_water.py qa/r $ids; }
 ids=$(plan defringe); [ -z "$ids" ] || { step "vehicle company-colour fringes"; logged qa/rebuild_defringe.log $PY tools/sgfx/veh_defringe.py $ids; }
 ids=$(plan remap);    [ -z "$ids" ] || { step "tree/fence 8bpp colours"; logged qa/rebuild_remap.log $PY tools/sgfx/terrain_gen.py --remap $ids; }
 ids=$(plan remap8);   [ -z "$ids" ] || { step "climate house 8bpp colours"; logged qa/rebuild_remap8.log $PY tools/sgfx/climate_remap8.py $ids; }

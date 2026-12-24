@@ -150,7 +150,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `terrain_rough.py` | What grows and lies on temperate rough land (4000-4022) and rocky land (4023-4060) |
 | `water_gen.py` `[ID\|NAME ...]` | Procedural temperate shore / water-edge sprites |
 | `water_remask.py` `[--check]` | Give every water pixel of our sprites the current water pattern |
-| `water_restyle.py` `ID ...` | Give sprites whose water was keyed in by trams_water.py (aqueducts) the mixed water of water_gen.py |
+| `water_restyle.py` `ID ...` | NOT IN USE (don't run it on aqueducts) |
 | `water_zoomout.py` `--all` | Explicit zoom-OUT sprites (out 2x / 4x / 8x) for the sprites that hold water |
 | `water_zoomtest.py` | Offline checks of the explicit zoom-out water levels (water_zoomout.py) |
 

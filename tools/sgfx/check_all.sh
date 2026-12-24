@@ -1,7 +1,7 @@
 #!/bin/bash
 # check_all.sh [--fast] - every automatic check of the sprites, lists and docs, side by side (about half a minute).
 # One line each: PASS, FAIL (with the last lines of its output) or SKIP (with the command that makes it possible).
-# Logs in qa/check/. Exit code 1 if anything fails. --fast leaves out the two slowest (stale grounds, magenta).
+# Logs in qa/check/. Exit code 1 if anything fails. --fast leaves out the two slowest (stale grounds, key colours).
 # It can't see whether a sprite looks good or is easy to read: that needs eyes in the game (docs/guide/qa.md).
 . "$(dirname "$(realpath "$0")")/env.sh"
 set -u
@@ -28,8 +28,8 @@ run canvas canvas
 run bridge-joints $P/bridge_joints.py --check
 run black black
 run lots $P/lots.py --check
-if [ $FAST = 1 ]; then skip stale-ground "left out by --fast"; skip magenta "left out by --fast"
-else run stale-ground $P/stale_ground.py; run magenta $P/set_check.py magenta; fi
+if [ $FAST = 1 ]; then skip stale-ground "left out by --fast"; skip key-colours "left out by --fast"
+else run stale-ground $P/stale_ground.py; run key-colours $P/set_check.py keys; fi
 [ -f qa/rc/1011.png ] && run track-junctions junctions track_check.py || skip track-junctions "needs composites: tools/sgfx/render.sh 1005-1036"
 [ -f qa/rc/1087.png ] && run mono-junctions junctions mono_check.py || skip mono-junctions "needs composites: tools/sgfx/mono_build.sh"
 wait
