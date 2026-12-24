@@ -3,13 +3,13 @@ and tunnel portals (models infra, infra_rail, infra_tunnel), for the sub-arctic 
 climate grfs and for the snow sprites of the base grf.
 
 The temperate model is built unchanged, with its grass materials (weeds at the road edge and
-beside the ballast, the earth over tunnel portals) swapped for the climate's ground, and then a
+beside the ballast) swapped for the climate's ground, and then a
 cover is laid over it:
 
   tundra  sub-arctic below the snow line: brown sedge instead of green weeds, nothing else
   snow    above the snow line (base sprites 1037.., 1351.., 1378.., 2397.., 2421..): ploughed snow
           banks along the roads, compacted grey snow on the asphalt with dark wheel ruts, snow in
-          the ballast up to the sleeper tops, white earth over the tunnel portals
+          the ballast up to the sleeper tops
   steppe  sub-tropical grass: straw-coloured weeds
   desert  sub-tropical desert: sand shoulders, sand blown over the asphalt edges and into the
           ballast
@@ -45,7 +45,7 @@ def _patch(cover):
         if tex == "grass":
             color = cmap.get(color.lower(), color)
         return orig(color, tex)
-    mods = [importlib.import_module("models." + n) for n in ("infra", "infra_rail", "infra_tunnel")]
+    mods = [importlib.import_module("models." + n) for n in ("infra", "infra_rail")]
     saved = [(m, m.gmat) for m in mods]
     for m in mods:
         m.gmat = g
@@ -205,27 +205,12 @@ def track_cover(cover, tracks, parts, seed):
             I.poly(_blob(cx, cy, rnd.uniform(0.5, 1.1), rnd), R.BH + 0.005 + k * 0.0006, rnd.choice(ms), "drift")
 
 
-# ---------------------------------------------------------------- tunnels
-
-def tunnel_cover(cover, d, road, part):
-    if cover != "snow" or part != "ground":
-        return
-    # snow on the cutting floor beside the road / ballast (the retaining walls stay bare)
-    from models.infra_tunnel import TFrame, PORTAL_U
-    F = TFrame(d)
-    m = I.gmat(SNOW, "concrete")
-    if road:
-        F.box(-1.0, 1.6, -0.03, PORTAL_U - 0.2, I.A, 0.004, m)
-        F.box(-1.0, I.B, -0.03, PORTAL_U - 0.2, 14.4, 0.004, m)
-    else:
-        F.box(-1.0, 1.6, -0.02, PORTAL_U - 0.2, 5.4, 0.02, m)
-        F.box(-1.0, 10.6, -0.02, PORTAL_U - 0.2, 14.4, 0.02, m)
-
-
 def build(model, cover, **kw):
     restore = _patch(cover)
     try:
         mod = importlib.import_module("models." + model)
+        if model == "infra_tunnel":                  # it lays the climate's ground and cover itself
+            mod.COVER = cover
         mod.build(**kw)
         kind = kw.get("kind")
         before = set(bpy.data.objects)
@@ -240,7 +225,6 @@ def build(model, cover, **kw):
             if kw.get("axis", "x") == "y":
                 from models.infra_rail import swap_xy
                 swap_xy(I.new_objs(before))
-        elif model == "infra_tunnel":
-            tunnel_cover(cover, kw.get("d", "NE"), kw.get("road", False), kw.get("part", "ground"))
     finally:
         restore()
+        importlib.import_module("models.infra_tunnel").COVER = None

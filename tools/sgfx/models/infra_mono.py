@@ -506,25 +506,6 @@ def _bridge_deck(rt):
     return BR, orig, deck_surface
 
 
-def _tunnel_cutting(rt, cover):
-    from models import infra_tunnel as TN
-    orig = TN.cutting
-
-    def cutting(F, road):
-        if road:
-            return orig(F, road)
-        before = set(bpy.data.objects)
-        F.box(-1.0, 1.6, -0.02, TN.PORTAL_U + 2.0, 14.4, 0.0, gmat("#5a544a", "gravel"))
-        _frame_guideway(rt, F, 0.0, TN.PORTAL_U + 2.0)
-        mw = mat("#a09c92", tex="panel")
-        for v0, v1 in ((0.9, 1.6), (14.4, 15.1)):
-            TN.prism(F, [(1.0, v0, -0.1, TN.terrain(1.0) + 0.3), (TN.PORTAL_U, v0, -0.1, TN.terrain(TN.PORTAL_U) + 1.2),
-                         (TN.PORTAL_U, v1, -0.1, TN.terrain(TN.PORTAL_U) + 1.2), (1.0, v1, -0.1, TN.terrain(1.0) + 0.3)],
-                     mw, "wing")
-        return new_objs(before)
-    return TN, orig, cutting
-
-
 # the depot and station buildings of the new rail types: the rail ones in late-Soviet modernist dress
 # (light ribbed aluminium panels instead of brick, a blue-grey roof)
 RECOLOUR = {"#9c5a48": "#b2b4b0", "#6c6a64": "#5c5e60"}
@@ -559,9 +540,9 @@ def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
             BR.deck_surface = new
             patches.append((BR, "deck_surface", orig))
         elif model == "infra_tunnel":
-            TN, orig, new = _tunnel_cutting(rt, cover)
-            TN.cutting = new
-            patches.append((TN, "cutting", orig))
+            from models import infra_tunnel as TN
+            patches += [(TN, "GUIDEWAY", None), (TN, "COVER", None)]
+            TN.GUIDEWAY, TN.COVER = (lambda F, end: _frame_guideway(rt, F, 0.0, end)), cover
         elif model == "infra_bld":
             from models import infra_bld as BL
             orig, new = _recoloured(BL)
@@ -570,9 +551,6 @@ def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
         mod = importlib.import_module("models." + model)
         before = set(bpy.data.objects)
         mod.build(**args)
-        if model == "infra_tunnel" and cover:
-            from models.climate_infra import tunnel_cover
-            tunnel_cover(cover, args.get("d", "NE"), False, args.get("part", "ground"))
     finally:
         for m_, name, f in patches:
             setattr(m_, name, f)
@@ -656,19 +634,26 @@ def _v_columns(F, w, z0, zt):
 FOLDS = 4                  # folds per tile, so neighbouring roof tiles join in a valley
 
 
+# The glazing lies on the viewer's side of the track, where the train shows through it (infra_station.py SKY0)
+LAN0, LAN1 = 8.4, 14.9
+
+
 def _folded_canopy(F, IS):
-    """Folded-plate canopy: triangular concrete folds across the platforms (open over the track, where
-    the lantern glass lies), a sawtooth gable towards the viewer, blue tiles and the company colour
+    """Folded-plate canopy: triangular concrete folds across the platforms (glazed on the viewer's side
+    of the track, on the folds' own ribs), a sawtooth gable towards the viewer, blue tiles and the company colour
     on the fascia."""
     E, Z = IS.EDGE, IS.ROOF_Z
     lit, dark = mat("#b6b2a8", tex="panel"), mat("#76736c", tex="panel")
     mc, md = mat("#aaa69c", tex="panel"), mat("#8c887e", tex="panel")
     p = (TILE - 2 * E) / FOLDS
     zv, zr, th = Z + 0.75, Z + 1.95, 0.22
-    for w0, w1 in ((E, 6.2), (9.8, TILE - E)):
+    for w0, w1 in ((E, LAN0), (TILE - E - 0.6, TILE - E)):
         for i in range(FOLDS):
             u0 = E + i * p
             um = u0 + p / 2
+            if w0 == E:                      # the ribs that carry the glass on, along the ridge and the valley
+                F.box(um - 0.1, LAN0, zr - 0.16, um + 0.1, TILE - E - 0.6, zr + 0.02, mc)
+                F.box(max(u0 - 0.1, E), LAN0, zv - 0.2, u0 + 0.1, TILE - E - 0.6, zv, mc)
             for (ua, za, ub, zb, m) in ((u0, zv, um, zr, dark), (um, zr, u0 + p, zv, lit)):
                 loft(F, [(ua, w0, za - th), (ub, w0, zb - th), (ub, w1, zb - th), (ua, w1, za - th)],
                      [(ua, w0, za), (ub, w0, zb), (ub, w1, zb), (ua, w1, za)], m, "fold")
@@ -676,8 +661,6 @@ def _folded_canopy(F, IS):
     # edge beams on the column lines, lantern upstands along the track
     for w0, w1 in ((E, 1.1), (14.9, TILE - E)):
         F.box(E, w0, Z, TILE - E, w1, Z + 0.75, mc)
-    for w0 in (6.0, 9.8):
-        F.box(E, w0, Z + 0.55, TILE - E, w0 + 0.2, Z + 1.35, mc)
     # fascia: a band of blue tiles with the company colour over it
     for wa, wb in ((TILE - E - 0.06, TILE - E + 0.03), (E - 0.03, E + 0.06)):
         F.box(E, wa, Z + 0.08, TILE - E, wb, Z + 0.4, mat(BLUE, tex="flat"))
@@ -769,23 +752,20 @@ def _columns(F, axis, side, rnd, IS, rt):
 
 def _canopy(F, tile, glass, IS, rt):
     """Flat concrete canopy over the whole tile: deep fascia beams on the column lines, cross ribs,
-    a parapet, slab joints and drains on top, a glazed lantern over the track (glass part)."""
+    a parapet, slab joints and drains on top, glazed on the viewer's side of the track (glass part)."""
     E, Z = IS.EDGE, IS.ROOF_Z
     mc = mat("#aaa69c", tex="panel")
     md = mat("#8c887e", tex="panel")
     if glass:
         mg = mat("#6c7a88", rough=0.15, tex="glass")
-        F.box(E, 6.2, Z + 1.05, TILE - E, 9.8, Z + 1.15, mg)
-        for k in range(9):
-            u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
-            F.box(u - 0.06, 6.2, Z + 1.15, u + 0.06, 9.8, Z + 1.25, mat("#3c3c3c", tex="flat"))
+        F.box(E, LAN0, Z + 1.05, TILE - E, LAN1, Z + 1.15, mg)
         return
     if rt == "maglev":
         return _folded_canopy(F, IS)
     # the slab (open over the lantern), deep fascia beams along both edges, downstand ribs across
-    F.box(E, E, Z + 0.75, TILE - E, 6.2, Z + 1.05, mc)
-    F.box(E, 9.8, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mc)
-    for w0, w1 in ((E, 1.3), (14.7, TILE - E)):
+    F.box(E, E, Z + 0.75, TILE - E, LAN0, Z + 1.05, mc)
+    F.box(E, LAN1, Z + 0.75, TILE - E, TILE - E, Z + 1.05, mc)
+    for w0, w1 in ((E, 1.3), (LAN1 + 0.1, TILE - E)):
         F.box(E, w0, Z, TILE - E, w1, Z + 1.3, mc)
         F.box(E, w0, Z + 1.3, TILE - E, w1, Z + 1.36, md)               # coping
     for k in range(1, 8):                                               # formwork lines on the fascias
@@ -793,17 +773,21 @@ def _canopy(F, tile, glass, IS, rt):
         F.box(u - 0.025, TILE - E - 0.02, Z + 0.05, u + 0.025, TILE - E + 0.01, Z + 1.28, md)
         F.box(u - 0.025, E - 0.01, Z + 0.05, u + 0.025, E + 0.02, Z + 1.28, md)
     # lantern upstands and their copings
-    for w0 in (6.0, 9.8):
-        F.box(E, w0, Z + 0.75, TILE - E, w0 + 0.2, Z + 1.35, mc)
+    for w0 in (LAN0 - 0.2,):
+        F.box(E, w0, Z + 0.75, TILE - E, w0 + 0.2, Z + 1.25, mc)
+    for k in range(9):                                                  # glazing bars
+        u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
+        F.box(u - 0.06, LAN0, Z + 1.0, u + 0.06, LAN1, Z + 1.16, mat("#54585a", tex="flat"))
+    F.box(E, 11.3, Z + 1.0, TILE - E, 11.4, Z + 1.14, mat("#54585a", tex="flat"))
     ribs = (2.0, 6.0, 10.0, 14.0) if tile == "a" else (4.0, 8.0, 12.0)
     for u in ribs:
-        F.box(u - 0.22, 1.3, Z + 0.2, u + 0.22, 14.7, Z + 0.75, mc)
+        F.box(u - 0.16, 1.3, Z + 0.3, u + 0.16, 14.7, Z + 0.75, mc)
         # the rib shows on top as a raised joint strip
-        for w0, w1 in ((1.3, 6.0), (10.0, 14.7)):
+        for w0, w1 in ((1.3, LAN0 - 0.2),):
             F.box(u - 0.1, w0, Z + 1.05, u + 0.1, w1, Z + 1.09, md)
     # roof drains (dark) and water streaks down the fascia under them
     for u in (3.0, 13.0):
-        F.box(u - 0.15, TILE - E - 0.5, Z + 1.05, u + 0.15, TILE - E - 0.2, Z + 1.07, mat("#2c2c2a", tex="flat"))
+        F.box(u - 0.15, TILE - E - 0.5, Z + 1.36, u + 0.15, TILE - E - 0.2, Z + 1.38, mat("#2c2c2a", tex="flat"))
         F.box(u - 0.12, TILE - E, Z + 0.1, u + 0.12, TILE - E + 0.02, Z + 1.3, mat("#7a766c", tex="panel"))
     # the company colour band along the fascia
     F.box(E, TILE - E - 0.06, Z + 0.95, TILE - E, TILE - E + 0.03, Z + 1.15, mat(CC, tex="flat"))

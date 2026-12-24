@@ -396,6 +396,14 @@ E
 - **Ground is baked into other sprites.** Roads, track, crossings, tunnels and airport lawns contain a copy of the ground tile. After repainting a ground, composite
   them again (`infra_post.py` through `infra_build.sh`, `mono_build.sh`, `grass_half.py`), or the old ground shows as a strip
   along every line. 1.2's new snow needed this twice.
+- **Tunnel portals show the ground sprites themselves.** `infra_tunnel.surface()` maps the painted ground sprite (3981, 4550 and the climate copies, plus the slope)
+  onto the hillside, the cutting floor and the mound. After repainting a ground, *render* the portals of that climate again; compositing is not enough.
+- **Bridge colours come from the game.** OpenTTD draws bridge types 3, 5, 7, 8, 11 and 12 with the recolour sprites 796-801 (`sprites/base/base-0775-recolor.pnml`), which
+  remap 0x46-0x4F. Bridge jobs with `paint=True` render their steel magenta; palettize.py puts it on that ramp (32bpp: a mask with 0x4A and the light as brightness).
+  Unmapped it is red oxide (types 4, 6, 10); CONCRETE is grey (3, 12), YELLOW our weathered green (5, 11), BROWN brown (7), RED ochre (8). Town houses use the same
+  recolours, and so do the bridge pictures in the build menu. finish.py keeps every other bridge pixel off the ramp (`OFF_PAINT`).
+- **Suspension bridge pieces.** Pylons stand where the engine puts the pillars: at the south end of A and D, the north end of B and C, both ends of E. The cable is at the deck
+  between C and D, because lengths 7, 11, 15 ... put the plain concrete deck there.
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
   its arctic and tropic wagon files did.

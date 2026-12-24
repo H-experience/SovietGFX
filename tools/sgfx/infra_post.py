@@ -209,7 +209,7 @@ def zoom_sprites(cdir, ids):
         if ids and str(job["id"]) not in ids:
             continue
         meta = os.path.join(ROOT, "sprites/soviet/meta/%s.json" % job["id"])
-        if not os.path.exists(meta) or job.get("cc") or job.get("rect") or job.get("unify"):
+        if not os.path.exists(meta) or palettize.masked(job) or job.get("rect") or job.get("unify"):
             continue
         m = json.load(open(meta))
         done = False
