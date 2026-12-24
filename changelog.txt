@@ -2,7 +2,7 @@ SovietGFX 1.2 (Dec 2026)
 ------------------------
 A big round of fixes and new sprites, mostly from player feedback. Thank you to everyone who posted
 screenshots, bugs and ideas!
-- Towns: dark bitumen on flat roofs, slate and painted iron on pitched ones; storey heights that match;
+- Towns: felt, gravel and bitumen on flat roofs, slate and painted iron on pitched ones; storey heights that match;
   no more cut-off tops; real lettering and mosaics; greener yards; wooden village houses instead of white
   suburbs; new department store, building sites, war memorial and company statue
 - Landscape: new trees with their own colours and some autumn; hills are easier to read, also on bare land;
@@ -14,6 +14,7 @@ screenshots, bugs and ideas!
 - Airports, docks and headquarters: new hangars, runways, jetways, helipads, cranes and small headquarters
 - Vehicles: Soviet lorries, wagons and locomotives in the sub-arctic and sub-tropics too; aircraft in scale
   with each other; visible bogies and loads; new ship hulls
+- More colour in towns and industries, and crisper buildings at normal zoom
 - 8bpp: colours much closer to 32bpp, no speckles on buildings and vehicles
 - Fewer black corners and flickering pixels
 - Tip: the side signals stand on is your own setting ("Show signals")

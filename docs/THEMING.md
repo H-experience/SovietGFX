@@ -230,6 +230,49 @@ To find out what an OpenGFX sprite id is, read the comments in `sprites/base/*.p
      `soviet.pnml` conflicts are expected; regenerate it rather than resolving the conflict.
    - Never call Claude Code's `EnterWorktree` while agents run: it pins every agent's shell to that worktree.
 
+### The build-time grade (finish.py): colour, lightness and 1x clarity without re-rendering
+
+`tools/sgfx/finish.py` grades every one of our 32bpp sprites when it is built (`grade32`), at 1x, 2x and 4x, and makes
+the 8bpp sprite from the graded 1x one. No committed sprite changes, and new sprites get it by themselves. It exists
+because kit.py's grade halves the saturation of every material, and 1.2's darker roofs, dark window glass and
+embedded trees left towns nearly without colour.
+
+- **Families** (`family()`, from the job's model and kind): *build* (houses, monuments, industries, airport
+  buildings), *tree* (landscape trees, forest industry), *vehicle*. Everything else is **not graded**: ground, roads, rail,
+  water, foundations, fences, bridges, stations, depots, effects (smoke, flames), and yards and slabs inside the building models
+  (`GROUND_KIND`, `_yard()`: sprites that are mostly their tile's ground; `YARDS` for exceptions). They must keep
+  matching the tiles and overlays next to them. A new ground-like kind in a building module needs a name that
+  `GROUND_KIND` matches (…_ground, …_yard, …_pit).
+- **Strength** `GRADES` (OKLab): `mid` is what we ship. Lift = added to the lightness of the mid tones only (full between
+  L 0.50 and 0.72, zero below 0.30 and above 0.90, so bitumen stays dark and whites do not clip). Gain = chroma boost,
+  hue kept, full for chroma 0.03 to 0.05, zero below 0.012 (concrete, asphalt) and above 0.10 (signs, flags, lamps).
+
+  | strength | buildings: lift, gain | trees: lift, gain |
+  |---|---|---|
+  | soft | 0.020, +25 % | 0.012, 0 |
+  | **mid** | 0.035, +45 % | 0.022, +5 % |
+  | full | 0.050, +75 % | 0.030, +12 % |
+
+- **Never touched:** pixels with a mask (company colour, animated water and lights) and magenta. In buildings also leaves and
+  lawns, and the grade fades out over the last 14 px above the tile's lower edge, so paving and lawn in a
+  building sprite still join the ground sprite.
+- **Clarity** `CLARITY` (1x 0.45, 2x 0.25, 4x none), buildings and vehicles: sharpens lightness only where neighbours differ
+  by more than `CLARITY_CORE`, and never beyond the lightest / darkest neighbour. So edges, windows and roof lines get
+  crisper without halos, and fine texture is not amplified.
+- **8bpp** of buildings and vehicles (`quantise_flat`): the surface's colour is averaged first (`smooth_ab`), so a wall is tinted or
+  grey as a whole; then hue counts more than chroma. Brick stays red, green roofs green, concrete true grey; pale mint,
+  chocolate and rust stay grey because the palette only has loud greens and oranges there. `TINTED` holds the limits per hue. No dither.
+- **Comparing:** `SGFX_GRADE=off|soft|mid|full` and `SGFX_CLARITY=0` build variants (the NML cache notices). Judge in game at
+  1x next to the last release and OpenGFX: at `full`, red tin roofs and blue seats start to look like toys.
+- The grade cannot add colour that a model does not have, and it leaves dark roofs alone. Those belong in the models:
+  - **Flat roofs** come in four kinds, `ROOF_PAL` in models/bld.py: bitumen (fresh, near black), ruberoid (weathered grey), gravel, aluminium
+    (painted felt). `ROOF_OF` picks one per building, the same for all its tiles; a new flat-roofed house needs an entry, or it
+    gets bitumen. Weathered roofs keep one or two fresh black patches.
+  - **Accents** are spread over many buildings: pastel plaster on older houses, painted balcony screens and spandrels on panel blocks,
+    terracotta tiles and a red sign on the univermag. No single loud building: a common house repeats all over a city.
+  - `glz()` in bld.py sets how many panes are curtained, sky-lit or lit (about one in seven).
+  - `mat()` halves the saturation (kit.grade), so give an accent about twice the saturation you want to see.
+
 ## 4. Rules that keep sprites lining up
 
 - **Camera:** orthographic at (60°, 0, 135°), tile = 16 × 16 m; one tile side = 45.25 px at 1x, rendered at 4x.
@@ -508,7 +551,7 @@ different brightness, and no texture finer than a pixel.
 
 - **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
   on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
-- **Roofs by real material.** Flat roofs: dark bitumen felt, lighter where gravel lies. Pitched roofs: grey slate, or iron painted red-brown or green.
+- **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all (qa/ROOF_RESEARCH.md).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
