@@ -3,7 +3,7 @@
 The pictures named here (`qa/mono/...`) are not in the repo.
 
 Owner's asks (2026-12-23): replace every OpenGFX monorail/maglev sprite; don't repeat the railway's traps
-(THEMING section 8); the diagonal and half-tile pieces must not form "triangles" that hide whether track
+([alignment.md](../guide/alignment.md#track-crossings-junctions)); the diagonal and half-tile pieces must not form "triangles" that hide whether track
 is connected; build it as if the Soviet Union had built these networks itself ("probably more concrete");
 monorail, maglev and railway must be told apart at a glance. Acceptance test: in a screenshot of random
 connected and deliberately disconnected pieces a player sees at once which are connected.
@@ -118,8 +118,7 @@ the guideway tops lie inside their skirts (straddle look), so on screen the beam
 behind a train.
 
 Bridges, tunnels and crossings carry the same beam: bridge decks get the guideway on piers standing on
-the deck, the heads run it on past the outer edge exactly as the plain piece (THEMING section 8: bridge
-heads continue the track); tunnel portals start it at the outer tile edge; at level
+the deck, the heads run it on past the outer edge exactly as the plain piece; tunnel portals start it at the outer tile edge; at level
 crossings the guideway goes down to the road over the verge and on across it as a flush, paler concrete slab
 with the same wear lanes (or reaction rail) and dark steel edges, so one ribbon runs from tile edge to tile
 edge. (The first version's steel plate lay under the asphalt and was never visible.) Barriers as on the railway.

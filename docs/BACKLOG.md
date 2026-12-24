@@ -1,6 +1,7 @@
 # SovietGFX backlog
 
-What is finished is in `changelog.txt`. What a base set can't do is in docs/THEMING.md section 12; what was never checked in game is in section 9.
+What is finished is in `changelog.txt`. What a base set can't do is in [engine-limits.md](guide/engine-limits.md); what was never checked in game is in
+[qa.md](guide/qa.md#what-was-never-verified-12-check-these-yourself).
 
 ## 1.3: the three goals
 
@@ -8,7 +9,7 @@ What is finished is in `changelog.txt`. What a base set can't do is in docs/THEM
 2. **8bpp colours.** Check every group and climate against 32bpp (`depth_table.py`, `depth_compare.py`, then in game).
 3. **Consistency.** Bring the average models up to the best ones (steel mill, power station, open pits, apartment blocks) instead of polishing those further.
 
-Before that: an independent review of the last rebuilds of 1.2 (THEMING.md section 9), then a third round of the whole-set critic.
+Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa.md)), then a third round of the whole-set critic.
 
 ## 1.3: open points from the 1.2 reviews
 
@@ -20,7 +21,7 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Squares in big towns are still large and paved.
 
 **Landscape and water**
-- Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change (THEMING.md section 4).
+- Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change ([ground.md](guide/ground.md#water)).
 - Long dark bands remain on some slopes at 1x.
 - Boulders (arctic) and rocks (desert) repeat on large rocky fields; the hedge strip round fields is flat.
 - Thin snow: the game keeps roads, track, plots and houses free of snow one level below the snow line, where the ground already
@@ -49,8 +50,6 @@ Before that: an independent review of the last rebuilds of 1.2 (THEMING.md secti
 - Cargo ship hatch covers are entirely in company colour, which glows for a bright company.
 
 **Tools**
-- `rebuild_all.sh` doesn't build the monorail and maglev junction overlays; it should call `mono_build.sh`.
-- Bring the check savegame scripts (THEMING.md section 0.2) into the repo.
 - A flicker test scene with town houses and buses.
 - `black_scan.py --all` still finds dark spots on drive-through stops and three steam locomotives: look at them and fix what isn't meant.
 

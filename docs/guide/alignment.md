@@ -1,0 +1,100 @@
+# Rules that keep sprites lining up
+
+## Camera, ground tiles, houses
+
+- **Camera:** orthographic at (60°, 0, 135°), tile = 16 × 16 m; one tile side = 45.25 px at 1x, rendered at 4x.
+  - The world origin is the tile's north corner (the top vertex of the diamond).
+  - Only the +X face (lower left), the +Y face (lower right) and the tops are visible: put the detail there.
+- **Ground tiles:** OpenGFX's exact 64 × 31 diamond at offset (−31, 0), with the same outline on every one
+  of the 19 slope shapes. Painted generators copy OpenGFX's outlines pixel for pixel. Ground jobs rendered
+  in Blender need `alpha=200`.
+- **House table:** each house sprite has a dx/dy offset and a bounding box in `town_land.h`. Shift the model
+  to match (for example `stalin_spire(ox=…)`). Multi-tile buildings are cut into tile parts with
+  `part=(px, py)` (see models/town.py).
+- **Thin details at 1x:** wires and cables come out 2–3 px wide in 8bpp. Accept that, or draw them as single pixels.
+- **Faces in one plane render pure black.** Where two boxes overlap and share a face plane (parapet corners, coping lines, a sign on
+  a wall, two decals in one place), each hides the light from the other in Cycles. `decoplanar()` in models/industry.py moves
+  such faces 0.2 mm apart at the end of a build. Industry models call it themselves; any other builder gets it with the decorator
+  `@site.apart` on its `build()`. Use it in new model modules.
+  Check with `black_scan.py` after rendering (`--all` for every sprite). Tunnel mouths and steam locomotives are meant to be dark.
+- **Cutting a model at a tile edge:** `town._clip()` closes the cut with a face. On foliage made of thousands of leaf cards that gives
+  big black polygons, so leaf materials and objects carry `open_cut` and are cut but never closed. Set it on new foliage.
+
+## Company colour
+
+Paint the part magenta (#a800a8 / #ff00ff) AND set `cc=True` on the job. Without the
+flag the magenta stays raw in 32bpp; [a scan](testing.md#all-checks-at-once) catches it. Only for things a company owns (vehicles, HQ,
+stations, airports, docks, depots): industries have no owner, so OpenTTD paints their mask in a random bright colour.
+
+## Vehicles
+
+- Build them driving towards +X, centred on the origin.
+- The jobs give `dir` 0–7 (N, NE, E, SE, S, SW, W, NW) and `scale`.
+- Trains are 8 m long and stretched by √2 on the diagonal views.
+- Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py, shipshift.py).
+
+**Vehicles in the wrong lane.** A vehicle's lane comes from its game position, but where it appears comes
+from the sprite's offsets. Rotating a model around the origin is not enough. Measure every vehicle sprite
+against OpenGFX's per direction (horizontal centre and bottom edge): `tools/sgfx/roadshift.py --write` writes
+`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains and ships have the same
+correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every direction should be within
+0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
+the result back with `--write`.
+
+## Track, crossings, junctions
+
+**Level crossings.** Build the crossing's rails from the plain track's own geometry, not a copy. A copy drifts
+(ours sat 0.5 m low), and in the isometric view a height error looks like a sideways shift.
+
+**Junctions.** A rail tile is one combined ground sprite plus rails-only overlays drawn on top. An overlay must
+never draw sleepers over a rail of a track drawn earlier: move those sleeper pixels into the junction ground
+sprites. `track_sheet.py` / `track_check.py` check all 63 flat combinations (0 covered rail pixels).
+A junction ground is shared by many combinations, so whatever it holds of a piece also shows where that piece
+isn't built. For raised track (monorail, maglev) keep it empty and shape the beam so the overlays need no
+help: thin where pieces meet or cross, deep only over the piers (`infra_mono.haunch`, `mono_check.py`).
+
+**Raised beams beside a foundation.** Foundations are drawn after their flat neighbours, so their ground covers whatever sticks up
+across the shared edge, such as a raised beam. Straight monorail and maglev track on slopes therefore runs on a little past its tile
+(`PAST` in `models/infra_mono.py`). Don't do that for flat, curved or junction pieces: the ends stick out as spikes where the next piece turns off.
+What remains visible: [engine-limits.md](engine-limits.md#track).
+
+## Bridges
+
+- **Rail bridge heads end at the tile's edge,** where the camera sees it (`cut_at_edge` in `models/infra_bridge.py`), and use the plain track's exact
+  geometry (`ballast()`, `sleepers_rails()`), never a copy. A head is drawn after the flat tile in front of it, so rails that ran 1.4 m past the
+  edge covered the first piece of *diagonal* track there (found by the owner in 1.2.1). Test with
+  [diagonal track in front of everything](testing.md#diagonal-track-in-front-of-everything).
+- **Bridge colours come from the game.** OpenTTD draws bridge types 3, 5, 7, 8, 11 and 12 with the recolour sprites 796-801 (`sprites/base/base-0775-recolor.pnml`), which
+  remap 0x46-0x4F. Bridge jobs with `paint=True` render their steel magenta; palettize.py puts it on that ramp (32bpp: a mask with 0x4A and the light as brightness).
+  Unmapped it is red oxide (types 4, 6, 10); CONCRETE is grey (3, 12), YELLOW our weathered green (5, 11), BROWN brown (7), RED ochre (8). Town houses use the same
+  recolours, and so do the bridge pictures in the build menu. finish.py keeps every other bridge pixel off the ramp (`OFF_PAINT`).
+- **Suspension bridge pieces.** Pylons stand where the engine puts the pillars: at the south end of A and D, the north end of B and C, both ends of E. The cable is at the deck
+  between C and D, because lengths 7, 11, 15 ... put the plain concrete deck there.
+- **Bridge joints:** the engine can't sort a front girder against the southern ramp or the next far girder. The overlap that closes the
+  seams flickered there, so `bridge_joints.py` gives every shared pixel to one sprite.
+
+## Signals
+
+OpenTTD's signal slots are named by the direction of the train they protect
+(OpenGFX's `tmpl_signals` comments: "ne-sw", "sw-ne", ...). For every slot the lamps must face that approaching
+train, exactly like OpenGFX's sprite for that slot. Our two Y-axis slots were mirrored, so players read the
+travel direction backwards. Check every slot side by side with OpenGFX in game (`signal_ingame.sh`,
+`signal_sheet.py`). Different signal types (path vs one-way path) must be distinguishable at a glance.
+Which side of the track they stand on is the player's setting, not the set's ([engine-limits.md](engine-limits.md)).
+
+## Smoke
+
+Industry smoke and sparks spawn at positions fixed in OpenTTD's code
+(industry_cmd.cpp): the power station plume at tile (15, 14) and 59 px up, the copper mine puff at (6, 6)
+and 43 px up. Either put the chimney there or start the smoke sprite at your chimney (the plume sprites'
+own offsets). Smoke sprites shared with crash smoke can't move, so move the model instead.
+
+## Snow on sub-arctic industries
+
+One rule, set by where the game founds each industry (`old_snow` in `models/climate_industry_common.py`):
+
+- Forest: always above the snow line, so deep in snow.
+- Farm: always below the snow line, so no snow at all, buildings or grounds.
+- Gold mine, paper mill, printing works and the arctic copy of the oil wells: either side of the line with one
+  set of sprites, so a thin old dusting in patches on roofs, over bare yards. Never closed white sheets.
+- Sprites shared with the other climates (coal mine, power station, food plant...): bare.

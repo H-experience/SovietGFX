@@ -1,78 +1,133 @@
 ---
 name: basegfx-theme
-description: Make or change a themed OpenTTD base graphics set with this repo's pipeline (SovietGFX, an OpenGFX fork with Blender-rendered and painted 32bpp/4x sprites). Use when asked to create a new theme (cyberpunk, western, sci-fi, …) from this repo, re-render or restyle sprites, add or replace a sprite, fix a sprite that looks wrong in game, build the set, or test it in OpenTTD.
+description: Work on SovietGFX or another themed OpenTTD base graphics set made with this repo's pipeline (an OpenGFX fork with Blender-rendered and painted 32bpp/4x sprites). Use when asked to change, restyle, re-render or add a sprite (house, vehicle, track, industry …), repaint a ground, fix something that looks wrong or flickers in the game, take a screenshot of a place in OpenTTD, run the checks, build a test bundle or a release, or create a new theme (cyberpunk, western, sci-fi …) from this repo.
 ---
 
-# Themed OpenTTD base set: how to work in this repo
+# Working on this OpenTTD base set
 
-Read `docs/THEMING.md` first. It holds the architecture, the sprite id map (which ids are which, and where
-their job and model live), the alignment rules, the test tools and the pitfalls. Do not rediscover them.
+**QA is the most important part of all of this.** Making a sprite is easy; quality comes from looking at it in the running game, also by
+someone who didn't make it. Plan more time for that than for making sprites.
 
-## Quality first (THEMING.md section 0)
-**QA is the most important part of this work.** Generating sprites is easy; quality comes from looking at them in the running
-game, by people and by independent reviewers who didn't make them. Plan more time for it than for making sprites.
+[docs/THEMING.md](../../../docs/THEMING.md) is the map of the project. This page has the rules and the recipes. All commands run from the repo root.
 
-**Every round of work:**
-1. **Check savegames** (section 0.2): saves that show exactly what changed (every industry in a grid, all 63 track combinations, a patch of
-   deliberately disconnected track, a town per climate), with a README of tile coordinates. They load with any
-   graphics, so build them while the sprites are still being made. Look at each save before handing it out.
-2. **Author's check** in game: 1x 32bpp first, then 1x 8bpp and 4x, every replaced climate. Make sure the picture shows the thing.
-3. **Independent review per branch**, from a clean clone, next to the last release and OpenGFX. Then fixes.
-4. **Whole-set critic** after the merges, 1x first, OpenGFX at the same tiles. Then fixes, and again.
-5. **Fact-check feedback** against sources before acting on it.
+## Rules that always hold
 
-Nothing may look worse than the OpenGFX sprite it replaces; otherwise keep OpenGFX's. A base set appears in the game's own menu:
-start at 0.x, don't rush a release, and say openly that it was made with AI help.
+1. **Look at it in the game** before you call it done: 1x 32bpp first, then 1x 8bpp, then 4x, in every climate it appears in. Make sure the picture shows the thing.
+   Say what you didn't check. Whether it is good enough is the owner's decision, not yours.
+2. **Nothing may look worse than the OpenGFX sprite it replaces.** Otherwise keep OpenGFX's.
+3. **Readable at 1x before detail at 4x.** [Design rules](../../../docs/guide/design.md).
+4. **Never edit files in `sprites/soviet/` by hand,** and never run `render.py` on painted ids (ground, water, foundations). Use `render.sh`.
+5. **A ground is part of many other sprites:** after repainting one, run `reground.py`, but only when the ground itself looks right.
+6. **Company colour** (magenta) needs `cc=True` on the job.
+7. **A shared helper** (`bld.crane`, `town._clip`, `treeplace`, a window material) changes everything that uses it: re-render and look at all of it.
+8. **Commit every generated file** of the ids you meant to change, and no others. No pictures from `qa/`.
+9. Don't trust an exit code through a pipe or from the background, or an old bundle folder. [Traps](../../../docs/guide/traps.md).
+10. Never push to the OpenGFX remote. Keep the GPL and the OpenGFX credits. Publish only when the owner says so, never something nobody has reviewed in the game,
+    and never a first version as 1.0. Say openly that the set is made with AI help.
 
-## Setup (once per machine)
-- Python venv with NML 0.9+, Pillow and numpy: `python3 -m venv .venv && .venv/bin/pip install nml pillow numpy`.
-- `grfid` and `grfcodec`: `apt install grfcodec`, or without root `apt-get download grfcodec && dpkg-deb -x grfcodec_*.deb x`
-  and copy `x/usr/bin/*` into `~/.local/bin`.
-- Blender 4.3 (blender.org build for GPU: `SGFX_GPU=OPTIX` or `CUDA`) and OpenTTD 16 for the in-game tests
-  (`OTTD=/path/to/openttd`, default `~/.local/opt/openttd-16.0-linux-generic-amd64/openttd`).
-- Put `.venv/bin` and `~/.local/bin` first on PATH for every build command.
+## Before the first recipe
 
-## A new theme, in this order
-1. **Rename the set** (docs/THEMING.md §3.1): new name, 4-letter shortname and GRF ids. Keep the GPL and the OpenGFX credits.
-2. **Retune the three global knobs:** the GRADE in `scripts/nmlc_override.py`, `kit.grade()` in
-   `tools/sgfx/kit.py`, and the light in `tools/sgfx/render.py`. Build and look in game.
-   This restyles every remaining OpenGFX sprite at once.
-3. **Restyle materials and colours in the model modules** (`tools/sgfx/models/*.py`), area by area, starting with town houses.
-   Use emissive materials for neon. Copy a module rather than rewriting the geometry.
-4. **Re-render:** `tools/sgfx/rebuild_all.sh --only AREA` while iterating, and the full `tools/sgfx/rebuild_all.sh` at the end
-   (then `tools/sgfx/mono_build.sh` for monorail and maglev).
-5. **Build:** `make -j8 bundle`. Check the "N … sprites replaced" lines and test in game with `tools/sgfx/ingame.sh`
-   (giant shot, plus a 4x shot with a TILE argument). Look at the images, crop them, fix, and repeat.
-6. **For big jobs, fan out agents** (section 10): one git worktree, one jobs module and one reserved block of extra-grf ids per area.
-   After merging, run `palettize.py --pnml` and `climate_pnml.py`.
+```bash
+python3 -m venv .venv && .venv/bin/pip install nml pillow numpy     # once per clone
+cp sgfx.env.example sgfx.env                                       # paths of Blender, OpenTTD, OpenGFX
+tools/sgfx/doctor.sh                                               # everything "ok"? It says how to get what is missing
+. tools/sgfx/env.sh                                                # in every new bash shell: the right python3 and tools on PATH
+```
 
-## Design rules (THEMING.md section 11)
-Readable at 1x before detail at 4x. No bare geometry without a clue to what it is. Roofs by real material. No sphere trees or bushes.
-Ground that repeats: low contrast, no motif. It must be obvious which track is connected. Future rail types look as if the theme's
-own country had built them. What a base set can't do at all: section 12.
+If shell state doesn't persist between your commands (Claude Code), start each command with `. tools/sgfx/env.sh &&`.
 
-## Never
-- Publish a first version as 1.0, or publish anything nobody has reviewed in game.
-- Run `render.py` on painted ids (terrain, water, foundations): use their generators (see THEMING.md §1).
-- Paint company colour (magenta) without `cc=True` on the job.
-- Test with an old bundle folder: delete all `sovietgfx-*/` bundles first.
-- Trust a build's exit code through a pipe or from the background: check that the grfs are new.
-- Change a shared helper (`bld.crane`, `town._clip`, `treeplace`) without re-rendering and looking at everything that uses it.
-- Repaint a ground tile without redoing everything that contains it, in this order: roads, track, tunnel portals with hoods, shores, plots, icons (section 6).
-- Repaint any of that before the new ground looks right on a large flat area at 1x.
-- Remove `GIMP :=` from Makefile.config, or push to the upstream OpenGFX remote.
+## Recipe: change a house (or any other rendered sprite)
 
-## Before you ship (each one caught real bugs)
-- `git status --short sprites/` is empty, and a **clean clone** builds. Then `rm -rf sovietgfx-*/ && make bundle`, and compare
-  `md5sum sgfx1_base.grf` with the bundle's copy.
-- Flicker: `flicker_ingame.sh` shows 0 differing pixels between partial and full redraws, at 1x and 4x, with trains, buses and planes moving.
-- Black faces: `black_scan.py`. New model modules use `@site.apart`; foliage carries `open_cut` (section 4).
-- Lanes: `roadshift.py` within 0.5 px in every direction; trains and ships via their shift tables.
-- Junctions: `track_check.py` and `mono_check.py` over all 63 combinations, 0 covered rail pixels. Bridges and crossings: rails continue without a step.
-- Tunnel portals: hood and ground match in every climate (`stale_ground.py` doesn't see the hoods).
-- Thin snow next to roads, track and houses at 1x: no dark islands in white.
-- `git ls-files qa` is empty.
-- Signals: every slot's lamps face the train it protects, as OpenGFX's sprite for that slot (`signal_ingame.sh`).
-- Water: calm and animating at every zoom level (`water_ingame.sh` + `water_diff.py`). Smoke starts at the chimney.
-- Raw-magenta scan (section 5); no duplicate job ids; signs suit every object that shares the sprite.
-- Read THEMING.md sections 6 (traps), 7 (release), 8 (bugs that only show in a running game) and 9 (never verified).
+```bash
+# 1. which id? A picture of all town sprites with their ids (label above the sprite)
+python3 tools/sgfx/climate_z4sheet.py qa/town.png $(python3 tools/sgfx/rebuild_plan.py all --only town) --cols 16 --z 1
+# 2. its job: model = file in tools/sgfx/models/, kind = the part of it that draws this house
+python3 -c "import sys; sys.path.insert(0, 'tools/sgfx'); import jobs; print(*[j for j in jobs.JOBS if j['id'] == 1488])"
+grep -n '"izba"' tools/sgfx/models/bld.py
+# 3. edit the model, then
+tools/sgfx/render.sh 1488
+python3 tools/sgfx/townsheet.py qa/house.png 1487+1488 --ours       # ground + house. Look at it
+git status --short sprites/                                         # only your ids?
+```
+
+4. The same model function may draw other ids (construction stages, variants, climates): render those too. `render.sh` also takes a range or a model name (`render.sh bld`).
+5. Build, and look at it in the game (recipes below). The [sprite map](../../../docs/guide/sprite-map.md) lists every area; [alignment rules](../../../docs/guide/alignment.md)
+   apply when the size or position changes. Yard and lawn are separate: [lots](../../../docs/guide/ground.md#lots-lawns-and-yards-that-belong-to-the-landscape).
+
+## Recipe: repaint a ground
+
+```bash
+# materials: grass bare0-2 rough0-4 rocks rocksb concrete field0-8 a_grass t_grass snow0-3 desert0-3 ... (table in ground.md)
+python3 tools/sgfx/terrain_gen.py grass                     # temperate; climate_terrain.py for a_*, t_*, snow, desert and all fields
+python3 tools/sgfx/climate_tilepreview.py qa/flat.png 3981 --n 20       # first id of the material
+python3 tools/sgfx/terrain_preview.py qa/hills.png 3981 1
+```
+
+Repeat until a large flat area looks right at 1x, in the game too. Only then:
+
+```bash
+python3 tools/sgfx/reground.py grass --dry-run              # what else holds a copy
+python3 tools/sgfx/reground.py grass                        # repaints all of it and checks that nothing is stale
+```
+
+Then build and look at roads, track, tunnel portals (also their hoods), shores and house plots on that ground. Details: [ground.md](../../../docs/guide/ground.md).
+
+## Recipe: add a new sprite
+
+1. Find out what the slot is and which objects share it: [sprite-map.md](../../../docs/guide/sprite-map.md#what-an-original-sprite-is). See OpenGFX's: `python3 tools/sgfx/sheet.py qa/s.png ID`.
+2. Add a job to the area's `tools/sgfx/jobs_*.py`: `add(ID, "model", args=dict(kind="..."))`. Extra-grf sprites need an id from a
+   [free block](../../../docs/guide/sprite-map.md#id-blocks) and `extra=(file, n)`; `python3 tools/sgfx/extra_sprites.py FILE` prints n.
+3. Draw it in a model module with `build(kind=..., **args)`. Copy a similar one; use `@site.apart` on `build()`. The [alignment rules](../../../docs/guide/alignment.md) tell where the origin is.
+4. `tools/sgfx/render.sh ID`, then `python3 tools/sgfx/sheet.py qa/s.png ID --ours`: same place as OpenGFX's? The red dot is the origin.
+5. `git status --short sprites/` lists **new** files: add them, or it builds only for you. Then build and look at it in the game.
+
+## Recipe: build a test bundle
+
+```bash
+. tools/sgfx/env.sh && rm -rf sovietgfx-*/ && make -j8 bundle       # about ten minutes the first time; run it in the background
+grep -h '^version' sovietgfx-*/sovietgfx.obg && ls -l sgfx1_base.grf       # new?
+```
+
+The folder `sovietgfx-<version>/` is the BUNDLE of the next recipes. `make bundle_tar` also makes a tar to hand to a tester.
+
+## Recipe: take a screenshot of a place in the game
+
+```bash
+tools/sgfx/saveshot.sh BUNDLE SAVE.sav qa/new centre:128:128 mine:96:121:normal:1280x720      # name:x:y[:big|normal[:WxH]], x y = tile
+tools/sgfx/checksave.sh qa/saves town:temperate             # no savegame? This makes one; places are in qa/saves/*.log
+tools/sgfx/ingame.sh BUNDLE SovietGFX qa/map.png 1985 12345       # or a fresh map, the whole of it
+tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai        # track in front of bridges, depots, stations, slopes, tunnels
+```
+
+Same save, OpenGFX or the last release as BUNDLE, another folder: that is the before/after pair. More: [testing.md](../../../docs/guide/testing.md).
+
+## Recipe: check
+
+```bash
+tools/sgfx/check_all.sh            # PASS / FAIL / SKIP per check; --fast is quicker
+```
+
+Then what a script can't see: the pictures from the game, next to the last release and OpenGFX. Track, bridges or stations changed? Run the `ends_ai` yard. Anything
+moving near it? The [flicker test](../../../docs/guide/testing.md#flicker-test). Then [an independent review](../../../docs/guide/qa.md#the-review-process) of the branch, from a clean
+clone, and after merges a whole-set critic. Check feedback against sources before acting on it.
+
+## Recipe: release
+
+```bash
+tools/sgfx/release.sh 1.3                  # changelog.txt starts with this version, all committed. Nothing leaves the machine
+tools/sgfx/release.sh 1.3 --publish        # ONLY after the owner has played it and said yes: tag and GitHub
+```
+
+The BaNaNaS upload is done by a person on the website. Checklist and steps: [release.md](../../../docs/guide/release.md).
+
+## Anything else
+
+| Task | Read |
+|---|---|
+| A new theme | [new-theme.md](../../../docs/guide/new-theme.md) |
+| It flickers, builds oddly, or something else changed | [traps.md](../../../docs/guide/traps.md) |
+| Colours too grey, too bright, wrong in 8bpp | [build.md, the grade](../../../docs/guide/build.md#the-build-time-grade-finishpy-colour-lightness-and-1x-clarity-without-re-rendering) |
+| "Can the set do …?" | [engine-limits.md](../../../docs/guide/engine-limits.md) |
+| Several agents at once (never use `EnterWorktree` then) | [agents.md](../../../docs/guide/agents.md) |
+| Monorail and maglev | [MONO_DESIGN.md](../../../docs/design/MONO_DESIGN.md) |
+| Which script does …? | [TOOLS.md](../../../docs/TOOLS.md), `NAME --help` |
