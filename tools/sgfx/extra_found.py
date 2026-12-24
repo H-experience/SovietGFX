@@ -73,7 +73,7 @@ def make(src, seed):
     blur_a = alpha.filter(ImageFilter.BoxBlur(r))
     out = Image.new("RGBA", big.size, (0, 0, 0, 0))
     op, bl, ba, al, lu = out.load(), blur_l.load(), blur_a.load(), alpha.load(), lum.load()
-    run = {}                                    # vertical thickness of the mask through each pixel
+    run, runs = {}, {}                          # vertical thickness of the mask through each pixel
     for xx in range(big.width):
         yy = 0
         while yy < big.height:
@@ -85,6 +85,20 @@ def make(src, seed):
                 yy += 1
             for k in range(y0, yy):
                 run[xx, k] = yy - y0
+            runs.setdefault(xx, []).append((y0, yy))
+    # thin runs are the rim along the tile's back edges (the top 16 rows; on steep slopes it runs on below,
+    # touching, away from the middle), or the last bit of a wall that tapers off on a slope: that one is
+    # wall, not a white patch
+    rim = {}
+    mid = max(0, min(big.width - 1, -xo * SS))
+    for cols in (range(mid, -1, -1), range(mid, big.width)):
+        prev = []
+        for xx in cols:
+            now = [(y0, y1) for y0, y1 in runs.get(xx, ()) if y1 - y0 <= 2 * SS + 1
+                   and (y0 < 16 * SS or any(p0 <= y0 <= p1 for p0, p1 in prev))]
+            rim.setdefault(xx, []).extend(now)
+            prev = now
+    back_rim = lambda xx, yy: any(y0 <= yy < y1 for y0, y1 in rim.get(xx, ()))
     vals = [lu[xx, yy] for yy in range(big.height) for xx in range(big.width) if al[xx, yy] >= 128]
     mean = max(1.0, sum(vals) / max(1, len(vals)))
     rnd = random.Random(seed)
@@ -101,7 +115,7 @@ def make(src, seed):
                 v *= 0.9 + 0.06 * streak[(xx * 7) % big.width]
             if (xx + 3 * seed) % (16 * SS) < 2:                          # vertical panel joints
                 v *= 0.78
-            if run[xx, yy] <= 2 * SS + 1:                                # thin top edges: a lit concrete rim
+            if run[xx, yy] <= 2 * SS + 1 and back_rim(xx, yy):      # thin top edges: a lit concrete rim
                 v = max(v, 1.12)
             op[xx, yy] = tuple(max(0, min(255, int(c * v))) for c in CONCRETE) + (255,)
     canvas = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))

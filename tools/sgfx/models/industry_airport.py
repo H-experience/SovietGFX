@@ -1128,23 +1128,41 @@ def ship_depot(axis="x", piece="north"):
                 mesh([(-0.3, b0, zb0), (L + 0.3, b0, zb0), (L + 0.3, b1, zb1), (-0.3, b1, zb1)], [(0, 1, 2, 3)], rm, "roof")
             else:
                 mesh([(b0, -0.3, zb0), (b1, -0.3, zb1), (b1, L + 0.3, zb1), (b0, L + 0.3, zb0)], [(0, 3, 2, 1)], rm, "roof")
-        k = 0.5
-        while k < L:                                              # roof sheet ribs down the visible slope
+        def zr(b):                                                # roof height across the shed
+            return h + ridge * (b / 8.0 if b <= 8 else (16.0 - b) / 8.0)
+
+        def strip(a0, a1, ba, bb, up, m, name):                   # a sheet lying on one roof slope, `up` above it
             if axis == "x":
-                mesh([(k - 0.05, 8.0, h + ridge + 0.03), (k + 0.05, 8.0, h + ridge + 0.03), (k + 0.05, 16.3, h - 0.08 + 0.03),
-                      (k - 0.05, 16.3, h - 0.08 + 0.03)], [(0, 1, 2, 3)], mat("#565652", tex="flat"), "rib")
+                mesh([(a0, ba, zr(ba) + up), (a1, ba, zr(ba) + up), (a1, bb, zr(bb) + up), (a0, bb, zr(bb) + up)],
+                     [(0, 1, 2, 3)], m, name)
             else:
-                mesh([(8.0, k - 0.05, h + ridge + 0.03), (16.3, k - 0.05, h - 0.08 + 0.03), (16.3, k + 0.05, h - 0.08 + 0.03),
-                      (8.0, k + 0.05, h + ridge + 0.03)], [(0, 1, 2, 3)], mat("#565652", tex="flat"), "rib")
-            k += 1.0
+                mesh([(ba, a0, zr(ba) + up), (bb, a0, zr(bb) + up), (bb, a1, zr(bb) + up), (ba, a1, zr(ba) + up)],
+                     [(0, 1, 2, 3)], m, name)
+        ribm = mat("#565652", tex="flat")
+        gl, fr_ = mat("#4c5c6c", rough=0.12, metal=0.35, tex="flat"), mat("#8c8c86", metal=0.4, tex="flat")
+        slopes = ((0.0, 7.9), (8.0, 16.3))                        # both slopes alike: the rear one is in full view too
+        for (ba, bb) in slopes:
+            k = 0.5
+            while k < L:                                          # standing seams of the roof sheets
+                strip(k - 0.05, k + 0.05, ba, bb, 0.03, ribm, "rib")
+                k += 1.0
+            for q, a in enumerate((2.5, 6.5, 12.5, 19.5, 25.5, 28.5)):          # rusted and renewed sheets
+                b0 = ba + (0.4, 3.6, 5.0, 1.2, 4.4, 2.0)[q]
+                strip(a - 0.45, a + 0.45, b0, b0 + 2.4, 0.012, mat("#7a5a46" if q % 2 else "#7e7e78", tex="roof"), "sheet")
         bx(-0.3, 7.85, h + ridge - 0.05, L + 0.3, 8.15, h + ridge + 0.12, mat("#4e4e4a", metal=0.4, tex="metal"))  # ridge cap
-        for k in range(4):                                        # skylights on the visible slope
-            a = 3.0 + k * 7.5
-            z0 = h + ridge * 0.25
-            if axis == "x":
-                box(a, 9.5, z0 + 0.5, a + 3.0, 13.0, z0 + 0.8, mat("#4c5c6c", rough=0.12, metal=0.35, tex="flat"))
-            else:
-                box(9.5, a, z0 + 0.5, 13.0, a + 3.0, z0 + 0.8, mat("#4c5c6c", rough=0.12, metal=0.35, tex="flat"))
+        for (ba, bb) in ((2.8, 6.3), (9.7, 13.2)):                # skylights, four to a slope: frame, panes, bars
+            for k in range(4):
+                a = 2.7 + k * 7.6
+                strip(a - 0.12, a + 3.12, ba - 0.12, bb + 0.12, 0.14, fr_, "sky")
+                strip(a, a + 3.0, ba, bb, 0.2, gl, "sky")
+                for u in (0.0, 1.0, 2.0, 3.0):
+                    strip(a + u - 0.04, a + u + 0.04, ba, bb, 0.24, fr_, "sky")
+                bm_ = (ba + bb) / 2
+                strip(a, a + 3.0, bm_ - 0.04, bm_ + 0.04, 0.24, fr_, "sky")
+        for a in (6.6, 14.2, 21.8, 29.4):                         # ridge ventilators
+            bx(a - 0.6, 7.55, h + ridge - 0.1, a + 0.6, 8.45, h + ridge + 0.55, mat("#6a6c68", metal=0.4, tex="metal"))
+            bx(a - 0.75, 7.4, h + ridge + 0.55, a + 0.75, 8.6, h + ridge + 0.65, mat("#4e4e4a", metal=0.4, tex="metal"))
+        bx(-0.3, -0.12, h - 0.3, L + 0.3, 0.06, h - 0.02, mat("#3e3e3c", rough=0.6, metal=0.5, tex="metal"))       # rear gutter
         # gable over the open south end
         n = 8
         pts = [(b, h + ridge * (b / 8.0 if b <= 8 else (16.0 - b) / 8.0)) for b in [16.0 * k / n for k in range(n + 1)]]

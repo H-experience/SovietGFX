@@ -14,6 +14,7 @@ Ground kinds (registered with @gkind) are flat tiles that exactly cover the 64 x
 """
 import inspect
 import math
+import os
 import bmesh
 import bpy
 from mathutils import Vector
@@ -108,9 +109,74 @@ def decc(before, kind_name, module=None):
                                           tex="metal" if tex == "flat" else tex)
 
 
+def decoplanar(objs, step=0.0002, max_faces=120, min_area=2e-4):
+    """Move apart the faces of different meshes that lie in the same plane and overlap.
+
+    Two such faces hide the light from each other: Cycles starts the shadow and occlusion rays of one ON the
+    other, so the overlap shades pure black (parapet corners, bund walls, signs over window glass). The larger
+    face stays where it is; every smaller one goes a tiny step (well under a pixel) further out, so details
+    (a sign on a wall) also end up on top of what they are fixed to. Only faces the camera can see are looked
+    at. The step is smaller than the 0.0005 m between ground decals, so those keep their order."""
+    planes = {}
+    for o in objs:
+        me = o.data
+        if not me.polygons or len(me.polygons) > max_faces or o.name.startswith(("pit", "water")):
+            continue
+        mid = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
+        for p in me.polygons:
+            n = p.normal
+            if n.dot(p.center - mid) < -1e-4:                                    # beam() winds its faces inwards
+                n = -n
+            if n.x + n.y + n.z * 0.8165 < 1e-3 or p.area < min_area:          # faces away from the camera
+                continue
+            vs = [me.vertices[i].co for i in p.vertices]
+            d = n.dot(vs[0])
+            ax = max(range(3), key=lambda k: abs(n[k]))
+            u, w = [k for k in range(3) if k != ax]
+            r = (min(v[u] for v in vs), min(v[w] for v in vs), max(v[u] for v in vs), max(v[w] for v in vs))
+            key = (round(n.x, 3), round(n.y, 3), round(n.z, 3))
+            planes.setdefault(key, []).append((d, p.area, o, p.index, r, n.copy()))
+    moves = []
+    for faces in planes.values():
+        faces.sort(key=lambda f: f[0])
+        i = 0
+        while i < len(faces):
+            j = i + 1
+            while j < len(faces) and faces[j][0] - faces[j - 1][0] < 1e-4:
+                j += 1
+            group = sorted(faces[i:j], key=lambda f: -f[1])
+            i = j
+            if len(group) < 2:
+                continue
+            placed = []
+            for d, area, o, pi, r, n in group:
+                lv = 0
+                for o2, r2, lv2 in placed:
+                    if o2 is not o and min(r[2], r2[2]) - max(r[0], r2[0]) > 1e-3 and min(r[3], r2[3]) - max(r[1], r2[1]) > 1e-3:
+                        lv = max(lv, lv2 + 1)
+                placed.append((o, r, lv))
+                if lv:
+                    moves.append((o, pi, n * (step * lv)))
+    seen = set()
+    for o, pi, dv in moves:
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        for vi in o.data.polygons[pi].vertices:
+            k = (o.name, vi, tuple(round(c, 5) for c in dv))
+            if k not in seen:                    # two coplanar faces of one mesh share this vertex: move it once
+                seen.add(k)
+                o.data.vertices[vi].co += dv
+        o.data.update()
+    return len(moves)
+
+
 def build(kind, stage=3, part=None, dx=0, dy=0, **kw):
     before = set(bpy.data.objects)
     _build_kind(kind, stage, part, dx, dy, **kw)
+    if not os.environ.get("SGFX_COPLANAR"):              # set it to see the old black overlaps again
+        objs = _objs(before)
+        bake(objs)
+        decoplanar(objs)
     decc(before, kw.get("kind_", kind), KINDS[kind].__module__)
 
 
@@ -260,6 +326,27 @@ def _speckle(x0, y0, x1, y1, n, colours, seed, z=0.0025, s=(0.4, 1.6)):
         a = s[0] + (r % 100) / 100 * (s[1] - s[0])
         c = colours[i % len(colours)]
         box(x - a / 2, y - a * 0.35, 0, x + a / 2, y + a * 0.35, z, mat(c, tex="flat" if c in FLAT_SPECKLE else "roof"))
+
+
+def blotch(x, y, r, z, m, seed=0, n=11, sx=1.0, sy=1.0):
+    """An irregular flat patch (moss, litter, mud, old snow) at height z."""
+    rnd = _rand(seed)
+    ph = [rnd() * 6.283 for _ in range(3)]
+    vs = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        k = 1.0 + 0.22 * math.sin(2 * a + ph[0]) + 0.16 * math.sin(3 * a + ph[1]) + 0.12 * math.sin(5 * a + ph[2]) + (rnd() - 0.5) * 0.12
+        vs.append((x + r * k * sx * math.cos(a), y + r * k * sy * math.sin(a), z))
+    return mesh(vs, [tuple(range(n))], m, "blotch")
+
+
+def blotches(x0, y0, x1, y1, n, colours, seed, z, s=(0.4, 1.4)):
+    """n irregular patches scattered over a rectangle, each a hair above the last."""
+    rnd = _rand(seed * 5 + 3)
+    for i in range(n):
+        x, y = x0 + rnd() * (x1 - x0), y0 + rnd() * (y1 - y0)
+        r = s[0] + rnd() * (s[1] - s[0])
+        blotch(x, y, r, z + i * 0.00003, mat(colours[i % len(colours)], tex="roof"), seed=seed * 101 + i, sx=0.8 + rnd() * 0.5, sy=0.6 + rnd() * 0.4)
 
 
 def _rand(seed):

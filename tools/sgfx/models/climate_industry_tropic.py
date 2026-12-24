@@ -235,19 +235,89 @@ def ws_pump(stage=3):
 
 @ckind()
 def ws_reservoir(stage=3):
-    """Clean water reservoir (gfx 119): a sunk concrete tank with mushroom vents and a hatch, and an open
-    settling basin with blue water; an aryk takes the overflow."""
+    """Water works (gfx 119): the covered clean-water reservoir, a concrete box banked with sown earth, its roof
+    of precast slabs with gooseneck vents, the hatch house and gauge board; beside it the open settling basin
+    in two lanes of water behind a concrete rim, with a railed footbridge, sluice gates and the inlet main."""
+    from models.industry_detail import railing, door as sdoor, louvre, cat_ladder, flange_x, m_dark
+    conc, cd = mat("#aaa698", tex="panel"), mat(CONC_D, tex="panel")
+    dk = m_dark()
+    water = mat("#3f7484", rough=0.12, tex="flat")
+    blue = mat("#5c7890", rough=0.5, metal=0.4, tex="metal")
+
     def structure():
-        box(1.0, 1.0, 0, 15.0, 8.5, 1.6, mat(CONC, tex="panel"))
-        box(1.0, 1.0, 1.6, 15.0, 8.5, 1.9, mat("#b8a47c", tex="roof"))         # earth on the roof
-        for (vx, vy) in ((4.0, 3.5), (8.0, 6.0), (12.0, 3.5)):
-            cyl(vx, vy, 1.9, 3.0, 0.2, mat(CHALK), n=8)
-            cyl(vx, vy, 3.0, 3.4, 0.6, mat(TILE_B, tex="flat"), n=10)
-        box(10.5, 6.5, 1.9, 12.0, 8.0, 2.6, mat(STEEL_D, metal=0.4))
-        box(1.0, 10.0, 0, 15.0, 15.0, 0.6, mat(CONC_D, tex="panel"))
-        box(1.4, 10.4, 0.55, 14.6, 14.6, 0.58, mat("#4c7c8c", rough=0.08, tex="flat"))
+        # --- reservoir: sloped earth banks, a parapet, the slab roof
+        x0, y0, x1, y1, h = 2.2, 1.6, 13.8, 7.4, 2.1
+        earth = mat("#8a8250", tex="roof")
+        o = 1.5
+        lo = [(x0 - o, y0 - o + 0.6, 0), (x1 + o, y0 - o + 0.6, 0), (x1 + o, y1 + o - 0.2, 0), (x0 - o, y1 + o - 0.2, 0)]
+        hi = [(x0, y0, h - 0.35), (x1, y0, h - 0.35), (x1, y1, h - 0.35), (x0, y1, h - 0.35)]
+        mesh(lo + hi, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], earth, "bank")
+        rnd = _rand(12)
+        from models.treeplace import shrub
+        for k in range(22):                                               # dry camel thorn and grass on the banks
+            t, f = rnd(), 0.12 + 0.6 * rnd()
+            z = (h - 0.35) * f
+            px, py = (x1 + o * (1 - f), y0 + (y1 - y0) * t) if k % 2 else (x0 + (x1 - x0) * t, y1 + (o - 0.2) * (1 - f))
+            shrub(px, py, z=z - 0.05, r=0.28 + 0.2 * rnd(), seed=60 + k, dry=0.4)
+        box(x0, y0, h - 0.6, x1, y1, h, conc)
+        for (a0, b0, a1, b1) in ((x0, y0, x1, y0 + 0.2), (x0, y1 - 0.2, x1, y1), (x0, y0 + 0.2, x0 + 0.2, y1 - 0.2), (x1 - 0.2, y0 + 0.2, x1, y1 - 0.2)):
+            box(a0, b0, h, a1, b1, h + 0.3, cd)
+        for k in range(1, 6):                                             # slab joints filled with bitumen
+            xx = x0 + k * (x1 - x0) / 6
+            box(xx - 0.05, y0 + 0.2, h, xx + 0.05, y1 - 0.2, h + 0.015, mat("#4c4a46", tex="flat"))
+        box(x0 + 0.2, (y0 + y1) / 2 - 0.05, h, x1 - 0.2, (y0 + y1) / 2 + 0.05, h + 0.02, mat("#4c4a46", tex="flat"))
+        for (vx, vy) in ((3.6, 2.9), (7.2, 2.9), (3.6, 6.0), (7.2, 6.0)):         # gooseneck vents on their curbs
+            box(vx - 0.35, vy - 0.35, h, vx + 0.35, vy + 0.35, h + 0.25, cd)
+            cyl(vx, vy, h + 0.25, h + 1.25, 0.13, blue, n=8)
+            for q in range(5):
+                a, b_ = math.pi * q / 5, math.pi * (q + 1) / 5
+                limb((vx + 0.3 - 0.3 * math.cos(a), vy, h + 1.25 + 0.3 * math.sin(a)), (vx + 0.3 - 0.3 * math.cos(b_), vy, h + 1.25 + 0.3 * math.sin(b_)),
+                     0.13, 0.13, blue, n=8)
+            cyl(vx + 0.6, vy, h + 0.95, h + 1.25, 0.17, dk, n=8)
+        # hatch house over the valve chamber, whitewashed, with its door towards the basin
+        hx0, hy0, hx1, hy1 = 9.9, 2.6, 12.9, 6.0
+        box(hx0, hy0, h, hx1, hy1, h + 2.5, mat(CHALK, tex="plaster"))
+        box(hx0 - 0.25, hy0 - 0.25, h + 2.5, hx1 + 0.25, hy1 + 0.25, h + 2.72, cd)
+        box(hx1, hy0, h + 2.1, hx1 + 0.05, hy1, h + 2.35, mat(TILE_B, tex="flat"))
+        box(hx0, hy1, h + 2.1, hx1, hy1 + 0.05, h + 2.35, mat(TILE_B, tex="flat"))
+        sdoor("y", hy1, 11.0, z=h, w=0.9, h=1.9, colour="#4c6478", canopy=False)
+        louvre("x", hx1, hy0 + 0.5, hy0 + 1.7, h + 1.0, h + 1.7)
+        text("ВОДА", hx1 + 0.06, hy0 + 1.95, h + 0.95, 0.75, mat(TILE_B, tex="flat"), face="x", depth=0.04, width=1.3)
+        cat_ladder("x", x1, y1 - 0.9, 0.3, h, cage=False, m=dk)
+        railing((x1 - 0.1, y0), (x1 - 0.1, y1), h + 0.3, h=0.8, m=blue, posts=1.6)
+        railing((x0, y1 - 0.1), (x1, y1 - 0.1), h + 0.3, h=0.8, m=blue, posts=1.6)
+        # --- settling basin: rim walls, two lanes of water, the dividing wall, a footbridge across
+        bx0, by0, bx1, by1, hw = 1.0, 10.3, 14.4, 15.4, 1.0
+        t = 0.4
+        box(bx0, by0, 0, bx1, by1, 0.1, cd)
+        for (a0, b0, a1, b1) in ((bx0, by0, bx1, by0 + t), (bx0, by1 - t, bx1, by1), (bx0, by0 + t, bx0 + t, by1 - t), (bx1 - t, by0 + t, bx1, by1 - t)):
+            box(a0, b0, 0, a1, b1, hw, conc)
+        ym = (by0 + by1) / 2
+        box(bx0 + t, ym - 0.14, 0, bx1 - 2.4, ym + 0.14, hw - 0.04, conc)              # water turns round its open end
+        box(bx0 + t, by0 + t, 0.1, bx1 - t, by1 - t, hw - 0.3, water)
+        foam = mat("#7ea4aa", rough=0.3, tex="flat")
+        for (fx, fy, w_) in ((2.4, 11.5, 1.6), (4.8, 11.9, 1.2), (8.0, 11.4, 1.8), (6.0, 14.2, 1.4), (10.2, 13.9, 1.6), (3.2, 13.6, 1.0)):
+            box(fx, fy, hw - 0.3, fx + w_, fy + 0.06, hw - 0.296, foam)
+        gm = mat("#6a6a64", rough=0.6, metal=0.4, tex="metal")
+        box(6.6, by0, hw + 0.02, 7.5, by1, hw + 0.1, gm)
+        for xx in (6.6, 7.5):
+            railing((xx, by0 + 0.1), (xx, by1 - 0.1), hw + 0.1, h=0.9, m=mat(YELLOW, tex="flat"), posts=1.2)
+        for yy in (11.5, 14.1):                                           # sluice gates with hand wheels at the +X end
+            box(bx1 - t - 0.12, yy - 0.5, 0.3, bx1 - t, yy + 0.5, hw + 0.1, blue)
+            for s_ in (-0.5, 0.5):
+                box(bx1 - t - 0.1, yy + s_ - 0.05, hw, bx1 - t + 0.05, yy + s_ + 0.05, hw + 1.1, dk)
+            box(bx1 - t - 0.1, yy - 0.55, hw + 1.1, bx1 - t + 0.05, yy + 0.55, hw + 1.2, dk)
+            cyl(bx1 - t - 0.02, yy, hw, hw + 1.4, 0.04, dk, n=6)
+            cyl(bx1 - t - 0.02, yy, hw + 1.4, hw + 1.45, 0.3, mat(RED, tex="flat"), n=12)
+        limb((bx0 - 0.6, 11.4, 1.35), (bx0 + 1.0, 11.4, 1.35), 0.24, 0.24, blue, n=10)      # inlet main and its fall
+        flange_x(bx0 + 0.2, 11.4, 1.35, 0.34, dk)
+        limb((bx0 + 1.0, 11.4, 1.35), (bx0 + 1.3, 11.4, 0.75), 0.2, 0.14, foam, n=8)
+        box(bx1, 12.5, 0.2, bx1 + 0.05, 13.1, 1.0, mat(WHITE, tex="flat"))                 # depth gauge
+        for q in range(4):
+            box(bx1 + 0.05, 12.5, 0.25 + q * 0.2, bx1 + 0.07, 12.8, 0.33 + q * 0.2, mat("#1c1c1c", tex="flat"))
+
     def yard():
-        aryk(G0, 9.0, G1, 9.6, along="x", w=0.4)
+        aryk(G0, 9.05, G1, 9.65, along="x", w=0.4)
     staged(stage, structure, yard=yard)
 
 
