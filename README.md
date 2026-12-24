@@ -68,11 +68,11 @@ Requirements: GNU make, gcc (used as C preprocessor), [NML](https://github.com/O
     make install    # copies the set into ~/.local/share/openttd/baseset/sovietgfx/
                     # (override with INSTALL_DIR=...)
 
-Put `.venv/bin` (NML, Pillow, numpy) and the directory with `grfid` first on PATH.
+First `python3 -m venv .venv && .venv/bin/pip install nml pillow numpy`, then `. tools/sgfx/env.sh` (bash), which puts
+`.venv/bin` and `~/.local/bin` first on PATH. `tools/sgfx/doctor.sh` says what is still missing. The first build takes about ten minutes.
 The replacement sprites live in `sprites/soviet/` and are spliced in by `scripts/nmlc_override.py`.
-How they are made (Blender models and painted tiles in `tools/sgfx/`), how to re-make them all
-(`tools/sgfx/rebuild_all.sh`) and how to build a different theme from this repo:
-**[docs/THEMING.md](docs/THEMING.md)**. Claude Code users get the `basegfx-theme` skill in `.claude/skills/`.
+They are made from Blender models and painted tiles in `tools/sgfx/`. How to change one, check it in the game, or build a
+different theme from this repo: start at **[docs/THEMING.md](docs/THEMING.md)**. Claude Code users get the `basegfx-theme` skill in `.claude/skills/`.
 
 ## Installing and selecting
 

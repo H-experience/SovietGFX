@@ -1,0 +1,30 @@
+# Design rules (from the feedback on 1.0 to 1.2)
+
+**1x first.** Most people play at 1x. A sprite must be recognisable there before any detail at 4x counts: one clear shape, a few areas of clearly
+different brightness, and no texture finer than a pixel.
+
+- **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
+  on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
+- **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
+  Not one colour for all ([ROOF_RESEARCH.md](../design/ROOF_RESEARCH.md)).
+- **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
+- **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
+- **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
+  slim, and the side towards the viewer glazed. Judge it with a train under the roof, on both axes.
+- **One street tree per climate.** The game has a single roadside tree sprite, with and without snow around it: no snow on the arctic one.
+- **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
+  the connection patch and a blind test ([qa.md](qa.md)).
+- **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
+  science fiction. Railway, monorail and maglev must be told apart at a glance ([MONO_DESIGN.md](../design/MONO_DESIGN.md)).
+- **Yards show people, not a colour.** The lawn is the landscape's; what makes it a yard is a path to the door, bare earth where one walks, a bed, a
+  woodpile, a bench. Few things, different for each house type, soft edges ([lots](ground.md#lots-lawns-and-yards-that-belong-to-the-landscape)).
+- **Slopes must read.** The player has to see hills at 1x, as in OpenGFX, but as soft shading, without hard bands or burnt-out white.
+- **Signs say something real,** in correct Russian, and rarely the same thing twice in view. Empty boards and random mosaics look cheap at once.
+- **Signal boards belong on one side.** A one-way path signal's no-entry board faces only the trains coming from behind; from the front one sees its bare
+  back plate, square on the mast. Compare every direction with OpenGFX.
+- **Tall industry needs structure up to the top.** The steel mill was sent back for plain one-coloured shapes, mostly on the roofs. Platforms, railings, pipes,
+  hoists and bands fixed it; judge the top third of a building first, that is what players see.
+- **Painted lines need a calm ground.** The meadow grass broke up the stadium's white lines at 1x; the pitch has its own mown turf now (`turf` in `lots.py`).
+- **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.
+- **One scale.** Storey heights are constants (`FH*` in models/bld.py), all aircraft share one scale, and so do machines and buildings on one tile.
+- **Even quality.** One weak sprite beside good ones is what people notice. Bring the average ones up before polishing the best.
