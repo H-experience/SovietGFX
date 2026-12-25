@@ -361,7 +361,7 @@ for sid, p in HQ.items():
 # ground sprites that a model of their own renders, with paving (the others have nothing flat in their render)
 PITCH = set(range(1479, 1483)) | set(range(1554, 1558))                     # the stadiums' ground: lots.pitch joins the four tiles
 # taxiways, courts of the large HQs: the paving goes on over the tile's edge
-SLABS_ON = set(range(2636, 2645)) | set(range(2611, 2632))
+SLABS_ON = set(range(2636, 2645)) | set(range(2611, 2632)) - {2617, 2624, 2631}      # (not the tile with the cars)
 PAVED = set(HQ) | {o + i for o in (100000, 200000) for i in HQ} | set(range(1479, 1483)) | set(range(1554, 1558)) | set(range(2636, 2676))
 
 
