@@ -46,10 +46,10 @@ def add_jobs(add):
     # depots: rail 1063-1068, road 1408-1413 (+ yard 2634); parts and origins as in track_land.h / road_land.h
     for sid, d, part, o in ((1063, "SE", "back", (2, 2)), (1064, "SE", "front", (13, 2)), (1065, "SW", "back", (2, 2)),
                             (1066, "SW", "front", (2, 13)), (1067, "NE", None, (2, 13)), (1068, "NW", None, (13, 2))):
-        add(sid, "infra_bld", args=dict(kind="depot", d=d, part=part, origin=o, rail=True), cc=True)
+        add(sid, "depots", args=dict(kind="rail", d=d, part=part, origin=o), cc=True)
     for sid, d, part, o in ((1408, "SE", "back", (0, 0)), (1409, "SE", "front", (15, 0)), (1410, "SW", "back", (0, 0)),
                             (1411, "SW", "front", (0, 15)), (1412, "NE", None, (0, 15)), (1413, "NW", None, (15, 0))):
-        add(sid, "infra_bld", args=dict(kind="depot", d=d, part=part, origin=o, rail=False), cc=True)
+        add(sid, "depots", args=dict(kind="road", d=d, part=part, origin=o), cc=True)
     # 2634 (depot yard) is the airport concrete: drawn by jobs_industry
 
     # bay road stops 2692-2723: ground and the three parts per direction (origins from station_land.h)

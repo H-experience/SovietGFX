@@ -1568,8 +1568,7 @@ def dock_flat(axis="x"):
 @kind
 def dock_slope(slope="ne"):
     """The shore tile of the dock: a concrete ramp with retaining walls up the slope, the road with a rail
-    track set in it, a transit shed (corrugated, gable roof in company colour, loading doors and a
-    canopy) on the high end, containers and crates on the apron, a lighting mast, bollards at the water
+    track set in it, a transit shed (brick and sheet cladding, slate roof, loading platform with a canopy) on the high end, containers and crates on the apron, a lighting mast, bollards at the water
     end. slope: which corners are raised (ne, se, sw, nw). Origins (0, 4) or (4, 0)."""
     axis = "x" if slope in ("ne", "sw") else "y"
     F = _AB(axis)
@@ -1618,42 +1617,68 @@ def dock_slope(slope="ne"):
     for bb in (7.3, 8.7):
         F.mesh([(0.0, bb - 0.05, zr(0.0) + 0.02), (16.0, bb - 0.05, zr(16.0) + 0.02), (16.0, bb + 0.05, zr(16.0) + 0.02),
                 (0.0, bb + 0.05, zr(0.0) + 0.02)], [(0, 1, 2, 3)], mat("#9c9c98", metal=0.7, tex="flat"), "rail")
-    # transit shed on the high end
+    dkm = mat("#3c3e3c", tex="flat")
+    # transit shed on the high end: brick below, sheet cladding above, a band of windows, sliding doors behind a loading
+    # platform with its canopy; a slate roof with a ridge ventilator. Company colour: the foot of the doors only, whole doors looked like lit windows
+    from models import industry_detail as D, roofs
     s0, s1 = (0.4, 7.4) if hi0 else (8.6, 15.6)
-    zs = LEVEL
-    wall = mat("#a8a49c", rough=0.6, metal=0.3, tex="metal")
-    F.box(s0, b0 + 0.4, zs - 0.4, s1, b1 - 0.4, zs + 4.2, wall)
-    for k in range(13):                                              # corrugation on the visible long side
-        u = s0 + 0.3 + k * (s1 - s0 - 0.6) / 12
-        F.box(u - 0.04, b1 - 0.4, zs, u + 0.04, b1 - 0.38, zs + 4.2, mat("#8c887e", tex="flat"))
-    F.box(s0, b1 - 0.4, zs + 3.2, s1, b1 - 0.37, zs + 3.7, mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))  # clerestory
-    # roof: dark corrugated sheets with ribs down the slope and a ridge cap; company colour only on the
-    # fascia board along the visible eaves (a white company must not turn the whole roof white)
-    rf = mat("#55575a", rough=0.6, metal=0.35, tex="roof")
-    if axis == "x":
-        gable(s0, b0 + 0.4, s1, b1 - 0.4, zs + 4.2, 1.3, rf, along="x", over=0.25)
-    else:
-        gable(b0 + 0.4, s0, b1 - 0.4, s1, zs + 4.2, 1.3, rf, along="y", over=0.25)
-    bm_ = (b0 + b1) / 2
-    rb = mat("#3e4042", rough=0.6, metal=0.4, tex="flat")
-    k = s0 + 0.2
+    zs, w0, w1, eave = LEVEL, b0 + 0.4, b1 - 0.9, LEVEL + 4.3
+    brick, sheet = mat("#94604c", tex="brick"), mat("#a09c90", rough=0.6, metal=0.3, tex="metal")
+    seam, stone = mat("#7c786e", tex="flat"), mat("#8c887e", tex="panel")
+    side, end_ = ("y", "x") if axis == "x" else ("x", "y")                         # the faces with +b and +a in front
+    F.box(s0, w0, zs - 0.4, s1, w1, zs + 2.9, brick)
+    F.box(s0, w0, zs + 2.9, s1, w1, eave, sheet)
+    F.box(s0 - 0.04, w0, zs + 2.84, s1 + 0.04, w1 + 0.06, zs + 2.96, stone)
+    k = s0 + 0.35
     while k < s1:
-        for (bb0, zz0) in ((b1 - 0.15, zs + 4.2 - 0.02), ):
-            F.mesh([(k - 0.05, bb0, zz0 + 0.04), (k + 0.05, bb0, zz0 + 0.04), (k + 0.05, bm_, zs + 5.5 + 0.04),
-                    (k - 0.05, bm_, zs + 5.5 + 0.04)], [(0, 3, 2, 1)], rb, "rib")
-        k += 0.6
-    F.box(s0 - 0.25, bm_ - 0.15, zs + 5.45, s1 + 0.25, bm_ + 0.15, zs + 5.6, rb)          # ridge cap
-    F.box(s0 - 0.25, b1 - 0.4 + 0.25 - 0.06, zs + 3.95, s1 + 0.25, b1 - 0.4 + 0.25, zs + 4.25, mat(CC, tex="flat"))  # CC fascia
-    dm = mat("#5c6058", rough=0.6, metal=0.4, tex="metal")
-    for dc in (s0 + 1.9, s1 - 1.9):                                  # two roller doors on the b+ side
-        F.box(dc - 1.1, b1 - 0.4, zs, dc + 1.1, b1 - 0.34, zs + 2.8, dm)
-        for k in range(1, 6):
-            F.box(dc - 1.1, b1 - 0.34, zs + k * 0.5, dc + 1.1, b1 - 0.33, zs + k * 0.5 + 0.04, mat("#3c3c38", tex="flat"))
-    F.box(s0, b1 - 0.4, zs + 3.0, s1, b1 + 0.0, zs + 3.12, mat("#6c6c66", metal=0.3))   # canopy over the doors
-    end = s1 if hi0 else s0                                          # end wall towards the water: a door
-    F.box(end - (0.0 if hi0 else 0.03), 6.4, zs, end + (0.03 if hi0 else 0.0), 9.6, zs + 3.0, dm)
-    F.box(end - (0.0 if hi0 else 0.03), 6.9, zs + 3.3, end + (0.03 if hi0 else 0.0), 9.1, zs + 3.9,
-          mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))
+        F.box(k - 0.035, w1, zs + 2.96, k + 0.035, w1 + 0.05, eave, seam)
+        k += 0.5
+    face = lambda f, plane, z, h, u0, u1, rows: D.glazing(f, 0.0, 0.0, plane, plane, z, h, u0, u1, pitch=0.85, rows=rows, frame="#c8c4b8", sill=False)
+    face(side, w1 + 0.03, zs + 3.2, 0.75, s0 + 0.5, s1 - 0.5, 1)
+    cd_ = mat("#a800a8", tex="flat")                                                  # dimmed: a bright company must not glow
+    steel = mat("#6a7670", rough=0.6, metal=0.3, tex="metal")
+    for dc in (s0 + 1.9, s1 - 1.9):
+        F.box(dc - 1.25, w1, zs + 0.45, dc + 1.25, w1 + 0.05, zs + 2.65, stone)
+        F.box(dc - 1.1, w1 + 0.05, zs + 1.15, dc + 1.1, w1 + 0.12, zs + 2.55, steel)
+        F.box(dc - 1.1, w1 + 0.05, zs + 0.45, dc + 1.1, w1 + 0.12, zs + 1.15, cd_)
+        for u in (-1.1, -0.04, 1.02):
+            F.box(dc + u, w1 + 0.12, zs + 0.45, dc + u + 0.08, w1 + 0.16, zs + 2.55, dkm)
+        for z in (0.45, 1.11, 2.47):
+            F.box(dc - 1.1, w1 + 0.12, zs + z, dc + 1.1, w1 + 0.15, zs + z + 0.08, dkm)
+    F.box(s0, w1, zs - 0.3, s1, b1 - 0.05, zs + 0.4, stone)                            # loading platform, rubber edge
+    F.box(s0, b1 - 0.05, zs + 0.2, s1, b1, zs + 0.4, mat("#1c1c1a", tex="flat"))
+    F.mesh([(s0 + 0.2, w1, zs + 2.95), (s1 - 0.2, w1, zs + 2.95), (s1 - 0.2, b1, zs + 2.7), (s0 + 0.2, b1, zs + 2.7),
+            (s0 + 0.2, w1, zs + 3.05), (s1 - 0.2, w1, zs + 3.05), (s1 - 0.2, b1, zs + 2.8), (s0 + 0.2, b1, zs + 2.8)],
+           [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat("#6a6c66", metal=0.3, tex="metal"), "canopy")
+    _crate(F, (s0 + s1) / 2 - 0.5, w1 + 0.12, zs + 0.4, w=1.0, d=0.65, h=0.7)
+    bm_ = (w0 + w1) / 2
+    r0 = (s0, w0, s1, w1) if axis == "x" else (w0, s0, w1, s1)
+    roofs.roof(*r0, eave, 1.7, cover="slate", along=axis, over=0.35, og=0.2, seed=2, gable_m=sheet, fascia="#5a4a3c")
+    zt = eave + 1.7
+    F.box(s0 + 1.4, bm_ - 0.55, zt - 0.5, s1 - 1.4, bm_ + 0.55, zt + 0.5, mat("#77756c", rough=0.6, metal=0.3, tex="metal"))
+    for k in range(3):                                               # louvres of the ridge ventilator
+        F.box(s0 + 1.6, bm_ + 0.55, zt + 0.02 + k * 0.15, s1 - 1.6, bm_ + 0.6, zt + 0.09 + k * 0.15, dkm)
+    F.box(s0 + 1.2, bm_ - 0.8, zt + 0.5, s1 - 1.2, bm_ + 0.8, zt + 0.62, mat("#64625c", tex="roof"))
+    if hi0:                                                          # the end that faces the water and the viewer
+        F.box(s1, bm_ - 1.6, zs, s1 + 0.05, bm_ + 1.6, zs + 2.75, stone)
+        F.box(s1 + 0.05, bm_ - 1.4, zs + 0.8, s1 + 0.12, bm_ + 1.4, zs + 2.6, steel)
+        F.box(s1 + 0.05, bm_ - 1.4, zs, s1 + 0.12, bm_ + 1.4, zs + 0.8, cd_)
+        for u in (-1.4, -0.05, 1.3):
+            F.box(s1 + 0.12, bm_ + u, zs, s1 + 0.16, bm_ + u + 0.1, zs + 2.6, dkm)
+        for z in (0.0, 0.75, 2.5):
+            F.box(s1 + 0.12, bm_ - 1.4, zs + z, s1 + 0.15, bm_ + 1.4, zs + z + 0.1, dkm)
+        face(end_, s1 + 0.03, zs + 3.2, 0.75, w0 + 0.5, w1 - 0.5, 1)
+        F.box(s1, bm_ - 1.9, eave + 0.05, s1 + 0.1, bm_ + 1.9, eave + 0.85, mat("#2c4454", tex="flat"))
+        white = mat(WHITE, tex="flat")
+        if axis == "x":
+            text("ПРИЧАЛ", s1 + 0.1, bm_ - 1.6, eave + 0.2, 0.6, white, face="x", depth=0.04, width=3.2)
+        else:
+            text("ПРИЧАЛ", bm_ + 1.6, s1 + 0.1, eave + 0.2, 0.6, white, face="y", depth=0.04, width=3.2)
+    else:
+        F.box(s1, bm_ - 0.5, zs, s1 + 0.05, bm_ + 0.5, zs + 2.2, mat("#4c5a54", tex="flat"))        # the landward end: a small door, windows
+        face(end_, s1 + 0.03, zs + 1.2, 1.2, w0 + 0.6, bm_ - 0.9, 2)
+        face(end_, s1 + 0.03, zs + 1.2, 1.2, bm_ + 0.9, w1 - 0.6, 2)
+        face(end_, s1 + 0.03, zs + 3.2, 0.75, w0 + 0.5, w1 - 0.5, 1)
     # apron cargo: two containers and crates between the shed and the water
     lo0, lo1 = (s1 + 0.5, 15.5) if hi0 else (0.5, s0 - 0.5)
     _container(F, lo0 + 0.3, b0 + 0.6, zr(lo0 + 1.6), col="#4c6c84")

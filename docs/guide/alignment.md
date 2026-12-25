@@ -48,6 +48,16 @@ pixels and its company-colour mask stay the same. The sprite gets 1-2 px bigger,
 file, not `base`. 8bpp has no half-transparent pixels: there only the gap under the vehicle is filled, in one dark grey.
 A road vehicle has one sprite per direction, flat or on a slope, so the shadow can't tilt with the road.
 
+## Road and rail depots
+
+`models/depots.py`: garage, engine shed, monorail and maglev hall. With the gate towards the viewer (SE, SW) a depot is two sprites with the vehicle between
+them, with the gate behind (NE, NW) one sprite over the vehicle.
+- *back* owns all that a vehicle hides: floor, far wall, and the far jamb and leaf of the gate. *front* owns roof, lintel, near jamb and leaf, near wall. Each is
+  rendered with the other casting its shadow, so the inside is dark. The far jamb in *front* would lie over a train leaving the gate.
+- Everything stays inside the tile, also open gate leaves. A hall must be closed from u = 1.5 on (rail): a vehicle vanishes only when it is that deep inside.
+- A catenary mast stands at the gate, and the game can't sort it against *front*. The outermost screen columns therefore belong to *back* (`depots.after()`).
+- `garage_ai` is the test yard: every rail and road type, four directions, vehicles going in and out.
+
 ## Ship depot
 
 Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): *back* (box along the rear edge of the south tile), *north* and *front*
@@ -55,7 +65,7 @@ Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): 
 - The north tile has no back sprite: whatever north shows covers the ship. So the hall there is cut open at its gateway, and its dark inside belongs to
   *back*, which reaches over into the north tile.
 - The game has no fixed order for *north* and *back* (one is behind along x, the other along y). No pixel may be in both, or it flickers when a ship
-  passes: each is rendered with the other as a holdout. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
+  passes: each is rendered with the other as a holdout, and `bridge_joints.py` gives the soft edge pixels that are left in both to one of them. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
 - Ships appear and vanish at the middle of the north tile. Their hulls lie on the middle of the basin (below).
 
 ## Ships

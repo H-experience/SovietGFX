@@ -122,8 +122,11 @@ def render(job, outdir, glow_only=False):
             import veh_shadow
             veh_shadow.outline(parts, s, os.path.join(outdir, "foot", "%s.json" % job["id"]))
     if not glow_only:
-        bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
+        path = os.path.join(outdir, "%s.png" % job["id"])
+        bpy.context.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
+        if hasattr(model, "after"):       # a model may finish its picture: depots.py moves the corner under a catenary mast
+            model.after(job, path)
     kit.glow_pass(os.path.join(outdir, "glow", "%s.png" % job["id"]))
 
 

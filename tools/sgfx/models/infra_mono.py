@@ -520,28 +520,10 @@ def _bridge_deck(rt):
     return BR, orig, deck_surface
 
 
-# the depot and station buildings of the new rail types: the rail ones in late-Soviet modernist dress
-# (light ribbed aluminium panels instead of brick, a blue-grey roof)
-RECOLOUR = {"#9c5a48": "#b2b4b0", "#6c6a64": "#5c5e60"}
-
-
-def _recoloured(module):
-    orig = module.mat
-
-    def m(color, *a, **kw):
-        if isinstance(color, str):
-            color = RECOLOUR.get(color.lower(), color)
-            if kw.get("tex") == "brick" or (len(a) >= 4 and a[3] == "brick"):
-                kw["tex"] = "panel"
-        return orig(color, *a, **kw)
-    return orig, m
-
-
 @kind
 def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
     """Another infra model's sprite with this rail type's guideway: bridges (infra_bridge: the deck
-    carries the guideway), tunnels (infra_tunnel: the cutting), depots (infra_bld) and stations
-    (infra_station)."""
+    carries the guideway), tunnels (infra_tunnel: the cutting)."""
     args = dict(args or {})
     restore = None
     if cover:
@@ -557,11 +539,6 @@ def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
             from models import infra_tunnel as TN
             patches += [(TN, "GUIDEWAY", None), (TN, "COVER", None)]
             TN.GUIDEWAY, TN.COVER = (lambda F, end: _frame_guideway(rt, F, 0.0, end)), cover
-        elif model == "infra_bld":
-            from models import infra_bld as BL
-            orig, new = _recoloured(BL)
-            BL.mat = new
-            patches.append((BL, "mat", orig))
         mod = importlib.import_module("models." + model)
         before = set(bpy.data.objects)
         mod.build(**args)

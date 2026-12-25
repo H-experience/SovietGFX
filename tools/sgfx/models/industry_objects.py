@@ -5,7 +5,7 @@ import math
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
                              slogan, fence, _rand, _speckle, TILE, CONC, CONC_D, RAW, SILICATE, STEEL, STEEL_D, ROOF,
-                             RED, WHITE, CC, GLASS)
+                             RED, WHITE, CC, GLASS, NOCLIP)
 from models.monuments import star
 
 TRIM = "#ece4d0"
@@ -52,39 +52,152 @@ def transmitter():
 
 @kind
 def lighthouse():
-    """Soviet lighthouse (mayak): a round concrete tower in white with red bands, an iron gallery,
-    the lantern with a lit lens, and the keeper's hut. Origin at the tile point (4, 4)."""
-    cx, cy, h = 7.5, 7.5, 20.0
+    """Soviet lighthouse (mayak): a round tower in white with red bands on a stone base, windows up the stairs, an iron gallery on
+    brackets round the lit lantern; below it the keeper's yard: house, woodpile, boat, beacon mast, picket fence. Origin (4, 4)."""
+    from models import industry_detail as D, roofs
+    from models.climate_town import picket
+    cx, cy, h = 5.6, 5.6, 20.0
+    dk, iron = mat("#34383a", tex="flat"), mat(STEEL_D, metal=0.4)
+    white, red = mat("#e2ded0", tex="plaster"), mat("#a83428", tex="plaster")
+    stone = mat("#8c887c", tex="panel")
+    R = lambda z: 2.55 - 1.05 * z / h
+    cyl(cx, cy, 0, 0.5, 3.1, stone, n=16)                               # base in two steps, then the bands
+    cyl(cx, cy, 0.5, 1.1, 2.8, stone, n=20)
     for k in range(5):
-        z0, z1 = k * h / 5, (k + 1) * h / 5
-        r0, r1 = 2.4 - 0.9 * k / 5, 2.4 - 0.9 * (k + 1) / 5
-        cyl(cx, cy, z0, z1, r0, mat(RED if k % 2 else WHITE, tex="plaster"), n=18, r1=r1)
-    for z in (5.0, 10.5, 15.5):                                       # small windows on the visible side
-        box(cx + 2.0 - z * 0.04, cy - 0.25, z, cx + 2.1 - z * 0.04, cy + 0.25, z + 0.9, mat("#2c3040", tex="flat"))
-    cyl(cx, cy, h, h + 0.3, 2.3, mat(STEEL_D, metal=0.5), n=18)       # gallery
+        z0, z1 = 1.0 + k * (h - 1.0) / 5, 1.0 + (k + 1) * (h - 1.0) / 5
+        cyl(cx, cy, z0, z1, R(z0), red if k % 2 else white, n=24, r1=R(z1))
+        if k:
+            cyl(cx, cy, z0 - 0.08, z0 + 0.08, R(z0) + 0.07, stone, n=24)
+    glass, frame = mat("#2c3440", rough=0.12, metal=0.35, tex="flat"), mat("#ece8dc", tex="flat")
+    for z, f in ((4.4, "y"), (7.6, "x"), (10.8, "y"), (14.0, "x"), (17.0, "y")):        # they follow the stairs round
+        r = R(z) - 0.12
+        for d, w, zz, m in ((0.2, 0.5, 0.0, frame), (0.26, 0.36, 0.14, glass), (0.3, 0.05, 0.14, frame)):
+            if f == "x":
+                box(cx + r - 0.4, cy - w, z + zz, cx + r + d, cy + w, z + 1.7 - zz, m)
+            else:
+                box(cx - w, cy + r - 0.4, z + zz, cx + w, cy + r + d, z + 1.7 - zz, m)
+    D.door("x", cx + 2.62, cy, z=0.9, w=1.1, h=2.1, colour="#4c5a54", canopy=False, lamp=False)
+    box(cx + 2.4, cy - 0.85, 3.1, cx + 3.5, cy + 0.85, 3.28, stone)     # porch slab over the door, steps
+    for k in range(3):
+        box(cx + 2.6, cy - 0.9, 0.0, cx + 3.2 + 0.35 * k, cy + 0.9, 0.9 - 0.3 * k, stone)
+    # gallery: brackets, deck, railing; a smaller one round the lantern
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        c, s = math.cos(a), math.sin(a)
+        rod(cx + 1.45 * c, cy + 1.45 * s, h - 1.3, cx + 2.35 * c, cy + 2.35 * s, h - 0.05, 0.09, dk)
+    cyl(cx, cy, h - 0.05, h + 0.25, 2.55, stone, n=24)
     for k in range(16):
-        a = 2 * math.pi * k / 16
-        box(cx + 2.2 * math.cos(a) - 0.03, cy + 2.2 * math.sin(a) - 0.03, h + 0.3, cx + 2.2 * math.cos(a) + 0.03, cy + 2.2 * math.sin(a) + 0.03, h + 1.3, mat(STEEL_D))
-    cyl(cx, cy, h + 1.25, h + 1.33, 2.22, mat(STEEL_D), n=18)
-    cyl(cx, cy, h + 0.3, h + 2.6, 1.1, mat("#ffe8a0", emit=3.0, tex="flat"), n=14)   # lantern
+        a, b = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
+        p, q = (cx + 2.42 * math.cos(a), cy + 2.42 * math.sin(a)), (cx + 2.42 * math.cos(b), cy + 2.42 * math.sin(b))
+        rod(*p, h + 0.25, *p, h + 1.4, 0.05, dk)
+        for z in (h + 0.85, h + 1.4):
+            rod(*p, z, *q, z, 0.05, dk)
+    cyl(cx, cy, h + 0.25, h + 0.62, 1.3, white, n=18)                   # lantern: parapet, lens, astragals, dome
+    cyl(cx, cy, h + 0.3, h + 2.6, 1.1, mat("#ffe8a0", emit=3.0, tex="flat"), n=14)
     a0 = math.pi / 4                                                  # the way to the viewer; the beam goes round
     for k, (a, w) in {"lamp0": (a0, 0.42), "lamp1": (a0 - 1.0, 0.55), "lamp3": (a0 + 1.0, 0.55)}.items():
         pts = [(cx + r * math.cos(a + s * w), cy + r * math.sin(a + s * w)) for r, s in ((1.14, -1), (1.2, 0), (1.14, 1))]
         kit.glow(mesh([(x, y, z) for z in (h + 0.65, h + 2.25) for x, y in pts], [(0, 1, 4, 3), (1, 2, 5, 4)],
                       mat("#ffe8a0", emit=3.0, tex="flat")), k, 1.4, only=True)
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        p = (cx + 1.18 * math.cos(a), cy + 1.18 * math.sin(a))
+        rod(*p, h + 0.6, *p, h + 2.6, 0.05, dk)
+    cyl(cx, cy, h + 2.55, h + 2.8, 1.5, iron, n=18)
+    cyl(cx, cy, h + 2.8, h + 3.5, 1.4, red, n=18, r1=0.75)
+    cyl(cx, cy, h + 3.5, h + 3.9, 0.75, red, n=18, r1=0.28)
+    cyl(cx, cy, h + 3.9, h + 4.35, 0.26, iron, n=10)                    # ventilator, lightning rod, weather vane
+    cyl(cx, cy, h + 4.35, h + 4.45, 0.4, iron, n=10)
+    rod(cx, cy, h + 4.4, cx, cy, h + 6.0, 0.05, dk)
+    box(cx - 0.6, cy - 0.03, h + 5.2, cx + 0.5, cy + 0.03, h + 5.45, dk)
+    # keeper's house: log-brown boards or whitewash? whitewashed stone, slate roof, a glazed porch
+    x0, y0, x1, y1, w = 8.6, 9.6, 14.4, 13.8, 2.9
+    box(x0, y0, 0, x1, y1, w, white)
+    box(x0 - 0.08, y0 - 0.08, 0, x1 + 0.08, y1 + 0.08, 0.45, stone)
+    r = roofs.roof(x0, y0, x1, y1, w, 2.0, cover="tin", paint="red", along="x", over=0.4, og=0.3, seed=5, gable_m=mat("#d8d4c6", tex="plaster"), fascia="#d0ccc0")
+    roofs.stack(10.2, 11.0, r.z_at(10.2, 11.0), h=1.3, w=0.7, seed=3)
+    D.window_row("y", x1, y1, 0.95, 8.9, 11.9, 2, w=1.0, h=1.25)
+    D.window_row("x", x1, y1, 0.95, 9.9, 11.7, 1, w=1.0, h=1.25)
+    D.door("y", y1, 13.0, z=0.3, w=1.0, h=2.0, colour="#4a6474", canopy=False, lamp=False)
+    box(12.2, y1, 0, 13.8, y1 + 0.8, 0.3, stone)
+    box(12.1, y1, 2.45, 13.9, y1 + 0.9, 2.57, mat("#7a3a30", tex="metal"))
+    for xx in (12.2, 13.75):
+        rod(xx, y1 + 0.8, 0.3, xx, y1 + 0.8, 2.45, 0.06, frame)
+    # yard: slab path from the tower to the house and out, woodpile, upturned boat, flag of drying nets
+    path = mat("#a09c90", tex="panel")
+    for k in range(5):
+        box(9.6 + 0.06 * (k % 2), 5.0 + k * 0.9, 0, 10.7, 5.75 + k * 0.9, 0.06, path)
     for k in range(6):
-        a = 2 * math.pi * k / 6
-        box(cx + 1.12 * math.cos(a) - 0.05, cy + 1.12 * math.sin(a) - 0.05, h + 0.3, cx + 1.12 * math.cos(a) + 0.05, cy + 1.12 * math.sin(a) + 0.05, h + 2.6, mat(STEEL_D))
-    cone(cx, cy, h + 2.6, h + 3.8, 1.35, mat(RED, metal=0.3), n=14)
-    cyl(cx, cy, h + 3.8, h + 4.4, 0.08, mat(STEEL_D), n=6)
-    # keeper's hut
-    box(10.0, 9.5, 0, 14.5, 13.5, 2.8, mat(WHITE, tex="plaster"))
-    gable(10.0, 9.5, 14.5, 13.5, 2.8, 1.4, mat("#6c6c64", tex="roof"), along="x", over=0.3)
-    windows_on("x", 10.0, 9.5, 14.5, 13.5, 1.0, 1, 3, w=0.9, h=1.1, pitch=2.0)
-    from models.industry_detail import door as sdoor, window_row
-    sdoor("y", 13.5, 13.4, w=0.9, h=2.0, colour="#5c4c38", canopy=False)
-    window_row("y", 14.5, 13.5, 1.0, 10.4, 12.2, 1, w=0.9, h=1.1)
-    cyl(11.0, 11.5, 3.4, 4.6, 0.25, mat("#8c4c3c", tex="brick"), n=8)
+        box(10.9 + k * 0.85, 5.1 + 0.05 * (k % 2), 0, 11.65 + k * 0.85, 6.1, 0.06, path)
+    log, cut = mat("#6c5038", tex="wood"), mat("#c0a070", tex="flat")
+    for j in range(3):
+        for i in range(8 - j):
+            limb((14.5, 10.2 + i * 0.36 + j * 0.18, 0.2 + j * 0.32), (15.4, 10.2 + i * 0.36 + j * 0.18, 0.2 + j * 0.32), 0.17, 0.17, log, n=7)
+            limb((15.4, 10.2 + i * 0.36 + j * 0.18, 0.2 + j * 0.32), (15.42, 10.2 + i * 0.36 + j * 0.18, 0.2 + j * 0.32), 0.14, 0.14, cut, n=7)
+    hull, keel = mat("#4c6e84", tex="wood"), mat("#d8d4c6", tex="flat")
+    prof = lambda t: 0.75 * (1 - abs(2 * t - 1) ** 2.6)                 # half width along the boat, keel up
+    n, L, bx, by = 8, 4.2, 10.6, 2.6
+    v = []
+    for i in range(n + 1):
+        t = i / n
+        q = prof(t)
+        v += [(bx + t * L, by - q, 0.1), (bx + t * L, by - q * 0.7, 0.5), (bx + t * L, by, 0.75 - 0.1 * abs(2 * t - 1)), (bx + t * L, by + q * 0.7, 0.5), (bx + t * L, by + q, 0.1)]
+    mesh(v, [(i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5) for i in range(n) for j in range(4)], hull, "boat")
+    box(bx, by - 0.05, 0.62, bx + L, by + 0.05, 0.84, keel)
+    for x in (11.5, 13.6):
+        box(x - 0.1, by - 0.9, 0, x + 0.1, by + 0.9, 0.12, log)
+    # signal mast with a yard and storm cones
+    mx, my = 14.2, 7.9
+    cyl(mx, my, 0, 8.6, 0.13, frame, n=8, r1=0.08)
+    rod(mx - 1.2, my, 6.9, mx + 1.2, my, 6.9, 0.06, frame)
+    for dx, up in ((-0.9, 1), (0.9, 0)):
+        rod(mx + dx, my, 5.4, mx + dx, my, 6.9, 0.03, dk)
+        kit.cyl(mx + dx, my, 5.4, 6.1, 0.4 if up else 0.05, dk, n=10, r1=0.05 if up else 0.4)
+    for axis, at, a, b in (("y", 15.7, 0.5, 4.7), ("y", 15.7, 6.5, 15.7), ("x", 15.7, 0.5, 15.7)):      # the gate is left open
+        picket(axis, at, a, b, h=1.1, color="#b4b0a4")
+
+
+@kind
+def buoy(part=None):
+    """Channel buoy, also the waterways' toolbar icon (693, 20 x 20 px from the sprite's origin): a red steel float with a
+    deck, a lattice cage with slatted day marks, a yellow lantern and the cone on top; broken foam where the sea laps at it."""
+    before = set(__import__("bpy").data.objects)
+    red, dk, yl = mat("#a00000", rough=0.9, tex="flat"), mat("#40302c", tex="flat"), mat("#d8a830", tex="flat")
+    white = mat("#e8e4d8", tex="flat")
+    cyl(0, 0, -0.1, 0.35, 2.0, dk, n=24)                                # wet, weedy waterline
+    cyl(0, 0, 0.35, 1.05, 2.0, red, n=24)
+    cyl(0, 0, 1.05, 1.5, 2.0, white, n=24, r1=1.75)
+    cyl(0, 0, 1.5, 1.6, 1.75, red, n=24)
+    for k in range(4):                                                  # lifting eyes, a hatch
+        a = math.pi / 4 + k * math.pi / 2
+        box(1.5 * math.cos(a) - 0.12, 1.5 * math.sin(a) - 0.12, 1.6, 1.5 * math.cos(a) + 0.12, 1.5 * math.sin(a) + 0.12, 1.9, dk)
+    leg = lambda k, z: ((1.15 - 0.17 * (z - 1.6)) * math.cos(k * math.pi / 2), (1.15 - 0.17 * (z - 1.6)) * math.sin(k * math.pi / 2), z)
+    for k in range(4):
+        limb(leg(k, 1.6), leg(k, 4.5), 0.13, 0.11, red, n=6)
+        for z0, z1 in ((1.6, 2.6), (3.7, 4.5)):
+            limb(leg(k, z0), leg(k + 1, z1), 0.06, 0.06, red, n=5)
+        for i in range(4):                                              # slats of the day mark
+            z = 2.65 + i * 0.29
+            p, q = leg(k, z), leg(k + 1, z)
+            mesh([p, q, (q[0], q[1], z + 0.22), (p[0], p[1], z + 0.22)], [(0, 1, 2, 3)], red, "slat")
+    cyl(0, 0, 4.45, 4.6, 0.85, dk, n=14)
+    cyl(0, 0, 4.6, 5.15, 0.36, yl, n=12)
+    cyl(0, 0, 5.15, 5.3, 0.48, dk, n=12)
+    cone(0, 0, 5.4, 6.3, 0.6, red, n=14)
+    objs = [o for o in __import__("bpy").data.objects if o not in before]
+    from mathutils import Matrix
+    lean = Matrix.Translation((5.9, 10.9, 0.0)) @ Matrix.Rotation(math.radians(5), 4, "Y") @ Matrix.Rotation(math.radians(-3), 4, "X")
+    for o in objs:                                                      # it nods in the swell
+        o.matrix_world = lean @ o.matrix_world
+    foam = mat("#9aa8b0", tex="flat")
+    for r, w, a0, a1 in ((2.2, 0.28, -0.5, 1.9), (2.25, 0.22, 2.3, 4.6), (2.9, 0.16, 0.1, 1.3), (2.95, 0.14, 3.4, 4.3)):
+        n = 10
+        pts = [(5.9 + q * math.cos(a0 + (a1 - a0) * i / n), 10.9 + q * math.sin(a0 + (a1 - a0) * i / n), 0.01)
+               for q, seq in ((r, range(n + 1)), (r + w, range(n, -1, -1))) for i in seq]
+        mesh(pts, [(i, i + 1, 2 * n - i, 2 * n + 1 - i) for i in range(n)], foam, "foam")
+
+
+NOCLIP.add("buoy")
 
 
 # ---------------------------------------------------------------- company headquarters
