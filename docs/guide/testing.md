@@ -141,6 +141,9 @@ tools/sgfx/flicker_ingame.sh BUNDLE qa/flicker 2 && python3 tools/sgfx/flicker_d
 tools/sgfx/saveflicker.sh BUNDLE town.sav qa/flicker/town centre:128:128 street:120:131:0      # the same at any place in a savegame
 ```
 
+For a save made by a test AI (yard.sh's `yard.sav`) add `AI=tools/sgfx/veh_ai`: without that AI the game opens its script window over the view
+and almost every pixel differs.
+
 ## Traps of the test games
 
 - **Test the build you just made.** `make bundle` makes a `sovietgfx-<version>/` folder and leaves older ones next to it. Delete them all first
