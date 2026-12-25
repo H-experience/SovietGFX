@@ -20,9 +20,10 @@ from models.town import (kind, GREEN, block, raw_top, put, wins, ribbon, shopfro
 OFFWHITE, SAND, GREY, TILE = "#e4e1d5", "#d9caa6", "#cac9c1", "#d0d7d8"          # wall families
 JOINT = {OFFWHITE: "#b8b5aa", SAND: "#ac9f82", GREY: "#a09f98", TILE: "#a9b0b2"}
 PALE, PLINTH_C, STEEL = "#dedcd2", "#6e6e6a", "#8c8e8c"
+CURTAIN = "#6c7488"                                                               # windows with net curtains: softer than bare glass
 GREENGREY, OCHRE, RUST, BLUE = "#a3b8b0", "#b0925c", "#8c5a48", "#7088a0"        # accents, one per house
 
-ROOF_OF.update(clinic="ruberoid", institute="gravel", hotel="ruberoid", culture="gravel", bakery="bitumen", bureau="aluminium", corner="ruberoid")
+ROOF_OF.update(clinic="gravel", institute="gravel", hotel="ruberoid", culture="gravel", bakery="bitumen", bureau="aluminium", corner="ruberoid")
 GREEN.update({
     ("clinic", None): GREEN[("polyclinic", None)], ("institute", None): GREEN[("ministry", "nii")],
     ("bakery", None): GREEN[("merchant", None)], ("bureau", None): GREEN[("stalin_arch", None)],
@@ -97,31 +98,31 @@ def clinic(stage=3):
     x0, y0, x1, y1 = 1.5, 1.5, 11.5, 14.5
     fh, z0, n = FH_PUBLIC, 0.9, 3
     if stage < 3:
-        return site_of(x0, y0, x1, y1, n, fh, OFFWHITE, stage, z0, 2.6, 1.9, 1.8, None)
+        return site_of(x0, y0, x1, y1, n, fh, GREY, stage, z0, 2.6, 1.9, 1.8, None)
     top = z0 + n * fh
     box(x0, y0, 0, x1, y1, z0, mat(PLINTH_C, tex="panel"))
-    skin(x0, y0, x1, y1, z0, top, OFFWHITE, fh, 2.6)
+    skin(x0, y0, x1, y1, z0, top, GREY, fh, 2.6)
     acc = mat(GREENGREY, tex="panel")
     for f in "xy":
         p = on(f, x0, y0, x1, y1)
         a, b = (y0, y1) if f == "x" else (x0, x1)
         for i, (u, v) in enumerate(bays(a, b, 2.6)):
             if f == "x" and i == 2:                                                       # the stairs: glass over two storeys above the porch
-                p(u + 0.15, v - 0.15, z0 + fh + 0.1, top - 0.35, 0, 0.12, mat(PALE, tex="panel"))
-                pane(lambda *q: p(*q[:4], q[4] + 0.12, q[5] + 0.12, q[6]), u + 0.4, v - 0.4, z0 + fh + 0.35, top - 0.6, n=3, glass=GLASS2, rail=z0 + 2 * fh)
+                p(u + 0.15, v - 0.15, z0 + fh + 0.1, top - 0.35, 0, 0.12, mat(GREY, tex="panel"))
+                pane(lambda *q: p(*q[:4], q[4] + 0.12, q[5] + 0.12, q[6]), u + 0.4, v - 0.4, z0 + fh + 0.35, top - 0.6, n=2, glass=CURTAIN, frame="#b4b2aa", rail=z0 + 2 * fh)
                 continue
             for k in range(n):
                 z = z0 + k * fh
                 if k:
                     p(u + 0.2, v - 0.2, z + 0.12, z + 0.85, 0, 0.05, acc)
-                pane(p, u + 0.2, v - 0.2, z + 0.85, z + 2.65, n=2)
+                pane(p, u + 0.2, v - 0.2, z + 0.85, z + 2.55, n=2, glass=CURTAIN, frame="#b4b2aa")
     porch(x1, 8.0, 5.0, z0, h=2.7)
     p = on("x", x0, y0, x1, y1)
     pane(p, 6.6, 9.4, z0, z0 + 2.5, n=4, glass=GLASS2, frame="#6c6e6c")
     p2 = on("x", x0, y0, x1 + 2.4, y1)
-    p2(5.7, 10.3, z0 + 2.62, z0 + 3.18, 0, 0.06, mat("#4c6c84", tex="flat"))
+    p2(5.7, 10.3, z0 + 2.62, z0 + 3.18, 0, 0.06, mat("#74828a", tex="flat"))
     sign_text("x", x0, y0, x1 + 2.4, y1, 5.7, 10.3, z0 + 2.62, 0.56, "ПОЛИКЛИНИКА", d=0.06, fill=0.92)
-    parapet_roof(x0, y0, x1, y1, top, mat(OFFWHITE, tex="panel"), h=0.7, seed=95)
+    parapet_roof(x0, y0, x1, y1, top, mat(GREY, tex="panel"), h=0.7, seed=95)
     roofs.machine_room(3.4, 6.6, 6.2, 9.4, top, 2.0, mat(GREY, tex="panel"), seed=16)
     roof_bits(x0, y0, x1, y1, top + 0.13, seed=17, vents=4, ants=1)
 

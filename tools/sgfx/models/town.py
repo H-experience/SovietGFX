@@ -617,18 +617,18 @@ def stalinka(stage=3, v="brick"):
 @kind
 def townhouse(stage=3):
     """Town houses: a two-storey wooden house for four families (1930s-50s), plank cladding painted a faded
-    ochre over a brick ground course, carved white window frames, a tin gable roof, a lean-to porch with a
+    green over a brick ground course, carved white window frames, a tin gable roof, a lean-to porch with a
     bench, a woodshed at the back."""
     x0, y0, x1, y1 = 3.0, 2.5, 12.8, 13.0
     fh, z0 = FH, 0.6
-    wall, trim, roofc = "#a08454", "#e8e0cc", TIN_GREY
+    wall, trim, roofc = "#8c9d82", "#ece8da", TIN_GREY
     if stage == 1:
         top = block(x0, y0, x1, y1, 1, fh, wall, 1, tex="wood", plinth_h=z0)
         raw_top(x0, y0, x1, y1, top)
         return
     box(x0, y0, 0, x1, y1, z0, mat("#7c5c48", tex="brick") if stage == 3 else mat(RAW))
     top = z0 + 2 * fh
-    box(x0, y0, z0, x1, y1, top, mat(wall, tex="wood") if stage == 3 else mat("#b8a078", tex="wood"))
+    box(x0, y0, z0, x1, y1, top, mat(wall, tex="wood"))
     g = glz(GLASS if stage == 3 else HOLE)
     fr = mat(trim) if stage == 3 else None
     for face in ("x", "y"):
@@ -639,8 +639,8 @@ def townhouse(stage=3):
             gable(x0, c - 0.1, x1, c + 0.1, top, 2.6, mat("#b8a078"), along="y", over=0.3)
         return
     for k in range(9):                                      # plank courses
-        faces_box(x0, y0, x1, y1, z0 + 0.6 * k + 0.3, z0 + 0.6 * k + 0.33, mat("#7c6440", tex="flat"), out=0.02)
-    faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.1, mat("#6c5434", tex="wood"), out=0.1)
+        faces_box(x0, y0, x1, y1, z0 + 0.6 * k + 0.3, z0 + 0.6 * k + 0.33, mat("#64745e", tex="flat"), out=0.02)
+    faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.1, mat("#6f7f68", tex="wood"), out=0.1)
     for (cx, cy) in ((x1, y1), (x1, y0 + 0.15), (x0 + 0.15, y1)):                    # corner boards
         box(cx - 0.15, cy - 0.15, z0, cx + 0.08, cy + 0.08, top, mat(trim))
     box(x0 - 0.15, y0 - 0.15, top, x1 + 0.15, y1 + 0.15, top + 0.2, mat("#6c5434", tex="wood"))
