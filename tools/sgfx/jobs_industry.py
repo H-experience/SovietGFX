@@ -6,7 +6,7 @@ spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 dia
 """
 
 
-CC_CLEAN = {2633, 2657} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012))      # airports: stripes without a purple rim
+CC_CLEAN = {2633, 2657} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012)) | set(range(2611, 2632))      # airports, large HQs: stripes, cloths and letters without a purple rim
 
 
 def add_jobs(add_job):

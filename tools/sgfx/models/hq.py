@@ -378,6 +378,8 @@ def trust(z0=0.9, fh=3.4):
         column(x, y, z0, z0 + fh - 0.3, 0.2, tr)
     fd(-2.6, 2.6, z0 + fh - 0.3, z0 + fh + 0.45, 0, 2.15, tr)
     fd(-2.45, 2.45, z0 + fh - 0.24, z0 + fh + 0.4, 2.15, 2.2, mat(CC, tex="flat"))
+    for u in (-3.1, 3.1):                                             # the company's cloths on the white pilasters
+        banner(fd, u, z0 + 1.5 * fh, bt - 1.0, ww=0.72, d=0.26)
     cut_text("УПРАВЛЕНИЕ", 0, 2.2, z0 + fh - 0.1, 0.52, mat("#f0ece0", tex="flat"), 4.4, depth=0.05)
     balustrade(fd, -2.55, 2.55, z0 + fh + 0.45, tr, h=0.9, d=1.7)
     doors(0.02, z0, 2)

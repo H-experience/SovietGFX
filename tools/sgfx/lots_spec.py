@@ -353,7 +353,8 @@ for sid, t in AIRFIELD.items():
         lot(off + sid, base, t, props, src=sid if off else None)
 HQ = {2603: (0, 0), 2604: (0, 1), 2605: (1, 0), 2606: (1, 1), 2607: (0, 0), 2608: (0, 1), 2609: (1, 0), 2610: (1, 1), 2613: (0, 1), 2615: (1, 0), 2617: (1, 1)}
 for sid, p in HQ.items():
-    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(worn(0.25))
+    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(
+        worn(0.25), slab(15.5, 10.0, 16.5, 28.6), slab(10.0, 15.5, 28.6, 16.5))          # paving under the joints of the tiles: the lawn showed through as dashes
     for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):             # the larger HQs have no climate copies: planted beds there
         lot(off + sid, base, t, part=p, tiles=(2, 2), seed=603, src=sid if off else None)
 
