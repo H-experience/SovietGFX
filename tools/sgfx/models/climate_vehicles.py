@@ -25,7 +25,8 @@ from models.vparts import (CC, RUBBER, LAMP, TAIL, AMBER, CHASSIS, acyl, arc, m_
 from models.rail import HL, B, ZF, dark, star
 from models import rail_loco as RL
 from models.rail_loco import (CREAM, YELLOW, REDB, BLACK, fbox, lamp, stripe, windscreen, side_prism, headstock,
-                              louvres_side, bogie3, frame_skirt, fuel_tank, roof_box, box_loco_body, cab_end)
+                              louvres_side, bogie3, frame_skirt, fuel_tank, roof_box, box_loco_body, C_CREAM, C_WHITE,
+                              C_YELLOW, C_GREY, paint, belt, front_belt, fan, stack, ends, cab_door, cab_window)
 
 # ---------------------------------------------------------------- shared bits
 
@@ -511,7 +512,7 @@ def future_wagon(kind, load=False):
 
 def handrails(x0, x1, z, b=B - 0.02, posts=6):
     """Walkway handrails along both sides (hood units)."""
-    m = mat("#d8c440", 0.5, tex="flat")
+    m = paint("#d8b030")
     for s in (1, -1):
         sbox(x0, x1, s, b - 0.03, b, z, z + 0.04, m)
         for i in range(posts + 1):
@@ -521,13 +522,13 @@ def handrails(x0, x1, z, b=B - 0.02, posts=6):
 
 def chme3():
     """ChME3 (1964) shunter: low narrow long hood in front, the tall cab near the rear with a short
-    hood behind it, walkways with yellow handrails, company colour with yellow stripes; Co-Co."""
+    hood behind it, walkways with yellow handrails, company colour with a broad yellow belt round hood and cab, a light cab roof; Co-Co."""
     cc = m_cc()
     hl = 3.85
     zf = ZF + 0.05
     frame_skirt(hl, zf - 0.35, zf, b=B)
     for s in (1, -1):                                           # yellow sole-bar stripe
-        sbox(-hl, hl, s, B - 0.04, B + 0.01, zf - 0.25, zf - 0.12, mat(YELLOW, 0.6))
+        sbox(-hl, hl, s, B - 0.04, B + 0.01, zf - 0.25, zf - 0.12, paint(C_YELLOW))
     hb, hz = 0.88, 2.75
     xh0, xh1 = -0.9, 3.55                                       # long hood
     prism("y", [(xh0, zf), (xh1, zf), (xh1, hz - 0.18), (xh1 - 0.18, hz), (xh0, hz)], -hb, hb, cc, "hood")
@@ -545,7 +546,7 @@ def chme3():
     # cab: full width, windows all round, arched roof
     xc0, xc1, zc = -2.95, -0.9, 3.7
     box(xc0, -B + 0.02, zf, xc1, B - 0.02, zc - 0.25, cc)
-    rail.arched_roof(xc0 - 0.08, xc1 + 0.08, B - 0.02, zc - 0.25, zc, mat("#5e605c", 0.7, tex="metal"), over=0.04)
+    rail.arched_roof(xc0 - 0.08, xc1 + 0.08, B - 0.02, zc - 0.25, zc, mat(RL.R_ALU, 0.6, tex="metal"), over=0.04)
     for s in (1, -1):
         pane(xc0 + 0.25, xc0 + 0.9, 2.65, 3.3, s, B - 0.02, frame=0.04)
         outline(xc1 - 0.85, xc1 - 0.2, zf + 0.15, 3.35, s, B - 0.02)
@@ -553,7 +554,9 @@ def chme3():
     for y0, y1 in ((-B + 0.15, -0.1), (0.1, B - 0.15)):
         box(xc1, y0, 2.65, xc1 + 0.02, y1, 3.3, m_glass())
         box(xc0 - 0.02, y0, 2.65, xc0, y1, 3.3, m_glass())
-    stripe(xc0, xc1, 2.45, 2.55, YELLOW, y=B - 0.02)
+    belt(xc0, xc1, 2.1, 2.5, C_YELLOW, y=B - 0.02)
+    belt(xh0, xh1, 1.3, 1.66, C_YELLOW, y=hb)                    # a broad belt round hood and cab
+    front_belt(1, xh1, 1.4, 1.8, C_YELLOW, w=hb)
     # short hood behind the cab
     prism("y", [(-3.75, zf), (xc0, zf), (xc0, 2.6), (-3.6, 2.6), (-3.75, 2.45)], -hb, hb, cc, "hood2")
     for f in (1, -1):
@@ -561,7 +564,7 @@ def chme3():
         # yellow-black chevrons on the end beams
         for k in range(4):
             y = -B + 0.15 + k * (2 * B - 0.3) / 3
-            fbox(f, hl + 0.08, hl + 0.1, y - 0.12, y + 0.12, ZF - 0.32, ZF + 0.02, mat(YELLOW, 0.6))
+            fbox(f, hl + 0.08, hl + 0.1, y - 0.12, y + 0.12, ZF - 0.32, ZF + 0.02, paint(C_YELLOW))
     lamp(1, xh1, 0, hz - 0.3, r=0.12)
     lamp(-1, 3.75, 0, 2.3, r=0.11)
     for y in (-0.55, 0.55):
@@ -627,111 +630,106 @@ def nose_section(prof, roof_x1, b=B, zc=3.65, roofcol=None):
 
 
 def te3():
-    """TE3 (1953) section: the cab behind a rounded bonnet nose, green-style company colour with a
-    yellow band round the nose, louvred body, Co-Co bogies. Rear flat (two-section pair)."""
+    """TE3 (1953) section: the bonnet nose with the big headlamp in front of an upright cab, a riveted body with the roof in
+    company colour too, a broad yellow belt that wraps the bonnet. Rear flat (two-section pair)."""
     hl, b = HL, B
     z0, ze = ZF, 3.35
     frame_skirt(hl, z0 - 0.3, z0)
-    xn = hl - 0.95                                   # the cab front; the bonnet nose sits ahead of it
-    prof = [(-hl, z0), (xn, z0), (xn, 2.45), (xn - 0.25, ze), (-hl, ze)]
-    nose_section(prof, xn - 0.25)
-    nb = b - 0.22
-    nose = [(xn - 0.02, z0), (hl, z0), (hl, 1.95)] + [(hl - 0.3 + 0.3 * math.cos(math.radians(a)),
-                                                        1.95 + 0.32 * math.sin(math.radians(a))) for a in (25, 50, 75, 90)]
-    nose += [(xn - 0.02, 2.27)]
+    xn = hl - 1.15                                   # the cab front; the bonnet sits ahead of it
+    prof = [(-hl, z0), (xn, z0), (xn, 2.45), (xn - 0.12, ze), (-hl, ze)]
+    nose_section(prof, xn - 0.12, roofcol=m_cc())
+    nb = b - 0.3
+    nose = [(xn - 0.02, z0), (hl, z0), (hl, 1.85)] + [(hl - 0.34 + 0.34 * math.cos(math.radians(a)),
+                                                        1.85 + 0.34 * math.sin(math.radians(a))) for a in (25, 50, 75, 90)]
+    nose += [(xn - 0.02, 2.26)]
     prism("y", nose, -nb, nb, m_cc(), "nose")
-    for s in (1, -1):                                  # the frame and walkway step beside the bonnet
-        sbox(xn, hl, s, nb, b, z0 - 0.02, z0 + 0.04, dark("#262624"))
-        outline(xn + 0.2, hl - 0.35, 1.3, 2.1, s, nb)
-        vparts.louvres(xn + 0.25, hl - 0.4, 1.4, 2.0, s, nb, n=5)
-    windscreen(1, xn + 0.02, 2.5, xn - 0.21, ze - 0.12, b - 0.28)
-    lamp(1, hl - 0.05, 0, 1.85, r=0.13)
-    lamp(1, xn - 0.27, 0, ze + 0.05, r=0.12)
-    for y in (-(b - 0.35), b - 0.35):
-        lamp(1, hl, y, 1.55, r=0.08)
-    star(hl + 0.02, 0, 1.4, 0.17, mat("#b81c14", 0.5), face=1)
-    headstock(1, hl, ZF - 0.15)
-    # yellow band round the nose and along the sides
-    fbox(1, hl, hl + 0.015, -nb, nb, 1.62, 1.76, dark("#141414"))
-    fbox(1, hl + 0.015, hl + 0.03, -nb, nb, 1.65, 1.73, mat(YELLOW, 0.6))
-    stripe(-hl, xn, 1.65, 1.73, YELLOW)
-    stripe(xn, hl, 1.65, 1.73, YELLOW, y=nb)
+    for s in (1, -1):                                  # the walkway beside the bonnet
+        sbox(xn, hl, s, nb, b, z0 - 0.02, z0 + 0.05, paint("#d8d4c8"))
+        vparts.louvres(xn + 0.25, hl - 0.4, 1.95, 2.12, s, nb, n=2)
+    windscreen(1, xn + 0.02, 2.5, xn - 0.09, ze - 0.12, b - 0.16)
+    lamp(1, hl - 0.02, 0, 1.98, r=0.2)
+    lamp(1, xn - 0.14, 0, ze + 0.06, r=0.12)
+    star(hl + 0.03, 0, 1.6, 0.16, mat("#b81c14", 0.5), face=1)
+    ends(1, hl, ZF - 0.15, 1.25, red=False, lamp_r=0.08)
+    front_belt(1, hl, 1.38, 1.78, C_YELLOW, w=nb)
+    fbox(1, xn, xn + 0.012, -b, b, 1.38, 1.85, paint(C_YELLOW))
+    belt(-hl, xn, 1.38, 1.86, C_YELLOW)
+    belt(xn, hl, 1.38, 1.78, C_YELLOW, y=nb)
+    cab_window(1, hl, hl - xn + 0.6, 2.6, ze - 0.15)
+    cab_door(1, hl, hl - xn + 1.25, z0, ze - 0.1)
     for s in (1, -1):
-        pane(xn - 0.95, xn - 0.4, 2.6, ze - 0.15, s, b, frame=0.04)
-        outline(xn - 1.6, xn - 1.05, z0 + 0.1, ze - 0.1, s, b)
-        for x in (-2.9, -1.9, -0.9):
-            pane(x - 0.25, x + 0.25, 2.75, 3.1, s, b, frame=0.03)
-    louvres_side(-3.5, 1.0, 1.95, 2.55, 6)
-    for x in (-2.8, -1.6, -0.4):
-        acyl("z", (x, 0), 3.58, 3.7, 0.42, dark("#2a2a2a"), n=12)
-    box(0.2, -0.25, 3.55, 0.6, 0.25, 3.85, dark("#1e1e1e"))
+        for x in (-3.0, -1.8, -0.6):                      # portholes
+            acyl("y", (x, 2.72), s * (b + 0.02) - 0.015, s * (b + 0.02) + 0.015, 0.3, paint("#b8b4a4"), n=14)
+            acyl("y", (x, 2.72), s * (b + 0.035) - 0.015, s * (b + 0.035) + 0.015, 0.23, m_glass(), n=14)
+    fan(-2.9, 3.62, 0.5)
+    for x in (-1.6, -0.6):
+        box(x - 0.35, -0.5, 3.55, x + 0.35, 0.5, 3.7, dark("#2a2c2c"))
+    stack(0.5, 3.6, 0.25, 0.22, 0.3)
     fuel_tank(-1.3, 1.1, 0.55, 1.0)
     bogie3(2.4)
     bogie3(-2.4)
 
 
 def te116():
-    """2TE116 (1971) section: a short raked nose, big windscreen, the cream 'ears' band, a raised
-    radiator chamber with three big fans at the rear. Rear flat (two-section pair)."""
+    """2TE116 (1971) section: a tall blunt nose under a big screen, the roof dark with a raised light radiator chamber with
+    three fans at the rear, and the cream arrow: a wedge of paint that is as high as the nose and runs out towards the rear."""
     hl, b = HL, B
     z0, zw, ze = ZF, 2.45, 3.4
     frame_skirt(hl, z0 - 0.32, z0)
-    prof = [(-hl, z0), (hl, z0), (hl, 1.9), (hl - 0.28, zw), (hl - 0.6, ze), (-hl, ze)]
-    nose_section(prof, hl - 0.6)
-    windscreen(1, hl - 0.3, zw + 0.05, hl - 0.57, ze - 0.1, b - 0.25)
-    # nose: a cream panel round the lamps, the stripe continues along the sides
-    fbox(1, hl, hl + 0.015, -b, b, 1.45, 1.9, dark("#141414"))
-    fbox(1, hl + 0.015, hl + 0.03, -b + 0.04, b - 0.04, 1.5, 1.85, mat(CREAM, 0.6))
-    for y in (-(b - 0.3), b - 0.3):
-        lamp(1, hl + 0.02, y, 1.67, r=0.09)
-    lamp(1, hl - 0.62, 0, ze + 0.06, r=0.12)
-    star(hl + 0.04, 0, 1.67, 0.15, mat("#b81c14", 0.5), face=1)
-    stripe(-hl, hl, 1.55, 1.8, CREAM)
-    headstock(1, hl, ZF - 0.15)
-    for s in (1, -1):
-        pane(hl - 1.2, hl - 0.7, zw + 0.1, ze - 0.15, s, b, frame=0.04)
-        outline(hl - 1.85, hl - 1.3, z0 + 0.1, ze - 0.1, s, b)
-        for x in (-0.8, 0.0):
-            pane(x - 0.25, x + 0.25, 2.7, 3.05, s, b, frame=0.03)
-    louvres_side(-3.6, -1.3, 2.0, 3.25, 3)
-    louvres_side(0.5, 1.7, 2.0, 2.9, 2)
-    # radiator chamber at the rear: raised roof with three fans
-    box(-hl, -b + 0.05, ze, -1.2, b - 0.05, ze + 0.25, m_cc())
-    for x in (-3.3, -2.4, -1.6):
-        acyl("z", (x, 0), ze + 0.25, ze + 0.32, 0.4, dark("#262626"), n=12)
-        acyl("z", (x, 0), ze + 0.32, ze + 0.34, 0.12, dark("#4a4a4a"), n=8)
-    box(-0.3, -0.25, 3.6, 0.1, 0.25, 3.9, dark("#1e1e1e"))
+    prof = [(-hl, z0), (hl, z0), (hl, 1.95), (hl - 0.3, zw), (hl - 0.55, ze), (-hl, ze)]
+    nose_section(prof, hl - 0.55, roofcol=mat(RL.R_DARK, 0.7, tex="metal"))
+    windscreen(1, hl - 0.31, zw + 0.04, hl - 0.53, ze - 0.1, b - 0.16)
+    RL.on_face(1, prof[2], prof[3], 0.0, 0.94, b, paint(C_CREAM))
+    front_belt(1, hl, 1.5, 1.95, C_CREAM)
+    for s in (1, -1):                                     # the arrow
+        for g, o, m in ((0.04, 0.01, dark("#141414")), (0.0, 0.018, paint(C_CREAM))):
+            prism("y", [(-1.7 - 4 * g, 1.5 - g), (hl, 1.5 - g), (hl, 1.95 + g), (hl - 0.3, 2.42 + g), (1.0, 2.42 + g)],
+                  *vparts.yspan(s, b, b + o), m, "arrow")
+    star(hl + 0.03, 0, 1.74, 0.17, mat("#b81c14", 0.5), face=1)
+    lamp(1, hl - 0.56, 0, ze + 0.06, r=0.13)
+    ends(1, hl, ZF - 0.15, 1.34)
+    cab_window(1, hl, 0.95, zw + 0.12, ze - 0.14)
+    cab_door(1, hl, 1.7, z0, ze - 0.1)
+    louvres_side(-3.75, -1.3, 2.05, 3.1, 3)
+    louvres_side(0.2, 1.6, 2.6, 3.15, 2)
+    # radiator chamber: straight aluminium walls up to three fans
+    box(-hl - 0.015, -b + 0.02, ze - 0.05, -1.15, b - 0.02, ze + 0.25, mat(RL.R_ALU, 0.6, tex="metal"))
+    for x in (-3.3, -2.5, -1.7):
+        fan(x, ze + 0.24, 0.42)
+    stack(-0.1, 3.62, 0.25, 0.25, 0.35)
     fuel_tank(-1.3, 1.1, 0.55, 1.0)
     bogie3(2.4)
     bogie3(-2.4)
 
 
 def te121():
-    """2TE121 (1979) section: angular wedge nose under a big flat windscreen, a broad grey band, a
-    row of roof fans, long louvre band. Rear flat (two-section pair)."""
+    """2TE121 (1979) section, the angular one: a flat chamfered roof instead of an arched one, a huge black screen over the whole
+    front, the lower half of the body light grey, four fans in a row. Rear flat (two-section pair)."""
     hl, b = HL, B
-    z0, ze = ZF, 3.5
+    z0, ze = ZF, 3.4
     frame_skirt(hl, z0 - 0.35, z0)
-    prof = [(-hl, z0), (hl, z0), (hl, 1.75), (hl - 0.15, 2.05), (hl - 0.75, ze), (-hl, ze)]
-    nose_section(prof, hl - 0.75, zc=3.72)
-    windscreen(1, hl - 0.2, 2.2, hl - 0.7, ze - 0.1, b - 0.18, gap=0.06)
-    # grey band from the nose along the sides, dark lines either side
-    fbox(1, hl, hl + 0.015, -b, b, 1.28, 1.72, dark("#141414"))
-    fbox(1, hl + 0.015, hl + 0.03, -b + 0.03, b - 0.03, 1.33, 1.67, mat("#a8aaa4", 0.6))
-    stripe(-hl, hl, 1.33, 1.67, "#a8aaa4")
-    for y in (-(b - 0.28), b - 0.28):
-        vparts.rect_lamp(hl + 0.03, y, 1.5, 0.12, 0.08, LAMP, 2.0)
-        vparts.rect_lamp(hl + 0.03, y * 0.55, 1.5, 0.06, 0.06, TAIL, 0.8)
-    lamp(1, hl - 0.78, 0, ze + 0.05, r=0.12)
-    star(hl + 0.05, 0, 1.5, 0.14, mat("#b81c14", 0.5), face=1)
+    prof = [(-hl, z0), (hl - 0.06, z0), (hl, 1.4), (hl - 0.12, 2.1), (hl - 0.8, ze), (-hl, ze)]
+    side_prism(prof, b, m_cc())
+    roof = mat("#50545a", 0.7, tex="metal")                 # flat roof with chamfered edges
+    prism("x", [(-b, ze), (b, ze), (b - 0.42, 3.72), (-b + 0.42, 3.72)], -hl, hl - 0.95, roof, "roof")
+    headstock(-1, HL, ZF - 0.15, col="#2a2a28")
+    fbox(-1, HL, HL + 0.06, -0.4, 0.4, ZF + 0.05, 3.15, dark("#1a1a1a"))
+    RL.on_face(1, prof[3], prof[4], 0.02, 1.0, b - 0.01, dark("#0e1012"))
+    windscreen(1, hl - 0.2, 2.24, hl - 0.74, ze - 0.12, b - 0.12, gap=0.06, frame=False)
+    belt(-hl, hl - 0.1, z0 + 0.04, 1.8, C_GREY)
+    front_belt(1, hl - 0.02, z0 + 0.04, 1.8, C_GREY)
+    for y in (-(b - 0.3), b - 0.3):
+        fbox(1, hl, hl + 0.03, y - 0.24, y + 0.24, 1.42, 1.66, dark("#101010"))
+        vparts.rect_lamp(hl + 0.03, y, 1.54, 0.13, 0.09, LAMP, 2.0)
+    star(hl + 0.03, 0, 1.6, 0.2, mat("#b81c14", 0.5), face=1)
+    lamp(1, hl - 0.92, 0, ze + 0.12, r=0.13)
     headstock(1, hl, ZF - 0.15, col="#2a2a28")
-    for s in (1, -1):
-        pane(hl - 1.35, hl - 0.85, 2.45, ze - 0.15, s, b, frame=0.04)
-        outline(hl - 2.0, hl - 1.45, z0 + 0.1, ze - 0.1, s, b)
-    louvres_side(-3.6, 1.4, 2.4, 3.3, 8)
-    for x in (-3.2, -2.3, -1.4, -0.5):
-        acyl("z", (x, 0), 3.68, 3.78, 0.4, dark("#262626"), n=12)
-    box(0.4, -0.3, 3.68, 0.9, 0.3, 3.95, dark("#1e1e1e"))
+    cab_window(1, hl, 1.35, 2.3, ze - 0.2, w=0.36)
+    cab_door(1, hl, 2.05, z0, ze - 0.1)
+    louvres_side(-3.6, 1.0, 2.7, 3.2, 5)
+    for x in (-3.2, -2.2, -1.2, -0.2):
+        fan(x, 3.72, 0.46)
+    stack(1.0, 3.72, 0.22, 0.25, 0.4)
     box(-1.4, -1.05, 0.5, 1.2, 1.05, z0 - 0.35, dark("#222220"))        # equipment boxes under the frame
     fuel_tank(-1.2, 1.0, 0.55, 0.95)
     bogie3(2.4)
@@ -739,106 +737,96 @@ def te121():
 
 
 def gp1():
-    """GP1 (1964) gas-turbine passenger section: a rounded streamlined cab nose with a cream
-    'moustache', the turbine hump with exhaust vents on the roof. Rear flat (two-section unit)."""
+    """GP1 (1964) gas-turbine passenger section: a round streamlined nose with a wide cream moustache that thins out along the
+    side, the roof in company colour with the long aluminium turbine housing and its black exhausts. Rear flat."""
     hl, b = HL, B
     z0, ze = ZF, 3.3
     frame_skirt(hl, z0 - 0.35, z0)
-    nose = [(hl - 0.55 + 0.55 * math.cos(math.radians(a)), 1.95 + 0.55 * math.sin(math.radians(a))) for a in (0, 25, 50)]
-    prof = [(-hl, z0), (hl, z0), (hl, 1.95)] + nose[1:] + [(hl - 0.55, 2.55), (hl - 0.95, ze), (-hl, ze)]
-    nose_section(prof, hl - 0.95, zc=3.6)
-    windscreen(1, hl - 0.52, 2.55, hl - 0.92, ze - 0.08, b - 0.3)
-    fbox(1, hl, hl + 0.015, -b, b, 1.62, 1.82, dark("#141414"))
-    fbox(1, hl + 0.015, hl + 0.03, -b, b, 1.66, 1.78, mat(CREAM, 0.6))
-    stripe(-hl, hl, 1.66, 1.78, CREAM)
-    stripe(-hl, hl - 1.0, 2.95, 3.02, CREAM)
-    lamp(1, hl - 0.15, 0, 2.2, r=0.14)
-    for y in (-(b - 0.35), b - 0.35):
-        lamp(1, hl, y, 1.45, r=0.08)
-    star(hl + 0.03, 0, 1.25, 0.16, mat("#b81c14", 0.5), face=1)
-    headstock(1, hl, ZF - 0.15, col="#2a2a28")
+    nose = [(hl - 0.62 + 0.62 * math.cos(math.radians(a)), 1.9 + 0.62 * math.sin(math.radians(a))) for a in (0, 20, 40, 60)]
+    prof = [(-hl, z0), (hl - 0.12, z0), (hl, 1.45)] + nose + [(hl - 0.6, 2.56), (hl - 1.0, ze), (-hl, ze)]
+    nose_section(prof, hl - 1.0, zc=3.6, roofcol=m_cc())
+    windscreen(1, hl - 0.6, 2.56, hl - 0.98, ze - 0.08, b - 0.2)
+    for p, q in zip(nose, nose[1:]):
+        RL.on_face(1, p, q, 0.0, 1.0, b, paint(C_CREAM), off=0.016)
+    RL.on_face(1, (hl, 1.45), nose[0], 0.35, 1.0, b, paint(C_CREAM), off=0.016)
+    for s in (1, -1):                                     # the moustache
+        for g, o, m in ((0.04, 0.01, dark("#141414")), (0.0, 0.018, paint(C_CREAM))):
+            prism("y", [(-hl, 1.62 - g), (1.0, 1.62 - g), (hl, 1.6 - g)] + [(x, z) for x, z in nose] + [(1.7, 2.1 + g), (0.6, 1.92 + g), (-hl, 1.92 + g)],
+                  *vparts.yspan(s, b, b + o), m, "moustache")
+    lamp(1, hl - 0.02, 0, 2.02, r=0.2)
+    star(hl + 0.02, 0, 1.42, 0.16, mat("#b81c14", 0.5), face=1)
+    ends(1, hl - 0.05, ZF - 0.15, 1.36, col="#2a2a28")
+    cab_door(1, hl, 1.75, z0, ze - 0.1)
     for s in (1, -1):
-        outline(hl - 1.75, hl - 1.25, z0 + 0.1, ze - 0.1, s, b)
-        for x in (-2.8, -2.0, -1.2, -0.4, 0.4, 1.2):              # porthole windows
-            acyl("y", (x, 2.45), s * (b + 0.01) - 0.01, s * (b + 0.01) + 0.01, 0.15, m_glass(), n=10)
-        louvres(-3.6, 1.6, 1.95, 2.2, s, b, n=12)
-    # the turbine hump and exhaust
-    prism("y", [(-2.9, ze), (0.9, ze), (0.6, ze + 0.42), (-2.6, ze + 0.42)], -0.75, 0.75, m_cc(), "hump")
-    for x in (-1.8, -1.0):
-        box(x - 0.3, -0.45, ze + 0.42, x + 0.3, 0.45, ze + 0.5, dark("#1a1a1a"))
+        for x in (-3.1, -2.2, -1.3, -0.4, 0.5):
+            pane(x - 0.3, x + 0.3, 2.4, 2.9, s, b, frame=0.04)
+    # the turbine housing and its exhausts
+    prism("y", [(-3.5, ze + 0.2), (1.3, ze + 0.2), (0.9, ze + 0.42), (-3.3, ze + 0.42)], -0.72, 0.72, mat(RL.R_ALU, 0.45, 0.3, tex="metal"), "housing")
+    for x in (-2.6, -1.4, -0.2):
+        box(x - 0.42, -0.5, ze + 0.42, x + 0.42, 0.5, ze + 0.5, dark("#1a1a1a"))
         for i in range(4):
-            box(x - 0.28 + i * 0.16, -0.42, ze + 0.5, x - 0.22 + i * 0.16, 0.42, ze + 0.54, mat("#5a5a56", 0.5, tex="flat"))
-    roof_box(-3.7, -3.0, -0.6, 0.6, 3.55, 3.7)
+            box(x - 0.36 + i * 0.22, -0.46, ze + 0.5, x - 0.3 + i * 0.22, 0.46, ze + 0.54, paint("#5a5a56"))
     fuel_tank(-1.4, 1.2, 0.5, 0.95)
     bogie3(2.35)
     bogie3(-2.35)
 
 
 def te109():
-    """TE109 'Lyudmila' (1970) twin-cab freight diesel: recessed flat cab fronts with big windscreens,
-    a yellow-on-cream stripe band, side windows and a long louvre band. Symmetric (4-view)."""
+    """TE109 'Ludmilla' (1970) twin-cab freight diesel: tall and square with a bright aluminium roof, a very broad cream belt in
+    the middle of the side and round both fronts, company colour above and below. Symmetric (4-view)."""
     hl, b = HL, B
     z0, zw, ze, zc = ZF, 2.5, 3.38, 3.62
     frame_skirt(hl, z0 - 0.32, z0)
-    box_loco_body(hl, b, z0, zw, ze, zc, nose=0.22)
+    box_loco_body(hl, b, z0, zw, ze, zc, nose=0.18, roofcol=mat("#c2c6c4", 0.6, tex="metal"))
+    belt(-hl, hl, 1.64, 2.18, C_CREAM)
     for f in (1, -1):
-        windscreen(f, hl - 0.03, zw + 0.08, hl - 0.2, ze - 0.1, b - 0.18, gap=0.08)
-        fbox(f, hl, hl + 0.015, -b, b, 1.75, 2.15, dark("#141414"))
-        fbox(f, hl + 0.015, hl + 0.03, -b + 0.04, b - 0.04, 1.8, 2.1, mat(CREAM, 0.6))
-        # the TE109's yellow 'V' on the nose
-        for k in range(5):
-            y = 0.15 + k * 0.17
-            for s in (1, -1):
-                fbox(f, hl + 0.03, hl + 0.04, s * y - 0.08, s * y + 0.08, 1.85 + k * 0.045, 1.9 + k * 0.045,
-                     mat(YELLOW, 0.6))
-        for y in (-(b - 0.3), b - 0.3):
-            lamp(f, hl, y, 1.55, r=0.09)
-            lamp(f, hl, y * 0.7, 1.55, r=0.06, col=TAIL, emit=0.8)
-        lamp(f, hl - 0.24, 0, ze + 0.05, r=0.12)
-        headstock(f, hl, ZF - 0.15, col="#2a2a28")
-        for s in (1, -1):
-            pane(f * (hl - 0.55) - 0.25, f * (hl - 0.55) + 0.25, zw + 0.1, ze - 0.15, s, b, frame=0.04)
-            outline(f * (hl - 1.15) - 0.27, f * (hl - 1.15) + 0.27, z0 + 0.1, ze - 0.1, s, b)
-    stripe(-hl, hl, 1.8, 2.1, CREAM)
-    louvres_side(-2.4, 2.4, 2.4, 3.25, 7)
-    for x in (-1.6, 0.0, 1.6):
-        acyl("z", (x, 0), zc - 0.05, zc + 0.08, 0.45, dark("#2a2a2a"), n=12)
+        windscreen(f, hl - 0.02, zw + 0.06, hl - 0.15, ze - 0.1, b - 0.1, gap=0.08)
+        front_belt(f, hl, 1.64, 2.18, C_CREAM)
+        star(f * (hl + 0.03), 0, 1.91, 0.2, mat("#b81c14", 0.5), face=f)
+        lamp(f, hl - 0.2, 0, ze + 0.06, r=0.13)
+        ends(f, hl, ZF - 0.15, 1.42, col="#2a2a28")
+        cab_window(f, hl, 0.55, zw + 0.08, ze - 0.14)
+        cab_door(f, hl, 1.25, z0, ze - 0.1)
+    louvres_side(-2.2, 2.2, 2.5, 3.2, 5)
+    for x in (-1.9, 1.9):
+        box(x - 0.55, -0.75, zc - 0.12, x + 0.55, 0.75, zc + 0.05, dark("#1e2022"))
+        for i in range(4):
+            box(x - 0.5, -0.66 + i * 0.4, zc + 0.05, x + 0.5, -0.58 + i * 0.4, zc + 0.08, paint("#6a6c6a"))
+    fan(0, zc, 0.55)
     fuel_tank(-1.2, 1.2, 0.55, 1.0)
     bogie3(2.4)
     bogie3(-2.4)
 
 
 def tep70():
-    """TEP70 (1973) twin-cab passenger diesel: a raked lower nose under a wide windscreen at both
-    ends, a broad cream band with the window strip, roof fans. Symmetric (4-view)."""
+    """TEP70 (1973) twin-cab passenger diesel: white upper body with a long black window strip, company colour below, and at both
+    ends a raked white beak under a wide screen; light grey roof with four fans. Symmetric (4-view)."""
     hl, b = HL, B
     z0, ze, zc = ZF, 3.4, 3.65
     frame_skirt(hl, z0 - 0.35, z0)
-    prof = [(-hl, z0), (hl, z0), (hl, 1.65), (hl - 0.32, 2.35), (hl - 0.5, ze), (-hl + 0.5, ze), (-hl + 0.32, 2.35),
-            (-hl, 1.65)]
+    prof = [(-hl, z0), (hl, z0), (hl, 1.6), (hl - 0.42, 2.35), (hl - 0.66, ze), (-hl + 0.66, ze), (-hl + 0.42, 2.35),
+            (-hl, 1.6)]
     side_prism(prof, b, m_cc())
-    rail.arched_roof(-hl + 0.5, hl - 0.5, b, ze, zc, mat("#5e605c", 0.7, tex="metal"), over=0.02)
+    rail.arched_roof(-hl + 0.66, hl - 0.66, b, ze, zc, mat("#9a9e9e", 0.7, tex="metal"), over=0.02)
+    belt(-hl + 0.7, hl - 0.7, 2.2, 3.37, C_WHITE)
+    for s in (1, -1):
+        sbox(-hl + 0.75, hl - 0.75, s, b + 0.018, b + 0.026, 2.46, 3.02, dark("#15181b"))
+        for x in (-2.35, -1.4, -0.47, 0.47, 1.4, 2.35):
+            pane(x - 0.38, x + 0.38, 2.51, 2.97, s, b + 0.026)
     for f in (1, -1):
-        windscreen(f, hl - 0.33, 2.4, hl - 0.48, ze - 0.08, b - 0.2, gap=0.07)
-        # a cream panel over the raked nose with the lamps
-        face = [(f * (hl + 0.012), -b + 0.05, 1.7), (f * (hl + 0.012), b - 0.05, 1.7),
-                (f * (hl - 0.3 + 0.012), b - 0.05, 2.28), (f * (hl - 0.3 + 0.012), -b + 0.05, 2.28)]
-        RL.face4(face[::f], mat(CREAM, 0.6))
-        for y in (-(b - 0.3), b - 0.3):
-            lamp(f, hl, y, 1.45, r=0.09)
-        lamp(f, hl - 0.52, 0, ze + 0.05, r=0.12)
-        star(f * (hl + 0.02), 0, 1.35, 0.14, mat("#b81c14", 0.5), face=f)
-        headstock(f, hl, ZF - 0.15, col="#2a2a28")
+        RL.on_face(f, prof[3], prof[4], 0.0, 1.0, b, dark("#101418"), off=0.01)
+        windscreen(f, hl - 0.44, 2.42, hl - 0.63, ze - 0.08, b - 0.14, gap=0.07)
+        RL.on_face(f, prof[2], prof[3], 0.02, 0.97, b, paint(C_WHITE))
         for s in (1, -1):
-            outline(f * (hl - 1.05) - 0.27, f * (hl - 1.05) + 0.27, z0 + 0.1, ze - 0.12, s, b)
-    stripe(-hl + 0.3, hl - 0.3, 2.35, 2.95, CREAM)
-    for s in (1, -1):                                          # the window strip in the cream band
-        for x in (-2.6, -1.85, -1.1, 1.1, 1.85, 2.6):
-            pane(x - 0.3, x + 0.3, 2.45, 2.85, s, b + 0.022, frame=0.03)
-    louvres_side(-0.8, 0.8, 2.4, 2.95, 2)
-    louvres_side(-2.9, 2.9, 1.5, 2.15, 10)
-    for x in (-1.5, -0.5, 0.5, 1.5):
-        acyl("z", (x, 0), zc - 0.05, zc + 0.07, 0.38, dark("#2a2a2a"), n=12)
+            prism("y", [(f * (hl - 0.73), 2.2), (f * (hl - 0.36), 2.2), (f * (hl - 0.42), 2.36), (f * (hl - 0.65), 3.37), (f * (hl - 0.73), 3.37)],
+                  *vparts.yspan(s, b, b + 0.018), paint(C_WHITE), "cheek")
+        star(f * (hl + 0.02), 0, 1.38, 0.17, mat("#b81c14", 0.5), face=f)
+        lamp(f, hl - 0.68, 0, ze + 0.05, r=0.13)
+        ends(f, hl, ZF - 0.15, 1.4, col="#2a2a28")
+        cab_door(f, hl, 1.05, z0, 2.2)
+    louvres_side(-1.7, 1.7, 1.5, 1.85, 4)
+    for x in (-1.8, -0.6, 0.6, 1.8):
+        fan(x, zc, 0.42)
     fuel_tank(-1.2, 1.2, 0.5, 0.95)
     bogie3(2.35)
     bogie3(-2.35)

@@ -19,7 +19,8 @@ for first, _args, _scale in jobs_vehicles.VEHICLES:
         if sid not in base:
             continue
         _, _, _, w, h, xo, yo = base[sid]
-        m = json.load(open(os.path.join(sheet.ROOT, "sprites/soviet/meta/%d.json" % sid)))["base"]
+        m = json.load(open(os.path.join(sheet.ROOT, "sprites/soviet/meta/%d.json" % sid)))
+        m = m.get("body", m["base"])          # without the contact shadow
         sx = (xo + w / 2) - (m[2] + m[0] / 2)        # px to move ours right
         sy = (yo + h) - (m[3] + m[1])                  # px to move ours down
         # one metre along +X moves a sprite 2 px left and 1 px down, along +Y 2 px right and 1 px down

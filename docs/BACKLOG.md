@@ -42,15 +42,12 @@ Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa
 - Monorail and maglev: beams that run straight up the screen look like pillars, for example in front of a depot door.
 
 **Vehicles**
-- Road vehicles have no contact shadow; aircraft do.
-- The diesel locomotives look alike at 1x: give some a cream or yellow band. Tu-154 and Il-62 are hard to tell apart at 1x.
+- Tu-154 and Il-62 are hard to tell apart at 1x.
 - Cargo ship hatch covers are entirely in company colour, which glows for a bright company.
 
 **Tools**
 - A flicker test scene with town houses and buses.
 - Corner house 1460 comes out 10 px (at 4x) shorter than the committed sprite when re-rendered: compare the two before replacing it.
-- Climate lorries were rendered before their last change of scale: 3622 comes out 2 px longer when re-rendered. Re-render all of
-  them once (models climate_vehicles) and look at the lanes. A re-render of one sprite of each other kind matched the committed files.
 - Scripts that look unneeded, kept until the owner decides: the old names of `render.sh` (`climate_infra_build.sh`,
   `climate_render.sh`, `detail_render.sh`, `ind_rp.sh`, `town_render.sh`, `trams_build.sh`), `climate_build.sh`, `mono_shot.sh`
   (`saveshot.sh` does it), `water_restyle.py`, `water_zoomtest.py`.

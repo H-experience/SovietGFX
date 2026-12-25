@@ -32,6 +32,8 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import veh_shadow
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
 VERSION = "finish-18"         # bump when the output changes: nmlc_override clears NML's cache on a new version
@@ -433,13 +435,21 @@ def requant8(sid, im):
     ys, xs, px = ys[ok], xs[ok], px[ok]
     if len(ys):
         cls = sprite_class(sid)
+        shade = "body" in m and (px[:, 3] < 255) & (px[:, :3].max(1) < 60)       # a road vehicle's contact shadow
+        if shade is not False and shade.any():
+            px = px.astype(float)
+            px[shade, :3] = veh_shadow.Shadow.on_road(px[shade])
         if cls == "flat" and family(sid) in ("build", "vehicle"):      # grounds must match the tiles round them
             keep = src[..., 3] > 0
             if lot(sid):
                 keep = keep & ~lot(sid)[0]
             if zmask is not None:
                 keep = keep & (zmask == 0)
+            if shade is not False:
+                keep = keep & ~((src[..., 3] < 255) & (src[..., :3].max(-1) < 60))
             lab = smooth_ab(oklab(src[..., :3].astype(float)), keep)[ys + yo - zy, xs + xo - zx]
+            if shade is not False and shade.any():
+                lab[shade] = oklab(px[shade, :3])
             new = quantise_flat(lab)
             if family(sid) == "build":
                 # trees as in the landscape; lawns near the tile's edge as in the ground sprites

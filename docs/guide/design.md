@@ -35,6 +35,8 @@ different brightness, and no texture finer than a pixel.
   back plate, square on the mast. Compare every direction with OpenGFX.
 - **Tall industry needs structure up to the top.** The steel mill was sent back for plain one-coloured shapes, mostly on the roofs. Platforms, railings, pipes,
   hoists and bands fixed it; judge the top third of a building first, that is what players see.
+- **Engines differ in outline, roof and light band.** At 1x a stripe under 0.45 m does not exist. No two engines that can be bought in the same
+  climate share the same row of the [table below](#how-the-engines-differ); company colour keeps the largest painted area.
 - **Painted lines need a calm ground.** The meadow grass broke up the stadium's white lines at 1x; the pitch has its own mown turf now (`turf` in `lots.py`).
 - **Common buildings must bear repetition.** A house type that fills cities can't be a landmark or carry a hotel's name.
 - **One scale.** Storey heights are constants (`FH*` in models/bld.py), all aircraft share one scale, and so do machines and buildings on one tile.
@@ -44,3 +46,32 @@ different brightness, and no texture finer than a pixel.
 - **Loose material is matte and broken.** Coal, ore and rubble heaps come from `industry_coal.loose_heap()` / `stockpile()`: tipped
   loads at the angle of repose (37 degrees), a crumbly surface, angular pieces that get bigger towards the foot, dust on the yard,
   no sheen. Any gloss, metre-wide facet or ball makes coal look like plastic.
+
+## How the engines differ
+
+What a player sees at 1x. Check a change with `cc_sheet.py`, all engines of the climate side by side, in a dark, a bright and a pale company colour.
+CC = company colour. T = temperate, A = sub-arctic and sub-tropical, all = every climate with monorail and maglev.
+
+| First id | Prototype | Climate | Roof | Light paint | Outline |
+|---|---|---|---|---|---|
+| 2929 | M62 (two engines) | T | black, two fans | yellow belt, V on both fronts | square box |
+| 2933 | TEP60 | T | CC | cream upper body with portholes, moustache | both noses round |
+| 2941 | 2TE10L | T | light grey, black chamber with one huge fan | yellow under the roof, yellow nose | short blunt nose |
+| 2949 | D1 | T | aluminium, ventilators | cream belt under the windows | round front |
+| 2957 | DR1A | T | grey, black radiator box | white window zone | raked front, black mask |
+| 2937 | VL10 (two engines) | T | red oxide, resistors | yellow sill belt | two pantographs, sunk machine roof |
+| 2973 | ER2 | T | grey, ventilator boxes | yellow front panel, thin cream belt | flat front, one pantograph |
+| 2965 | ER200 | T | CC | white belt and nose, black ribbon | long wedge, one pantograph |
+| 3065 | ChME3 | A | light cab roof | yellow belt and railings | low hood, tall cab |
+| 3033 | TE3 | A | CC | yellow belt round the bonnet | bonnet nose |
+| 3017 | 2TE116 | A | black, light chamber with three fans | cream arrow | raked nose |
+| 3025 | 2TE121 | A | dark, chamfered, four fans | light grey lower body | angular, black screen |
+| 3049 | TEP70 | A | grey, four fans | white upper body, white beak | raked beaks |
+| 3053 | GP1 | A | CC, aluminium turbine housing | cream moustache | round nose |
+| 3061 | TE109 | A | bright aluminium, two grilles | cream belt | square box |
+| 2981 | X2001 | all | white | none, black ribbon round the ends | capsule |
+| 2985 | Millennium Z1 | all | CC | white nose and window zone | bullet |
+| 3009 | Lev1 | all | black, two grilles | yellow ends, black ribs | armoured box |
+| 3013 | Lev2 | all | CC, walkway | white domes with one lamp | barrel |
+| 2993 | Lev3 | all | CC | white flank and nose | wedge with tail fins |
+| 3001 | Lev4 | all | white, CC spine | white back, black belly | the Buran orbiter |

@@ -118,6 +118,9 @@ def render(job, outdir, glow_only=False):
             o.matrix_world = (__import__("mathutils").Matrix.Translation((wx, wy, 0.0)) @
                               __import__("mathutils").Matrix.Rotation(ang, 4, "Z") @
                               __import__("mathutils").Matrix.Scale(s, 4)) @ o.matrix_world
+        if job.get("shadow"):             # palettize.py lays the contact shadow under the sprite
+            import veh_shadow
+            veh_shadow.outline(parts, s, os.path.join(outdir, "foot", "%s.json" % job["id"]))
     if not glow_only:
         bpy.context.scene.render.filepath = os.path.join(outdir, "%s.png" % job["id"])
         bpy.ops.render.render(write_still=True)

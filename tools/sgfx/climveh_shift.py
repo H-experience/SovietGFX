@@ -20,7 +20,8 @@ for first, *_ in C.ROAD:
         if sid not in base or not os.path.exists(mf):
             continue
         _, _, _, w, h, xo, yo = base[sid]
-        m = json.load(open(mf))["base"]
+        m = json.load(open(mf))
+        m = m.get("body", m["base"])          # without the contact shadow
         sx = (xo + w / 2) - (m[2] + m[0] / 2)
         sy = (yo + h) - (m[3] + m[1])
         wx, wy = (sy - sx / 2) / 2, (sy + sx / 2) / 2
