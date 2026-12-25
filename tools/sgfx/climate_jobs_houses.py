@@ -87,8 +87,8 @@ def add_jobs(add):
         one(s, "long_slab", 2, part=part)
         one(b, "long_slab", part=part)
         one(bs, "long_slab", part=part, snow=True)
-    # 0x05 large office 1975 above the snow line: master's Khrushchyovka (1440-1442) with snow
-    one(4569, "khrushchyovka", snow=True)
+    # 0x05 large office 1975 above the snow line: master's corner house of panels (1440-1442) with snow
+    one(4569, "panel", model="cityblock", snow=True)
 
     # ---- sub-tropical -------------------------------------------------------------------------
     # The sprites carry their own plot (alpha=200). Stages: site (stage 0 in the house table), shell

@@ -158,10 +158,8 @@ lot(1424, GRASS, urban(A_, [(12.0, 4.0, 15.7, 10.0)], path((12.6, 11.0), (14.4, 
 B_ = (1.5, 1.5, 11.5, 14.5)
 lot(1429, GRASS, urban(B_, [(11.5, 5.1, 15.7, 10.9)], path((15.0, 11.0), (13.8, 13.0), (13.4, 17.0), a=0.65, w=1.1), worn(0.25)),
     [("flowers", 12.6, 11.6, 13.4, 12.4), ("bench", 12.6, 3.6, "y"), ("bench", 14.4, 3.2, "y")], B_, 9)
-C_ = (1.2, 1.0, 10.6, 11.0)
-lot(1433, GRASS, urban(C_, [(10.6, 5.2, 15.7, 6.8)], path((11.4, 6.8), (11.8, 11.4), (9.6, 13.6), (9.0, 17.0), w=1.1, a=0.75),
-                       patch(6.4, 14.2, 2.0, 1.1, a=0.6), patch(12.4, 8.2, 1.0, 1.2, a=0.55), worn(0.35)),
-    [("sandbox", 5.6, 13.5), ("bench", 7.8, 14.4, "x"), ("bench", 11.9, 7.7, "y"), ("laundry", 1.0, 13.0, 1.0, 15.4)], C_, 9)
+C_ = (0.0, 0.0, 16.0, 16.0)              # the low corner house (models/cityblock.py) fills its tile and hides the yard behind it: a plain plot, no props
+lot(1433, GRASS, F(rect(0.6, 0.6, 7.4, 7.4)), [], C_, 11)
 D_ = (1.5, 1.0, 13.5, 15.0)              # house of soviets: a paved front, lawns at the corners
 lot(1437, GRASS, urban(D_, [(13.5, 3.0, 15.7, 13.0)], strip=0.7), [("flowers", 14.4, 13.4, 15.2, 14.2)], D_, 12)
 E_ = (3.0, 2.5, 12.8, 13.0)
@@ -209,9 +207,6 @@ for ids, (x0, y0, x1, y1) in ((range(1479, 1483), (7.7, 8.0, 24.3, 24.0)), (rang
 
 # houses that every climate builds from one sprite, on concrete: a courtyard of trodden earth (bare land, the same everywhere)
 yardy = dict(m="bare", soft=0.5, rough=0.5, end=0.1, a=0.95)
-lot(1442, CONCRETE, F(rect(12.8, 0.7, 15.3, 6.4, **yardy), rect(12.8, 9.6, 15.3, 15.3, **yardy), rect(0.7, 14.6, 12.4, 15.3, **yardy)),
-    [("bench", 13.0, 9.8, "y")], **own)
-lot(1545, CONCRETE, F(patch(1.2, 15.0, 0.9, 0.9, m="bare", end=0.6), patch(15.0, 0.9, 0.9, 0.9, m="bare", end=0.6), patch(1.4, 5.5, 0.9, 4.0, m="bare")), **own)
 lot(1565, CONCRETE, F(rect(12.9, 0.7, 15.4, 6.6, **yardy), rect(12.9, 9.4, 15.4, 15.4, **yardy), rect(0.7, 13.6, 6.6, 15.4, **yardy), rect(9.4, 13.6, 12.6, 15.4, **yardy)),
     [("bench", 13.4, 9.6, "y")], **own)
 
@@ -269,7 +264,7 @@ for p, sid in (((0, 0), 4475), ((0, 1), 4476)):
         part=p, tiles=(1, 2), seed=475, **own)
 # ... and above it, where the game keeps the summer ground or the concrete under the snowy house
 ALL_ROUND = lambda f: F(ring(f, 0.7, a=0.5), path((f[2], (f[1] + f[3]) / 2), (17.0, (f[1] + f[3]) / 2), w=1.9), path((14.8, 8.0), (14.8, 14.8), (8.0, 15.0), a=0.5, w=0.9))
-for sid, foot, props in ((4569, (3.0, 1.5, 12.5, 14.5), []), (4574, (2.0, 2.0, 14.0, 14.0), []), (4575, N3, PIPES), (4576, (1.5, 1.5, 14.0, 14.5), []),
+for sid, foot, props in ((4574, (2.0, 2.0, 14.0, 14.0), []), (4575, N3, PIPES), (4576, (1.5, 1.5, 14.0, 14.5), []),
                          (4577, (1.5, 1.5, 14.0, 14.0), []), (4578, (2.0, 2.0, 13.5, 14.0), []), (4579, (2.0, 1.5, 12.0, 14.5), []), (4585, N6, PIPES),
                          (4582, (2.0, 2.0, 14.0, 14.0), [])):
     lot(sid, SNOW, ALL_ROUND(foot), props, **own)

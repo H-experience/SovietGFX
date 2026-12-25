@@ -29,8 +29,9 @@ def add_town(house, add):
     one(1529, "stalinka", v="shop")
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
-    # small block of flats 1968 (house 2, 12 x 12 box)
-    house((1430, 1431, 1432), "smallflats")
+    # small block of flats 1968 (house 2, 12 x 12 box), also in small towns: low corner house of yellow plaster
+    for stage, sid in enumerate((1430, 1431, 1432), 1):
+        add(sid, "cityblock", args=dict(kind="plaster", stage=stage), flags="")
 
     # office block 1957 (house 1, box 14 x 16): polyclinic
     house((1426, 1427, 1428), "polyclinic")

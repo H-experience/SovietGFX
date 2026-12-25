@@ -26,7 +26,7 @@ def cielab(rgb):
     return np.stack([116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)], -1)
 
 
-GROUPS = {"houses": {"bld", "town", "monuments", "climate_town", "climate_south"},
+GROUPS = {"houses": {"bld", "cityblock", "town", "monuments", "climate_town", "climate_south"},
           "industry": {"industry", "climate_industry", "industry_objects", "industry_airport"},
           "vehicles": {"veh", "rail", "ships", "planes", "climate_veh", "climate_rail"},
           "terrain": {"terrain_ground", "climate_ground", "terrain_trees", "climate_trees"}}
