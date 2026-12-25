@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""water_look.py OUT.png ZOOM [DIR] [--frame N] [--edges river|canal] - water_preview.py with OUR sea tile.
+"""water_look.py OUT.png ZOOM [DIR] [--frame N] [--edges river|canal] [--32bpp] - water_preview.py with OUR sea tile.
 
 water_preview.py's island (or, with --edges, its river / canal channel), but the flat sea is our 4061
 (or the flat river water), and water pixels show OpenTTD's water palette animation frame N (0..4;
 32bpp: the frame colour at the pixel's brightness, as AdjustBrightness does). DIR: a sprites/soviet
 style directory (default sprites/soviet), e.g. one written by water_gen.py with WG_OUT set.
+--32bpp: at zoom 1 the 32bpp sprites (what most people see) instead of the 8bpp ones.
 """
 import sgfx_env; sgfx_env.help(__doc__)
 import json, os, sys
@@ -24,6 +25,9 @@ if "--frame" in args:
 edges = None
 if "--edges" in args:
     i = args.index("--edges"); edges = args[i + 1]; del args[i:i + 2]
+full = "--32bpp" in args
+if full:
+    args.remove("--32bpp")
 out, z = args[0], int(args[1])
 d = os.path.abspath(args[2]) if len(args) > 2 else WG.SOV
 WG.SOV, WG.WDIR, WP.SOV = d, os.path.join(d, "water"), d
@@ -37,7 +41,7 @@ def colour(m, v):
 
 
 def load_named(dd, name, zz, base):
-    if zz == 1:
+    if zz == 1 and not full:
         im = Image.open(os.path.join(dd, "png", "%s.png" % name))
         a = np.array(im.convert("RGBA"))
         p = np.array(im)

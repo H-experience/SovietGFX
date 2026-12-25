@@ -124,6 +124,7 @@ More tools to run by hand:
 | `monogame.sh`, `mono_shot.sh`, `mono_portals.sh` | monorail and maglev: a test yard, shots from a savegame, tunnel portals per climate |
 | `water_ingame.sh`, `water_hills_ingame.sh`, `water_canal_ingame.sh` + `water_diff.py` | water at every zoom level, in two animation steps |
 | `glow_film.sh` + `glow_diff.py`, test AI `glow_ai` | flames and lamps as a film, what changes in it, GIFs ([glow.md](glow.md)) |
+| `LAND=generated YEAR=1990 yard.sh`, test AI `ship_ai` | ships in all eight headings on a ring at sea, waiting at docks on all four sides, in locks and on aqueducts of both axes |
 | `LAND=generated YEAR=1990 yard.sh`, test AI `depot_ai` | ship depots on both axes, on sea, canal and river, with four sizes of ships going through; film them with `glow_film.sh` |
 | `fx_ingame.sh` | smoke and sparks: several shots of one tile |
 | `flicker_ingame.sh`, `ind_flicker.sh`, `mono_flicker.sh` + `flicker_diff.py` | flicker, below |

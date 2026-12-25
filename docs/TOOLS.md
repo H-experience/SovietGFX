@@ -106,7 +106,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `tree_preview.py` `OUT.png CLIMATE [--z 1\|4] [--bpp 8\|32] [--n N] [--seed S]` | A quick forest patch |
 | `tree_species_sheet.py` `INDIR OUT.png [--z 1\|4] [--cols N]` | Contact sheet of tree_species_render.py output |
 | `vehsheet.py` `OUT.png FIRSTID [FIRSTID ...]` | Per vehicle a row of the 8 OpenGFX sprites and a row of ours below, enlarged, red dot = origin |
-| `water_look.py` `OUT.png ZOOM [DIR] [--frame N] [--edges river\|canal]` | Water_preview.py with OUR sea tile |
+| `water_look.py` `OUT.png ZOOM [DIR] [--frame N] [--edges river\|canal] [--32bpp]` | Water_preview.py with OUR sea tile |
 | `water_preview.py` `OUT.png [ZOOM]` | A small hilly island in the sea drawn with our shore sprites |
 
 ## Build steps (called by render.sh and rebuild_all.sh)
