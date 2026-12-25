@@ -10,6 +10,10 @@ tools/sgfx/release.sh 1.3 --publish    # only after a person has played it: tags
 ```
 
 Before the first command: `changelog.txt` starts with the line `SovietGFX 1.3 (date)`, a line of dashes and the entries, everything is committed (for `--publish` also on GitHub's master), and `OPENGFX` is set in `sgfx.env` (the server test
+
+Then the page players are linked to, `CHANGELOG.md`: put before and after pictures into `docs/changelog/` as
+`VERSION-NN-name.jpg` (about 1600 px wide), add their captions to `docs/changelog/captions.txt`, and run
+`python3 tools/sgfx/changelog_page.py`. Never edit `CHANGELOG.md` by hand. The link stays the same for every version.
 needs it). Without `--publish` nothing leaves the machine. The BaNaNaS upload stays a manual step (below).
 
 A **test bundle** for other people is not a release: build it with `make bundle_tar`, say that it is a test, and

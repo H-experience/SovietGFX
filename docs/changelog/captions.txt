@@ -1,0 +1,3 @@
+1.4-01-monuments.jpg: Monuments: old above, new below
+1.4-02-stations.jpg: Stations: old on the left, new on the right
+1.4-03-ship-depot.jpg: Ship depot: old on the left, new on the right

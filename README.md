@@ -51,7 +51,7 @@ What it covers:
 - **Vehicles:** Soviet road vehicles, trains, ships and aircraft, including the lorries, wagons and
   locomotives that only appear in the sub-arctic and sub-tropics.
 
-Toyland and the user interface stay OpenGFX's. The [changelog](changelog.txt) lists what is new in each version.
+Toyland and the user interface stay OpenGFX's. The [changelog](CHANGELOG.md) lists what is new in each version.
 
 It is its own base set (shortname `SOVG`, files `sovietgfx.obg` and `sgfx*.grf`),
 so it installs next to OpenGFX without replacing it.

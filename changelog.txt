@@ -1,3 +1,12 @@
+SovietGFX 1.4 (not released yet)
+--------------------------------
+- Monuments: all five made again as real sculptures, among them the company statue, the war memorial, the fountain
+  and the girl with an oar
+- Stations: the row of station palaces is gone. Open tracks where you can see your trains, canopies over the platforms
+  and small pavilions; railway, monorail and maglev each have their own style
+- Ship depot: a brick repair hall between two quays with a gantry crane, instead of an empty shed
+- Industries: far fewer slogans, stars and flags; most buildings now carry ordinary signs with what they are
+
 SovietGFX 1.3 (24 Dec 2026)
 ---------------------------
 - Lights and flames move: glowing iron at the steel mill, flares at the refinery and oil rig, level crossings,
