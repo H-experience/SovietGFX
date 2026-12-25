@@ -697,6 +697,7 @@ import models.industry_misc          # noqa: E402,F401
 import models.industry_oil           # noqa: E402,F401
 import models.industry_farm          # noqa: E402,F401
 import models.industry_heavy         # noqa: E402,F401
+import models.industry_copper        # noqa: E402,F401
 import models.industry_objects       # noqa: E402,F401
 import models.industry_airport       # noqa: E402,F401
 import models.industry_vehicles      # noqa: E402,F401
