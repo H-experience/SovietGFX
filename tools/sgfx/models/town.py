@@ -695,7 +695,7 @@ def smallflats(stage=3):
 @kind
 def ministry(stage=3, v="admin"):
     """Tall office 1963 (box 14 x 14 x 60): v=admin a modernist administration block (white ribbon
-    windows, glass lobby, flagpole); v=nii a brick research institute with window strips."""
+    windows, glass lobby, flagpole). The institute that shares its house type is prefab.institute."""
     x0, y0, x1, y1 = 1.5, 1.5, 12.0, 12.5
     fh, z0, floors = FH_PUBLIC, 1.2, 8
     if stage == 1:
@@ -731,28 +731,6 @@ def ministry(stage=3, v="admin"):
         box(x1 - 1.0, y1 - 1.0, top + 0.6, x1 - 0.9, y1 - 0.9, top + 6.0, mat("#d8d8d8"))       # flagpole
         box(x1 - 1.0, y1 - 0.9, top + 4.6, x1 - 0.95, y1 + 0.9, top + 5.9, mat("#c40000", tex="flat"))
         roof_bits(x0, y0, x1, y1, top + 0.15, seed=11, vents=3, ants=1)
-    else:
-        wall = "#a86450"
-        box(x0, y0, 0, x1, y1, z0, mat("#686868"))
-        box(x0, y0, z0, x1, y1, top, mat(wall, tex="brick"))
-        for face in ("x", "y"):
-            a, b = (y0, y1) if face == "x" else (x0, x1)
-            n = int((b - a) / 2.4)
-            st = (b - a) / n
-            for i in range(n):
-                c = a + st * (i + 0.5)
-                put(face, x0, y0, x1, y1, c - 0.75, c + 0.75, z0 + 0.6, top - 0.6, 0, 0.06, mat("#d8d0c0"))
-                for fl in range(floors):
-                    put(face, x0, y0, x1, y1, c - 0.6, c + 0.6, z0 + fl * fh + 0.8, z0 + fl * fh + 2.5, 0, 0.12,
-                        glz(GLASS))
-                    put(face, x0, y0, x1, y1, c - 0.6, c + 0.6, z0 + fl * fh + 2.5, z0 + fl * fh + 3.0 + 0.6, 0, 0.1,
-                        mat("#6c6c74", tex="flat")) if fl < floors - 1 else None
-        door("x", x0, y0, x1, y1, 7.0, z0 - 0.4, w=2.4, h=2.6, stage=3)
-        parapet_roof(x0, y0, x1, y1, top, mat("#d8d0c0"), h=0.8)
-        roofs.machine_room(3.0, 3.0, 7.0, 6.0, top, 3.2, mat(wall, tex="brick"), seed=13)
-        cyl(9.0, 9.0, top, top + 4.5, 0.9, mat("#9c9c9c", tex="metal"), n=10)        # water tank
-        cone(9.0, 9.0, top + 4.5, top + 5.2, 1.0, mat("#7c7c7c", tex="metal"), n=10)
-        roof_bits(x0, y0, x1, y1, top + 0.15, seed=12, vents=2, ants=2)
 
 
 @kind
