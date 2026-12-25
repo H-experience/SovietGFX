@@ -627,7 +627,7 @@ def build(species, stage=3, seed=1, autumn=False, winter=False, town=False, h=No
                 lost.add(i)
         keep = [i for i in range(len(pos)) if i not in lost]
         pos, par = subset(pos, par, keep)
-    tr = (0.12 + 0.0185 * H) * t["tr"] / t["stems"] ** 0.4
+    tr = (0.12 * (min(1.0, h / 9.0) if h else 1.0) + 0.0185 * H) * t["tr"] / t["stems"] ** 0.4
     bough = {"birch": "#6a5650", "poplar_pyr": "#66705a"}.get(species)       # only the trunk and the thick limbs are white
     bough = TT.barkmat(bough) if bough and stage != 6 else None
     dice = rnd.getstate()

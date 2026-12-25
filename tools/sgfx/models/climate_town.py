@@ -58,8 +58,8 @@ def snowfall(objs, t=0.22, min_nz=0.5, min_w=0.15):
 
 
 # Trees and shrubs round the finished northern houses (tile metres, before the part/dx/dy shift); the lawns
-# and the heating mains are in the grounds (lots_spec.py). Summer: birch, larch, shrubs;
-# above the snow line: snowy Siberian spruces and bare larches, snow mounds instead of shrubs.
+# and the heating mains are in the grounds (lots_spec.py). Summer: birch, rowan, larch, shrubs;
+# above the snow line: snowy Siberian spruces between bare birches, rowans and larches, snow mounds instead of shrubs.
 GREEN_N = {
     "north_flats": dict(trees=((15.0, 2.2, "birch", 10.0), (15.2, 13.6, "larch", 11.0), (1.4, 15.2, "birch", 9.0)),
                         bushes=((14.6, 5.0, 0.7), (14.6, 11.0, 0.8))),
@@ -92,11 +92,13 @@ GREEN_N = {
 
 
 def north_green(g, snow, seed=1):
-    """Trees and shrubs of GREEN_N entry g, the same trees with and without snow; returns the new objects."""
+    """Trees and shrubs of GREEN_N entry g; returns the new objects."""
     from models import treeplace
     before = set(bpy.data.objects)
     for i, (x, y, sp, h) in enumerate(g.get("trees", ())):
-        if sp == "birch" and (seed + i) % 3 == 0:       # the other tree of northern towns
+        if sp == "birch" and snow and i % 2 == 0:       # every plot keeps some green in winter: bare trees alone look dead
+            sp = "sib_spruce"
+        elif sp == "birch" and (seed + i) % 3 == 0:     # the other tree of northern towns
             sp, h = "rowan", h * 0.72
         treeplace.place(x, y, sp, h=h, seed=seed * 7 + i, snow=snow)
     for i, b in enumerate(g.get("bushes", ())):
