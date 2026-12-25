@@ -1,5 +1,5 @@
 """Three corner houses (1.5) in place of the plainest grey blocks. L plan: both street fronts stand on the tile's edge and run its full
-length, the yard with its trees is the open corner at the back.
+length, the yard is the open corner at the back.
 
   panel    1440-1442, 4569 with snow   five storeys of large panels, turquoise balconies, flat felt roof
   brick    1541, 1543, 1545            five storeys of red brick over a row of shops, green iron roof
@@ -7,14 +7,14 @@ length, the yard with its trees is the open corner at the back.
 
 Two of a kind may stand side by side, so all of them have six window bays per front (half a bay to each border), nothing special at
 the borders (no pillar, no end wall), and gable roofs whose ridges run on over the border. The yard's ground can never be seen: every
-wall in front of it is taller. A tree there shows only above the roof, so it has to be taller than the house.
+wall in front of it is taller. No trees in it: only their crowns showed, and at 1x they looked like bushes growing on the roof.
 """
 import random
 
 import bpy
 from kit import box, mat, windows, text, rod
 from models import bld, roofs, site
-from models.bld import FH, PLINTH, CONCRETE, GLASS, GLASS2, glz, yard
+from models.bld import FH, PLINTH, CONCRETE, GLASS, GLASS2, glz
 
 T, WING, BAYS = 16.0, 8.0, 6
 # Where the +Y front starts, metres from the border: at the tile's right corner OpenTTD redraws one pixel less than the tile is wide, and the
@@ -389,23 +389,13 @@ def chimneys(at, places, color):
 
 
 KINDS = dict(panel=panel, brick=brick, plaster=plaster)
-# the yard's trees (x, y, species, height), far back in the yard and tall: enough of the crown stands clear of the roof to read as a tree
-# behind the house. Lower or nearer ones look like a bush growing on the roof.
-TREES = dict(panel=((2.6, 1.6, "poplar", 24.0), (1.2, 4.4, "poplar", 22.0)), brick=((2.0, 3.0, "lime", 20.0), (4.0, 0.8, "poplar", 23.0)),
-             plaster=((2.0, 2.0, "birch", 17.0),))
-SNOWY = ((2.0, 2.0, "larch", 21.0),)
-
 
 @site.apart
 def build(kind, stage=3, snow=False):
-    from models import climate_town, treeplace
+    from models import climate_town
     before = set(bpy.data.objects)
     KINDS[kind](stage=stage)
     if snow:
         bpy.context.view_layer.update()
         climate_town.snowfall([o for o in bpy.data.objects if o not in before and o.type == "MESH" and
                                abs(max(v.co.z for v in o.data.vertices) - PLINTH) > 0.05])      # not between plinth and wall
-        for i, (x, y, sp, h) in enumerate(SNOWY):
-            treeplace.place(x, y, sp, h=h, seed=5 + i, snow=True)
-    elif stage == 3:
-        yard(seed=5, trees=TREES[kind])
