@@ -116,7 +116,7 @@ def t_func(axis, rev):
     return (lambda x, y: TILE - y) if rev else (lambda x, y: y)
 
 
-WOOD, WOOD_D, WOOD_L = "#6e573e", "#4c3a2a", "#86704f"       # boards, tarred beams, new or worn boards
+WOOD, WOOD_D, WOOD_L = "#7d5f3e", "#4f3a27", "#9a7c54"       # boards, tarred beams, new or worn boards
 W0, W1 = 2.8, 13.2           # edges of the wooden deck (one front railing for rail and road, so one width)
 
 
@@ -129,7 +129,7 @@ def wood_deck(F, t0, t1, road):
     F.box(t0, W0 + 0.3, -1.06, t1, W1 - 0.3, -0.96, mat("#2e241b", tex="flat"))              # the dark under them
     F.box(t0, W1 - 0.06, -0.62, t1, W1 + 0.08, -0.1, mw)                                    # edge boards
     F.box(t0, W0 - 0.08, -0.62, t1, W0 + 0.06, -0.1, mw)
-    tones = [mat(c, tex="wood") for c in (WOOD, "#75603f", "#665039", WOOD_L, "#6b5540")]
+    tones = [mat(c, tex="wood") for c in (WOOD, "#876a45", "#745738", WOOD_L, "#7b5e40")]
 
     def boards(v0, v1, z, w=0.62):
         k = math.floor(t0 / w)
@@ -175,7 +175,7 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
                     F.box(max(t - 0.22, t0), 8 - 2.5, BH - 0.2, min(t + 0.22, t1), 8 + 2.5, BH + 0.08,
                           mat("#4a3a2c" if kk % 3 else "#574634", tex="wood"))
             for v in (5.75, 10.25):                                      # guard timbers on the sleepers' ends
-                F.box(t0, v - 0.12, BH + 0.08, t1, v + 0.12, BH + 0.24, mat(WOOD_L, tex="wood"))
+                F.box(t0, v - 0.12, BH + 0.08, t1, v + 0.12, BH + 0.2, mat(WOOD_D, tex="wood"))        # (dark: light ones looked like two more rails)
             before = set(bpy.data.objects)
             if tt < t0:                    # the plain track leading on (concrete sleepers on ballast)
                 prism_ballast(F, tt, t0)
@@ -300,7 +300,7 @@ def haunch(F, v0, v1):
     F.box(-OV, v0 - 0.02, -0.62, TILE + OV, v1 + 0.12, -0.5, mat("#77736a", tex="flat"))          # drip line under the cornice
 
 
-GIRDER, GIRDER_L = "#46555f", "#74868f"
+GIRDER, GIRDER_L = "#5c6f7b", "#8c9ea8"
 
 
 def plate_girder(F, v):
@@ -310,12 +310,12 @@ def plate_girder(F, v):
     F.box(-OV, v - 0.09, -1.75, TILE + OV, v + 0.09, 1.3, ms)
     F.box(-OV, v - 0.38, 1.3, TILE + OV, v + 0.38, 1.46, ml)                # flanges
     F.box(-OV, v - 0.36, -1.9, TILE + OV, v + 0.36, -1.75, ml)
-    F.box(-OV, v - 0.15, 0.95, TILE + OV, v + 0.15, 1.3, mat("#51626d", rough=0.6, metal=0.2, tex="metal"))      # flange angles
-    F.box(-OV, v - 0.15, -1.75, TILE + OV, v + 0.15, -1.4, mat("#51626d", rough=0.6, metal=0.2, tex="metal"))
+    F.box(-OV, v - 0.15, 0.95, TILE + OV, v + 0.15, 1.3, mat("#677a86", rough=0.6, metal=0.2, tex="metal"))      # flange angles
+    F.box(-OV, v - 0.15, -1.75, TILE + OV, v + 0.15, -1.4, mat("#677a86", rough=0.6, metal=0.2, tex="metal"))
     for k in range(8):                                                       # stiffeners; a splice plate in mid-span
         t = 1.0 + 2.0 * k
         F.box(t - 0.07, v - 0.3, -1.75, t + 0.07, v + 0.3, 1.3, ml)
-    F.box(7.45, v - 0.13, -1.4, 8.55, v + 0.13, 0.95, mat("#5a6c77", rough=0.6, metal=0.2, tex="metal"))
+    F.box(7.45, v - 0.13, -1.4, 8.55, v + 0.13, 0.95, mat("#6e818d", rough=0.6, metal=0.2, tex="metal"))
     if s < 0:                                                                # brackets to the cross beams, on the deck side
         for k in range(4):
             t = 1.0 + 4.0 * k
@@ -449,7 +449,7 @@ PROFILE = {"north": (2.6, 8.0), "middle": (8.0, 8.0), "south": (8.0, 2.6)}      
 def arch(F, v):
     """Steel arch over the deck, one per tile, springing from the piers at the joints: two ribs with lacing between them,
     hangers and a tie girder."""
-    ms = mat("#a3adb1", rough=0.6, metal=0.1, tex="metal")
+    ms = mat("#929ea3", rough=0.6, metal=0.1, tex="metal")
     md = mat("#78858b", rough=0.6, metal=0.2, tex="metal")
     n, foot = 16, 0.75
     span = TILE - 2 * foot
@@ -630,7 +630,6 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
     elif part == "pillar":
         # one level of a pier: a column under each deck edge line (drawn at v = 12 and v = 3)
         mc = mat(CONCRETE2, tex="panel")
-        mh = mat(CONCRETE, tex="panel")
         if tile is None:
             # Piers stand at the joints, under the ends of the spans (and where the engine cuts the sprite in two on a slope).
             # Cantilever and tubular bridges draw only one sprite per joint: the whole pier, at the tile's north end.
@@ -640,10 +639,12 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
                 F.box((a + b) / 2 - 0.05, 1.15, -LEVEL, (a + b) / 2 + 0.05, 1.17, 0.0, mat("#77736a", tex="flat"))
         else:                                              # suspension: half a pier under each half pylon
             north, south = SUSP[tile]
-            for up, a, b, c in ((north, 0.0, 1.5, 1.7), (south, TILE, TILE - 1.5, TILE - 1.7)):
+            mj = mat("#77736a", tex="flat")
+            for up, a, b in ((north, 0.0, 1.5), (south, TILE, TILE - 1.5)):
                 if up:
-                    F.box(min(a, b), -1.1, -LEVEL, max(a, b), 1.1, 0.0, mc)
-                    F.box(min(a, c), -1.3, -0.45, max(a, c), 1.3, 0.0, mh)
+                    # from under the deck out to the pylon's plinth (v 14.35 to 16.45), which hung in the air beside a narrower pier
+                    F.box(min(a, b), -1.3, -LEVEL, max(a, b), 4.42, 0.0, mc)
+                    F.box(min(a, b), -1.32, -LEVEL + 0.02, max(a, b), 4.435, -LEVEL + 0.12, mj)
     objs = new_objs(before)
     if part == "front":
         _shift(objs, *((0.0, -12.0) if axis == "x" else (-12.0, 0.0)))
