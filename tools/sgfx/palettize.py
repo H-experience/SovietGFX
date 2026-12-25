@@ -145,6 +145,26 @@ def cc_by_light(r, g, b):
     return CC_LUM[min(7, max(0, int(v * 8.5) - 1))]
 
 
+def settle_cc(im, f):
+    """Jobs with cc_clean=True: no mix of company-colour paint and its surroundings in any f x f block of the render, as those
+    pixels stay purple in every company's colour. A block that is at least 40% paint becomes all paint, any other none."""
+    import numpy as np
+    a = np.asarray(clean_paint(im)).astype(np.float64)
+    h, w = a.shape[0] // f * f, a.shape[1] // f * f
+    b = a[:h, :w].reshape(h // f, f, w // f, f, 4).transpose(0, 2, 1, 3, 4).reshape(h // f, w // f, f * f, 4)
+    al = b[..., 3]
+    paint = (al > 0) & (b[..., 0] > b[..., 1] * 1.6 + 12) & (b[..., 2] > b[..., 1] * 1.6 + 12) & \
+        (np.abs(b[..., 0] - b[..., 2]) < 0.35 * np.maximum(b[..., 0], b[..., 2]))
+    wp, wo = al * paint, al * ~paint
+    sp, so = wp.sum(-1), wo.sum(-1)
+    mean = lambda k, n: (b[..., :3] * k[..., None]).sum(2) / np.maximum(n, 1)[..., None]
+    most = (sp > 0) & (sp >= 0.4 * (sp + so))
+    b[..., :3] = np.where((most[..., None] & ~paint)[..., None], mean(wp, sp)[:, :, None], b[..., :3])
+    b[..., :3] = np.where((~most[..., None] & paint)[..., None], mean(wo, so)[:, :, None], b[..., :3])
+    a[:h, :w] = b.reshape(h // f, w // f, f, f, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, 4)
+    return Image.fromarray(a.round().astype("uint8"), "RGBA")
+
+
 def magenta_votes(im):
     """For company-colour jobs: per 1x pixel, the brightness of its magenta subpixels if they are
     at least 40% of the opaque ones, else None. Box-averaging alone turns magenta next to light
@@ -187,6 +207,8 @@ def downsample(im):
 
 def convert(job, renderdir):
     src = render_of(job, renderdir)
+    if job.get("cc_clean"):
+        src = settle_cc(src, SS)
     small = downsample(src)
     W, H = small.size                      # the job's canvas (jobs.canvas): origin at (W/2, H/2)
     votes = magenta_votes(src) if masked(job) else {}
@@ -242,17 +264,23 @@ def hires(job, src):
     """32bpp sprites for 4x, 2x and 1x zoom (+ 8bpp company colour masks). Returns {z: (w, h, xoff, yoff, mask?)}."""
     src = src.convert("RGBA")
     W, H = src.width // SS, src.height // SS      # the job's canvas, as in convert()
-    mag = Image.new("L", src.size, 0)
-    if masked(job):
-        sp, mp = src.load(), mag.load()
-        for y in range(src.height):
-            for x in range(src.width):
-                r, g, b, a = sp[x, y]
-                if a > 23 and is_magenta(r, g, b):      # faint edge pixels too, else they stay pink
-                    mp[x, y] = 255
+    def magenta(src):
+        mag = Image.new("L", src.size, 0)
+        if masked(job):
+            sp, mp = src.load(), mag.load()
+            for y in range(src.height):
+                for x in range(src.width):
+                    r, g, b, a = sp[x, y]
+                    if a > 23 and is_magenta(r, g, b):      # faint edge pixels too, else they stay pink
+                        mp[x, y] = 255
+        return mag
+    render, mag = src, magenta(src)
     out = {}
     for z, _ in ZOOMS:
-        im, m = scaled(src, z), (mag if z == SS else mag.resize((mag.width * z // SS, mag.height * z // SS), Image.BOX))
+        if job.get("cc_clean"):
+            src = settle_cc(render, SS // z)
+            mag = magenta(src)
+        im, m = scaled(src, z).copy(), (mag if z == SS else mag.resize((mag.width * z // SS, mag.height * z // SS), Image.BOX))
         px, mp = im.load(), m.load()
         for y in range(im.height):
             for x in range(im.width):

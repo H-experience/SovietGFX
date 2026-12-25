@@ -194,15 +194,15 @@ def surface_nets(d):
 # side = +1 when "in" is the figure's left. look = where the face points.
 
 MAN = dict(side=1, pelvis=(0.0, 0, 0.92), waist=(0.02, 0, 1.10), chest=(0.09, 0, 1.33), neck=(0.13, 0, 1.53),
-           head=(0.195, -0.02, 1.735), look=(1.0, 0.25, 0.16),
-           sh_in=(0.11, 0.24, 1.50), el_in=(0.12, 0.33, 1.81), wr_in=(0.06, 0.33, 2.10),
+           head=(0.195, -0.02, 1.735), look=(1.0, 0.25, 0.27),
+           sh_in=(0.11, 0.24, 1.50), el_in=(0.12, 0.33, 1.81), wr_in=(0.07, 0.35, 2.03),
            sh_out=(0.04, -0.27, 1.44), el_out=(-0.02, -0.46, 1.20), wr_out=(0.0, -0.68, 0.98),
            hip_in=(0.03, 0.10, 0.90), kn_in=(0.40, 0.12, 0.59), an_in=(0.40, 0.12, 0.10), toe_in=(0.64, 0.13, 0.035),
            hip_out=(-0.03, -0.10, 0.90), kn_out=(-0.30, -0.13, 0.50), an_out=(-0.63, -0.15, 0.17), toe_out=(-0.50, -0.17, 0.035))
 
 WOMAN = dict(side=-1, pelvis=(0.0, 0, 0.88), waist=(0.03, 0, 1.06), chest=(0.10, 0, 1.25), neck=(0.14, 0, 1.42),
-             head=(0.19, 0.0, 1.595), look=(1.0, 0.22, 0.2),
-             sh_in=(0.14, -0.18, 1.40), el_in=(0.21, -0.21, 1.68), wr_in=(0.22, -0.18, 1.95),
+             head=(0.19, 0.0, 1.595), look=(1.0, 0.22, 0.29),
+             sh_in=(0.14, -0.18, 1.40), el_in=(0.21, -0.21, 1.68), wr_in=(0.19, -0.13, 1.885),
              sh_out=(0.05, 0.19, 1.36), el_out=(-0.24, 0.31, 1.36), wr_out=(-0.51, 0.38, 1.42),
              hip_in=(0.03, -0.09, 0.86), kn_in=(0.38, -0.10, 0.56), an_in=(0.39, -0.10, 0.10), toe_in=(0.61, -0.11, 0.035),
              hip_out=(-0.03, 0.09, 0.86), kn_out=(-0.32, 0.12, 0.49), an_out=(-0.68, 0.15, 0.17), toe_out=(-0.55, 0.17, 0.035))
@@ -268,17 +268,12 @@ def body(fld, J, woman=False, legs=True):
         fld.cap(p, w, 0.115, 0.095, 0.05)
         fld.ell(w, (0.10, 0.115, 0.09), R, 0.05)
         fld.ell(c, (0.17, 0.155, 0.112), R, 0.05)
-        for sd in (-1, 1):
-            fld.ell(c + fwd * 0.088 + R[1] * 0.07 * sd - R[0] * 0.0, (0.058, 0.060, 0.056), R, 0.014)
+        fld.ell(c + fwd * 0.070 - R[0] * 0.010, (0.072, 0.125, 0.066), R, 0.05)          # the breast, one soft form
     else:
         fld.ell(p, (0.12, 0.155, 0.11), frame((0, 0, 1), (0, 1, 0)), 0.05)
         fld.cap(p, w, 0.12, 0.115, 0.05)
         fld.ell(w, (0.12, 0.138, 0.10), R, 0.05)
         fld.ell(c, (0.19, 0.20, 0.125), R, 0.03)
-        for sd in (-1, 1):
-            fld.ell(c + fwd * 0.085 + R[1] * 0.088 * sd + R[0] * 0.055, (0.072, 0.10, 0.054), R, 0.008)     # pectorals
-            fld.ell(c - fwd * 0.05 + R[1] * 0.135 * sd - R[0] * 0.02, (0.15, 0.06, 0.07), R, 0.03)         # latissimus
-        fld.cut_cap(c + fwd * 0.142 + R[0] * 0.10, c + fwd * 0.15 - R[0] * 0.18, 0.008, 0.012, k=0.03)
     for n in ("in", "out"):                          # trapezius and collar
         fld.cap(nk + R[0] * 0.01 - fwd * 0.02, P["sh_" + n], 0.052 * q, 0.056 * q, 0.05)
         fld.cap(c + R[0] * 0.10, P["sh_" + n], 0.07 * q, 0.062 * q, 0.05)
@@ -292,7 +287,7 @@ def body(fld, J, woman=False, legs=True):
 
 
 def head(fld, J, woman=False, size=1.1):
-    """Skull, brow, cheekbones, nose, mouth, a square jaw; hair swept back by the wind."""
+    """Skull, a calm brow, a short straight nose, closed lips, a strong jaw; hair in a few large masses swept back."""
     c = V(*J["head"])
     R = frame(J["look"], (0, 1, 0))
     if R[2][2] < 0:
@@ -300,42 +295,40 @@ def head(fld, J, woman=False, size=1.1):
     s = size * (0.94 if woman else 1.0)
     A = lambda f, l, u: c + (R[0] * f + R[1] * l + R[2] * u) * s
     E = lambda a, r, k=0.015, cut=False, RR=R: fld.ell(A(*a), tuple(x * s for x in r), RR, k * s, cut)
-    j = 0.86 if woman else 1.0
+    B = lambda a, h, rnd, k: fld.block(A(*a), tuple(x * s for x in h), R, rnd * s, k * s)
+    j = 0.88 if woman else 1.0
     E((-0.012, 0, 0.025), (0.098, 0.078, 0.092), 0.02)                      # skull
-    fld.block(A(0.035, 0, -0.045), (0.052 * s, 0.056 * s * j, 0.06 * s), R, 0.028 * s, 0.025 * s)   # face
-    fld.block(A(0.055, 0, -0.092), (0.036 * s, 0.040 * s * j, 0.022 * s), R, 0.014 * s, 0.018 * s)  # chin and jaw
+    B((0.022, 0, -0.036), (0.054, 0.053 * j, 0.066), 0.030, 0.025)          # face
+    B((0.036, 0, -0.092), (0.044, 0.040 * j, 0.022), 0.016, 0.022)          # jaw and chin
+    B((0.078, 0, 0.026), (0.016, 0.052 * j, 0.012), 0.010, 0.016)           # brow
     for sd in (-1, 1):
-        E((0.070, 0.036 * sd, -0.028), (0.026, 0.022, 0.018), 0.012)        # cheekbones
-        E((0.098, 0.031 * sd, 0.002), (0.026, 0.021, 0.013), 0.008, True)   # eye sockets
+        E((0.062, 0.036 * sd, -0.024), (0.026, 0.024, 0.022), 0.02)         # cheekbones
+        E((0.098, 0.030 * sd, 0.002), (0.019, 0.019, 0.011), 0.008, True)   # eyes: shallow, under the brow
         E((-0.01, 0.078 * sd, -0.015), (0.018, 0.012, 0.028), 0.006)        # ears
-    fld.block(A(0.082, 0, 0.022), (0.013 * s, 0.050 * s * j, 0.009 * s), R, 0.006 * s, 0.01 * s)    # brow
-    fld.cap(A(0.092, 0, 0.012), A(0.118, 0, -0.030), 0.009 * s, 0.015 * s, 0.008 * s)               # nose
-    E((0.098, 0, -0.064), (0.012, 0.024, 0.006), 0.004, True)               # the open mouth
-    if woman:                                                               # bobbed hair, streaming back in locks
-        E((-0.03, 0, 0.045), (0.105, 0.092, 0.085), 0.01)
-        for i in range(7):
-            a = math.radians(-100 + i * 200 / 6)
-            y, z = math.sin(a), math.cos(a)
-            p0 = A(0.045 - 0.02 * abs(y), 0.078 * y, 0.055 + 0.068 * z)
-            p1 = A(-0.09, 0.09 * y, 0.03 + 0.07 * z)
-            p2 = A(-0.20 - 0.02 * (i % 2), 0.075 * y, 0.0 + 0.055 * z + 0.02 * (i % 2))
-            fld.cap(p0, p1, 0.018 * s, 0.032 * s, 0.006)
-            fld.cap(p1, p2, 0.032 * s, 0.010 * s, 0.008)
-    else:                                                                   # thick hair combed back
-        E((-0.025, 0, 0.055), (0.095, 0.084, 0.072), 0.008)
-        for i in range(5):
-            y = (i - 2) / 2
-            p0 = A(0.070 - 0.02 * y * y, 0.052 * y, 0.092 - 0.028 * y * y)
-            p1 = A(-0.06, 0.075 * y, 0.118 - 0.035 * y * y)
-            p2 = A(-0.13, 0.055 * y, 0.055)
-            fld.cap(p0, p1, 0.018 * s, 0.024 * s, 0.006)
-            fld.cap(p1, p2, 0.024 * s, 0.014 * s, 0.008)
+    fld.cap(A(0.086, 0, 0.018), A(0.103, 0, -0.024), 0.011 * s, 0.014 * s, 0.012 * s)               # nose
+    B((0.052, 0, -0.046), (0.030, 0.026 * j, 0.022), 0.014, 0.02)           # upper lip, no hollow under the nose
+    fld.cap(A(0.073, -0.015, -0.060), A(0.073, 0.015, -0.060), 0.008 * s, 0.008 * s, 0.004 * s)     # lips
+    if woman:                                                               # bobbed hair in three broad waves
+        E((-0.032, 0, 0.056), (0.102, 0.093, 0.080), 0.003)
+        for sd in (-1, 0, 1):
+            y = 0.066 * sd
+            top = 0.075 if sd == 0 else 0.018
+            fld.cap(A(0.052 - 0.02 * abs(sd), y * 0.9, top + 0.004), A(-0.075, y * 1.08, top + 0.008), 0.024 * s, 0.044 * s, 0.006)
+            fld.cap(A(-0.075, y * 1.05, top + 0.004), A(-0.205, y * 0.8, top * 0.7), 0.042 * s, 0.022 * s, 0.012)
+    else:                                                                   # thick hair combed back in one mass
+        E((-0.034, 0, 0.056), (0.094, 0.091, 0.078), 0.003)
+        for sd in (-1, 0, 1):
+            y = 0.042 * sd
+            fld.cap(A(0.066 - 0.012 * abs(sd), y, 0.086 - 0.010 * abs(sd)), A(-0.02, y * 1.2, 0.112 - 0.016 * abs(sd)), 0.020 * s, 0.032 * s, 0.006)
+            fld.cap(A(-0.02, y * 1.2, 0.112 - 0.016 * abs(sd)), A(-0.115, y, 0.062), 0.032 * s, 0.030 * s, 0.010)
 
 
 def fist(fld, wr, fore, grip, w=1.0):
     """A blocky fist round a shaft that runs along `grip`; returns its centre. fore = direction of the forearm."""
-    R = frame(grip, fore)                            # R[0] along the shaft, R[1] onwards from the arm, R[2] across
-    c = V(*wr) + R[1] * 0.075 * w
+    # R[0] along the shaft, R[1] the back of the hand (onwards from the arm, or forward if the shaft continues the arm)
+    along = abs(float(unit(fore) @ unit(grip))) > 0.8
+    R = frame(grip, (0.6, -1, 0) if along else fore)
+    c = V(*wr) + unit(fore) * 0.075 * w
     fld.block(c - R[1] * 0.012 * w, (0.052 * w, 0.045 * w, 0.044 * w), R, 0.02 * w, 0.02)
     for i in range(4):
         o = c + R[0] * (i - 1.5) * 0.027 * w
@@ -385,7 +378,7 @@ def trousers(fld, J, w=1.0):
         fld.join(sl, d * 0.8, 0.012)
     p = P["pelvis"]
     fld.ell(p + V(0, 0, -0.01), (0.135 * w, 0.175 * w, 0.13), None, 0.03)
-    fld.ell(P["waist"] + V(0, 0, -0.045), (0.124, 0.150, 0.026), None, 0.02)     # belt
+    fld.ell(P["waist"] + V(0, 0, -0.045), (0.122, 0.146, 0.026), None, 0.02)     # belt
 
 
 def skirt(fld, J, hem=0.36, billow=0.80):
@@ -410,13 +403,18 @@ def skirt(fld, J, hem=0.36, billow=0.80):
     rr = np.sqrt(pf ** 2 + pu ** 2)
     phi = np.arctan2(-pf, pu) - 0.55 * (rr - 0.3)                    # 0 = straight down, pi/2 = straight back
     ph = 4.0 * phi + 0.33 * np.sin(phi * 4.1 + 0.6) + 0.20 * np.sin(rr * 8.0 + L * 4) + 0.35 * (L < 0)
-    amp = (0.010 + 0.125 * np.clip(rr - 0.05, 0, 0.7)) * np.clip(1.0 - 0.75 * x, 0.35, 1)
-    d = plain - amp * (folds(ph) - 0.6) - 0.3 * amp * (folds(ph * 2 + 0.3 * np.sin(rr * 6)) - 0.6) * np.clip(rr * 2 - 0.4, 0, 1)
+    amp = (0.010 + 0.150 * np.clip(rr - 0.05, 0, 0.7)) * np.clip(1.0 - 0.75 * x, 0.35, 1)
+    soft = lambda q: (np.sin(q * math.pi) ** 2 + 0.10) ** 0.5            # valleys wide enough for the voxels
+    d = plain - amp * (soft(ph) - 0.6) - 0.25 * amp * (soft(ph * 2 + 0.3 * np.sin(rr * 6)) - 0.6) * np.clip(rr * 2 - 0.4, 0, 1)
     low = hem + 0.035 * np.sin(ph * math.pi * 2) + 0.11 * np.clip((0.15 - F + w[0]) / 0.8, 0, 1.2) - U
     d = np.maximum(d, low * 0.8)
     inner = np.maximum(plain + 0.13, U - (hem + 0.30))
     d = np.maximum(d, -inner)
-    fld.join(sl, np.maximum(d, U - top) * 0.7, 0.015)
+    d = np.maximum(d, U - top) * 0.7
+    for ax in range(3):                                              # a light blur closes the pits in steep folds
+        e = np.pad(d, [(1, 1) if a == ax else (0, 0) for a in range(3)], mode="edge")
+        d = (np.take(e, range(0, d.shape[ax]), ax) + 2 * d + np.take(e, range(2, d.shape[ax] + 2), ax)) / 4
+    fld.join(sl, d, 0.015)
     fld.ell(w + V(0, 0, 0.0), (0.112, 0.13, 0.026), None, 0.006)     # belt
 
 
@@ -435,28 +433,44 @@ def bodice(fld, J):
 
     def inside(F, L, U):
         l = np.abs(L - c[1])
-        neckline = U - (c[2] + 0.055 + 0.10 * np.clip((l - 0.055) / 0.05, 0, 3) ** 2 * 1.0)
+        neckline = U - (c[2] + 0.068 + 0.10 * np.clip((l - 0.055) / 0.05, 0, 3) ** 2 * 1.0)
         straps = np.maximum(np.abs(l - 0.105) - 0.028, U - (nk[2] + 0.05))
         arms = l - 0.155
         return np.maximum(np.maximum(np.minimum(neckline, straps), arms), w[2] - 0.02 - U)
 
     def thick(F, L, U):
         ph = np.arctan2(L - c[1] - 0.02, U - w[2] + 0.14) * 7.0 + (F - c[0]) * 3
-        return 0.012 + 0.016 * folds(ph) * np.clip((c[2] + 0.02 - U) / 0.12, 0.15, 1)
+        return 0.018 + 0.016 * folds(ph) * np.clip((c[2] - 0.03 - U) / 0.12, 0.0, 1)
     layer(fld, c - V(0.3, 0.2, 0.3), c + V(0.3, 0.2, 0.25), thick, inside)
 
 
+def shirt(fld, J):
+    """A plain work shirt: one planar chest, a straight front to the waist, sleeves rolled up above the elbow."""
+    c, w = V(*J["chest"]), V(*J["waist"])
+    R = frame(V(*J["neck"]) - w, (0, 1, 0))
+    fwd = R[2] if R[2][0] > 0 else -R[2]
+    fld.block(c + fwd * 0.035 + R[0] * 0.015, (0.150, 0.178, 0.100), R, 0.06, 0.03)          # chest
+    fld.block(lerp(c, w, 0.62) + fwd * 0.030, (0.150, 0.148, 0.092), R, 0.055, 0.04)         # down to the belt
+    nk = V(*J["neck"])
+    fld.cap(c + R[0] * 0.09 + fwd * 0.03, nk - R[0] * 0.03, 0.115, 0.078, 0.05)            # closed at the collar
+    for n in ("in", "out"):
+        sh, el = V(*J["sh_" + n]), V(*J["el_" + n])
+        end = lerp(sh, el, 0.66)
+        fld.cap(sh, end, 0.080, 0.070, 0.03)
+        fld.cap(lerp(sh, el, 0.56), end, 0.077, 0.077, 0.004)                                # the rolled cuff
+
+
 def bib(fld, J):
-    """The overalls' bib, straps and waistband on a bare chest."""
+    """The overalls over the shirt: a flat bib, two broad straight straps, a belt line."""
     c, w, nk = V(*J["chest"]), V(*J["waist"]), V(*J["neck"])
 
     def inside(F, L, U):
         l = np.abs(L - c[1])
-        plate = np.maximum(np.maximum(l - 0.105 - 0.25 * np.clip(c[2] - 0.08 - U, 0, 1), U - (c[2] + 0.02)), c[0] - F)
-        side = np.maximum(U - (w[2] + 0.03), l - 0.4)
-        straps = np.maximum(np.abs(l - 0.095) - 0.024, c[2] - 0.02 - U)
-        return np.maximum(np.minimum(np.minimum(plate, side), straps), np.maximum(U - (nk[2] - 0.05), w[2] - 0.05 - U))
-    layer(fld, c - V(0.3, 0.3, 0.4), c + V(0.3, 0.3, 0.3), 0.020, inside)
+        plate = np.maximum(np.maximum(l - 0.142, U - (c[2] + 0.035)), c[0] - F)
+        straps = np.maximum(np.abs(l - 0.112) - 0.030, c[2] - U)
+        return np.maximum(np.minimum(plate, straps), np.maximum(U - np.where((L - c[1]) * J["side"] > 0, nk[2] + 0.05, nk[2] - 0.07), w[2] - 0.03 - U))
+    layer(fld, c - V(0.3, 0.3, 0.4), c + V(0.3, 0.3, 0.3), 0.022, inside)
+    layer(fld, w - V(0.3, 0.3, 0.1), w + V(0.3, 0.3, 0.1), 0.020, lambda F, L, U: np.abs(U - w[2] + 0.02) - 0.026)
 
 
 def catmull(pts, n):
@@ -581,10 +595,11 @@ def worker_and_kolkhoz_woman(m, view=(1.0, 1.0), h=0.012):
     right = np.cross(V(0, 0, 1), vw)                 # to the right on screen
     up = V(0, 0, 1)
     # the worker
-    g = Field((-0.75, -1.35, 0), (0.95, 0.12, 2.32), h)
+    g = Field((-0.75, -1.35, 0), (0.95, 0.26, 2.40), h)
     body(g, man)
     head(g, man, size=1.2)
     trousers(g, man)
+    shirt(g, man)
     bib(g, man)
     shaft = unit(up * 1.0 + right * 0.16)
     hc = fist(g, man["wr_in"], V(*man["wr_in"]) - V(*man["el_in"]), shaft, 1.2)
@@ -717,21 +732,39 @@ def company_cloth(name="sculpt_cc"):
 
 
 def frieze(die, face, u0, u1, z0, z1, m):
-    """A bronze relief on the die: a column of people marching under banners, towards the front of the monument."""
+    """A bronze relief on the die: a crowd on the march towards the front of the monument, in two overlapping ranks, no two
+    alike: tall and short, with a banner, a flag, a hammer and a sheaf on their shoulders, an arm raised."""
     w, h = u1 - u0, z1 - z0
     die.slab(face, u0 - 0.09, u1 + 0.09, z0 - 0.09, z1 + 0.09, 0.03, 0.10, m)
     g = Field((0, 0, -0.1), (w, h, 0.35), 0.022)                       # u along the panel, v up, out of the wall
     g.block((w / 2, h / 2, -0.05), (w / 2, h / 2, 0.06), None, 0.01)
-    n = max(3, round(w / 0.52))
-    for i in range(n):
-        x, s = (i + 0.5) * w / n, h * (0.80 if i % 2 else 0.74)
-        P = lambda a, b, c=0.08: (x - a * s, b * s, c)                  # a = marching direction (to the front)
-        g.cap(P(0.0, 0.48), P(0.05, 0.74), 0.13 * s, 0.15 * s, 0.03)                   # body
-        g.cap(P(0.06, 0.93, 0.12), P(0.07, 0.95, 0.12), 0.085 * s, 0.085 * s, 0.01)    # head
-        g.cap(P(0.0, 0.48), P(0.16, 0.24), 0.085 * s, 0.07 * s, 0.02)
-        g.cap(P(0.16, 0.24), P(0.14, 0.02), 0.07 * s, 0.055 * s, 0.02)
-        g.cap(P(0.0, 0.48), P(-0.20, 0.03), 0.085 * s, 0.05 * s, 0.02)
-        g.cap(P(0.05, 0.72, 0.16), P(0.20, 0.52, 0.18), 0.05 * s, 0.04 * s, 0.01)
+    # place along the panel (0..1), height, rank (0 = behind), what they carry
+    crowd = ((0.10, 0.66, 0, ""), (0.27, 0.72, 0, "banner"), (0.45, 0.63, 0, ""), (0.66, 0.70, 0, "flag"), (0.88, 0.64, 0, ""),
+             (0.07, 0.60, 1, "hammer"), (0.21, 0.55, 1, ""), (0.38, 0.62, 1, "sheaf"), (0.56, 0.54, 1, "wave"),
+             (0.72, 0.60, 1, ""), (0.93, 0.56, 1, "hammer"))
+    for k, (x, tall, near, tool) in enumerate(crowd):
+        x, s, o = x * w, tall * h, 0.015 + 0.045 * near
+        P = lambda a, b, c=0.0: (x - a * s, b * s, o + c)               # a = marching direction (to the front)
+        st = 0.13 + 0.05 * (k * 5 % 4) / 3
+        g.cap(P(0.0, 0.45), P(0.05, 0.74), 0.13 * s, 0.14 * s, 0.03)
+        g.cap(P(0.07, 0.93, 0.02), P(0.08, 0.95, 0.02), 0.08 * s, 0.08 * s, 0.01)
+        g.cap(P(0.0, 0.47), P(st, 0.02), 0.09 * s, 0.06 * s, 0.03)
+        g.cap(P(0.0, 0.47), P(-st - 0.03, 0.03), 0.09 * s, 0.06 * s, 0.03)
+        if tool in ("banner", "flag"):
+            top = (x - 0.10 * w * (tool == "flag"), h * 0.95, o)
+            g.cap(P(0.10, 0.60, 0.03), top, 0.022, 0.022, 0.005)
+            n = 9
+            for i in range(n):                                          # the cloth blows back
+                a = i / (n - 1) * w * (0.26 if tool == "banner" else 0.20)
+                g.cap((top[0] + a, h * 0.92 + 0.02 * math.sin(i), o), (top[0] + a, h * 0.72 + 0.03 * math.sin(i * 0.9), o),
+                      0.035, 0.035, 0.02)
+        elif tool == "hammer":
+            g.cap(P(0.16, 0.62, 0.04), P(-0.12, 1.08, 0.03), 0.022, 0.022, 0.0)
+            g.cap(P(-0.20, 1.02, 0.03), P(-0.04, 1.14, 0.03), 0.05, 0.05, 0.0)
+        elif tool == "sheaf":
+            g.cap(P(0.14, 0.66, 0.04), P(-0.20, 0.98, 0.03), 0.05, 0.10, 0.01)
+        elif tool == "wave":
+            g.cap(P(0.05, 0.74, 0.02), P(0.24, 1.10, 0.02), 0.05 * s, 0.04 * s, 0.01)
     ob = g.mesh(m, "frieze", smooth=1)
     for v in ob.data.vertices:
         a, b, c = v.co
@@ -825,7 +858,7 @@ def pedestal(cx=8.0, cy=8.0):
     F(4.72, 5.0, (3.36, 2.26), (3.30, 2.20), mat("#625c57", rough=0.6, tex="panel"))      # the plinth of the group
     br = bronze()
     cc = company_cloth()
-    frieze(die, "y", -1.55, 1.55, 1.95, 3.7, br)
+    frieze(die, "y", -1.55, 1.55, 1.95, 3.7, steel("sculpt_relief", (0.155, 0.120, 0.075), (0.05, 0.050, 0.036), 0.3))
     wreath(die, "x", 2.82, 0.8, br)
     for u in (-2.45, 2.45):
         hanging(die, "y", u, 1.05, 4.12, 1.62, cc, br, u)
