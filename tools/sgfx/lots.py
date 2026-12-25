@@ -29,6 +29,8 @@ T = 16.0
 CONCRETE = 1420
 # what lies under the grass where people walk, per landscape ground: (sprite, brightness r, g, b)
 EARTH = {4550: (4550, (0.80, 0.81, 0.83)), 203981: (204550, (0.96, 0.94, 0.90)), 204550: (204550, (0.90, 0.88, 0.85))}
+DUST = {203981: ((0.90, 0.90, 0.90), 0.8)}       # dry trodden earth per landscape ground: (gain r, g, b), share of the colour kept
+DUST_ELSE = ((1.17, 1.20, 1.10), 0.55)
 EARTH_ELSE = (3924, (1.12, 1.10, 1.02))
 
 
@@ -115,7 +117,11 @@ def trace(t, x, y, seed):
         raise ValueError(kind)
     soft, rough = t["soft"], t["rough"]
     if rough:
-        d = d + rough * (noise(x, y, 1.6, seed) * 0.7 + noise(x, y, 0.45, seed + 9) * 0.45)
+        n = noise(x, y, 1.6, seed) * 0.7 + noise(x, y, 0.45, seed + 9) * 0.45
+        if t.get("run"):                                     # goes on along x: near both ends the noise that every tile shares
+            u, e = np.where(x > T / 2, x - T, x), 1 - _step(np.minimum(x, T - x), 0.0, 3.0)
+            n = n * (1 - e) + e * (noise(u, y, 1.6, 5 + seed % 31) * 0.7 + noise(u, y, 0.45, 14 + seed % 31) * 0.45)
+        d = d + rough * n
     a = t["a"] * (1 - _step(d, -soft / 2, soft / 2))
     f = 1.0
     if kind == "rows":                                       # hoed ridges
@@ -143,7 +149,7 @@ def painted(sp, sid, z, smooth):
     down = lambda a: a.reshape(h, k, w, k).mean((1, 3)) if k > 1 else a
     earth, gain = EARTH.get(sp.base, EARTH_ELSE)
     src = {"earth": (earth, gain), "soil": (earth, tuple(0.70 * g for g in gain)), "mud": (earth, tuple(0.82 * g for g in gain)),
-           "sand": (earth, tuple(1.12 * g for g in gain)), "pave": (CONCRETE, (0.93, 0.93, 0.93)), "asphalt": (CONCRETE, (0.66, 0.66, 0.68)),
+           "dust": (earth, tuple(a * b for a, b in zip(DUST.get(sp.base, DUST_ELSE)[0], gain))), "sand": (earth, tuple(1.12 * g for g in gain)), "pave": (CONCRETE, (0.93, 0.93, 0.93)), "asphalt": (CONCRETE, (0.66, 0.66, 0.68)),
            "ash": (CONCRETE, (0.72, 0.69, 0.66)), "lush": (sp.base, (0.86, 0.90, 0.84)), "dry": (sp.base, (1.12, 1.06, 1.0)),
            "water": (CONCRETE, (0.60, 0.64, 0.70)), "snow": (4550, (0.90, 0.91, 0.94)), "bare": (3924, (1.0, 1.0, 1.0)),
            "turf": (sp.base, (0.86, 1.07, 1.04)), "turf2": (sp.base, (0.75, 0.95, 0.92))}         # mown and watered: the meadow's texture, much calmer
@@ -157,6 +163,9 @@ def painted(sp, sid, z, smooth):
             rgb = c[..., :3]
             mean = rgb[c[..., 3] > 128].mean(0)
             c = np.concatenate([mean + 0.25 * (rgb - mean), c[..., 3:]], -1)
+        if t["m"] == "dust":                                                          # dry: less colour, the same light
+            lum = c[..., :3] @ np.array([0.30, 0.59, 0.11])
+            c = np.concatenate([lum[..., None] + DUST.get(sp.base, DUST_ELSE)[1] * (c[..., :3] - lum[..., None]), c[..., 3:]], -1)
         a1 = down(a)[..., None]
         f1 = (down(a * f) / np.maximum(down(a), 1e-6))[..., None] if not np.isscalar(f) else 1.0
         out[..., :3] = out[..., :3] * (1 - a1) + np.clip(c[..., :3] * np.array(m) * f1, 0, 255) * a1
@@ -217,6 +226,11 @@ def compose(sid, z):
         inside = np.take_along_axis(o, np.broadcast_to(k[..., None], o.shape), 0)
         thin = tile & (o[..., 3] < 250) & (inside[..., 3] >= 250)
         o[thin] = inside[thin]
+        cols = np.nonzero(tile.any(0))[0]
+        for tip, c in ((slice(cols[0], cols[0] + z), cols[0] + z), (slice(cols[-1] - z + 1, cols[-1] + 1), cols[-1] - z)):       # left, right
+            if z > 1:
+                thin = tile[:, tip] & (o[:, tip, 3] < 250) & (o[:, c:c + 1, 3] >= 250)
+                o[:, tip] = np.where(thin[..., None], o[:, c:c + 1], o[:, tip])
     if sp.flat:                                     # only what stands up may cross the tile's upper edges (a fence, a roof)
         op = (o[..., 3] > 127) & ((o[..., :3].max(-1) >= 24) | (o[..., 3] > 250))         # no shadow out there
         top = np.where(tile.any(0), tile.argmax(0), -1)[None]

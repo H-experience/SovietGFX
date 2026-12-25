@@ -330,8 +330,13 @@ def verge(*lines):
     return [path(a, b, w=1.2, a=0.5, soft=1.1, rough=1.1, end=1.0) for a, b in lines]
 
 
-STRIP = F(rect(-3.0, 3.2, 19.0, 12.8, a=0.92, soft=1.3, rough=0.9, end=1.0), rect(-3.0, 5.6, 19.0, 10.4, a=0.55, m="sand", soft=2.0, rough=1.2, end=1.0),
-          ruts((-2.0, 8.0), (18.0, 8.0), gauge=2.6, w=0.5, a=0.5, end=1.0))
+def strip(x0=-3.0, x1=19.0):
+    """The country airfield's runway: dry trodden earth, worn bare in two wheel tracks, grass coming back between them and along the edges."""
+    t = [rect(x0, 3.4, x1, 12.6, a=0.25, m="dust", soft=2.4, rough=2.0, end=1.0), rect(x0, 4.2, x1, 6.7, a=0.92, m="dust", soft=1.5, rough=1.1, end=1.0),
+         rect(x0, 9.2, x1, 11.7, a=0.92, m="dust", soft=1.5, rough=1.1, end=1.0)]
+    return [dict(k, run=True) for k in t]
+
+
 NS, SN = ((7.5, -1.0), (17.0, 8.5)), ((-1.0, 7.5), (8.5, 17.0))
 AIRFIELD = {2636: verge(((6.5, -1.0), (17.0, 9.5))), 2637: verge(((3.0, 17.0), (17.0, 3.0))), 2638: verge(NS, SN), 2640: verge(NS, SN),
             2639: verge(((5.0, -1.0), (-1.0, 5.0)), ((3.0, 17.0), (17.0, 3.0))), 2641: verge(((5.0, -1.0), (-1.0, 5.0)), ((3.0, 17.0), (17.0, 3.0))),
@@ -341,7 +346,7 @@ AIRFIELD = {2636: verge(((6.5, -1.0), (17.0, 9.5))), 2637: verge(((3.0, 17.0), (
             2666: F(ring((1.6, 2.6, 8.6, 12.4), 0.6, m="mud"), ruts((17.0, 9.8), (12.0, 9.6), (9.8, 12.8)), patch(10.6, 9.6, 1.4, 1.8, a=0.55, m="mud"),
                     worn(0.3), verge(((13.4, -1.0), (13.4, 17.0)))),
             2667: verge(((1.9, -1.0), (1.9, 17.0))), 2669: F(worn(0.3)), 2670: F(worn(0.35)), 2671: F(worn(0.3)), 2672: F(worn(0.35)),
-            2673: STRIP, 2674: STRIP, 2675: STRIP}
+            2673: strip(x1=14.6), 2674: strip(), 2675: strip(x0=1.4)}
 for sid, t in AIRFIELD.items():
     props = [("bench", 6.0, 11.4, "x"), ("wood", 1.6, 10.4, 1.6, "x")] if sid == 2665 else []
     for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):     # these are not in the climate grfs: climate_pnml.py BY_ACTION_A
