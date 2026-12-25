@@ -125,6 +125,7 @@ More tools to run by hand:
 | `water_ingame.sh`, `water_hills_ingame.sh`, `water_canal_ingame.sh` + `water_diff.py` | water at every zoom level, in two animation steps |
 | `glow_film.sh` + `glow_diff.py`, test AI `glow_ai` | flames and lamps as a film, what changes in it, GIFs ([glow.md](glow.md)) |
 | `LAND=generated YEAR=1990 yard.sh`, test AI `ship_ai` | ships in all eight headings on a ring at sea, waiting at docks on all four sides, in locks and on aqueducts of both axes |
+| `yard.sh BUNDLE OUT tools/sgfx/garage_ai` | road and rail depots of every type in all four directions, vehicles going in and out. No trams: the original vehicles have none |
 | `LAND=generated YEAR=1990 yard.sh`, test AI `depot_ai` | ship depots on both axes, on sea, canal and river, with four sizes of ships going through; film them with `glow_film.sh` |
 | `fx_ingame.sh` | smoke and sparks: several shots of one tile |
 | `flicker_ingame.sh`, `ind_flicker.sh`, `mono_flicker.sh` + `flicker_diff.py` | flicker, below |

@@ -34,7 +34,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Snow and desert ground | 4493–4568 (snow), 204493–204568 (desert) | climate_jobs_terrain.py | climate_terrain.py (painted) |
 | Trees (all sets), roadside tree | 1576–1946, 4626 | jobs_terrain.py, climates | models/wood_trees.py (broadleaves, pine, larch), terrain_trees.py and climate_trees.py (spruce, Siberian pine, juniper, roadside tree) |
 | Roads, lights, road works | 1313–1350, 1406–1407, 1414–1419 | jobs_infra.py | models/infra.py, infra_bld.py |
-| Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 (road depot) | jobs_infra.py | models/infra_rail.py, infra_bld.py |
+| Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 (road depot) | jobs_infra.py | models/infra_rail.py, depots.py, infra_bld.py |
 | Signals (base), stations, bay stops | 1275–1290, 1069–1086, 2692–2723 | jobs_infra.py | models/infra*.py, infra_station.py |
 | Snow and desert track, roads, crossings, tunnel portals | 1037–1062, 1351–1369, 1378–1381, 2397–2404, 2421–2428 + climate copies | climate_jobs_infra.py | models/climate_infra.py |
 | Tunnels, bridges | 2365–2372, 2389–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
@@ -46,7 +46,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Arctic / tropic lorries, wagons, locomotives | inside 2757–2904, 3017–3072, 3140–3667 (base grf, not climate copies) | climate_jobs_vehicles.py | models/climate_vehicles.py |
 | Ships, aircraft (+ rotors) | 3669–3700, 3741–3904 | jobs_rail.py | models/ships.py, planes.py |
 | Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |
-| Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003, buoy 693 | jobs_extra.py | models/extra_*.py, extra_found.py |
+| Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003, buoy 693 | jobs_extra.py | models/extra_*.py, extra_found.py; buoy: models/industry_objects.py |
 | Trams, sloped track, locks, aqueducts | extra 93000–93407 | jobs_trams.py | models/trams*.py |
 | Rail waypoint, snowy locks, disaster vehicles | extra 97000–97105, base 3905–3923 | jobs_small.py | models/extra_waypoint.py, trams_locks.py (snow=), disaster.py |
 | Smoke, sparks, explosions | 3073–3089, 3701–3740 | jobs_industry.py | models/effects.py |
