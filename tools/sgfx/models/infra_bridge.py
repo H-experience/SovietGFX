@@ -283,7 +283,7 @@ def haunch(F, v0, v1):
     """The concrete bridge's face girder: deep over the piers at the tile's ends, shallow in mid-span, in one curve."""
     n, mc = 20, mat(CONCRETE, tex="panel")
     ts = [-OV] + [TILE * i / n for i in range(n + 1)] + [TILE + OV]
-    low = lambda t: -1.05 - 1.6 * (abs(min(max(t, 0.0), TILE) - 8.0) / 8.0) ** 2.2
+    low = lambda t: -1.0 - 2.1 * (abs(min(max(t, 0.0), TILE) - 8.0) / 8.0) ** 1.8
     verts = [(*F.pt(t, v), z) for t in ts for v, z in ((v0, -0.6), (v1, -0.6), (v1, low(t)), (v0, low(t)))]
     faces = [(4 * i + a, 4 * i + (a + 1) % 4, 4 * i + 4 + (a + 1) % 4, 4 * i + 4 + a) for i in range(len(ts) - 1) for a in range(4)]
     m = len(verts)
@@ -636,8 +636,8 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
             # Cantilever and tubular bridges draw only one sprite per joint: the whole pier, at the tile's north end.
             for a, b in ((0.0, 2.3),) if piece == "joint" else ((0.0, 1.25), (TILE - 1.25, TILE)):
                 F.box(a, -1.15, -LEVEL, b, 1.15, 0.0, mc)
-                F.box(max(a - 0.12, 0.0), -1.27, -0.38, min(b + 0.12, TILE), 1.27, 0.0, mh)
-                F.box((a + b) / 2 - 0.05, 1.15, -LEVEL, (a + b) / 2 + 0.05, 1.17, -0.38, mat("#77736a", tex="flat"))
+                F.box(a, -1.17, -LEVEL + 0.02, b, 1.165, -LEVEL + 0.12, mat("#77736a", tex="flat"))      # the joint between two lifts
+                F.box((a + b) / 2 - 0.05, 1.15, -LEVEL, (a + b) / 2 + 0.05, 1.17, 0.0, mat("#77736a", tex="flat"))
         else:                                              # suspension: half a pier under each half pylon
             north, south = SUSP[tile]
             for up, a, b, c in ((north, 0.0, 1.5, 1.7), (south, TILE, TILE - 1.5, TILE - 1.7)):

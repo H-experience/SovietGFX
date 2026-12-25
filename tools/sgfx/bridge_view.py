@@ -95,12 +95,12 @@ def bridge(im, z, X, Y, typ, n, h, axis, kind, train):
             ids = pieces["A" if t == 1 else "B" if t == n - 2 else "m"]
         up = h * 8 - 3
         if ids[6]:
-            for k in range(2, h):
+            for k in range(h - 1, 1, -1):
                 put(ids[6 + y], 16 * t, 3, up - 8 * k)
-        put(rear(ids), 16 * t, 0, up)
         if ids[6]:
-            for k in range(h):
+            for k in range(h - 1, -1, -1):                      # the game draws the lower lift first
                 put(ids[6 + y], 16 * t, 12, up - 8 * k)
+        put(rear(ids), 16 * t, 0, up)
         if train and t % 2:
             put(train + (0 if y else 2), 16 * t + 8, 8, h * 8, 0)
         if ids[4]:

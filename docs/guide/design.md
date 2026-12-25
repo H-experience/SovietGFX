@@ -75,3 +75,29 @@ CC = company colour. T = temperate, A = sub-arctic and sub-tropical, all = every
 | 3013 | Lev2 | all | CC, walkway | white domes with one lamp | barrel |
 | 2993 | Lev3 | all | CC | white flank and nose | wedge with tail fins |
 | 3001 | Lev4 | all | white, CC spine | white back, black belly | the Buran orbiter |
+
+## How the aircraft differ
+
+At 1x a fuselage is 4 to 9 pixels thick: only the outline and the large areas of white, bare metal and company colour (CC) count. No two types share both.
+
+| First id | Type | Paint | Outline |
+|---|---|---|---|
+| 3773 | Li-2 | bare metal, CC line and rudder | straight wing, two radials |
+| 3805 | Il-14 | white / CC / metal, CC cowls, white fin with a CC band | the same, larger |
+| 3765 | An-24 | CC tail and outer wings (polar air service) | high wing |
+| 3741 | Yak-40 | CC lower half | stubby, straight wing, three tail jets |
+| 3853 | Il-114 | CC keel and cowls, white wing | low wing, turboprops |
+| 3885 | An-38 | CC body, white wing | tiny, twin fins |
+| 3845 | An-180 | CC fin | propfans at the tail |
+| 3781 | Tu-134 | thin CC line, CC fin, grey tailplane | slim, glass nose, wheel pods |
+| 3861 | Tu-334 | whole tail and engines CC | short and fat |
+| 3797 | Tu-154 | CC fin and middle engine in one block | three tail jets, wheel pods |
+| 3749 | Il-62 | white fin with a CC band, CC engine rings, bare lower half | four tail jets, long |
+| 3789 | Il-86 | CC line and fin, bare engines | four wing jets |
+| 3829 | Il-96 | CC lower half | four white wing jets, winglets |
+| 3877 | Tu-304 | whole tail CC, no line | two huge engines |
+| 3757 | Tu-144 | all white, thin CC line, fin band | double delta, canards |
+| 3837 | Tu-244 | bare metal delta, CC fin | the longest |
+| 3821 | Tu-444 | CC back, dark delta | small, T-tail |
+| 3869 | Tu-2000 | black nose and edges, CC twin fins | wedge |
+| 3813 / 3893 | Mi-8 / Mi-38 | CC below / CC above | round pod / long, T-stabiliser |
