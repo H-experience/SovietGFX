@@ -832,46 +832,7 @@ def _master(kind_, **kw):
     KINDS[kind_](**kw)
 
 
-def snowy_spruce(x, y, h, seed=0):
-    """The sub-arctic landscape's Siberian spruce under snow (models/climate_trees.py)."""
-    from models.industry_vehicles import tree
-    tree(x, y, "sib_spruce", h=h, seed=seed, snow=True)
-
-
-def larch(x, y, h, seed=0):
-    """The sub-arctic landscape's larch in winter: bare, snow along the boughs."""
-    from models.industry_vehicles import tree
-    ob = tree(x, y, "larch", h=h, seed=seed, snow=True)
-    if ob:
-        ob.name = NOSNOW + "larch"
-
-
-@ckind()
-def arctic_forest(age=3, seed=1):
-    """Snowbound taiga: snow-laden spruce with a few bare larches; age 0..3 grows it."""
-    rnd = _rand(seed * 13 + 1)
-    hmax = (2.5, 6.0, 10.0, 14.0)[age]
-    n = (14, 16, 18, 20)[age]
-    pts = []
-    tries = 0
-    while len(pts) < n and tries < 400:
-        tries += 1
-        e = 0.3 + hmax * 0.21
-        x, y = e + rnd() * (16 - 2 * e), e + rnd() * (16 - 2 * e)
-        if all((x - a) ** 2 + (y - b) ** 2 > (2.6 if age >= 2 else 2.0) ** 2 for a, b in pts):
-            pts.append((x, y))
-    for i, (x, y) in enumerate(pts):
-        h = hmax * (0.7 + rnd() * 0.3)
-        if rnd() < 0.22 and age >= 1:
-            larch(x, y, h * 1.05, seed=i)
-        else:
-            snowy_spruce(x, y, h, seed=i)
-
-
-@ckind(snow=dict(min_area=0.08, min_width=0.15, full=True))
-def arctic_felled():
-    """A winter logging cut: stumps with snow caps, slash, stacked logs and a skidder."""
-    _master("forest_felled")
+# the forest: models/industry_forest.py
 
 
 @ckind()

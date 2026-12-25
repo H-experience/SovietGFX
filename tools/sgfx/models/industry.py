@@ -717,3 +717,4 @@ import models.industry_airport       # noqa: E402,F401
 import models.industry_vehicles      # noqa: E402,F401
 import models.industry_pit           # noqa: E402,F401
 import models.industry_steel         # noqa: E402,F401
+import models.industry_forest        # noqa: E402,F401  (last: it needs models/climate_industry_common.py)

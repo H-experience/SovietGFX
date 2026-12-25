@@ -324,12 +324,11 @@ for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):
                                puddle(13.0, 12.2) if x in (0, 3) else [], worn(0.6, 0.1, 1.2, "soil") if x == 1 else []), [], None, seed=sid % 100)
     lot(off + 2173, base, F(rect(1.0, 0.6, 16.4, 15.8, a=0.85, soft=1.6, rough=1.0, end=0.3), rect(2.6, 2.0, 14.6, 14.8, a=0.8, m="ash", soft=0.8, rough=0.5),
                             ruts((15.6, 17.0), (15.6, -1.0), gauge=1.4, w=0.4, end=0.8), worn(0.4, 0.3, 1.5, "mud")), [("oil",)], None, seed=173)
-# the forest floor: needle litter and bare spots, the logging road runs on from tile to tile
-lot(2077, GRASS, F(worn(0.55, 0.05, 2.2, "mud"), worn(0.5, 0.2, 0.9, "lush"), path((-1.0, 13.3), (17.0, 13.3), w=3.2, a=0.75, rough=0.35, end=1.0),
-                   ruts((-1.0, 13.3), (17.0, 13.3), a=0.8, gauge=2.0, w=0.55, end=1.0)), [])
-
-# the northern forest stands in snow: a ski track
-lot(102077, SNOW, F(path((-1.0, 4.2), (17.0, 4.2), w=0.35, a=0.6, end=1.0), path((-1.0, 4.9), (17.0, 4.9), w=0.35, a=0.6, end=1.0), worn(0.35, 0.3, 2.0)), [])
+# the forest floor: needle litter, moss and bare spots right up to the edges. No road: all tiles of a forest show this sprite, a road
+# through it ruled lines across the whole wood
+lot(2077, GRASS, F(rect(-2.0, -2.0, 18.0, 18.0, a=0.42, m="lush", soft=0.5, rough=0.2, end=0.7), worn(0.6, 0.0, 2.6, "mud"), worn(0.45, 0.25, 1.1, "lush"), worn(0.4, 0.35, 0.9, "earth")), [])
+# the northern forest stands in snow: one ski track winding from tile to tile
+lot(102077, SNOW, F(path((-1.0, 4.2), (3.0, 4.6), (8.0, 7.4), (13.0, 4.8), (17.0, 4.2), w=0.6, a=0.45, end=1.0), worn(0.35, 0.3, 2.0)), [])
 
 # ---------------------------------------------------------------- airfield lawns, with copies for the other climates, HQ
 def verge(*lines):
