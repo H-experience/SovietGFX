@@ -51,7 +51,7 @@ def add_jobs(add):
 
 
 ARCTIC_TREES = (("sib_spruce", 1), ("birch", 2), ("larch", 3), ("sib_spruce", 4), ("larch", 5),
-                ("sib_pine", 6), ("sib_spruce", 7), ("birch", 8))
+                ("sib_pine", 6), ("sib_spruce", 7), ("birch", 49))
 ARCTIC_AUTUMN = (4,)        # set 4 (the second larch) is golden in summer
 # 1821.. 18 sets: 1821 1828 (normal), 1835 1842 1849 1856 (rainforest; 1835 also normal), 1863 1870
 # (both), 1877 (rainforest), 1884 1891 (normal), 1898 (rainforest), 1905 (normal), 1912 1919 (cactus:

@@ -66,7 +66,7 @@ TREES = {
                    cols=("#5e9424", "#6c9e34", "#52861e"), bark=("#5e5444", "#4c4438")),
     "poplar_pyr": dict(H=22.0, R=1.8, z0=0.09, prof=((0, 0.6), (0.18, 1), (0.45, 0.9), (0.75, 0.6), (1, 0.12)), squash=0.4, gap=-0.02,
                        feat=1.0, edge=1.1, trim=False, shell=True, fork=0.9, rise=1.6, card=0.32, asym=0.03, tr=0.85,
-                       cols=("#5a8c1c", "#6a9230", "#789848"), bark=("#c4c0b4", "#b4b0a4", "#8c887c")),
+                       cols=("#5a8c1c", "#6a9230", "#789848"), bark=("#c4c0b4", "#aeaa9e")),
     "oleaster": dict(H=5.5, R=3.0, z0=0.1, prof=((0, 0.6), (0.3, 1), (0.65, 0.85), (1, 0.35)), gap=0.22, edge=0.6, asym=0.3, feat=0.5, stems=4, fork=0.4,
                      lean=0.6, card=0.3, stretch=1.5, thin=0.7, cols=("#7c9c48", "#88a456", "#70903e"), bark=("#5c5044",)),
     "tamarisk": dict(H=4.0, R=2.4, z0=0.12, prof=((0, 0.4), (0.4, 0.85), (0.75, 1), (1, 0.6)), squash=0.6, gap=0.2, feat=0.5, stems=6,
@@ -330,7 +330,7 @@ def tubes(L, pos, par, tr, bark, rnd, H, r_min, white=0.0, snow=None, bough=None
 # --------------------------------------------------------------------------- foliage
 
 LEVELS = (0.6, 0.74, 0.88, 1.02, 1.14)
-DARK = (0.82, 0.9, 0.98, 1.08, 1.2)      # oak, pine: below the palette's darkest green comes brown, so 8bpp crowns got brown holes
+DARK = (0.82, 0.9, 0.98, 1.08, 1.2)      # dark species: calmer at 1x; and below the palette's darkest green comes brown, so 8bpp crowns got brown holes
 
 
 class Tones:
@@ -495,7 +495,7 @@ def build(species, stage=3, seed=1, autumn=False, winter=False):
     snow = mat(SNOW, rough=0.6, tex="flat") if winter and stage != 6 else None
     cols = AUTUMN.get(species, AUTUMN_ANY) if autumn else t["cols"]
     turn = None if stage != 5 or autumn else NEEDLES_DYING if species == "pine" else AUTUMN.get(species, AUTUMN_ANY)
-    tones = Tones(cols, mute, rnd, turn, 0.4, DARK if species in ("oak", "pine") else LEVELS)
+    tones = Tones(cols, mute, rnd, turn, 0.4, DARK if species in ("oak", "pine", "chinar", "walnut", "karagach", "mulberry") else LEVELS)
     if species == "larch":
         larch(L, t, H, R, s, stage, rnd, tones, bark, snow, winter)
         L.flush()

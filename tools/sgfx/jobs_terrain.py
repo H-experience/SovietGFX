@@ -39,7 +39,7 @@ def add_jobs(add):
     for n, (species, autumn) in enumerate(TREES):
         first = 1576 + 7 * n
         for stage in range(7):
-            args = dict(species=species, stage=stage, seed=11 + n, wood=True)
+            args = dict(species=species, stage=stage, seed=SEEDS.get(n, 11 + n), wood=True)
             if autumn:
                 args["autumn"] = True
             add(first + stage, "terrain_trees", args=args)
@@ -47,6 +47,7 @@ def add_jobs(add):
     add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77, street=True))
 
 
+SEEDS = {7: 44, 11: 43, 12: 47, 14: 46, 18: 47}        # sets whose first seed grew a shape that the eye finds again and again
 TREES = (("birch", 0), ("spruce", 0), ("pine", 0), ("spruce", 0), ("oak", 0), ("spruce", 0), ("birch", 0),
          ("aspen", 0), ("pine", 0), ("poplar", 0), ("lime", 0), ("maple", 1), ("birch", 0), ("pine", 0),
          ("aspen", 1), ("birch", 0), ("spruce", 0), ("oak", 0), ("aspen", 0))
