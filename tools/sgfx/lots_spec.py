@@ -301,23 +301,29 @@ south((4623, 4624), built=True)
 # ---------------------------------------------------------------- industry grounds
 for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):
     earth = 0.88 if base != TUNDRA else 0.8
-    for k, sid in enumerate((2106, 2107)):                                                      # the kolkhoz office, two tiles along y
-        lot(off + sid, base, F(blind((3.5, 3.0, 12.5, 27.0), 0.7), slab(12.5, 11.8, 17.5, 18.2), path((14.4, 18.0), (14.0, 24.0), (14.8, 33.0), a=0.65, w=1.2),
-                               ruts((17.0, 8.8), (14.0, 7.6), (13.8, 4.0)), worn(0.35)),
-            [("flowers", 13.4, 9.0, 14.4, 11.2), ("flowers", 13.4, 18.8, 14.4, 21.0), ("bench", 14.9, 19.4, "y")], (3.5, 3.0, 12.5, 27.0), 7,
-            part=(0, k), tiles=(1, 2), seed=106)
-    for sid, x in ((2110, 1), (2112, 0), (2114, 2), (2116, 3)):                                  # cattle yard, machine yard, silage, grain dryer
+    if base == STEPPE:                                                                          # the cotton kolkhoz's office, two tiles along y
+        for k, sid in enumerate((2106, 2107)):                                                      # the kolkhoz office, two tiles along y
+            lot(off + sid, base, F(blind((3.5, 3.0, 12.5, 27.0), 0.7), slab(12.5, 11.8, 17.5, 18.2), path((14.4, 18.0), (14.0, 24.0), (14.8, 33.0), a=0.65, w=1.2),
+                                   ruts((17.0, 8.8), (14.0, 7.6), (13.8, 4.0)), worn(0.35)),
+                [("flowers", 13.4, 9.0, 14.4, 11.2), ("flowers", 13.4, 18.8, 14.4, 21.0), ("bench", 14.9, 19.4, "y")], (3.5, 3.0, 12.5, 27.0), 7,
+                part=(0, k), tiles=(1, 2), seed=106)
+    else:                                                                                       # the board, the grain point (models/industry_kolkhoz.py)
+        lot(off + 2106, base, F(blind((3.0, 2.6, 11.2, 14.0), 0.6), slab(13.4, 7.2, 17.0, 9.4), path((13.6, 8.3), (13.8, 12.0), (12.6, 15.0), (12.6, 17.0), a=0.65, w=1.1),
+                                patch(13.4, 12.2, 1.3, 1.9, a=0.5), worn(0.35)),
+            [("flowers", 12.0, 3.2, 12.8, 6.4), ("bench", 14.6, 9.9, "y")], (3.0, 2.6, 11.2, 14.0), 6, seed=106)
+        lot(off + 2107, base, F(rect(0.7, 0.7, 15.3, 15.3, a=earth, soft=2.0, rough=1.3, end=0.0), worn(0.5, 0.2, 2.4, "mud"),
+                                ruts((15.4, 17.0), (15.3, 8.0), (15.4, -1.0), gauge=1.5, w=0.45, end=0.7), worn(0.35, 0.3, 1.2, "dust")), [], None, seed=107)
+    for sid, x in ((2110, 1), (2112, 0), (2114, 2), (2116, 3)):                                  # cattle yard, machine shed, barn, hay yard; cotton farm
         lot(off + sid, base, F(rect(0.7, 0.7, 15.3, 15.3, a=earth, soft=2.0, rough=1.3, end=0.0), worn(0.5, 0.2, 2.4, "mud"),
                                ruts((17.0, 5.4), (8.0, 5.6), (-1.0, 5.2), gauge=1.9, end=0.7), ruts((17.0, 9.8), (8.0, 9.6), (-1.0, 10.0), gauge=1.9, end=0.7) if x != 2 else [],
                                puddle(13.0, 12.2) if x in (0, 3) else [], worn(0.6, 0.1, 1.2, "soil") if x == 1 else []), [], None, seed=sid % 100)
     lot(off + 2173, base, F(rect(1.0, 0.6, 16.4, 15.8, a=0.85, soft=1.6, rough=1.0, end=0.3), rect(2.6, 2.0, 14.6, 14.8, a=0.8, m="ash", soft=0.8, rough=0.5),
                             ruts((15.6, 17.0), (15.6, -1.0), gauge=1.4, w=0.4, end=0.8), worn(0.4, 0.3, 1.5, "mud")), [("oil",)], None, seed=173)
-# the forest floor: needle litter and bare spots, the logging road runs on from tile to tile
-lot(2077, GRASS, F(worn(0.55, 0.05, 2.2, "mud"), worn(0.5, 0.2, 0.9, "lush"), path((-1.0, 13.3), (17.0, 13.3), w=3.2, a=0.75, rough=0.35, end=1.0),
-                   ruts((-1.0, 13.3), (17.0, 13.3), a=0.8, gauge=2.0, w=0.55, end=1.0)), [])
-
-# the northern forest stands in snow: a ski track
-lot(102077, SNOW, F(path((-1.0, 4.2), (17.0, 4.2), w=0.35, a=0.6, end=1.0), path((-1.0, 4.9), (17.0, 4.9), w=0.35, a=0.6, end=1.0), worn(0.35, 0.3, 2.0)), [])
+# the forest floor: needle litter, moss and bare spots right up to the edges. No road: all tiles of a forest show this sprite, a road
+# through it ruled lines across the whole wood
+lot(2077, GRASS, F(rect(-2.0, -2.0, 18.0, 18.0, a=0.42, m="lush", soft=0.5, rough=0.2, end=0.7), worn(0.6, 0.0, 2.6, "mud"), worn(0.45, 0.25, 1.1, "lush"), worn(0.4, 0.35, 0.9, "earth")), [])
+# the northern forest stands in snow: one ski track winding from tile to tile
+lot(102077, SNOW, F(path((-1.0, 4.2), (3.0, 4.6), (8.0, 7.4), (13.0, 4.8), (17.0, 4.2), w=0.6, a=0.45, end=1.0), worn(0.35, 0.3, 2.0)), [])
 
 # ---------------------------------------------------------------- airfield lawns, with copies for the other climates, HQ
 def verge(*lines):

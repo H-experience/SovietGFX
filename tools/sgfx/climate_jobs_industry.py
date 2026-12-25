@@ -73,12 +73,9 @@ def add_jobs(add):
         b(A + 2072 + k, "arctic_forest", 3, age=k)
     b(A + 2076, "arctic_felled")
 
-    # ---- arctic grf: kolkhoz in winter (gfx 33-38), master's buildings under snow
-    b(A + 2108, "arctic_farm", kind_="kolkhoz_office", part=(0, 0), cc=True)
-    b(A + 2109, "arctic_farm", kind_="kolkhoz_office", part=(0, 1), cc=True)
-    b(A + 2111, "arctic_farm", kind_="cow_shed", cc=True)
-    for gid, bid, kk, sd in ((2112, 2113, "machine_yard", 4), (2114, 2115, "silage_towers", 5), (2116, 2117, "grain_dryer", 6)):
-        b(A + bid, "arctic_farm", kind_=kk)
+    # ---- arctic grf: kolkhoz (gfx 33-38), the temperate buildings (models/industry_kolkhoz.py) on tundra
+    for sid, kk in ((2108, "kolkhoz_house"), (2109, "grain_point"), (2111, "cow_shed"), (2113, "machine_shed"), (2115, "plank_barn"), (2117, "hay_yard")):
+        b(A + sid, "arctic_farm", kind_=kk)
 
     # ---- arctic grf: oil wells (gfx 29-32): the snowy pad and six pumpjack phases
     for k in range(6):
