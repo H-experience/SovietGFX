@@ -865,8 +865,8 @@ def lantern(x, y, h=3.9):
     """A cast-iron lamp post: base, shaft with rings, a bracket with two shaded lamps."""
     iron = mat("#33363a", rough=0.6, metal=0.3)
     glass = mat("#c8c4b0", tex="flat")
-    kit.cyl(x, y, 0.03, 0.5, 0.2, iron, n=8, r1=0.13)
-    kit.cyl(x, y, 0.5, h, 0.075, iron, n=8, r1=0.05)
+    kit.cyl(x, y, 0.03, 0.5, 0.25, iron, n=8, r1=0.17)
+    kit.cyl(x, y, 0.5, h, 0.13, iron, n=8, r1=0.11)     # thick enough for the 8bpp alpha cut
     d = 0.42 / math.sqrt(2)
     kit.rod(x - d, y + d, h, x + d, y - d, h, 0.04, iron)
     for sd in (-1, 1):
