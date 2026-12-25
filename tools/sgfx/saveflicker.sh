@@ -1,6 +1,7 @@
 #!/bin/bash
 # saveflicker.sh BUNDLE_DIR SAVE.sav OUT_PREFIX NAME:X:Y[:ZOOM] ... - flicker test at places in a savegame, without any window.
 # ZOOM: 0 = 4x, 1 = 2x, 2 = 1x (default). SHOTS=4 pairs per place, a game month apart. BLITTER=32bpp-optimized. SIZE=1920x1080.
+# AI=DIR: the AI that built the save (tools/sgfx/veh_ai for its yard.sav): an idle stand-in is installed, or the game's AI window hides the view.
 # Each pair is one moment twice: the screen as the player has it (built from partial redraws) and a fresh full render; where they
 # differ something flickers or leaves traces. flicker_diff.py counts and marks the pixels. Good with yard.sh's yard.sav.
 . "$(dirname "$(realpath "$0")")/env.sh"
@@ -12,7 +13,12 @@ SHOTS=${SHOTS:-4}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$(dirname 
 one() {
     local n=$1 x=$2 y=$3 z=${4:-2} h=$T/$1 i full=big; [ "$z" = 2 ] && full=normal
     mkdir -p "$h/baseset" "$h/scripts"; ln -s "$SET" "$h/baseset/set"
-    printf '[misc]\nscreenshot_format = png\n[gui]\nerrmsg_duration = 0\nzoom_min = %s\nzoom_max = %s\nsprite_zoom_min = 0\n[news_display]\n' "$z" "$z" > "$h/openttd.cfg"
+    if [ -n "${AI:-}" ]; then
+        mkdir -p "$h/ai/idle"; cp "$AI/info.nut" "$h/ai/idle/"
+        printf 'class %s extends AIController { function Start() { while (true) this.Sleep(1000); } function Save() { return {}; } function Load(v, d) {} }\n' \
+            "$(sed -n 's/.*CreateInstance.*return "\([^"]*\)".*/\1/p' "$AI/info.nut")" > "$h/ai/idle/main.nut"
+    fi
+    printf '[misc]\nscreenshot_format = png\ngui_scale = 100\n[gui]\nerrmsg_duration = 0\nshow_finances = false\nzoom_min = %s\nzoom_max = %s\nsprite_zoom_min = 0\n[news_display]\n' "$z" "$z" > "$h/openttd.cfg"
     for i in arrival_player arrival_other accident accident_other company_info open close economy production_player production_other \
         production_nobody advice new_vehicles acceptance subsidies general; do echo "$i = off" >> "$h/openttd.cfg"; done
     printf 'unpause\nzoomto %s\nscrollto instant %s %s\nschedule on-next-calendar-month scripts/t1.scr\n' "$z" "$x" "$y" > "$h/scripts/game_start.scr"
