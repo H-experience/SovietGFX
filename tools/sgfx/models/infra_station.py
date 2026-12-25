@@ -1,17 +1,27 @@
-"""Soviet railway station: concrete high platforms, a small Stalin-era vokzal, a concrete
-shell train-shed roof with a glazed ridge.
+"""Soviet railway station, designed to be repeated: a station has only four tile types (sprite-map.md, "Stations"), so nothing here is a
+unique building. Concrete platforms with an asphalt middle and little furniture; platform canopies on steel columns; a small ticket
+pavilion beside the stairs to the underpass.
+
+Which part the game puts where (RailStationTileLayout in station_cmd.cpp, station_land.h):
+  bare tile      plat_rear + plat_front                    ends of long stations, first platform of odd ones, single platforms
+  building tile  building + plat_front                     once in the middle of the first platform of an odd station. Whoever builds
+                                                           platform by platform gets one on every platform, side by side
+  roof A         pillars_rear + plat_front + roof_a        platforms 1, 3, 5 ... of an even station (2, 4, 6 ... of an odd one)
+  roof B         plat_rear + pillars_front + roof_b        the platforms between
+So the front half of B and the rear half of the next A are one island platform: each carries half of its gable canopy, and the
+islands between A and B stay open. The track is never roofed: the train stays visible.
 
 Local frame: u runs along the track (0..16), w across from the rear platform (0) to the front
 platform (16); the track lies at w = 8. Axis x: (x, y) = (u, w); axis y: (x, y) = (w, u).
 Each sprite is one part of station_land.h's layouts, built in tile coordinates and shifted by
 that part's origin (dx, dy, dz).
 """
-import math
 import random
+import bmesh
 import bpy
 import kit
 from models import site
-from kit import box, cyl, mat, text, hip
+from kit import cyl, mat, text
 from models.infra import TILE, LEVEL, gmat, new_objs, KINDS, kind
 from models.infra_bld import Frame
 from models.town import _shift
@@ -19,6 +29,13 @@ from models.town import _shift
 CC = "#ff00ff"
 PLAT_H = 1.1
 REAR, FRONT = (0.0, 5.1), (10.9, 16.0)
+
+# The canopy of one half island, mirrored for the other: the ridge at the tile border, the eave short of the platform edge. On
+# screen something z metres up covers what lies 1.22 z further back on the ground, so a low, short eave leaves the train's
+# windows free. Everything stays inside the tile (0..16): OpenTTD doesn't sort overhanging parts against the neighbours.
+EAVE, EAVE_Z, RIDGE_Z = 4.35, 3.7, 5.3
+COL_W = 1.75                  # the column row, metres from the ridge
+COLS = (4.0, 12.0)
 
 
 class SFrame(Frame):
@@ -28,269 +45,266 @@ class SFrame(Frame):
         self.along = "x" if axis == "x" else "y"
 
 
-def platform(F, side, rnd, furniture=True):
-    w0, w1 = REAR if side == "rear" else FRONT
-    edge = w1 if side == "rear" else w0           # the edge along the track
-    mc = mat("#a4a096", tex="panel")
-    F.box(0, w0, 0, TILE, w1, PLAT_H, mc)
-    # slab joints on top, a white safety line along the edge, darker kerb face
-    mj = gmat("#7c7a72", "flat")
-    for k in range(1, 8):
-        F.box(k * 2.0 - 0.03, w0, PLAT_H, k * 2.0 + 0.03, w1, PLAT_H + 0.004, mj)
-    s = 1 if side == "rear" else -1
-    F.box(0, edge - s * 0.55, PLAT_H, TILE, edge - s * 0.3, PLAT_H + 0.006, gmat("#e0ddd0", "flat"))
-    F.box(0, min(edge, edge - s * 0.25), PLAT_H - 0.15, TILE, max(edge, edge - s * 0.25), PLAT_H + 0.02,
-          mat("#8c8a82", tex="panel"))
-    if not furniture:
-        return
-    mid = (w0 + w1) / 2
-    # lamp posts, benches, a bin, a station name board
-    ml = mat("#7c7c78", tex="panel")
-    for u in (3.0, 11.0):
-        x, y = F.pt(u, mid)
-        cyl(x, y, PLAT_H, PLAT_H + 4.2, 0.12, ml, n=6)
-        F.box(u - 0.3, mid - 0.6, PLAT_H + 4.0, u + 0.3, mid + 0.6, PLAT_H + 4.2, ml)
-        F.box(u - 0.2, mid - 0.5, PLAT_H + 3.92, u + 0.2, mid + 0.5, PLAT_H + 4.0, mat("#f0d088", emit=1.2, tex="flat"))
-    mb = mat("#6c4c30", tex="wood")
-    for u in (6.0, 13.5):
-        F.box(u - 1.0, mid - 0.25, PLAT_H + 0.42, u + 1.0, mid + 0.25, PLAT_H + 0.5, mb)
-        F.box(u - 1.0, mid + (0.2 if side == "rear" else -0.3), PLAT_H + 0.5, u + 1.0, mid + (0.3 if side == "rear" else -0.2), PLAT_H + 0.9, mb)
-        for a in (u - 0.8, u + 0.7):
-            F.box(a, mid - 0.25, PLAT_H, a + 0.12, mid + 0.25, PLAT_H + 0.42, mat("#5c5c58", tex="metal"))
-    F.box(8.6, mid - 0.25, PLAT_H, 9.1, mid + 0.25, PLAT_H + 0.8, mat("#4c5c48", tex="metal"))
-    if rnd.random() < 0.6:
-        u = rnd.choice((1.2, 15.0))
-        for a in (u - 0.9, u + 0.9):
-            x, y = F.pt(a, mid)
-            cyl(x, y, PLAT_H, PLAT_H + 2.6, 0.06, ml, n=6)
-        F.box(u - 1.1, mid - 0.06, PLAT_H + 1.8, u + 1.1, mid + 0.06, PLAT_H + 2.5, mat("#2c4c8c", tex="flat"))
-        F.box(u - 0.9, mid - 0.08, PLAT_H + 2.05, u + 0.9, mid + 0.08, PLAT_H + 2.25, mat("#e8e8e0", tex="flat"))
+class Side:
+    """One half island: d = metres from the tile border (the island's middle) towards the track, on either side of the tile."""
+
+    def __init__(self, F, side):
+        self.F, self.rear = F, side == "rear"
+        self.w = (lambda d: d) if self.rear else (lambda d: TILE - d)
+        self.s = 1 if self.rear else -1
+
+    def box(self, u0, d0, z0, u1, d1, z1, m):
+        a, b = sorted((self.w(d0), self.w(d1)))
+        return self.F.box(min(u0, u1), a, z0, max(u0, u1), b, z1, m)
+
+    def cyl(self, u, d, z0, z1, r, m, n=8, r1=None):
+        x, y = self.F.pt(u, self.w(d))
+        return cyl(x, y, z0, z1, r, m, n=n, r1=r1)
+
+    def solid(self, lo, hi, m, name="solid"):
+        """A solid between two (u, d, z) polygons with the same number of corners."""
+        n = len(lo)
+        verts = [(*self.F.pt(u, self.w(d)), z) for u, d, z in list(lo) + list(hi)]
+        faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        ob = kit.mesh(verts, faces, m, name)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(ob.data)
+        bm.free()
+        return ob
+
+    def prism(self, u0, u1, prof, m):
+        """The (d, z) polygon prof, drawn out along the track from u0 to u1."""
+        return self.solid([(u0, d, z) for d, z in prof], [(u1, d, z) for d, z in prof], m, "prism")
+
+    def bar(self, a, b, t, m):
+        """A thin square bar between two (u, d, z) points."""
+        pa, pb = (self.F.pt(p[0], self.w(p[1])) for p in (a, b))
+        return kit.rod(*pa, a[2], *pb, b[2], t, m)
 
 
-def pillars(F, side):
-    w = 0.7 if side == "rear" else 15.3
-    mc = mat("#b0aca2", tex="panel")
-    for u in (4.0, 12.0):
-        F.box(u - 0.3, w - 0.3, PLAT_H, u + 0.3, w + 0.3, ROOF_Z, mc)
-        F.box(u - 0.45, w - 0.45, PLAT_H, u + 0.45, w + 0.45, PLAT_H + 0.5, mc)
+def platform(F, side, well=None):
+    """The bare platform: concrete edge slabs with the white line, an asphalt middle that runs on over the whole island.
+    well = (u0, u1, d0, d1): an opening for stairs."""
+    S, z = Side(F, side), PLAT_H
+    W = REAR[1]
+    mc, ma = mat("#a4a096", tex="panel"), mat("#7a776e", tex="panel")
+    parts = [(0.0, 0.0, TILE, 3.6)]
+    if well:
+        a, b, c, d = well
+        parts = [(0.0, 0.0, a, 3.6), (b, 0.0, TILE, 3.6), (a, 0.0, b, c), (a, d, b, 3.6)]
+    for u0, d0, u1, d1 in parts:
+        if u1 - u0 > 0.01 and d1 - d0 > 0.01:
+            S.box(u0, d0, 0, u1, d1, z, ma)
+    S.box(0, 3.6, 0, TILE, W - 0.02, z, mc)
+    mj = gmat("#84817a", "flat")
+    for k in range(1, 8):                                          # joints of the edge slabs
+        S.box(k * 2.0 - 0.03, 3.6, z, k * 2.0 + 0.03, W - 0.25, z + 0.004, mj)
+    S.box(0, W - 0.62, z, TILE, W - 0.34, z + 0.006, gmat("#e0ddd0", "flat"))
+    S.box(0, W - 0.25, z - 0.18, TILE, W, z + 0.02, mat("#8c8a82", tex="panel"))
+    return S
 
 
-# The roof parts' box in station_land.h starts 16 units (two height levels, 6.53 m) up and covers exactly the
-# tile: every roof and glass pixel must stay inside it. Hanging lower or over the tile edges, the roof
-# overlapped trains and roofs of neighbouring tiles that OpenTTD does not order against it, and partial
-# redraws (a train entering) painted them in a different order than a full redraw: the roofs flickered.
-ROOF_Z = 6.75
-EDGE = 0.1
+def lamp(S, u, d=0.9, arms=(-1, 1), h=4.6):
+    """A concrete lamp post with steel arms across the platform."""
+    z, mp, ms = PLAT_H, mat("#5d625e", tex="panel"), mat("#4a4e4c", rough=0.6, metal=0.4, tex="metal")
+    S.cyl(u, d, z, z + 0.35, 0.24, mp, n=8)
+    S.cyl(u, d, z, z + h, 0.16, mp, n=8, r1=0.12)
+    for s in arms:
+        S.bar((u, d, z + h - 0.35), (u, d + s * 0.55, z + h), 0.05, ms)
+        S.box(u - 0.2, d + s * 0.4, z + h - 0.03, u + 0.2, d + s * 0.88, z + h + 0.13, ms)
+        S.box(u - 0.12, d + s * 0.46, z + h - 0.08, u + 0.12, d + s * 0.8, z + h - 0.03, mat("#f0dca8", emit=0.8, tex="flat"))
 
 
-GUT = 0.85                    # the vault springs from behind a gutter this wide on both eaves
-# The glazing covers the slope on the viewer's side. We look down at 39 degrees: a train on the track (w 6.5-9.5, up to
-# 4.5 m) shows through the roof at w 10-16, never through the ridge above it, where the glass used to be.
-SKY0, SKY1 = 8.3, 15.1
-STEEL_R, STEEL_D = "#666c70", "#50565a"
+def bench(S, u, d, back=-1, length=2.2):
+    """A slatted wooden bench on cast legs; back: on which side the backrest is (-1 = away from the track)."""
+    z, mb, ml = PLAT_H, mat("#7a5838", tex="wood"), mat("#4c504e", rough=0.6, metal=0.4, tex="metal")
+    a, b = u - length / 2, u + length / 2
+    for k in range(3):
+        S.box(a, d - 0.27 + k * 0.19, z + 0.42, b, d - 0.27 + k * 0.19 + 0.15, z + 0.48, mb)
+    for k in range(2):
+        S.box(a, d + back * 0.3, z + 0.6 + k * 0.2, b, d + back * 0.36, z + 0.75 + k * 0.2, mb)
+    for c in (a + 0.2, b - 0.2):
+        S.box(c - 0.05, d - 0.26, z, c + 0.05, d + 0.26, z + 0.42, ml)
+        S.box(c - 0.05, d + back * 0.24, z + 0.42, c + 0.05, d + back * 0.32, z + 0.95, ml)
 
 
-def vault_z(w):
-    """Height of the roof skin at w: a shallow arch between the gutters."""
-    t = (w - 8.0) / (8.0 - GUT)
-    return ROOF_Z + 0.5 + 1.6 * (1 - t * t)
+def litter_bin(S, u, d):
+    """The concrete urn with a tin insert."""
+    S.cyl(u, d, PLAT_H, PLAT_H + 0.6, 0.17, mat("#9a978f", tex="panel"), n=8, r1=0.27)
+    S.cyl(u, d, PLAT_H + 0.6, PLAT_H + 0.61, 0.2, mat("#30322f", tex="flat"), n=8)
 
 
-def skin(F, u0, u1, w0, w1, m, lift=0.0, th=0.1, step=1.0):
-    """A strip of the vault between u0..u1 and w0..w1, th thick, its top lift + th over the skin line."""
-    import bmesh
-    n = max(1, math.ceil((w1 - w0) / step - 1e-6))
-    ws = [w0 + (w1 - w0) * i / n for i in range(n + 1)]
-    verts, faces = [], []
-    for w in ws:
-        z = vault_z(w) + lift
-        for u, zz in ((u0, z), (u1, z), (u1, z + th), (u0, z + th)):
-            verts.append((*F.pt(u, w), zz))
-    for i in range(n):
-        for k in range(4):
-            a, c = i * 4 + k, i * 4 + (k + 1) % 4
-            faces.append((a, c, c + 4, a + 4))
-    faces += [(3, 2, 1, 0), tuple(n * 4 + k for k in range(4))]
-    ob = kit.mesh(verts, faces, m, "skin")
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(ob.data)
-    bm.free()
-    return ob
+# ---------------------------------------------------------------- the canopy
+
+IRON, IRON_D = "#4e5a54", "#414b46"          # painted steel
+# Sheet iron in red lead, the usual paint of Soviet railway roofs. Tried in green and slate grey too: at 1x those disappear
+# against the platforms and the trains. Hardly any difference between the sheets, or it reads as brickwork at 1x.
+TONES, SEAM = ("#8c4632", "#894431", "#8f4934"), "#6c3526"
 
 
-# What fills each pane (2 m wide, three rows down the slope): "." clear (only the glass sprite: OpenTTD darkens what
-# lies under it, in 8bpp too), "s" with a little sky in it, "d" dusty, "t" a sheet of tin. Players must see whether a
-# train stands under the roof, so nearly all of them are clear, and s and d are mostly transparent (32bpp only).
-PANES = {"a": ("..s.....", "........", "......d."),
-         "b": (".....t..", ".s......", "........")}
-PANE = {"s": ("#a8bccc", 0.16), "d": ("#8a8878", 0.18)}
+def eave_z(d):
+    return RIDGE_Z + (EAVE_Z - RIDGE_Z) * d / EAVE
 
 
-def pane_mat(c):
-    if c == "t":
-        return mat("#868a87", rough=0.7, metal=0.2, tex="metal")
-    col, alpha = PANE[c]
-    name = "pane_" + c
-    m = bpy.data.materials.get(name)
-    if m is None:
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        nt = m.node_tree
-        nt.nodes.clear()
-        out, mix = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeMixShader")
-        a, b = nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeEmission")
-        b.inputs["Color"].default_value = (*kit.hexrgb(col), 1.0)
-        mix.inputs[0].default_value = alpha
-        nt.links.new(a.outputs[0], mix.inputs[1])
-        nt.links.new(b.outputs[0], mix.inputs[2])
-        nt.links.new(mix.outputs[0], out.inputs["Surface"])
-    return m
+def sheet(S, u0, u1, d0, d1, m, lift=0.0, th=0.08):
+    """A piece of roof between d0 and d1, following the slope."""
+    return S.prism(u0, u1, [(d0, eave_z(d0) + lift), (d1, eave_z(d1) + lift), (d1, eave_z(d1) + lift + th), (d0, eave_z(d0) + lift + th)], m)
 
 
-def roof(F, tile="a", glass=False):
-    """A steel train-shed roof over one track: a shallow vault of standing-seam sheets on steel ribs every 4 m,
-    a glazed front slope, gutters on both eaves with the company-colour fascia outside them.
-    glass=True: only the clear panes (the glass sprite); everything else is in the roof sprite."""
-    rnd = random.Random(7 if tile == "a" else 23)
-    rows = PANES[tile]
-    pw = (SKY1 - SKY0 - 0.35) / len(rows)
-    a0, a1 = EDGE, TILE - EDGE
-    pane = lambda k, r: (max(2 * k + 0.05, a0), min(2 * k + 1.95, a1), SKY0 + 0.25 + r * pw + 0.04, SKY0 + 0.25 + (r + 1) * pw - 0.04)
+LIGHT = (0.45, 1.45)          # the strip of wired glass along the ridge
+
+
+def canopy(F, tile, glass=False):
+    """Half a gable canopy: long standing-seam sheets on rafters, a strip of wired glass along the ridge, the company colour on the
+    board under the eave. Nothing in it stands out: any single pane or patch would come back every 16 metres.
+    glass=True: the sprite OpenTTD lays over the roof as a transparent darkening. We need none, but it has to exist: one dot on the ridge."""
+    S = Side(F, "rear" if tile == "a" else "front")
     if glass:
-        mg = mat("#7c8894", rough=0.15, tex="flat")
-        for r, row in enumerate(rows):
-            for k, c in enumerate(row):
-                if c == ".":
-                    # (reaches under the glazing bars' edges, so no bright gap shows between glass and bar)
-                    u0, u1, w0, w1 = pane(k, r)
-                    skin(F, max(u0 - 0.02, a0), min(u1 + 0.02, a1), w0 - 0.02, w1 + 0.02, mg, lift=0.2, th=0.04)
+        sheet(S, 0, 0.1, 0.0, 0.1, mat("#7c8894", rough=0.15, tex="flat"), lift=0.19, th=0.01)
         return
-    ms = mat(STEEL_R, rough=0.6, metal=0.4, tex="metal")
-    md = mat(STEEL_D, rough=0.6, metal=0.4, tex="metal")
-    # the sheets: 1 m wide, three lengths up each slope, each with its own weathering
-    tones = ["#929692"] * 6 + ["#8a8e8b"] * 4 + ["#9b9f9b"] * 3 + ["#88827b", "#8a786a"]
-    for w0, w1, rows_ in ((GUT, SKY0, 3),):                       # (the front slope is all glass, down to the gutter)
-        L = (w1 - w0) / rows_
-        for k in range(16):
-            u0, u1 = max(k + 0.0, a0), min(k + 1.0, a1)
-            for j in range(rows_):
-                upper = rows_ == 3 and j == 2                     # next to the glazing: engine soot
-                c = rnd.choice(tones) if not upper else rnd.choice(("#7f827e", "#7a7c78", "#858782"))
-                skin(F, u0, u1, w0 + j * L, w0 + (j + 1) * L, mat(c, rough=0.75, metal=0.15, tex="metal"),
-                     lift=0.004 * ((k + j) % 2))
-            if k:                                                 # standing seam
-                skin(F, k - 0.04, k + 0.04, w0, w1, mat("#7a7e7b", rough=0.7, metal=0.2, tex="flat"), lift=0.1, th=0.09,
-                     step=1.7)
-    # one replaced sheet, still bright, and a rust run below a leaking lap
-    q = 3 if tile == "a" else 11
-    skin(F, q + 0.06, q + 0.94, 2.4, 4.2, mat("#a0a4a2", rough=0.5, metal=0.3, tex="metal"), lift=0.1, th=0.03)
-    q = 9 if tile == "a" else 5
-    skin(F, q + 0.25, q + 0.7, 1.0, 3.6, mat("#7c5c48", rough=0.9, tex="roof"), lift=0.1, th=0.02)
-    # steel ribs every 4 m from gutter to gutter, over the glazing too (half a rib on each tile border)
-    for u in (0.0, 4.0, 8.0, 12.0, 16.0):
-        skin(F, max(u - 0.14, a0), min(u + 0.14, a1), GUT - 0.1, TILE - GUT + 0.1, ms, lift=0.06, th=0.26)
-    # the glazed strip: curbs, glazing bars every 2 m, purlins between the rows
-    for w in (SKY0, SKY1):
-        skin(F, a0, a1, w - 0.14, w + 0.25 if w == SKY0 else w + 0.14, md, lift=0.0, th=0.38) if w == SKY0 else \
-            skin(F, a0, a1, w - 0.1, w + 0.06, md, lift=0.0, th=0.3)
-    for k in range(2, 16, 2):
-        skin(F, k - 0.05, k + 0.05, SKY0 + 0.25, SKY1 - 0.1, md, lift=0.18, th=0.12)
-    for r in range(1, len(rows)):
-        w = SKY0 + 0.25 + r * pw
-        skin(F, a0, a1, w - 0.05, w + 0.05, md, lift=0.18, th=0.12)
-    for r, row in enumerate(rows):
-        for k, c in enumerate(row):
-            if c != ".":
-                u0, u1, w0, w1 = pane(k, r)
-                skin(F, u0, u1, w0, w1, pane_mat(c), lift=0.2, th=0.05)
-    # a plank walkway for the glaziers along the ridge
-    for k in range(4):
-        skin(F, k * 4 + 0.25, k * 4 + 3.75, SKY0 - 0.95, SKY0 - 0.45, mat("#6e6250", tex="wood"), lift=0.22, th=0.06)
-    # gutters: an open trough with lips behind the fascia, a rain hopper where the pillar's downpipe starts
-    mg = mat("#767a78", rough=0.6, metal=0.3, tex="metal")
-    for g0, g1 in ((EDGE + 0.1, GUT), (TILE - GUT, TILE - EDGE - 0.1)):
-        F.box(a0, g0, ROOF_Z, a1, g1, ROOF_Z + 0.3, mat("#30322f", tex="flat"))
-        F.box(a0, g0, ROOF_Z + 0.3, a1, g0 + 0.09, ROOF_Z + 0.56, mg)
-        F.box(a0, g1 - 0.09, ROOF_Z + 0.3, a1, g1, ROOF_Z + 0.56, mg)
-        for u in (4.0, 12.0):
-            F.box(u - 0.35, g0 + 0.12, ROOF_Z + 0.3, u + 0.35, g1 - 0.12, ROOF_Z + 0.4, mat("#4c4238", tex="flat"))
-    # company-colour fascia, exactly where it always was
-    F.box(a0, EDGE, ROOF_Z + 0.25, a1, EDGE + 0.1, ROOF_Z + 0.55, mat(CC, tex="flat"))
-    F.box(a0, TILE - EDGE - 0.1, ROOF_Z + 0.25, a1, TILE - EDGE, ROOF_Z + 0.55, mat(CC, tex="flat"))
-    # a drip flashing over the fascia's top edge: only its face shows, a thin line as before
-    F.box(a0, EDGE, ROOF_Z + 0.55, a1, EDGE + 0.12, ROOF_Z + 0.62, mg)
-    F.box(a0, TILE - EDGE - 0.12, ROOF_Z + 0.55, a1, TILE - EDGE, ROOF_Z + 0.62, mg)
-    if tile == "b":                                               # smoke ventilators on the rear slope
-        for u in (6.0, 10.0):
-            x, y = F.pt(u, 4.2)
-            z = vault_z(4.2)
-            cyl(x, y, z, z + 0.75, 0.24, mg, n=10)
-            cyl(x, y, z + 0.75, z + 0.95, 0.4, ms, n=10, r1=0.12)
+    rnd = random.Random(7 if tile == "a" else 23)
+    ms, md = mat(IRON, rough=0.6, metal=0.3, tex="metal"), mat(IRON_D, rough=0.6, metal=0.3, tex="metal")
+    for k in range(0, 16, 2):
+        sheet(S, k, k + 2, LIGHT[1], EAVE, mat(rnd.choice(TONES), rough=0.8, metal=0.1, tex="metal"), lift=0.003 * (k % 4 // 2))
+        for u in (k, k + 1):
+            if u:
+                sheet(S, u - 0.045, u + 0.045, LIGHT[1], EAVE, mat(SEAM, tex="flat"), lift=0.08, th=0.07)
+    sheet(S, 0, TILE, 0.0, LIGHT[0], mat(TONES[0], rough=0.8, metal=0.1, tex="metal"))
+    # the glass: panes of two shades under one curb, a bar every metre
+    for u in range(16):
+        sheet(S, u, u + 1, *LIGHT, mat(rnd.choice(("#93a3a6", "#8d9da1", "#97a6a8")), rough=0.4, tex="flat"), lift=0.04, th=0.05)
+        sheet(S, u - 0.04 if u else 0, u + 0.04, *LIGHT, md, lift=0.06, th=0.07)
+    for d in LIGHT:
+        sheet(S, 0, TILE, d - 0.05, d + 0.05, md, lift=0.05, th=0.12)
+    # ridge cap, eave gutter, the end boards; the company colour only on the board that faces the viewer (of the other one its end
+    # would show as a stray dot)
+    cc = mat(CC, tex="flat")
+    sheet(S, 0, TILE, 0.0, 0.25, mat(SEAM, tex="metal"), lift=0.09, th=0.08)
+    S.box(0, EAVE - 0.1, EAVE_Z - 0.05, TILE, EAVE + 0.08, EAVE_Z + 0.12, ms)
+    S.box(0, EAVE - 0.08, EAVE_Z - 0.36, TILE, EAVE + 0.02, EAVE_Z - 0.05, cc if S.rear else ms)
+    S.box(0, 0.0, RIDGE_Z - 0.34, TILE, 0.1, RIDGE_Z + 0.02, ms if S.rear else cc)
+    for u0, u1 in ((0.0, 0.1), (TILE - 0.1, TILE)):
+        sheet(S, u0, u1, 0.0, EAVE, ms, lift=-0.26, th=0.36)
 
 
-def vokzal(F, axis, rnd):
-    """Small Stalin-era station building on the rear platform, facade towards the track."""
-    platform(F, "rear", rnd, furniture=False)
-    z0 = PLAT_H
-    wall = mat("#d4bc80", tex="plaster")
-    white = mat("#ece6d6", tex="plaster")
-    roofm = mat("#5c6858", tex="roof")
-    u0, u1, w0, w1 = 0.6, 15.4, 0.0, 3.6
-    H = 4.6
-    F.box(u0, w0, z0, u1, w1, z0 + H, wall)
-    F.box(u0 - 0.1, w0, z0, u1 + 0.1, w1 + 0.1, z0 + 0.6, mat("#8c847a", tex="panel"))     # plinth
-    F.box(u0 - 0.15, w0, z0 + H - 0.45, u1 + 0.15, w1 + 0.25, z0 + H, white)              # cornice
-    # tall arched windows between white pilasters
-    glass = mat("#4c5464", rough=0.1, tex="glass")
-    for k in range(6):
-        u = u0 + 1.0 + k * 2.3
-        if 6.4 < u < 9.6:
-            continue
-        F.box(u - 0.55, w1, z0 + 0.9, u + 0.55, w1 + 0.06, z0 + 3.3, glass)
-        F.box(u - 0.55, w1, z0 + 3.3, u + 0.55, w1 + 0.06, z0 + 3.6, white)                # arch head
-        F.box(u + 0.9, w1, z0 + 0.6, u + 1.25, w1 + 0.12, z0 + H - 0.45, white)            # pilaster
-    # central risalit: portico with four columns, pediment, clock, spire with a star
-    cu0, cu1 = 6.2, 9.8
-    F.box(cu0, w0, z0, cu1, w1 + 0.4, z0 + H + 1.6, wall)
-    F.box(cu0 - 0.1, w0, z0 + H + 1.2, cu1 + 0.1, w1 + 0.55, z0 + H + 1.6, white)
-    for u in (cu0 + 0.3, cu0 + 1.3, cu1 - 1.5, cu1 - 0.5):
-        x, y = F.pt(u + 0.1, w1 + 1.1)
-        cyl(x, y, z0, z0 + H + 1.2, 0.2, white, n=10)
-    F.box(cu0, w1 + 0.4, z0 + H + 1.0, cu1, w1 + 1.4, z0 + H + 1.35, white)                # entablature
-    F.box(7.3, w1 + 0.4, z0, 8.7, w1 + 0.46, z0 + 2.6, mat("#4c3424", tex="wood"))          # door
-    # the name on the entablature, the clock above
-    if axis == "x":
-        text("ВОКЗАЛ", cu1 - 0.3, w1 + 1.42, z0 + H + 1.04, 0.32, mat("#3c3c3c", tex="flat"), face="y", depth=0.04, width=3.0)
+def columns(F, side):
+    """The platform under a canopy: riveted steel columns with brackets, rafters and a longitudinal beam, benches round the columns."""
+    S = platform(F, side)
+    z, ms, md = PLAT_H, mat(IRON, rough=0.6, metal=0.3, tex="metal"), mat(IRON_D, rough=0.6, metal=0.3, tex="metal")
+    top = eave_z(COL_W)
+    for u in COLS:
+        S.box(u - 0.3, COL_W - 0.3, z, u + 0.3, COL_W + 0.3, z + 0.3, mat("#9a978f", tex="panel"))
+        S.box(u - 0.15, COL_W - 0.15, z + 0.3, u + 0.15, COL_W + 0.15, top - 0.3, ms)
+        S.box(u - 0.2, COL_W - 0.2, top - 0.75, u + 0.2, COL_W + 0.2, top - 0.6, md)
+        S.bar((u, COL_W, top - 0.9), (u, EAVE - 0.6, eave_z(EAVE - 0.6) - 0.3), 0.07, md)       # brackets
+        S.bar((u, COL_W, top - 0.9), (u, 0.4, eave_z(0.4) - 0.3), 0.07, md)
+        sheet(S, u - 0.08, u + 0.08, 0.05, EAVE - 0.1, ms, lift=-0.3, th=0.26)
+    S.box(0, COL_W - 0.09, top - 0.42, TILE, COL_W + 0.09, top - 0.2, ms)
+    if side == "rear":
+        bench(S, 7.2, 1.9)
+        litter_bin(S, 9.2, 1.9)
     else:
-        text("ВОКЗАЛ", w1 + 1.42, cu0 + 0.3, z0 + H + 1.04, 0.32, mat("#3c3c3c", tex="flat"), face="x", depth=0.04, width=3.0)
-    cx, cy = F.pt(8.0, w1 + 0.42)
-    F.box(7.4, w1 + 0.4, z0 + H + 2.0, 8.6, w1 + 0.5, z0 + H + 3.2, white)
-    F.box(7.6, w1 + 0.5, z0 + H + 2.2, 8.4, w1 + 0.54, z0 + H + 3.0, mat("#f0ece0", tex="flat"))
-    # hipped roofs
-    x0, y0 = F.pt(u0, w0)
-    x1, y1 = F.pt(u1, w1)
-    hip(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), z0 + H, 1.3, roofm, over=0.3)
-    x0, y0 = F.pt(cu0, w0)
-    x1, y1 = F.pt(cu1, w1 + 0.4)
-    hip(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1), z0 + H + 1.6, 1.4, roofm, over=0.2)
-    # little tower with spire and star
-    F.box(7.4, 1.2, z0 + H + 2.6, 8.6, 2.4, z0 + H + 4.4, wall)
-    F.box(7.3, 1.1, z0 + H + 4.4, 8.7, 2.5, z0 + H + 4.6, white)
-    tx, ty = F.pt(8.0, 1.8)
-    kit.cone(tx, ty, z0 + H + 4.6, z0 + H + 7.2, 0.6, mat("#8c9468", rough=0.4, metal=0.5, tex="metal"), n=8)
-    F.box(7.85, 1.7, z0 + H + 7.2, 8.15, 1.9, z0 + H + 7.7, mat("#c02818", emit=0.4, tex="flat"))
-    platform_edge_only(F)
+        bench(S, 14.6, 2.0)
+        # timetable board on two legs
+        for u in (7.0, 8.8):
+            S.cyl(u, 2.0, z, z + 2.1, 0.05, md, n=6)
+        S.box(6.95, 1.95, z + 0.8, 8.85, 2.05, z + 2.0, mat("#a8a598", tex="flat"))
+        S.box(6.95, 1.93, z + 1.8, 8.85, 2.07, z + 2.1, mat("#3c5a80", tex="flat"))
 
 
-def platform_edge_only(F):
-    """Safety line and lamp in front of the building."""
-    mc = mat("#7c7c78", tex="panel")
-    x, y = F.pt(12.5, 4.4)
-    cyl(x, y, PLAT_H, PLAT_H + 4.0, 0.12, mc, n=6)
-    F.box(12.2, 3.8, PLAT_H + 3.8, 12.8, 5.0, PLAT_H + 4.0, mc)
+# ---------------------------------------------------------------- the building tile
 
+def stairs(S, u0, u1, d0, d1, m_wall, m_cap, h=0.95):
+    """Stairs to the underpass, going down towards the viewer, with a parapet on three sides."""
+    z, dark = PLAT_H, mat("#4a4844", tex="panel")
+    n = 12
+    L = (u1 - u0) / n
+    for i in range(n):
+        S.box(u0 + i * L, d0, z - 0.17 * (i + 1) - 0.3, u0 + (i + 1) * L, d1, z - 0.17 * (i + 1), mat("#a09d94" if i < 7 else "#7c7972", tex="panel"))
+    S.box(u0, d0 - 0.02, z - 3, u1, d0, z, dark)
+    S.box(u0, d1, z - 3, u1, d1 + 0.02, z, dark)
+    for a, b, c, d in ((u0, u1 + 0.22, d0 - 0.22, d0), (u0, u1 + 0.22, d1, d1 + 0.22), (u1, u1 + 0.22, d0, d1)):
+        S.box(a, c, z, b, d, z + h, m_wall)
+        S.box(a - 0.04, c - 0.04, z + h, b + 0.04, d + 0.04, z + h + 0.1, m_cap)
+    mr = mat(IRON_D, rough=0.6, metal=0.3, tex="metal")
+    mid = (d0 + d1) / 2                                            # the handrail in the middle
+    S.bar((u0 + 0.1, mid, z + 0.95), (u0 + 7 * L, mid, z - 0.25), 0.04, mr)
+    S.cyl(u0 + 0.1, mid, z, z + 0.95, 0.04, mr, n=6)
+
+
+WELL = (9.9, 14.6, 1.0, 3.0)          # u0, u1, d0, d1
+
+
+def underpass(S, axis, well, m_wall, m_cap):
+    """The stairs and beside them the sign ПЕРЕХОД (passage) under a band in the company colour."""
+    stairs(S, *well, m_wall, m_cap)
+    z, a, b, w = PLAT_H, well[0] + 0.5, well[1] - 0.5, well[2] - 0.11
+    for u in (a + 0.15, b - 0.15):
+        S.box(u - 0.06, w - 0.06, z + 0.9, u + 0.06, w + 0.04, z + 2.95, mat(IRON_D, tex="metal"))
+    S.box(a, w - 0.05, z + 2.0, b, w + 0.08, z + 2.6, mat("#e4e1d6", tex="flat"))
+    S.box(a, w - 0.06, z + 2.6, b, w + 0.1, z + 3.0, mat(CC, tex="flat"))
+    m = mat("#2c3440", tex="flat")
+    if axis == "x":
+        text("ПЕРЕХОД", b - 0.2, w + 0.09, z + 2.09, 0.42, m, face="y", depth=0.02, width=b - a - 0.4)
+    else:
+        text("ПЕРЕХОД", w + 0.09, a + 0.2, z + 2.09, 0.42, m, face="x", depth=0.02, width=b - a - 0.4)
+
+
+def pavilion(F, axis):
+    """A small ticket and waiting pavilion of the local lines, and beside it the stairs to the underpass. It stands in the middle of
+    every platform that is built alone, so it must look right next to its own copies: low, plain, one more hut on the platform."""
+    S = platform(F, "rear", well=WELL)
+    z = PLAT_H
+    wall, white = mat("#c9b27c", tex="plaster"), mat("#e4dfd0", tex="plaster")
+    plinth, glass = mat("#8c847a", tex="panel"), mat("#465260", rough=0.1, tex="glass")
+    wood = mat("#5c4a36", tex="wood")
+    u0, u1, d0, d1, H = 1.0, 8.4, 0.45, 3.3, 2.75
+    S.box(u0, d0, z, u1, d1, z + H, wall)
+    S.box(u0 - 0.06, d0 - 0.06, z, u1 + 0.06, d1 + 0.06, z + 0.4, plinth)
+    S.box(u0 - 0.1, d0 - 0.1, z + H - 0.28, u1 + 0.1, d1 + 0.1, z + H, white)
+    for u in (u0, u1 - 0.32):                                      # corner strips
+        S.box(u - 0.04, d1, z + 0.4, u + 0.36, d1 + 0.05, z + H - 0.28, white)
+    S.box(u1, d1 - 0.32, z + 0.4, u1 + 0.05, d1 + 0.04, z + H - 0.28, white)
+    S.box(u1, d0, z + 0.4, u1 + 0.05, d0 + 0.32, z + H - 0.28, white)
+    # front: a window, the door, the ticket window with its shelf, a window
+    for a, b, lo, hi in ((1.75, 2.85, 0.95, 2.15), (5.3, 6.1, 1.05, 2.05), (6.55, 7.65, 0.95, 2.15)):
+        S.box(a - 0.1, d1, z + lo - 0.1, b + 0.1, d1 + 0.05, z + hi + 0.12, white)
+        S.box(a, d1 + 0.05, z + lo, b, d1 + 0.07, z + hi, glass)
+        S.box((a + b) / 2 - 0.03, d1 + 0.07, z + lo, (a + b) / 2 + 0.03, d1 + 0.09, z + hi, white)
+    S.box(5.2, d1, z + 0.88, 6.2, d1 + 0.32, z + 0.95, wood)
+    S.box(3.4, d1, z, 4.6, d1 + 0.05, z + 2.25, white)
+    S.box(3.52, d1 + 0.05, z, 4.48, d1 + 0.08, z + 2.12, wood)
+    S.box(3.65, d1 + 0.08, z + 1.2, 4.35, d1 + 0.1, z + 1.95, glass)
+    # the gable end: a window
+    S.box(u1, 1.35, z + 0.85, u1 + 0.05, 2.45, z + 2.27, white)
+    S.box(u1 + 0.05, 1.45, z + 0.95, u1 + 0.07, 2.35, z + 2.15, glass)
+    # hipped iron roof like the canopies, 
+    e0, e1, f0, f1, zr = u0 - 0.5, u1 + 0.5, 0.0, d1 + 0.55, z + H
+    S.box(e0 + 0.12, f0 + 0.05, zr, e1 - 0.12, f1 - 0.12, zr + 0.14, white)
+    mid, top, r0, r1 = (f0 + f1) / 2, zr + 1.05, e0 + 1.9, e1 - 1.9
+    mr = [mat(c, rough=0.8, metal=0.1, tex="metal") for c in TONES]
+    zb = zr + 0.14
+    base = [(e0, f0, zb), (e1, f0, zb), (e1, f1, zb), (e0, f1, zb)]
+    S.solid(base, [(p[0], p[1], zb + 0.08) for p in base], mr[1], "eave")
+    S.solid([(p[0], p[1], zb + 0.08) for p in base], [(r0, mid - 0.02, top), (r1, mid - 0.02, top), (r1, mid + 0.02, top), (r0, mid + 0.02, top)], mr[0], "hip")
+    ms = mat(SEAM, tex="flat")
+    k = r0
+    while k <= r1 + 0.01:                                           # standing seams on the front slope, the ridge
+        S.bar((k, mid, top + 0.02), (k, f1, zb + 0.1), 0.045, ms)
+        k += (r1 - r0) / 5
+    for a, b in ((e1, r1), (e0, r0)):
+        S.bar((b, mid, top + 0.03), (a, f1, zb + 0.1), 0.06, ms)
+        S.bar((b, mid, top + 0.03), (a, f0, zb + 0.1), 0.06, ms)
+    S.bar((r0, mid, top + 0.03), (r1, mid, top + 0.03), 0.07, ms)
+    # the board over the ticket window
+    w = d1 + 0.12
+    F.box(4.9, w - 0.02, z + 2.18, 6.5, w + 0.04, z + 2.46, mat("#3c5a80", tex="flat"))
+    underpass(S, axis, WELL, wall, white)
+
+
+# ---------------------------------------------------------------- parts
 
 @kind
 def station(axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
@@ -298,24 +312,24 @@ def station(axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
     glass_a, glass_b."""
     before = set(bpy.data.objects)
     F = SFrame(axis)
-    rnd = random.Random(seed)
     if part == "plat_rear":
-        platform(F, "rear", rnd)
+        S = platform(F, "rear")
+        lamp(S, 4.0)
     elif part == "plat_front":
-        platform(F, "front", rnd)
+        S = platform(F, "front")
+        bench(S, 9.5, 1.5)
+        litter_bin(S, 11.4, 1.5)
     elif part == "building":
-        vokzal(F, axis, rnd)
-    elif part == "pillars_rear":
-        platform(F, "rear", rnd, furniture=False)
-        pillars(F, "rear")
-    elif part == "pillars_front":
-        platform(F, "front", rnd, furniture=False)
-        pillars(F, "front")
-    elif part in ("roof_a", "roof_b"):
-        roof(F, part[-1])
+        pavilion(F, axis)
+    elif part in ("pillars_rear", "pillars_front"):
+        columns(F, part.split("_")[1])
     else:
-        roof(F, part[-1], glass=True)
-    objs = new_objs(before)
+        canopy(F, part[-1], glass=part.startswith("glass"))
+    place(new_objs(before), origin)
+
+
+def place(objs, origin):
+    """Move the part to its origin in station_land.h."""
     _shift(objs, -origin[0], -origin[1])
     dz = origin[2] * LEVEL / 8.0
     if dz:

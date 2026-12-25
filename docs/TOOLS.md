@@ -95,6 +95,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `railsheet.py` `OUT.png [--train] FIRSTID[:N] ...` | Trains, ships and aircraft, OpenGFX vs ours |
 | `sheet.py` `OUT.png ID [ID ...]` | Enlarged contact sheet of base sprites as the pnml files define them |
 | `signal_sheet.py` `OUT.png [--side right\|left] [--ids BASE]` | Every base signal slot as OpenTTD places it (rail_cmd.cpp DrawSignals / DrawSingleSignal |
+| `station_sheet.py` `OUT.png [--rt 0\|82\|164] [--z 1\|2\|4] [--cc blue\|orange\|red\|white] [--raw] [--sov DIR] SPEC ...` | Whole stations from the sprites, as the game lays them out, in a second and without a build |
 | `terrain_preview.py` `OUT.png FIRST_ID [ZOOM] [--mix=FIRST2]` | Lay out one ground set on a small hilly map |
 | `tilecrop.py` `GIANT.png MAPSIZE X0 Y0 X1 Y1 OUT.png [SCALE]` | Crop the part of a giant screenshot that shows tiles X0..X1, Y0..Y1 (plus 6 tiles of headroom above for tall buildings and hills) |
 | `towncrop.py` `SHOT.png OUT.png [N] [ZOOM]` | Crop the N densest built-up areas of a giant screenshot |

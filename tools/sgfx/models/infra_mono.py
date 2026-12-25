@@ -579,44 +579,16 @@ def wrap(rt="mono", model="infra_bridge", args=None, cover=None):
 
 # ------------------------------------------------------------------ stations (station_land.h parts)
 #
-# The parts and their boxes are the rail station's (models/infra_station.py: platforms, pillars,
-# roofs with their glass as child sprites, the building), in brutalist dress: high platforms at the
-# vehicles' floor, massive concrete columns with flared capitals, a flat coffered concrete canopy with
-# a glazed lantern, and a concrete hall with vertical fins, a mosaic panel and red rooftop letters.
+# The parts, their boxes and the idea are the rail station's (models/infra_station.py: which part comes where, half a canopy per half
+# island, an open track), in late-Soviet concrete: high platforms at the vehicles' floor, mushroom columns under a flat slab
+# (monorail) or V columns under folded plates (maglev), a small concrete pavilion beside the stairs to the underpass.
 
 PLAT = 1.6
-NAME = {"mono": "МОНОРЕЛЬС", "maglev": "МАГНИТОПЛАН"}
 MOSAIC = {"mono": ("#c89a3c", "#b0402c", "#e0d6b8", "#6c7c8c"), "maglev": ("#3c6ca0", "#e0d6b8", "#b0402c", "#7c9cb4")}
-
-
-def _sign(F, axis, u0, u1, w, z, txt, m_board, m_txt, h=0.7):
-    """A name board standing at w (across), from u0 to u1, its face towards +w (the viewer's side)."""
-    F.box(u0, w - 0.06, z, u1, w + 0.06, z + h, m_board)
-    if axis == "x":
-        kit.text(txt, u1 - 0.12, w + 0.07, z + 0.16, h * 0.55, m_txt, face="y", depth=0.03, width=u1 - u0 - 0.24)
-    else:
-        kit.text(txt, w + 0.07, u0 + 0.12, z + 0.16, h * 0.55, m_txt, face="x", depth=0.03, width=u1 - u0 - 0.24)
-
-
-def loft(F, lo, hi, m, name="loft"):
-    """A solid between two (u, w, z) quads given in the same order (bottom and top)."""
-    verts = [(*F.pt(u, w), z) for u, w, z in lo] + [(*F.pt(u, w), z) for u, w, z in hi]
-    n = len(lo)
-    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-    o = kit.mesh(verts, faces, m, name)
-    import bmesh
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(o.data)
-    bm.free()
-    return o
-
-
-# The maglev's own dress (visible at 1x): a folded-plate concrete canopy across the tracks on V columns
-# instead of the monorail's flat slab on square ones, a low platform screen in blue glazing along the
-# edge, a dark terrazzo band down the platform.
-BLUE, BLUE_D = "#3f78b4", "#28507c"
+CC = "#ff00ff"
+BLUE = "#3f78b4"                       # the maglev's glazed tiles
+CONC, CONC_D, FELT = "#aeaaa0", "#8c887e", "#54575a"
+SLAB_Z = 4.35                          # underside of both canopies: 2.75 m over the platform; higher ones hide the train
 
 
 def _screen(F, edge, s, z):
@@ -636,225 +608,126 @@ def _screen(F, edge, s, z):
         F.box(b - 0.16, w0 - 0.01, z, b, w1 + 0.01, z + 1.0, mc)
 
 
-def _v_columns(F, w, z0, zt):
-    """V columns: two raking legs from one plinth up to the canopy, a blue tiled plinth band."""
-    mc, md = mat("#b0aca2", tex="panel"), mat("#8c887e", tex="panel")
-    for u in (4.0, 12.0):
-        F.box(u - 0.7, w - 0.5, z0, u + 0.7, w + 0.5, z0 + 0.45, md)
-        F.box(u - 0.72, w - 0.52, z0 + 0.45, u + 0.72, w + 0.52, z0 + 0.7, mat(BLUE, tex="flat"))
-        for k in (-1, 1):
-            a, b = u + k * 0.05, u + k * 0.6
-            c, d = u + k * 2.0, u + k * 2.75
-            lo = [(a, w - 0.36, z0 + 0.7), (b, w - 0.36, z0 + 0.7), (b, w + 0.36, z0 + 0.7), (a, w + 0.36, z0 + 0.7)]
-            hi = [(c, w - 0.45, zt), (d, w - 0.45, zt), (d, w + 0.45, zt), (c, w + 0.45, zt)]
-            loft(F, lo, hi, mc, "vleg")
+def _platform(F, side, IS, rt, well=None):
+    """The rail platform in metro dress: a tactile strip along the edge, formwork joints down the platform face; maglev: a
+    screen along the edge."""
+    S = IS.platform(F, side, well=well)
+    W, z = IS.REAR[1], PLAT
+    S.box(0, W - 0.98, z, TILE, W - 0.7, z + 0.012, gmat("#c8a63c" if rt == "mono" else "#d8d4c8", "flat"))
+    if rt == "maglev":
+        _screen(F, S.w(W), S.s, z)
+    for k in range(9):
+        S.box(max(k * 2.0 - 0.03, 0), W - 0.02, 0.1, min(k * 2.0 + 0.03, TILE), W + 0.02, z - 0.18, mat("#6c6a64", tex="flat"))
+    return S
+
+
+def _columns(F, side, IS, rt):
+    """The platform under a canopy: mushroom or V columns, a bench and a bin, lamps under the slab."""
+    S = _platform(F, side, IS, rt)
+    mc, md, z, d = mat(CONC, tex="panel"), mat(CONC_D, tex="panel"), PLAT, IS.COL_W
+    sq = lambda u, r, zz: [(u - r, d - r, zz), (u + r, d - r, zz), (u + r, d + r, zz), (u - r, d + r, zz)]
+    for u in IS.COLS:
+        if rt == "mono":
+            S.box(u - 0.45, d - 0.45, z, u + 0.45, d + 0.45, z + 0.25, md)
+            S.solid(sq(u, 0.34, z + 0.25), sq(u, 0.28, SLAB_Z - 1.1), mc, "shaft")
+            S.solid(sq(u, 0.28, SLAB_Z - 1.1), sq(u, 1.3, SLAB_Z), mc, "capital")
+        else:
+            S.box(u - 0.6, d - 0.45, z, u + 0.6, d + 0.45, z + 0.3, md)
+            S.box(u - 0.62, d - 0.47, z + 0.3, u + 0.62, d + 0.47, z + 0.5, mat(BLUE, tex="flat"))
+            for k in (-1, 1):
+                leg = lambda a, b, r, zz: [(u + k * a, d - r, zz), (u + k * b, d - r, zz), (u + k * b, d + r, zz), (u + k * a, d + r, zz)]
+                S.solid(leg(0.03, 0.5, 0.3, z + 0.5), leg(1.7, 2.3, 0.38, SLAB_Z), mc, "vleg")
+    for u in (0.6, 8.0):
+        S.box(u - 0.5, d - 0.12, SLAB_Z - 0.14, u + 0.5, d + 0.12, SLAB_Z - 0.01, mat("#f0e6c8", emit=0.8, tex="flat"))
+    if side == "rear":
+        IS.bench(S, 7.2, 1.9)
+        IS.litter_bin(S, 9.2, 1.9)
+    else:
+        IS.bench(S, 14.8, 2.0)
 
 
 FOLDS = 4                  # folds per tile, so neighbouring roof tiles join in a valley
 
 
-# The glazing lies on the viewer's side of the track, where the train shows through it (infra_station.py SKY0)
-# The next track's roof hides everything below a line that rises with its height (1.22 m across per metre up), so both
-# canopies lie as low as the roof's box allows (ROOF_Z) and their edge beams are slim: the train's side has to show.
-LAN0, LAN1 = 8.4, 15.35
-
-
-def _folded_canopy(F, IS):
-    """Folded-plate canopy: triangular concrete folds across the platforms (glazed on the viewer's side
-    of the track, on the folds' own ribs), a sawtooth gable towards the viewer, blue tiles and the company colour
-    on the fascia."""
-    E, Z = IS.EDGE, IS.ROOF_Z
-    lit, dark = mat("#b6b2a8", tex="panel"), mat("#76736c", tex="panel")
-    mc, md = mat("#aaa69c", tex="panel"), mat("#8c887e", tex="panel")
-    p = (TILE - 2 * E) / FOLDS
-    zv, zr, th = Z + 0.3, Z + 1.25, 0.22
-    for w0, w1 in ((E, LAN0), (LAN1, TILE - E)):
-        for i in range(FOLDS):
-            u0 = E + i * p
-            um = u0 + p / 2
-            if w0 == E:                      # the ribs that carry the glass on, along the ridge and the valley
-                F.box(um - 0.1, LAN0, zr - 0.16, um + 0.1, LAN1, zr + 0.02, mc)
-                F.box(max(u0 - 0.1, E), LAN0, zv - 0.2, u0 + 0.1, LAN1, zv, mc)
-            for (ua, za, ub, zb, m) in ((u0, zv, um, zr, dark), (um, zr, u0 + p, zv, lit)):
-                loft(F, [(ua, w0, za - th), (ub, w0, zb - th), (ub, w1, zb - th), (ua, w1, za - th)],
-                     [(ua, w0, za), (ub, w0, zb), (ub, w1, zb), (ua, w1, za)], m, "fold")
-            F.box(um - 0.07, w0, zr - 0.03, um + 0.07, w1, zr + 0.04, md)          # ridge joint
-    # edge beams on the column lines, lantern upstands along the track
-    for w0, w1 in ((E, 0.65), (LAN1, TILE - E)):
-        F.box(E, w0, Z, TILE - E, w1, Z + 0.5, mc)
-    # fascia: a band of blue tiles with the company colour over it
-    for wa, wb in ((TILE - E - 0.06, TILE - E + 0.03), (E - 0.03, E + 0.06)):
-        F.box(E, wa, Z + 0.02, TILE - E, wb, Z + 0.22, mat(BLUE, tex="flat"))
-        F.box(E, wa, Z + 0.26, TILE - E, wb, Z + 0.48, mat(CC, tex="flat"))
-
-
-def _platform(F, axis, side, rnd, IS, rt, furniture=True, stairs=False):
-    """The rail platform, then the Soviet metro dress: a yellow tactile strip along the edge, formwork
-    joints down the platform face, a concrete-framed name board, and (stairs) a stair well down to the
-    underpass with railings and an exit sign."""
-    IS.platform(F, side, rnd, furniture=furniture and not stairs)
-    w0, w1 = IS.REAR if side == "rear" else IS.FRONT
-    edge = w1 if side == "rear" else w0
-    s = 1 if side == "rear" else -1
-    z = PLAT
-    F.box(0, min(edge - s * 0.95, edge - s * 0.6), z, TILE, max(edge - s * 0.95, edge - s * 0.6), z + 0.012,
-          gmat("#d8b030" if rt == "mono" else "#d8d4c8", "flat"))
-    if rt == "maglev":
-        F.box(0, (w0 + w1) / 2 - 0.9, z, TILE, (w0 + w1) / 2 + 0.9, z + 0.008, gmat("#6e7a88", "concrete"))
-        _screen(F, edge, s, z)
-    for k in range(0, 9):                                                 # joints on the platform face
-        F.box(k * 2.0 - 0.03, edge - 0.02, 0.1, k * 2.0 + 0.03, edge + 0.02, z - 0.18, mat("#6c6a64", tex="flat"))
-    mid = (w0 + w1) / 2
-    board, white = mat("#1c3c6c", tex="flat"), mat("#f0eee6", tex="flat")
-    frame = mat("#9c988e", tex="panel")
-    if stairs:
-        # the stair well: an opening in the slab with steps going down, railings on three sides
-        u0, u1, ww0, ww1 = 8.2, 13.6, mid - 1.0, mid + 1.0
-        F.box(u0, ww0, z - 0.02, u1, ww1, z + 0.004, mat("#2a2a28", tex="flat"))
-        for i in range(6):
-            F.box(u0 + 0.6 + i * 0.75, ww0 + 0.08, z - 0.15 - i * 0.18, u0 + 1.35 + i * 0.75, ww1 - 0.08, z - 0.0 - i * 0.18,
-                  mat("#8c887e", tex="panel"))
-        F.box(u0 - 0.15, ww0 - 0.15, z, u0, ww1 + 0.15, z + 0.35, frame)   # low parapet at the top end
-        rail = mat("#3a3c3c", rough=0.5, metal=0.5, tex="metal")
-        for ww in (ww0 - 0.08, ww1 + 0.08):
-            F.box(u0, ww - 0.03, z + 0.95, u1, ww + 0.03, z + 1.02, rail)
-            for u in (u0 + 0.05, (u0 + u1) / 2, u1 - 0.05):
-                F.box(u - 0.03, ww - 0.03, z, u + 0.03, ww + 0.03, z + 1.0, rail)
-        # exit sign over the well
-        for u in (u0 + 0.3, u1 - 0.3):
-            F.box(u - 0.05, ww1 + 0.1, z, u + 0.05, ww1 + 0.2, z + 2.6, rail)
-        _sign(F, axis, u0 + 0.3, u1 - 0.3, ww1 + 0.15, z + 2.0, "ВЫХОД В ГОРОД", board, white, h=0.55)
-        # a bench and lamp on the free end
-        cyl(*F.pt(3.0, mid), z, z + 4.2, 0.12, mat("#7c7c78", tex="panel"), n=6)
-        F.box(2.6, mid - 0.4, z + 4.0, 3.4, mid + 0.4, z + 4.2, mat("#7c7c78", tex="panel"))
-        F.box(2.7, mid - 0.3, z + 3.92, 3.3, mid + 0.3, z + 4.0, mat("#f0d088", emit=1.2, tex="flat"))
-        mb = mat("#6c4c30", tex="wood")
-        F.box(4.6, mid - 0.25, z + 0.42, 6.6, mid + 0.25, z + 0.5, mb)
-        for a in (4.8, 6.3):
-            F.box(a, mid - 0.25, z, a + 0.12, mid + 0.25, z + 0.42, mat("#5c5c58", tex="metal"))
-    elif furniture:
-        # the station name board in a concrete frame on two legs
-        u0, u1 = (0.8, 5.0) if rnd.random() < 0.5 else (11.0, 15.2)
-        for u in (u0 + 0.2, u1 - 0.2):
-            F.box(u - 0.1, mid - 0.1, z, u + 0.1, mid + 0.1, z + 2.0, frame)
-        F.box(u0 - 0.08, mid - 0.1, z + 1.3, u1 + 0.08, mid + 0.1, z + 2.1, frame)
-        _sign(F, axis, u0 + 0.05, u1 - 0.05, mid + 0.04, z + 1.36, "СТАНЦИЯ", board, white, h=0.66)
-
-
-def _columns(F, axis, side, rnd, IS, rt):
-    """Pillars tile: the platform with massive columns with flared capitals carrying a downstand
-    beam along the platform (the canopy above rests on it), a clock and lamps hung from it."""
-    _platform(F, axis, side, rnd, IS, rt, stairs=(side == "rear"))
-    w = 0.75 if side == "rear" else 15.25
-    mc = mat("#a8a49a", tex="panel")
-    md = mat("#8c887e", tex="panel")
-    zt = IS.ROOF_Z
-    if rt == "maglev":
-        _v_columns(F, w, PLAT, zt - 0.3)
-    for u in (4.0, 12.0) if rt == "mono" else ():
-        F.box(u - 0.4, w - 0.4, PLAT, u + 0.4, w + 0.4, zt - 0.9, mc)
-        for k in (-1, 1):                                             # formwork grooves up the shaft
-            F.box(u + k * 0.4 - 0.02, w - 0.42, PLAT + 0.5, u + k * 0.4 + 0.02, w + 0.42, zt - 1.0, md)
-        F.box(u - 0.6, w - 0.55, zt - 0.9, u + 0.6, w + 0.55, zt - 0.55, mc)
-        F.box(u - 0.8, w - 0.62, zt - 0.55, u + 0.8, w + 0.62, zt - 0.3, mc)
-        F.box(u - 0.5, w - 0.5, PLAT, u + 0.5, w + 0.5, PLAT + 0.4, md)
-        F.box(u - 0.42, w - 0.42, PLAT + 1.6, u + 0.42, w + 0.42, PLAT + 1.9, md)   # rust-dark band at hand height
-    # the downstand beam along the platform on the capitals
-    F.box(0.0, w - 0.55, zt - 0.3, TILE, w + 0.55, zt, mc)
-    F.box(0.0, w + 0.55, zt - 0.3, TILE, w + 0.57, zt, md)
-    # a clock hanging from the beam, lamps under it
-    cx = 8.0
-    F.box(cx - 0.04, w - 0.04, zt - 1.2, cx + 0.04, w + 0.04, zt - 0.3, md)
-    F.box(cx - 0.45, w + 0.4, zt - 1.75, cx + 0.45, w + 0.5, zt - 1.05, mat("#f0ece0", tex="flat"))
-    F.box(cx - 0.5, w + 0.38, zt - 1.8, cx + 0.5, w + 0.42, zt - 1.0, mat("#2c2c2c", tex="flat"))
-    for u in (2.0, 14.0):
-        F.box(u - 0.35, w + 0.1, zt - 0.5, u + 0.35, w + 0.9, zt - 0.3, mat("#f0d088", emit=1.2, tex="flat"))
-
-
 def _canopy(F, tile, glass, IS, rt):
-    """Flat concrete canopy over the whole tile: deep fascia beams on the column lines, cross ribs,
-    a parapet, slab joints and drains on top, glazed on the viewer's side of the track (glass part)."""
-    E, Z = IS.EDGE, IS.ROOF_Z
-    mc = mat("#aaa69c", tex="panel")
-    md = mat("#8c887e", tex="panel")
-    top = Z + 0.3                                                       # the slab, 0.3 thick
-    if glass:
-        mg = mat("#6c7a88", rough=0.15, tex="glass")
-        F.box(E, LAN0, Z + 0.3, TILE - E, LAN1, Z + 0.4, mg)
+    """Half an island's canopy. Monorail: a flat slab under grey roofing felt between light concrete edge beams. Maglev: folded plates across
+    the platform with a sawtooth edge. Both with the company colour along the edge."""
+    S = IS.Side(F, "rear" if tile == "a" else "front")
+    Z, E = SLAB_Z, IS.EAVE if S.rear else 3.5      # the front one stands between the viewer and its train: shorter
+    mc, md = mat(CONC, tex="panel"), mat(CONC_D, tex="panel")
+    if glass:                          # the transparent child sprite must exist: a dot
+        top = Z + (0.28 if rt == "mono" else 0.2)
+        S.box(0, 0, top, 0.1, 0.1, top + 0.01, mat("#6c7a88", rough=0.15, tex="flat"))
         return
-    if rt == "maglev":
-        return _folded_canopy(F, IS)
-    # the slab (open over the lantern), slim edge beams on the column lines
-    F.box(E, E, Z, TILE - E, LAN0, top, mc)
-    for w0, w1 in ((E, 0.8), (LAN1, TILE - E)):
-        F.box(E, w0, Z, TILE - E, w1, Z + 0.52, mc)
-        F.box(E, w0, Z + 0.52, TILE - E, w1, Z + 0.58, md)              # coping
-    for k in range(1, 8):                                               # formwork lines on the fascias
-        u = k * 2.0
-        F.box(u - 0.025, TILE - E - 0.02, Z + 0.03, u + 0.025, TILE - E + 0.01, Z + 0.5, md)
-        F.box(u - 0.025, E - 0.01, Z + 0.03, u + 0.025, E + 0.02, Z + 0.5, md)
-    F.box(E, LAN0 - 0.2, Z + 0.02, TILE - E, LAN0, top + 0.18, mc)      # the upstand the glazing leans on
-    for k in range(9):                                                  # glazing bars
-        u = min(max(k * 2.0, E + 0.06), TILE - E - 0.06)
-        F.box(u - 0.06, LAN0, Z + 0.25, u + 0.06, LAN1, Z + 0.41, mat("#54585a", tex="flat"))
-    F.box(E, 11.6, Z + 0.26, TILE - E, 11.7, Z + 0.39, mat("#54585a", tex="flat"))
-    for u in (2.0, 6.0, 10.0, 14.0) if tile == "a" else (4.0, 8.0, 12.0):
-        F.box(u - 0.1, 0.8, top, u + 0.1, LAN0 - 0.2, top + 0.05, md)   # the ribs below show as raised joint strips
-    # roof drains (dark) and water streaks down the fascia under them
-    for u in (3.0, 13.0):
-        F.box(u - 0.15, TILE - E - 0.4, Z + 0.58, u + 0.15, TILE - E - 0.15, Z + 0.6, mat("#2c2c2a", tex="flat"))
-        F.box(u - 0.12, TILE - E, Z + 0.04, u + 0.12, TILE - E + 0.02, Z + 0.5, mat("#7a766c", tex="panel"))
-    # the company colour band along the fascia
-    F.box(E, TILE - E - 0.06, Z + 0.26, TILE - E, TILE - E + 0.03, Z + 0.48, mat(CC, tex="flat"))
-    F.box(E, E - 0.03, Z + 0.26, TILE - E, E + 0.06, Z + 0.48, mat(CC, tex="flat"))
+    if rt == "mono":
+        S.box(0, 0, Z, TILE, E, Z + 0.24, mc)
+        rnd = random.Random(3 if tile == "a" else 8)
+        for k in range(8):             # felt in 2 m lengths, hardly different
+            S.box(k * 2, 0.0, Z + 0.24, k * 2 + 2, E - 0.4, Z + 0.27, mat(rnd.choice((FELT, "#585b5d", "#515457")), tex="roof"))
+        S.box(0, E - 0.4, Z, TILE, E, Z + 0.42, mc)                                  # edge beam
+        for u in IS.COLS:              # the slab is stiffened over the columns
+            S.box(u - 0.16, 0.0, Z + 0.2, u + 0.16, E - 0.4, Z + 0.36, mc)
+        if S.rear:                     # the company colour only on the edge that faces the viewer
+            S.box(0, E - 0.03, Z + 0.1, TILE, E + 0.03, Z + 0.34, mat(CC, tex="flat"))
+        else:
+            S.box(0, 0, Z + 0.04, TILE, 0.05, Z + 0.24, mat(CC, tex="flat"))
+        return
+    zv, zr, th, p = Z + 0.2, Z + 0.95, 0.18, TILE / FOLDS
+    lit, dark = mat("#b2aea4", tex="panel"), mat("#7e7b74", tex="panel")
+    for i in range(FOLDS):
+        u0 = i * p
+        um = u0 + p / 2
+        for ua, za, ub, zb, m in ((u0, zv, um, zr, dark), (um, zr, u0 + p, zv, lit)):
+            S.solid([(ua, 0, za - th), (ub, 0, zb - th), (ub, 0, zb), (ua, 0, za)], [(ua, E, za - th), (ub, E, zb - th), (ub, E, zb), (ua, E, za)], m, "fold")
+        S.box(um - 0.07, 0, zr - 0.03, um + 0.07, E, zr + 0.04, md)                  # ridge joint
+    for d0, d1 in ((0.05, 0.16), (E - 0.19, E - 0.03)):                                       # tie beam under the folds
+        S.box(0, d0, Z, TILE, d1, Z + 0.2, mc)
+        a, b = (0, 0.05) if d0 < 1 else (E - 0.03, E + 0.03)
+        if S.rear == (d0 > 1):
+            S.box(0, a, Z - 0.04, TILE, b, Z + 0.22, mat(CC, tex="flat"))
 
 
-def _hall(F, axis, rt, rnd, IS):
-    """Brutalist station hall on the rear platform, its glazed front towards the track."""
-    IS.platform(F, "rear", rnd, furniture=False)
-    z0 = PLAT
-    u0, u1, w0, w1 = 0.6, 15.4, 0.0, 3.8
-    H = 3.6
-    mc = mat("#a8a49a", tex="panel")
-    md = mat("#8c887e", tex="panel")
-    glass = mat("#3c4450", rough=0.1, tex="glass")
-    F.box(u0, w0, z0, u1, w1 - 0.5, z0 + H - 0.9, mc)                   # the hall (under the roof slab)
-    F.box(u0, w1 - 0.5, z0, u1, w1 - 0.4, z0 + H - 0.9, glass)          # glazed front
-    for k in range(13):                                                   # vertical fins
-        u = u0 + 0.2 + k * (u1 - u0 - 0.4) / 12
-        F.box(u - 0.12, w1 - 0.5, z0, u + 0.12, w1 + 0.1, z0 + H - 0.9, mc)
-    # mosaic panel on the front at one end (small coloured tiles)
-    cols = MOSAIC[rt]
+def _pavilion(F, axis, rt, IS):
+    """Waiting pavilion in fair-faced concrete, a mosaic on its wall, beside the stairs to the underpass. As small and plain as the
+    railway's: it stands on every platform that is built alone."""
+    S = _platform(F, "rear", IS, rt, well=IS.WELL)
+    z, u0, u1, d0, d1, H = PLAT, 1.0, 8.4, 0.45, 3.1, 2.75
+    mc, md = mat(CONC, tex="panel"), mat(CONC_D, tex="panel")
+    glass = mat("#465260", rough=0.1, tex="glass")
+    S.box(u0, d0, z, u1, d1, z + H, mc)
+    S.box(u0 - 0.05, d0 - 0.05, z, u1 + 0.05, d1 + 0.05, z + 0.3, md)
+    k = u0 + 2.6                                                    # glazed front between fins, the door in it
+    while k < u1 - 0.5:
+        S.box(k + 0.09, d1, z + 0.3, k + 0.87, d1 + 0.03, z + H - 0.25, glass)
+        k += 0.96
     for i in range(6):
-        for j in range(5):
+        u = u0 + 2.55 + i * 0.96
+        S.box(u - 0.08, d1, z + 0.3, u + 0.08, d1 + 0.2, z + H, mc)
+    cols = MOSAIC[rt]                                               # mosaic: small tiles on the closed end of the front
+    for i in range(7):
+        for j in range(6):
             c = cols[(i * 3 + j * 2 + (i * j) % 3) % len(cols)]
-            F.box(u0 + 0.5 + i * 0.42, w1 + 0.1, z0 + 0.9 + j * 0.5, u0 + 0.9 + i * 0.42, w1 + 0.14, z0 + 1.38 + j * 0.5,
-                  mat(c, tex="flat"))
-    # cantilevered roof slab, deep fascia
-    F.box(u0 - 0.2, w0, z0 + H - 0.9, u1 + 0.2, w1 + 1.4, z0 + H, mc)
-    F.box(u0 - 0.2, w1 + 1.2, z0 + H - 1.2, u1 + 0.2, w1 + 1.4, z0 + H, md)
-    if rt == "maglev":                                                  # blue tiled fascia
-        F.box(u0 - 0.2, w1 + 1.4, z0 + H - 1.1, u1 + 0.2, w1 + 1.43, z0 + H - 0.15, mat(BLUE, tex="flat"))
-    # roof: slab joints, a parapet coping, vents
-    for k in range(1, 8):
-        F.box(u0 + k * 1.85 - 0.04, w0 + 0.1, z0 + H, u0 + k * 1.85 + 0.04, w1 + 1.3, z0 + H + 0.03, md)
-    for (a0, a1, b0, b1) in ((u0 - 0.2, u1 + 0.2, w0, w0 + 0.2), (u0 - 0.2, u0, w0, w1 + 1.4), (u1, u1 + 0.2, w0, w1 + 1.4)):
-        F.box(a0, b0, z0 + H, a1, b1, z0 + H + 0.25, mc)
-    for u in (3.0, 12.5):
-        F.box(u - 0.4, w0 + 0.6, z0 + H, u + 0.4, w0 + 1.4, z0 + H + 0.6, mat("#8a8a86", tex="metal"))
-    # red rooftop letters on a steel frame
-    red = mat("#c42818", emit=0.3, tex="flat")
-    zl = z0 + H + 0.2
-    F.box(u0 + 1.0, w1 - 0.6, z0 + H, u1 - 1.0, w1 - 0.5, zl + 0.05, mat("#3a3c3c", tex="metal"))
-    if axis == "x":
-        kit.text(NAME[rt], u1 - 1.0, w1 - 0.5, zl, 0.7, red, face="y", depth=0.12, width=u1 - u0 - 2.0)
+            S.box(u0 + 0.22 + i * 0.29, d1, z + 0.55 + j * 0.3, u0 + 0.49 + i * 0.29, d1 + 0.04, z + 0.83 + j * 0.3, mat(c, tex="flat"))
+    S.box(u1, 1.1, z + 0.7, u1 + 0.03, 2.4, z + H - 0.4, glass)     # end window
+    a0, a1, b0, b1, zr = u0 - 0.45, u1 + 0.45, 0.0, d1 + 0.6, z + H
+    if rt == "mono":
+        S.box(a0, b0, zr, a1, b1, zr + 0.34, mc)
+        S.box(a0 + 0.22, b0 + 0.22, zr + 0.34, a1 - 0.22, b1 - 0.22, zr + 0.35, mat(FELT, tex="roof"))
+        S.box(a0, b1 - 0.02, zr + 0.24, a1, b1 + 0.03, zr + 0.34, md)
+        for u in (2.4, 6.6):                                        # vents
+            S.box(u - 0.28, 1.3, zr + 0.35, u + 0.28, 1.9, zr + 0.7, mat("#8a8a86", tex="metal"))
+            S.box(u - 0.36, 1.22, zr + 0.7, u + 0.36, 1.98, zr + 0.77, mat("#6a6c6a", tex="metal"))
     else:
-        kit.text(NAME[rt], w1 - 0.5, u0 + 1.0, zl, 0.7, red, face="x", depth=0.12, width=u1 - u0 - 2.0)
-    # entrance canopy over the doors in the middle
-    F.box(6.8, w1 + 0.1, z0, 9.2, w1 + 0.14, z0 + 2.4, mat("#2a2c2e", tex="flat"))
-
-
-CC = "#ff00ff"
+        n = 4
+        p = (a1 - a0) / n
+        S.box(a0, b0, zr, a1, b1, zr + 0.16, mc)
+        S.box(a0, b1, zr - 0.02, a1, b1 + 0.03, zr + 0.18, mat(BLUE, tex="flat"))
+        for i in range(n):
+            ua, um, ub = a0 + i * p, a0 + (i + 0.5) * p, a0 + (i + 1) * p
+            for q0, h0, q1, h1, m in ((ua, 0.16, um, 0.66, "#7e7b74"), (um, 0.66, ub, 0.16, "#b2aea4")):
+                S.solid([(q0, b0, zr + 0.1), (q1, b0, zr + 0.1), (q1, b0, zr + h1), (q0, b0, zr + h0)],
+                        [(q0, b1, zr + 0.1), (q1, b1, zr + 0.1), (q1, b1, zr + h1), (q0, b1, zr + h0)], mat(m, tex="panel"), "fold")
+    IS.underpass(S, axis, IS.WELL, mc, md)
 
 
 @kind
@@ -862,35 +735,26 @@ def station(rt="mono", axis="x", part="plat_rear", origin=(0, 0, 0), seed=0):
     """parts as in infra_station.station: plat_rear, plat_front, building, pillars_rear, pillars_front,
     roof_a, roof_b, glass_a, glass_b."""
     from models import infra_station as IS
-    from models.town import _shift
     before = set(bpy.data.objects)
     saved = IS.PLAT_H
     IS.PLAT_H = PLAT
     try:
         F = IS.SFrame(axis)
-        rnd = random.Random(seed)
         if part == "plat_rear":
-            _platform(F, axis, "rear", rnd, IS, rt)
+            IS.lamp(_platform(F, "rear", IS, rt), 4.0)
         elif part == "plat_front":
-            _platform(F, axis, "front", rnd, IS, rt)
+            S = _platform(F, "front", IS, rt)
+            IS.bench(S, 9.5, 1.5)
+            IS.litter_bin(S, 11.4, 1.5)
         elif part == "building":
-            _hall(F, axis, rt, rnd, IS)
+            _pavilion(F, axis, rt, IS)
         elif part in ("pillars_rear", "pillars_front"):
-            _columns(F, axis, part.split("_")[1], rnd, IS, rt)
-        elif part in ("roof_a", "roof_b"):
-            _canopy(F, part[-1], False, IS, rt)
+            _columns(F, part.split("_")[1], IS, rt)
         else:
-            _canopy(F, part[-1], True, IS, rt)
+            _canopy(F, part[-1], part.startswith("glass"), IS, rt)
     finally:
         IS.PLAT_H = saved
-    objs = new_objs(before)
-    _shift(objs, -origin[0], -origin[1])
-    dz = origin[2] * LEVEL / 8.0
-    if dz:
-        for o in objs:
-            for v in o.data.vertices:
-                v.co.z -= dz
-            o.data.update()
+    IS.place(new_objs(before), origin)
 
 
 # The monorail beam has the same light grey as snow in the 8bpp palette: darker, wider edge angles on snow

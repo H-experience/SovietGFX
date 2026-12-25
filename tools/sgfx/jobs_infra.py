@@ -87,9 +87,11 @@ def add_jobs(add):
     for sid, axis, part, o in ST:
         kw = {}
         if part.startswith("roof"):
-            kw = dict(unify=True, flags="NOCROP")
+            kw = dict(unify=True, flags="NOCROP", cc_clean=True)
         elif part.startswith("glass"):
             kw = dict(child_of=sid - 4)
+        elif part == "building":
+            kw = dict(cc_clean=True)
         add(sid, "infra_station", args=dict(kind="station", axis=axis, part=part, origin=o, seed=sid), cc=True, **kw)
 
     # light signals 1275-1290: (facing, red/green) in SignalOffsets order

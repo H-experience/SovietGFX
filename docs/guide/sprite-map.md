@@ -54,6 +54,27 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Shared helpers | | | roofs.py (slate, iron, felt, chimneys), site.py (building sites), industry_detail.py (fans, hoppers, cranes, railings), treeplace.py (trees and shrubs), infra_shade.py (side shading) |
 | Sub-arctic / sub-tropical (houses, industries, terrain, climate copies) | 100000+ / 200000+, 4418–4625, 2161–2172, 2184–2292, 2341–2364 | jobs_climates.py, climate_jobs_*.py | models/climate_*.py, climate_terrain.py |
 
+## Stations
+
+A rail station has four tile types per axis, chosen by `RailStationTileLayout` in station_cmd.cpp; the parts are in station_land.h. The numbers are
+the railway's; monorail + 82, maglev + 164. X axis first, then Y.
+
+| Tile | Rear platform | Front platform | Roof | Glass (transparent child) | Where |
+|---|---|---|---|---|---|
+| bare | 1070, 1071 | 1072, 1069 | | | both ends of stations longer than 4, the first platform of an odd number, stations 1 tile long |
+| building | 1073, 1074 | 1072, 1069 | | | once: middle of the first platform of an odd number, or the middle platform of a station 1 tile long |
+| A | 1076, 1077 | 1072, 1069 | 1079, 1080 | 1083, 1084 | platforms 1, 3, 5 … of an even number, 2, 4, 6 … of an odd one |
+| B | 1070, 1071 | 1078, 1075 | 1081, 1082 | 1085, 1086 | the platforms between |
+
+- Players who build platform by platform get a *building* on every platform, all in one line. It must bear that.
+- The front of B and the rear of the next A are one island: they carry the two halves of its canopy. The islands between A and B are open, and use the
+  bare tile's platforms, so nothing roof-like can stand there. The first rear and the last front platform get half a canopy.
+- The game draws rear platform, train, front platform, roof. The roof's box starts 16 units up; ours hang lower, which is safe
+  as long as they stay inside the tile and over the platform only. The glass is unused, but the slot must hold a sprite: one dot.
+- Catenary pylons stand only on bare and building tiles.
+
+`station_sheet.py OUT.png x:4x5 y:8x6:one` lays out whole stations with trains from the current sprites; `station_ai` builds them [in the game](testing.md#stations).
+
 ## What an original sprite is
 
 Read the comments in `sprites/base/*.pnml`, then OpenTTD's tables:
