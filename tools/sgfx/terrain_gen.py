@@ -427,6 +427,13 @@ HEIGHT_LEVELS = {}
 EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: y, (0, -1)), (lambda x, y: T - y, (0, 1)))
 
 
+# Land that rises straight towards the viewer (up along x and along y: the slopes with only S up, only N down, and the steep S)
+# turns away from the light with both edges and is seen nearly from the side: a strip 8 pixels high, as dark as the steepest
+# slope and as long as the hill. Those strips were the long dark bands on hills at 1x (1.4). OpenGFX hardly shades them at all.
+# They keep this share of the light they lose: still darker than flat land, about as a slope up along y alone.
+BAND = 0.5
+
+
 def _plane_rel(k, x, y):
     e = 0.05
     z0 = height_z(k, x, y) * Z_M
@@ -435,7 +442,8 @@ def _plane_rel(k, x, y):
     n = np.stack([-zx, -zy, np.ones_like(np.asarray(x, float))], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
-    return np.where(rel < 0, 0.6 * rel, rel)         # overcast: slopes facing away stay readable
+    rel = np.where(rel < 0, 0.6 * rel, rel)          # overcast: slopes facing away stay readable
+    return rel * (1 - (1 - BAND) * np.clip(np.minimum(zx, zy) / G_ONE, 0, 1))
 
 
 # ... and the shade stops short of black (critic 4, M2: the steepest slopes stood at 0.58 of the flat brightness and

@@ -17,6 +17,7 @@ import jobs, extra_sprites, infra_sprites
 
 SS, W, H = 4, 160, 320
 CONCRETE = (168, 166, 158)
+RIM = 0.72        # brightness of the thin line along a foundation's back edges. Up to 1.4 it was 1.12: a white wire along every road and track on a slope
 
 
 def source(job, allx, base):
@@ -115,8 +116,8 @@ def make(src, seed):
                 v *= 0.9 + 0.06 * streak[(xx * 7) % big.width]
             if (xx + 3 * seed) % (16 * SS) < 2:                          # vertical panel joints
                 v *= 0.78
-            if run[xx, yy] <= 2 * SS + 1 and back_rim(xx, yy):      # thin top edges: a lit concrete rim
-                v = max(v, 1.12)
+            if run[xx, yy] <= 2 * SS + 1 and back_rim(xx, yy):
+                v = RIM * (0.94 + 0.12 * rnd.random())                   # the far edge: only its weathered top shows
             op[xx, yy] = tuple(max(0, min(255, int(c * v))) for c in CONCRETE) + (255,)
     canvas = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     canvas.alpha_composite(out, (SS * (W // 2 - 1 + xo), SS * (H // 2 + yo)))
