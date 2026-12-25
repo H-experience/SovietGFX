@@ -748,7 +748,6 @@ def mi38():
         acyl("x", (s * 0.75, 1.7), -2.9, -1.6, 0.34, dark("#3a3630"), n=8)
         for x in (-1.2, 0.2, 1.6, 3.0, 4.4):
             sbox(x - 0.42, x + 0.42, s, 1.2, 1.4, 0.02, 0.62, dark(PANE))
-        sbox(-2.6, 5.8, s, 1.2, 1.41, -0.5, -0.32, m_cc())
     acyl("z", (2.4, 0), 2.3, 2.75, 0.24, dark("#2a2a2a"), n=8)
     prism("y", [(-10.8, 1.1), (-12.6, 0.9), (-13.8, 3.6), (-12.5, 3.6)], -0.17, 0.17, m_cc(), "tailfin")
     box(-13.7, -1.9, 3.5, -12.6, 1.9, 3.64, m_white())
@@ -758,15 +757,18 @@ def mi38():
         kit.rod(-12.7, 0.24, 2.5, -12.7 + 1.5 * math.cos(a), 0.24, 2.5 + 1.5 * math.sin(a), 0.1, dark("#1a1a1a"))
 
 
+MAST_X, ROTOR_DOWN = 2.4, -2.6       # where both helicopters have their mast; the game lifts the rotor 5 px, too much for these cabins
+
+
 def rotor(frame=0):
     """Main rotor: five blades (stopped) or a blur disc with blades at different angles."""
     R = 10.6
-    acyl("z", (0, 0), -0.15, 0.15, 0.5, dark("#2a2a2a"), n=10)
+    acyl("z", (0, 0), ROTOR_DOWN - 0.15, ROTOR_DOWN + 0.15, 0.5, dark("#2a2a2a"), n=10)
     if frame:                    # the blur: see-through (32bpp), below the 8bpp cut-off so only blades remain
-        acyl("z", (0, 0), -0.02, 0.02, R, _blur_mat(), n=28)
+        acyl("z", (0, 0), ROTOR_DOWN - 0.02, ROTOR_DOWN + 0.02, R, _blur_mat(), n=28)
     for i in range(5):
         a = 2 * math.pi * i / 5 + 0.3 + frame * 0.42
-        kit.rod(0, 0, 0.0, R * math.cos(a), R * math.sin(a), -0.1, 0.25, dark("#1a1a1a"))
+        kit.rod(0, 0, ROTOR_DOWN, R * math.cos(a), R * math.sin(a), ROTOR_DOWN - 0.1, 0.25, dark("#1a1a1a"))
 
 
 PLANES = {"li2": li2, "il14": il14, "an24": an24, "yak40": yak40, "tu134": tu134, "tu154": tu154,
@@ -794,6 +796,8 @@ def build(kind="tu154", frame=0, **kw):
                 lo[i] = min(lo[i], w[i])
                 hi[i] = max(hi[i], w[i])
     c = [(lo[i] + hi[i]) / 2 for i in range(3)]
+    if kind in ("mi8", "mi38"):          # the game draws the one rotor sprite over the vehicle's centre in every direction: the mast must be there
+        c[0] = MAST_X
     T = Matrix.Translation((-c[0], -c[1], -c[2]))
     for o in objs:
         o.matrix_world = T @ o.matrix_world

@@ -101,3 +101,5 @@ At 1x a fuselage is 4 to 9 pixels thick: only the outline and the large areas of
 | 3821 | Tu-444 | CC back, dark delta | small, T-tail |
 | 3869 | Tu-2000 | black nose and edges, CC twin fins | wedge |
 | 3813 / 3893 | Mi-8 / Mi-38 | CC below / CC above | round pod / long, T-stabiliser |
+
+Both helicopters are centred on their mast (`MAST_X`), not on their outline: the game draws the one rotor sprite (3901-3904) over the vehicle's centre in all eight directions.
