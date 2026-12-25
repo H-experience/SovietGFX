@@ -2,3 +2,4 @@
 1.4-02-stations.jpg: Stations: old on the left, new on the right
 1.4-03-ship-depot.jpg: Ship depot: old on the left, new on the right
 1.4-04-trees.jpg: Woods: old on the left, new on the right
+1.4-05-airports.jpg: City airport: old on the left, new on the right

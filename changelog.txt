@@ -6,6 +6,8 @@ SovietGFX 1.4 (not released yet)
   and small pavilions; railway, monorail and maglev each have their own style
 - Trees: grown with real branches instead of round crowns, in all three climates; autumn is ochre and brown, no longer
   bright orange
+- Airports: new terminal hall, round boarding hall with jetways and hangars; proper runways whose edge lamps stay lit
+  instead of turning into black dots; airports no longer flicker
 - Ship depot: a brick repair hall between two quays with a gantry crane, instead of an empty shed
 - Industries: far fewer slogans, stars and flags; most buildings now carry ordinary signs with what they are
 
