@@ -1,7 +1,7 @@
 """Run inside Blender: tools/sgfx/blend.sh tools/sgfx/tree_species_render.py OUTDIR SPEC...
 
 Renders single trees for a species contact sheet (tree_species_sheet.py), without jobs:
-SPEC = species[:stage[:flags[:seed]]] with flags any of s (snow), a (autumn), t (street); output OUTDIR/<SPEC>.png
+SPEC = species[:stage[:flags[:seed]]] with flags any of s (snow), a (autumn), t (street), w (the landscape's wood_trees.py); output OUTDIR/<SPEC>.png
 (':' replaced by '_'). Same camera, light and canvas as render.py."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,9 +22,9 @@ for spec in argv[1:]:
     kit.reset()
     g["size"](160, 320)
     if sp in terrain_trees.SIZE and "s" not in fl:
-        terrain_trees.build(species=sp, stage=st, seed=int(p[3]) if len(p) > 3 else 11, autumn="a" in fl, street="t" in fl)
+        terrain_trees.build(species=sp, stage=st, seed=int(p[3]) if len(p) > 3 else 11, autumn="a" in fl, street="t" in fl, wood="w" in fl)
     else:
-        climate_trees.build(species=sp, stage=st, seed=int(p[3]) if len(p) > 3 else 11, snow="s" in fl, street="t" in fl, autumn="a" in fl)
+        climate_trees.build(species=sp, stage=st, seed=int(p[3]) if len(p) > 3 else 11, snow="s" in fl, street="t" in fl, autumn="a" in fl, wood="w" in fl)
     bpy.context.scene.render.filepath = os.path.join(out, spec.replace(":", "_") + ".png")
     bpy.ops.render.render(write_still=True)
     print("rendered", spec, flush=True)

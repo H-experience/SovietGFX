@@ -11,6 +11,8 @@ different brightness, and no texture finer than a pixel.
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all ([ROOF_RESEARCH.md](../design/ROOF_RESEARCH.md)).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
+  Landscape trees (`wood_trees.py`): the outline of the species, sky between the leaf masses, boughs that show, light tops and dark undersides.
+  The tone of a leaf follows the form of the crown. Random light and dark leaves turn a wood into confetti at 1x.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
 - **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
   slim, and the side towards the viewer glazed. Judge it with a train under the roof, on both axes.

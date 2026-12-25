@@ -1,6 +1,6 @@
-"""Real trees inside building models: place(x, y, species, h=...) plants the same tree the landscape uses
-(models/terrain_trees.py for temperate species, models/climate_trees.py for the others), so trees in parks,
-yards and around industries match the forests next to them. Use this instead of ball-and-stick trees."""
+"""Real trees inside building models: place(x, y, species, h=...) plants a tree of
+models/terrain_trees.py (temperate species) or models/climate_trees.py (the others). The landscape's broadleaves have been
+newer ones since 1.4 (models/wood_trees.py); trees in parks, yards and industries are still the lobe crowns. Use this instead of ball-and-stick trees."""
 import bpy
 from mathutils import Matrix
 from models import terrain_trees, climate_trees

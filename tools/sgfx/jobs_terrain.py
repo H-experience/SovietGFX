@@ -39,7 +39,7 @@ def add_jobs(add):
     for n, (species, autumn) in enumerate(TREES):
         first = 1576 + 7 * n
         for stage in range(7):
-            args = dict(species=species, stage=stage, seed=11 + n)
+            args = dict(species=species, stage=stage, seed=11 + n, wood=True)
             if autumn:
                 args["autumn"] = True
             add(first + stage, "terrain_trees", args=args)

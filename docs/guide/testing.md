@@ -48,6 +48,9 @@ SIZE=7400x3700 tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai
 
 It prints what it could not build and then returns 1. For a new test copy `ends_ai` and change the name and short name in `info.nut`.
 
+Trees: `YEAR=1980 TREES=2 tools/sgfx/yard.sh BUNDLE qa/woods tools/sgfx/woods_ai` runs a double track, signals and a road through woods of all ages, with a few
+hills. `CLIMATE=arctic SNOWCOV=100` is deep snow, `CLIMATE=tropic DESERT=100` desert.
+
 ## All checks at once
 
 ```bash
@@ -84,7 +87,7 @@ More tools to run by hand:
 | `overhang_audit.py`, `bbox_audit.py`, `alpha_audit.py` | pixels outside OpenGFX's sprite or the bounding box, or opaque where OpenGFX is transparent |
 | `depth_table.py`, `depth_compare.py` | how far 8bpp is from 32bpp, per sprite group or for two shots of one view |
 | `roadshift.py`, `climveh_shift.py`, `shipshift.py` | vehicles against OpenGFX's position ([alignment.md](alignment.md#vehicles)) |
-| `tools/sgfx/blend.sh tools/sgfx/tree_embed_scan.py qa/trees.json` | which sprites contain landscape trees and must be re-rendered when the trees change. **Needs Blender** |
+| `tools/sgfx/blend.sh tools/sgfx/tree_embed_scan.py qa/trees.json` | which sprites contain trees from `treeplace.py` and must be re-rendered when `terrain_trees.py` or `climate_trees.py` change (not `wood_trees.py`). **Needs Blender** |
 
 ## Contact sheets
 
