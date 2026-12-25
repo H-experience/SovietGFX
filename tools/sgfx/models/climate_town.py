@@ -92,14 +92,12 @@ GREEN_N = {
 
 
 def north_green(g, snow, seed=1):
-    """Trees and shrubs of GREEN_N entry g; returns the new objects."""
+    """Trees and shrubs of GREEN_N entry g, the same trees with and without snow; returns the new objects."""
     from models import treeplace
     before = set(bpy.data.objects)
     for i, (x, y, sp, h) in enumerate(g.get("trees", ())):
-        if snow:
-            sp = "sib_spruce" if sp in ("birch", "sib_spruce") else "larch"
-        elif sp == "sib_spruce":
-            sp = "spruce"
+        if sp == "birch" and (seed + i) % 3 == 0:       # the other tree of northern towns
+            sp, h = "rowan", h * 0.72
         treeplace.place(x, y, sp, h=h, seed=seed * 7 + i, snow=snow)
     for i, b in enumerate(g.get("bushes", ())):
         if snow:                              # bare winter shrub in a drift of snow

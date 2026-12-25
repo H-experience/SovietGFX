@@ -1,15 +1,22 @@
 """Real trees inside building models: place(x, y, species, h=...) plants a tree of
-models/terrain_trees.py (temperate species) or models/climate_trees.py (the others). The landscape's broadleaves have been
-newer ones since 1.4 (models/wood_trees.py); trees in parks, yards and industries are still the lobe crowns. Use this instead of ball-and-stick trees."""
+models/wood_trees.py (broadleaves, pine and larch, in the planted shapes of its TOWN table), models/terrain_trees.py (spruce)
+or models/climate_trees.py (Siberian spruce and pine, juniper). Use this instead of ball-and-stick trees."""
 import bpy
 from mathutils import Matrix
-from models import terrain_trees, climate_trees
+from models import terrain_trees, climate_trees, wood_trees
+
+
+CITY = {"lime": ("lime", "maple", "chestnut")}          # what the gardeners planted: "lime" is one of these, by the seed
 
 
 def place(x, y, species="birch", h=None, stage=3, seed=1, snow=False):
     """A tree standing at (x, y); h scales it to that height in metres (None: the species' own size)."""
     before = set(bpy.data.objects)
-    if species in terrain_trees.SIZE:
+    if species in CITY:
+        species = CITY[species][seed % len(CITY[species])]
+    if species in wood_trees.TREES or species in wood_trees.TOWN:
+        wood_trees.build(species, stage, seed, winter=snow, town=True, h=h)
+    elif species in terrain_trees.SIZE:
         terrain_trees.build(species=species, stage=stage, seed=seed)
     else:
         climate_trees.build(species=species, stage=stage, seed=seed, snow=snow)
