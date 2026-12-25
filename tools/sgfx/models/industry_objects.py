@@ -162,7 +162,7 @@ def buoy(part=None):
     """Channel buoy, also the waterways' toolbar icon (693, 20 x 20 px from the sprite's origin): a red steel float with a
     deck, a lattice cage with slatted day marks, a yellow lantern and the cone on top; broken foam where the sea laps at it."""
     before = set(__import__("bpy").data.objects)
-    red, dk, yl = mat("#b83024", rough=0.5, tex="metal"), mat("#40302c", tex="flat"), mat("#d8a830", tex="flat")
+    red, dk, yl = mat("#e01000", rough=0.6, tex="flat"), mat("#40302c", tex="flat"), mat("#d8a830", tex="flat")
     white = mat("#e8e4d8", tex="flat")
     cyl(0, 0, -0.1, 0.35, 2.0, dk, n=24)                                # wet, weedy waterline
     cyl(0, 0, 0.35, 1.05, 2.0, red, n=24)

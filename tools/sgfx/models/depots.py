@@ -586,6 +586,11 @@ def build(kind="rail", d="SE", part=None, origin=(0, 0), **kw):
     before = set(bpy.data.objects)
     F = DFrame(d)
     parts = {"road": road, "rail": rail}[kind](F, **kw) if kind in ("road", "rail") else modern(F, kind)
+    if part == "back":                                        # daylight from the rooflights: a dark hall, not a black hole
+        before_ = set(bpy.data.objects)
+        F.box(3.0, 3.6, 4.35 if kind == "road" else 5.6, 10.4, 11.6, 4.4 if kind == "road" else 5.65, mat("#ffeccc", emit=0.55, tex="flat"))
+        for o in new_objs(before_):
+            o.visible_camera = False
     _front[:] = parts["front"] if part == "back" else []
     if part:
         for name, objs in parts.items():
