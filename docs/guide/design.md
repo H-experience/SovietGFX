@@ -11,7 +11,7 @@ different brightness, and no texture finer than a pixel.
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all ([ROOF_RESEARCH.md](../design/ROOF_RESEARCH.md)).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
-  Landscape trees (`wood_trees.py`): the outline of the species, sky between the leaf masses, boughs that show, light tops and dark undersides.
+  Landscape and town trees (`wood_trees.py`, tables TREES and TOWN): the outline of the species, sky between the leaf masses, boughs that show, light tops and dark undersides.
   The tone of a leaf follows the form of the crown. Random light and dark leaves turn a wood into confetti at 1x.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
 - **Station roofs must show the train.** Roof the platform, never the track: a glazed shed over every track (up to 1.3) turned big stations into one
@@ -20,6 +20,7 @@ different brightness, and no texture finer than a pixel.
   spire stood eight times in a row. A ticket hut beside the stairs to the underpass may. One lamp and one bench per tile are enough, no signs, patches or
   odd roof panes: at 1x they become a grid of dots. Check with `station_sheet.py` (12 platforms, 1x, no build needed).
 - **One street tree per climate.** The game has a single roadside tree sprite, with and without snow around it: no snow on the arctic one.
+  Eight of them stand on one road tile: keep the crown narrow (under 8 m), or the row hides houses and vehicles.
 - **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
   the connection patch and a blind test ([qa.md](qa.md)).
 - **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
