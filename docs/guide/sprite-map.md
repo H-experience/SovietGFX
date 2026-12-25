@@ -42,7 +42,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Industries (temperate) | 2011–2183, 2293–2340 | jobs_industry.py | models/industry_*.py |
 | HQ, transmitter, lighthouse, airports, docks, ship depot | 2601–2691, 2727–2732, 4070–4075, extra 94000–94015 | jobs_industry.py | models/industry_objects.py, industry_airport.py |
 | Road vehicles | 3092–3611 (8 directions each) | jobs_vehicles.py | models/veh.py, trucks.py, vparts.py |
-| Trains, wagons | 2733–3016 | jobs_rail.py | models/rail.py, rail_loco.py, rail_future.py |
+| Trains, wagons | 2733–3016 | jobs_rail.py | models/rail.py, rail_loco.py, rail_future.py ([how the engines differ](design.md#how-the-engines-differ)) |
 | Arctic / tropic lorries, wagons, locomotives | inside 2757–2904, 3017–3072, 3140–3667 (base grf, not climate copies) | climate_jobs_vehicles.py | models/climate_vehicles.py |
 | Ships, aircraft (+ rotors) | 3669–3700, 3741–3904 | jobs_rail.py | models/ships.py, planes.py |
 | Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |

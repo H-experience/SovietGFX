@@ -73,7 +73,7 @@ def add_jobs(add):
     for first, cab, body, load, scale in ROAD:
         for d in range(8):
             add(first + d, "climate_vehicles", args=dict(kind="lorry", cab=cab, body=body, load=load), dir=d,
-                scale=scale, cc=True, wshift=tuple(shift.get(str(first + d), (0.0, 0.0))))
+                scale=scale, cc=True, shadow=True, wshift=tuple(shift.get(str(first + d), (0.0, 0.0))))
     for first, kind, load in WAGONS:
         for d in range(4):
             add(first + d, "climate_vehicles", args=dict(kind=kind, load=load, dir=d), dir=d, scale=1.0, cc=True)

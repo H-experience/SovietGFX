@@ -42,6 +42,12 @@ correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every di
 0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
 the result back with `--write`.
 
+**Contact shadow.** Road vehicles (jobs with `shadow=True`) get a soft dark patch under them: render.py writes the vehicle's outline on the road
+(`qa/r/foot/`), palettize.py lays the shadow under the finished sprite at every zoom (`veh_shadow.py`: darkness, blur). The vehicle's own opaque
+pixels and its company-colour mask stay the same. The sprite gets 1-2 px bigger, so tools that measure where the vehicle stands read `body` from its meta
+file, not `base`. 8bpp has no half-transparent pixels: there only the gap under the vehicle is filled, in one dark grey.
+A road vehicle has one sprite per direction, flat or on a slope, so the shadow can't tilt with the road.
+
 ## Track, crossings, junctions
 
 **Level crossings.** Build the crossing's rails from the plain track's own geometry, not a copy. A copy drifts

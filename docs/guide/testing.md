@@ -94,6 +94,7 @@ More tools to run by hand:
 | `townsheet.py OUT.png GND+BLD ... --ours` | a house on its plot, for example `1487+1488` |
 | `infrasheet.py`, `extrasheet.py`, `climate_sheet.py`, `climate_z4sheet.py`, `detail_montage.py` | area sheets, our sprites in a grid or a row |
 | `indsheet.py`, `climate_indsheet.py` | whole industries. They need `qa/ref/build_industry.h` and `qa/ref/tiles.txt`, made from OpenTTD's tables, which are **not in the repo**: use `ingame_ind.sh` instead |
+| `cc_sheet.py OUT.png FIRST ... [--old REV]` | vehicles in any company colour as the game shows them, 32bpp or 8bpp, next to an older revision |
 | `vehsheet.py`, `vehz4.py`, `railsheet.py`, `climveh_sheet.py`, `ind_shipz4.py` | vehicles in all 8 directions, at 1x and 4x |
 | `track_sheet.py`, `bridge_sheet.py`, `signal_sheet.py`, `mono_layout.py` | track tiles as the game stacks them, bridge heads with the track before them, signals in all slots, a small monorail map |
 | `terrain_preview.py`, `climate_tilepreview.py`, `tree_preview.py`, `water_preview.py` | a ground on hills, a ground on a flat field, a patch of forest, an island |
@@ -105,6 +106,7 @@ More tools to run by hand:
 | `ingame_ind.sh`, `climate_ingame_ind.sh` | every industry |
 | `infra_ingame.sh`, `climate_infra_ingame.sh`, `extra_ingame.sh` | a rail and road yard; the same in another climate; catenary and signals |
 | `railgame.sh`, `vehgame.sh`, `climveh_ingame.sh` | trains and ships; road vehicles; arctic / tropic vehicles |
+| `yard.sh BUNDLE OUT tools/sgfx/veh_ai` | every road vehicle on a ring road with bends, humps, stops and a depot, every engine with a train on loops with all eight headings |
 | `ind_aptgame.sh`, `ind_dockgame.sh`, `trams_ingame.sh` | all airport types; docks; trams, canals, locks and aqueducts |
 | `junction_ingame.sh`, `signal_ingame.sh` | all junctions; signals on either side |
 | `monogame.sh`, `mono_shot.sh`, `mono_portals.sh` | monorail and maglev: a test yard, shots from a savegame, tunnel portals per climate |
@@ -123,6 +125,7 @@ come from trees that have just grown; look at each one before you call it that.
 
 ```bash
 tools/sgfx/flicker_ingame.sh BUNDLE qa/flicker 2 && python3 tools/sgfx/flicker_diff.py qa/flicker     # 1x; ZOOM 0 is 4x
+tools/sgfx/saveflicker.sh BUNDLE town.sav qa/flicker/town centre:128:128 street:120:131:0      # the same at any place in a savegame
 ```
 
 ## Traps of the test games

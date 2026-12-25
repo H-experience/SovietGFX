@@ -65,6 +65,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `mono_flicker.sh` `SAVE OUT_PREFIX X Y [ZOOM] [SHOTS]   (env SET_DIR = bundle) flicker_ingame.sh on a saved game` | Loads SAVE with the bundle, scrolls to tile X,Y at ZOOM (0 = 4x, 2 = 1x) and, once a month, takes the viewport / full render pair; flicker_diff.py compares |
 | `overhang_audit.py` `[--min N] [--ids A-B,C ...] [--extra]` | Where do our sprites paint outside OpenGFX's? |
 | `redraw_scan.py` `[--strict] [--ogfx] [--all] [ID ...]` | House, construction, industry and object sprites wider than the area the game redraws |
+| `saveflicker.sh` `BUNDLE_DIR SAVE.sav OUT_PREFIX NAME:X:Y[:ZOOM] ...` | Flicker test at places in a savegame, without any window |
 | `set_check.py` `NAME` | One of the quick checks of the sprite files that check_all.sh runs |
 | `signal_compare.py` `OUT.png SHOT_A.png SHOT_B.png [AREA=block] [--side right\|left]` | Side by side crops of every signal of signal_ingame.sh's 4x shots (OUT_PREFIX-<area>-big.png) of two base sets |
 | `stale_ground.py` `[--find REV]` | Is any copy of a ground tile, baked into another sprite, out of date? |
@@ -79,6 +80,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | Script | What it does |
 |---|---|
 | `bridge_sheet.py` `OUT.png [--zoom 4\|1] [--bpp 32\|8]` | Every bridge head with the plain track (or road) it continues drawn on the neighbouring tile, as OpenTTD places them, to check that rails and roads run on without a step |
+| `cc_sheet.py` `OUT.png [options] FIRST[:VIEWS] ...` | Vehicles in company colours, exactly as the game shows them (finish.py applied) |
 | `climate_grfsheet.py` `OUT.png arctic\|tropical FIRST LAST [--z N]` | Contact sheet of OpenGFX's climate grf sprites by their position in that grf (simple [x, y, w, h, xo, yo] entries only) |
 | `climate_ind_ids.py` `KIND\|A-B ...` | Print the job ids of climate industry jobs with these kinds (or in id range A-B), for tools/sgfx/render.sh $(...) |
 | `climate_indsheet.py` `OUT.png [--climate arctic\|tropic] [--z N] LAYOUT[:STAGE[:FRAME]] ...` | Indsheet.py, but in the given climate our climate-grf sprites (ARCTIC / TROPIC + base id) stand in for the base sprites |
@@ -201,4 +203,5 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `shipshift.py` `FIRST [FIRST ...]` | Compare our rendered ship sprites (sprites/soviet/meta) with OpenGFX's and print the world shift (x, y) per sprite that puts ours where OpenGFX draws its ship |
 | `tool_index.py` `- write docs/TOOLS.md` | Every script of tools/sgfx with the first line of its header, by subject |
 | `towntile.py` `GIANT.png MAPSIZE` | Tile index of the densest built-up spot of a giant screenshot |
+| `veh_shadow.py` | Contact shadow of a road vehicle (jobs with shadow=True) |
 | `vehz4.py` `OUT.png FIRSTID [FIRSTID ...]` | Our 4x zoom 32bpp sprites (directions NE, E, SE, S, W), one vehicle per row, company colour masks shown in a blue ramp |

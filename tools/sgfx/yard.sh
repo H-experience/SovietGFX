@@ -1,7 +1,7 @@
 #!/bin/bash
 # yard.sh BUNDLE_DIR OUTDIR AI_DIR|YARD.sav [SPOT ...] - a test AI builds a yard on flat land; every spot it names is photographed.
 # Env: CLIMATE=temperate|arctic|tropic, YEAR=2030, BLITTER=32bpp-anim, SIZE=1920x1080 (picture size in pixels at 4x), Z=big
-# (big = 4x, normal = 1x), JOBS=8 (games at a time). About two minutes to build and one per 8 spots.
+# (big = 4x, normal = 1x), JOBS=8 (games at a time), WAIT=600 (seconds the AI may take). About two minutes to build and one per 8 spots.
 # The AI logs "YARD SPOT name x y" for every place worth a picture (tile coordinates), "FAIL ..." for what it could not build,
 # and "YARD DONE". Failures are printed and make the exit code 1. The finished yard is kept as OUTDIR/yard.sav with yard.spots:
 # give that .sav instead of the AI to photograph the same yard with another bundle (a save doesn't store its graphics).
@@ -44,6 +44,8 @@ max_loan = 2000000000
 [construction]
 build_on_slopes = true
 extra_tree_placement = 0
+[vehicle]
+never_expire_vehicles = true
 [gui]
 errmsg_duration = 0
 [misc]
@@ -52,7 +54,7 @@ CFG
     printf 'unpause\nstart_ai %s\nschedule on-next-calendar-month scripts/wait.scr\n' "$AI" > "$h/scripts/game_start.scr"
     printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$h/scripts/wait.scr"
     game "$h" -G 4242 -g "$h/flat.png" -d script=5
-    for _ in $(seq 1200); do grep -q "YARD DONE" "$h/log.txt" && break; alive "$h" || break; sleep 0.5; done
+    for _ in $(seq $((${WAIT:-600} * 2))); do grep -q "YARD DONE" "$h/log.txt" && break; alive "$h" || break; sleep 0.5; done
     ! grep -q "FAIL " "$h/log.txt" || { grep -o "FAIL .*" "$h/log.txt" | sort | uniq -c; rc=1; }
     grep -q "YARD DONE" "$h/log.txt" || { echo "the AI did not finish" >&2; tail -8 "$h/log.txt" >&2; exit 1; }
     printf 'save yard\n' > "$h/scripts/wait.scr"

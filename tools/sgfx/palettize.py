@@ -12,7 +12,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-import jobs
+import jobs, veh_shadow
 
 SS = 4
 # The canvas is jobs.canvas(job) (160 x 320, town buildings 160 x 480); convert() and hires() read it from
@@ -227,6 +227,13 @@ def convert(job, renderdir):
                 op[x, y] = paint_by_light(v) if job.get("paint") else cc_by_light(v, 0, v)
             else:
                 op[x, y] = near_all((r, g, b))
+    body = out.point(lambda v: 255 if v else 0).getbbox()
+    if job.get("shadow"):                  # the dark gap under a road vehicle (veh_shadow.py)
+        import numpy as np
+        dark = near_all((58, 58, 60))
+        a = np.asarray(out)
+        a = np.where((a == 0) & veh_shadow.Shadow(job["id"], renderdir, W, H).solid(), dark, a).astype(np.uint8)
+        out.frombytes(a.tobytes())
     bbox = out.point(lambda v: 255 if v else 0).getbbox()
     if not bbox:                           # an empty sprite: keep one transparent pixel
         out, bbox = Image.new("P", (1, 1), 0), (W // 2 - 1, H // 2, W // 2, H // 2 + 1)
@@ -238,6 +245,8 @@ def convert(job, renderdir):
     xoff, yoff = left - (W // 2 - 1), top - H // 2
     os.makedirs(os.path.join(OUT, "png"), exist_ok=True)
     spr.save(os.path.join(OUT, "png", "%s.png" % job["id"]), transparency=0)
+    if job.get("shadow"):                  # the vehicle alone, for the tools that measure where it stands (roadshift.py)
+        job["body"] = [body[2] - body[0], body[3] - body[1], body[0] - (W // 2 - 1), body[1] - H // 2]
     return spr.width, spr.height, xoff, yoff
 
 
@@ -260,7 +269,7 @@ def scaled(im, z):
     return im.convert("RGBa").resize((im.width // f, im.height // f), Image.BOX).convert("RGBA")
 
 
-def hires(job, src):
+def hires(job, src, shadow=None):
     """32bpp sprites for 4x, 2x and 1x zoom (+ 8bpp company colour masks). Returns {z: (w, h, xoff, yoff, mask?)}."""
     src = src.convert("RGBA")
     W, H = src.width // SS, src.height // SS      # the job's canvas, as in convert()
@@ -289,7 +298,8 @@ def hires(job, src):
                     px[x, y] = (0, 0, 0, 0)
                 elif a > 200:
                     px[x, y] = (r, g, b, 255)
-        bbox = im.getchannel("A").getbbox() or (z * (W // 2 - 1), z * H // 2, z * (W // 2 - 1) + 1, z * H // 2 + 1)
+        full = shadow.under(im, z) if shadow else im
+        bbox = full.getchannel("A").getbbox() or (z * (W // 2 - 1), z * H // 2, z * (W // 2 - 1) + 1, z * H // 2 + 1)
         spr = im.crop(bbox)
         base = os.path.join(OUT, "z%d" % z)
         os.makedirs(base, exist_ok=True)
@@ -309,6 +319,10 @@ def hires(job, src):
                         has_mask = True
             if has_mask:
                 mask.save(os.path.join(base, "%s_m.png" % job["id"]), transparency=0)
+        if shadow:                             # under the finished sprite, so its own pixels stay as they are
+            whole = Image.new("RGBA", im.size, (0, 0, 0, 0))
+            whole.paste(spr, bbox[:2])
+            spr = shadow.under(whole, z).crop(bbox)
         if not has_mask and os.path.exists(os.path.join(base, "%s_m.png" % job["id"])):
             os.remove(os.path.join(base, "%s_m.png" % job["id"]))         # left from a render with company colour
         spr.save(os.path.join(base, "%s.png" % job["id"]))
@@ -499,8 +513,11 @@ def main():
                 e = job["extra"]               # or a list of such pairs: the same sprite in several places
                 m["extra"] = [e[0], int(e[1])] if isinstance(e[0], str) else [[f, int(n)] for f, n in e]
             src = render_of(job, renderdir)
-            for z, info in hires(job, src).items():
+            shadow = veh_shadow.Shadow(job["id"], renderdir, src.width // SS, src.height // SS) if job.get("shadow") else None
+            for z, info in hires(job, src, shadow).items():
                 m["z%d" % z] = list(info)
+            if shadow:
+                m["body"] = job["body"]
             if job.get("rect"):
                 pad_to_rect(job["id"], m, job["rect"])
             if job.get("unify"):
