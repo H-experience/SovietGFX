@@ -101,17 +101,17 @@ def add_jobs(add_job):
             for y in range(4):
                 g(base + 4 * x + y, kind="iron_pit", stage=st, part=(x, y))
 
-    # ---- sub-tropical copper ore mine (gfx 47-51; 48 is 47 animated): shaft tower mine
-    b(2026, "ore_tower", 0, 3, 2)
-    b(2027, "ore_tower", 1, 3, 2)
+    # ---- sub-tropical copper ore mine (gfx 47-51; 48 is 47 animated): models/industry_copper.py
+    b(2026, "copper_shaft", 0, 3, 2)
+    b(2027, "copper_shaft", 1, 3, 2)
     for sid, f in ((2028, 0), (2029, 1), (2030, 2)):
-        b(sid, "ore_tower", 3, 3, 2, frame=f)
+        b(sid, "copper_shaft", 3, 3, 2, frame=f)
     for sid, st in ((2031, 0), (2032, 1), (2033, 3)):
-        b(sid, "ore_crusher", st, 3, 2)
+        b(sid, "copper_crusher", st, 3, 2)
     for sid, st in ((2034, 0), (2035, 1), (2036, 3)):
-        b(sid, "ore_fan", st, 4, 4)
+        b(sid, "copper_main", st, 4, 4)
     for sid, st in ((2037, 0), (2038, 1), (2039, 3)):
-        b(sid, "ore_bins", st, 2, 1)
+        b(sid, "copper_yard", st, 2, 1)
 
     # ---- steel mill (models/industry_steel.py): steel shop 2 x 2 (gfx 52-55: converter shop, rolling
     # mill, slab yard), blast furnace unit 2 x 1 (gfx 56-57: furnace, stoves).
