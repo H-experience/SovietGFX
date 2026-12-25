@@ -25,7 +25,7 @@ AREAS = {
     "vehicles": {"veh", "rail", "ships", "planes", "climate_vehicles", "disaster"},
     "terrain": {"terrain_ground", "terrain_trees", "terrain_fences"},
     "water": {"water_painted"},
-    "infra": {"infra", "infra_rail", "infra_bld", "infra_station", "infra_tunnel", "infra_bridge",
+    "infra": {"infra", "infra_rail", "infra_bld", "depots", "infra_station", "infra_tunnel", "infra_bridge",
               "infra_mono", "extra_waypoint", "extra_rail", "extra_road", "extra_found", "trams", "trams_locks", "trams_aqueduct"},
     "industry": {"industry", "effects"},
     "climates": {"climate_ground", "climate_infra", "climate_trees", "climate_industry", "climate_town",
