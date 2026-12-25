@@ -6,7 +6,7 @@ spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 dia
 """
 
 
-CC_CLEAN = {2633, 2657} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012))      # airports: stripes without a purple rim
+CC_CLEAN = {2633, 2657, 2668} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012))      # airports: stripes without a purple rim
 
 
 def add_jobs(add_job):
@@ -228,7 +228,7 @@ def add_jobs(add_job):
     for k in range(4):
         b(2676 + k, "windsock", 3, 4, 11, cc=True, frame=k)
     for k in range(12):
-        b(2680 + k, "radar", 3, 7, 7, frame=k)
+        add(2680 + k, "industry", args=dict(kind="radar", stage=3, dx=7, dy=7, frame=k), **(dict(steady=2680) if k else {}))      # render all 12 together
 
     # ---- new airports (extra grf, extra-openttd-airport.pnml, OpenTTD's SPR_AIRPORTX_BASE + n): tarmac,
     # NS runway (four pieces, end), hangars facing S / W / N / E (+ the S / W rear-wall children, empty: our
