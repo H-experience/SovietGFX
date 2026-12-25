@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""redraw_scan.py [--strict] [--ogfx] [--all] [ID ...] - house, construction, industry and object sprites wider than the area the game redraws.
+"""redraw_scan.py [--strict] [--ogfx] [--all] [ID ...] - house, construction, industry, object and roadside tree sprites wider than the area the game redraws.
 
 When a tile changes (a house reaches its next building stage, an industry tile animates, the HQ grows), OpenTTD calls
 MarkTileDirtyByTile (viewport.cpp), which redraws only this box round the tile's north corner, in 1x pixels:
@@ -27,7 +27,7 @@ FOUNDATION = 8
 
 
 def tables(src):
-    """{sprite id: sorted [[dx, dy], ...]} from town_land.h, industry_land.h and object_land.h."""
+    """{sprite id: sorted [[dx, dy], ...]} from town_land.h, industry_land.h, object_land.h and the trees of road_land.h."""
     const = {}
     for m in re.finditer(r"SpriteID\s+(\w+)\s*=\s*([^;]+);", open(os.path.join(src, "table/sprites.h")).read()):
         try:
@@ -52,6 +52,8 @@ def tables(src):
         put(m.group(3), int(m.group(1)), int(m.group(2)), "object")
     for m in re.finditer(r"TILE_(?:SEQ_LINE\(\d+,\s*|SPRITE_LINE(?:_NOTHING)?\()(SPR_\w+)", t):
         put(m.group(1), 0, 0, "object")
+    for m in re.finditer(r"MAKELINE\((0x1212),\s*(\d+),\s*(\d+)\)", open(os.path.join(src, "table/road_land.h")).read()):
+        put(m.group(1), int(m.group(2)), int(m.group(3)), "roadside")
     return out
 
 
