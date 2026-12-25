@@ -14,6 +14,8 @@ turning into a scribble.
 Leaf colours are given as the final albedo (leafmat() skips kit.grade), so each species keeps its
 own hue: birch yellow-green, oak dark olive, aspen grey-green, lime mid green, spruce and pine dark
 blue-green; leaf materials have almost no specular, which made the crowns look frosted under the sky.
+The landscape's own broadleaves and pine come from wood_trees.py (build(wood=True)); the crowns here are the trees
+inside houses, parks and industries (treeplace.py), the roadside lime, and the landscape's spruce.
 The helpers (Leaves, lobe, crown, frond, conifer_body, bare_crown) are shared with climate_trees.py.
 """
 import math, random
@@ -333,9 +335,14 @@ def _leafcols(species, stage, autumn):
 
 # --------------------------------------------------------------------------- the trees
 
-def build(species="birch", stage=3, seed=1, autumn=False, street=False):
-    """street=True: the avenue lime along town roads (sprite 4626): a taller, closed oval crown whose
+def build(species="birch", stage=3, seed=1, autumn=False, street=False, wood=False):
+    """wood=True: the landscape's sprites, whose broadleaves and pine come from wood_trees.py; trees inside buildings
+    (treeplace.py) keep the crowns below. street=True: the avenue lime along town roads (sprite 4626): a taller, closed oval crown whose
     side lobes merge into the mass (free-standing side lobes read as a row of balls along a street)."""
+    if wood:
+        from models import wood_trees
+        if species in wood_trees.TREES:
+            return wood_trees.build(species, stage, seed, autumn=autumn)
     rnd = random.Random(seed * 31 + stage)
     H, R = SIZE[species]
     s = SCALE[stage]

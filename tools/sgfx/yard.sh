@@ -1,6 +1,6 @@
 #!/bin/bash
 # yard.sh BUNDLE_DIR OUTDIR AI_DIR|YARD.sav [SPOT ...] - a test AI builds a yard on flat land; every spot it names is photographed.
-# Env: CLIMATE=temperate|arctic|tropic, YEAR=2030, BLITTER=32bpp-anim, SIZE=1920x1080 (picture size in pixels at 4x), Z=big
+# Env: CLIMATE=temperate|arctic|tropic, YEAR=2030, TREES=0 (2 = woods of all ages everywhere), BLITTER=32bpp-anim, SIZE=1920x1080 (picture size in pixels at 4x), Z=big
 # (big = 4x, normal = 1x), JOBS=8 (games at a time), LAND=generated (a map with sea and rivers, seed SEED=4242, not flat land). About two minutes to build and one per 8 spots.
 # The AI logs "YARD SPOT name x y" for every place worth a picture (tile coordinates), "FAIL ..." for what it could not build,
 # and "YARD DONE". Failures are printed and make the exit code 1. The finished yard is kept as OUTDIR/yard.sav with yard.spots:
@@ -34,7 +34,7 @@ heightmap_height = 20
 amount_of_rivers = 3
 land_generator = 1
 landscape = ${CLIMATE:-temperate}
-tree_placer = 0
+tree_placer = ${TREES:-0}
 snow_coverage = ${SNOWCOV:-100}
 desert_coverage = ${DESERT:-100}
 [difficulty]

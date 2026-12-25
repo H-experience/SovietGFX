@@ -111,3 +111,6 @@ Order of work for 1.5 (agreed 2026-12-25). Stop, and drop the feature, as soon a
 
 Landmarks, churches, cinemas and cottages do not merge. The fronts must differ (colour, balconies, shops), or it
 becomes one grey wall. At most two or three settings in total: each one is a second set of pictures to make and test.
+
+Trees in town plots, parks, monuments and at the roadside (4626, 104626, 204626) still have the old round crowns; the
+landscape trees were redone in 1.4. Redo them together with the houses in 1.5 (`tree_embed_scan.py` lists the sprites).

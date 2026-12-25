@@ -36,14 +36,14 @@ def add_jobs(add):
     # snowy sets 56 sprites further on; sub-tropical rainforest / cactus / normal types use 1821..1946.
     for n, (species, seed) in enumerate(ARCTIC_TREES):
         for stage in range(7):
-            args = dict(species=species, stage=stage, seed=seed)
+            args = dict(species=species, stage=stage, seed=seed, wood=True)
             if n in ARCTIC_AUTUMN:                  # a golden larch: some autumn colour in the taiga
                 args["autumn"] = True
             add(1709 + 7 * n + stage, "climate_trees", args=args)
-            add(1765 + 7 * n + stage, "climate_trees", args=dict(species=species, stage=stage, seed=seed, snow=True))
+            add(1765 + 7 * n + stage, "climate_trees", args=dict(species=species, stage=stage, seed=seed, snow=True, wood=True))
     for n, (species, seed) in enumerate(TROPIC_TREES):
         for stage in range(7):
-            add(1821 + 7 * n + stage, "climate_trees", args=dict(species=species, stage=stage, seed=seed))
+            add(1821 + 7 * n + stage, "climate_trees", args=dict(species=species, stage=stage, seed=seed, wood=True))
     # town roadside trees (one sprite each, the grown tree): a narrow young spruce with a pale bloom, no snow
     # in the north (the one sprite stands in every street, snowy or not), a poplar in the south
     add(ARCTIC + 4626, "climate_trees", test=True, args=dict(species="sib_spruce", stage=3, seed=71, snow=True, street=True))
@@ -51,7 +51,7 @@ def add_jobs(add):
 
 
 ARCTIC_TREES = (("sib_spruce", 1), ("birch", 2), ("larch", 3), ("sib_spruce", 4), ("larch", 5),
-                ("sib_pine", 6), ("sib_spruce", 7), ("birch", 8))
+                ("sib_pine", 6), ("sib_spruce", 7), ("birch", 49))
 ARCTIC_AUTUMN = (4,)        # set 4 (the second larch) is golden in summer
 # 1821.. 18 sets: 1821 1828 (normal), 1835 1842 1849 1856 (rainforest; 1835 also normal), 1863 1870
 # (both), 1877 (rainforest), 1884 1891 (normal), 1898 (rainforest), 1905 (normal), 1912 1919 (cactus:

@@ -393,6 +393,11 @@ def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
         raise ValueError(species)
 
 
-def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False, autumn=False):
+def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False, autumn=False, wood=False):
+    """wood=True: the landscape's sprites (wood_trees.py; its conifers are still the ones here)."""
+    if wood:
+        from models import wood_trees
+        if species in wood_trees.TREES:
+            return wood_trees.build(species, stage, seed, autumn=autumn, winter=snow)
     rnd = random.Random(seed * 37 + stage)
     _build(species, stage, rnd, seed, snow, street, autumn)
