@@ -110,6 +110,8 @@ def render_of(job, renderdir):
 
 
 _boxes = {}
+EDGE_CUT = {2663: (-1, 33), 2664: (-32, 1)}     # airport fences along y / x: the 1x columns of their tile's edge
+SLABS = {2634, 2635, *range(2645, 2650), *range(94000, 94006)}      # airport concrete: exactly the outline of the grass tile
 
 
 def trim_tile(sid, im):
@@ -118,6 +120,11 @@ def trim_tile(sid, im):
     further is moved in the model (treeplace.keep_in_tile, bld.crane back=), so more than a pixel gets a warning."""
     if not _boxes:
         _boxes.update(json.load(open(os.path.join(HERE, "tile_boxes.json"))))
+    if int(sid) in EDGE_CUT:
+        o, (l, r) = im.width // 2 - SS, EDGE_CUT[int(sid)]
+        out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        out.paste(im.convert("RGBA").crop((o + l * SS, 0, o + r * SS, im.height)), (o + l * SS, 0))
+        return out
     e = _boxes.get(str(int(sid) % 100000)) if int(sid) < 300000 else None
     if not e:
         return im
@@ -260,6 +267,24 @@ def scaled(im, z):
     return im.convert("RGBa").resize((im.width // f, im.height // f), Image.BOX).convert("RGBA")
 
 
+def hard_edge(im, x, y, z):
+    """im (its top left corner at offset x, y) cut to the outline of the flat grass tile, without half-transparent pixels: a
+    partial redraw paints those again and again at the tile's left and right tip, they flicker."""
+    import numpy as np
+    import finish
+    m = json.load(open(os.path.join(META, "3981.json")))["z%d" % z]
+    g = np.asarray(Image.open(os.path.join(OUT, "z%d" % z, "3981.png")).convert("RGBA"))[..., 3] > 0
+    g = (finish.outline("3981") or {}).get(z, g)                 # as finish.py smooths the grass
+    a = np.asarray(im).copy()
+    on = np.zeros(a.shape[:2], bool)
+    dx, dy = m[2] - x, m[3] - y
+    on[dy:dy + g.shape[0], dx:dx + g.shape[1]] = g
+    a = finish._extend(a, a[..., 3] >= 24, on)                    # a few pixels at the tips lie outside the render
+    a[..., 3] = np.where(on, 255, 0)
+    a[~on] = 0
+    return Image.fromarray(a, "RGBA").copy()
+
+
 def hires(job, src):
     """32bpp sprites for 4x, 2x and 1x zoom (+ 8bpp company colour masks). Returns {z: (w, h, xoff, yoff, mask?)}."""
     src = src.convert("RGBA")
@@ -281,6 +306,8 @@ def hires(job, src):
             src = settle_cc(render, SS // z)
             mag = magenta(src)
         im, m = scaled(src, z).copy(), (mag if z == SS else mag.resize((mag.width * z // SS, mag.height * z // SS), Image.BOX))
+        if job["id"] in SLABS:
+            im = hard_edge(im, -z * (W // 2 - 1), -z * H // 2, z)
         px, mp = im.load(), m.load()
         for y in range(im.height):
             for x in range(im.width):

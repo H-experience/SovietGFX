@@ -79,7 +79,7 @@ def ground_ids():
 
 def known():
     out = [(j["id"], j["ground"]) for j in jobs.JOBS if "ground" in j and not is_portal(j)]
-    return out + [(s, grass_half.GRASS) for s in (94013, 94014)]
+    return out + list(grass_half.HALVES.items())
 
 
 # ground under each set of water edges (climate_water.VARIANTS, water_gen): first sprite of the ground set

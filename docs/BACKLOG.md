@@ -23,18 +23,16 @@ Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa
 **Landscape and water**
 - Water is one flat navy at 1x, and the lighter shallow band hardly shows. Limit: only the brightness can change ([ground.md](guide/ground.md#water)).
 - Long dark bands remain on some slopes at 1x.
+- Field hedges flicker at 4x: bushes that stick out sideways past the tile (134 pixels measured at one corner).
 - Boulders (arctic) and rocks (desert) repeat on large rocky fields; the hedge strip round fields is flat.
 - Thin snow: the game keeps roads, track, plots and houses free of snow one level below the snow line, where the ground already
   gets the quarter and half stages. Olive road verges still show there; keep those stages dark.
-- The intercontinental airport shows two green grass triangles outside temperate (old; probably sprites 94013 and 94014).
-- Airport lawns have a hard, straight edge against the landscape.
 
 **Industries, airports, docks**
 - Red flags: two or three on one coal mine.
 - "... - РОДИНЕ!" slogans are still on the steel mill and the diamond mine; vary them, and give the mine a plain name.
-- Airport fences flicker at 4x (single pixels at tile corners): cut fences and pads to the exact tile diamond.
 - Flicker test with traffic right beside the steel mill, which is much taller than its bounding box.
-- Runway and helipad lights are static; OpenGFX's blink.
+- Airports: the apron between the buildings is one empty tile (2634, also under road depots), so big airports stay bare there; the control tower, small tower and radar are still the 1.0 models.
 
 **Track, stations, bridges**
 - Every platform tile has the same pavilion and furniture. A station has few tile types, so make the pavilion smaller or spread the parts over them.

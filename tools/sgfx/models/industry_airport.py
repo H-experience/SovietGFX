@@ -12,7 +12,7 @@ SLAB = "#a4a49c"           # airfield concrete
 SLAB_J = "#7c7c74"
 GRASS = "#1e560a"
 AEROFLOT = "#2c4c8c"       # Aeroflot blue
-YLW = "#d8b030"
+YLW = "#c8a84c"
 A, B, Z = -1.0, TILE + 1.0, 0.002
 
 
@@ -43,32 +43,64 @@ def _prism(poly, z, m, name="slab"):
     _mesh(verts, faces, m, name)
 
 
-def slabs(region=None, seed=1, hps=None):
-    """PAG airfield plates (2 x 6 m) with dark joints and patched cracks, optionally only where
-    region(x, y) is true: an exact polygon when its half-planes hps are given, else 1 m cells."""
+SLAB_TONES = ("#96968e", "#93938b", "#989790", "#92928a", "#979690")       # each cast plate weathers a little differently
+PLATE = 16.0 / 3                                                          # plates 2 x 5.33 m: whole plates on every tile
+
+
+def _ragged(poly, seed, amp=0.35, step=0.7):
+    """The polygon with its inner edges (not those on the tile's border) broken up: crumbled concrete, grass creeping in."""
+    rnd, out = _rand(seed), []
+    on = lambda p, q: any(abs(p[i] - v) < 1e-6 and abs(q[i] - v) < 1e-6 for i in (0, 1) for v in (A, B))
+    for k in range(len(poly)):
+        p, q = poly[k], poly[(k + 1) % len(poly)]
+        out.append(p)
+        if on(p, q):
+            continue
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        nx, ny = -(q[1] - p[1]) / L, (q[0] - p[0]) / L
+        n = max(2, int(L / step))
+        for i in range(1, n):
+            t = i / n
+            d = (rnd() - 0.35) * amp                                      # n points inwards (CCW): mostly the plate has lost a corner
+            out.append((p[0] + (q[0] - p[0]) * t + nx * d, p[1] + (q[1] - p[1]) * t + ny * d))
+    return out
+
+
+def slabs(region=None, seed=1, hps=None, tones=SLAB_TONES, joint=SLAB_J):
+    """PAG airfield plates with tarred joints, every plate a shade of its own, faint oil drips; optionally only where
+    region(x, y) is true: a polygon with crumbled edges when its half-planes hps are given, else 1 m cells."""
     if hps is not None:
         poly = _clip(hps)
         if len(poly) >= 3:
-            _prism(poly, Z, mat(SLAB, tex="panel"))
+            _prism(_ragged(poly, seed), Z, mat(tones[0], tex="plaster"))
     elif region is None:
-        box(A, A, 0, B, B, Z, mat(SLAB, tex="panel"))
+        box(A, A, 0, B, B, Z, mat(tones[0], tex="plaster"))
     else:
         cells = []
         for j in range(-1, 17):
             for i in range(-1, 17):
                 if region(i + 0.5, j + 0.5):
                     cells.append((i, j))
-        _cells(cells, mat(SLAB, tex="panel"), Z)
-    jm = mat(SLAB_J, tex="flat")
+        _cells(cells, mat(tones[0], tex="plaster"), Z)
+    ok = lambda x, y: region is None or region(x, y)
+    for i in range(-1, 9):                                                # the plates' own shades, the same pattern on every tile
+        for j in range(-1, 4):
+            c = tones[((i % 8) * 5 + (j % 3) * 7 + (i % 8) * (j % 3)) % len(tones)]
+            x0, x1, y0, y1 = max(A, i * 2.0), min(B, i * 2.0 + 2), max(A, j * PLATE), min(B, (j + 1) * PLATE)
+            if c == tones[0] or x1 <= x0 or y1 <= y0:
+                continue
+            if all(ok(x, y) for x in (x0 - 0.4, x1 + 0.4) for y in (y0 - 0.4, y1 + 0.4)):
+                box(x0, y0, 0, x1, y1, Z + 0.0003, mat(c, tex="plaster"))
+    jm = mat(joint, tex="flat")
+    inner = (lambda x, y: all(region(x + a, y + b) for a in (-0.4, 0.4) for b in (-0.4, 0.4))) if region else None
     for k in range(0, 9):
         c = k * 2.0
-        _line(lambda t: (c, t), jm, region, Z + 0.0005, w=0.06)
-    for k in range(0, 3):
-        c = k * 6.0
-        _line(lambda t: (t, c), jm, region, Z + 0.0005, w=0.06)
-    if hps is None:                                  # patches only on whole slabs (not onto the grass)
-        # a few faint repair patches (darker squares read as spots at 4x)
-        _speckle(0.5, 0.5, 15.5, 15.5, 3, ("#94948c", "#9c9c94"), seed, z=Z + 0.0007, s=(0.6, 1.4))
+        _line(lambda t: (c, t), jm, inner, Z + 0.0008, w=0.07)
+    for k in range(0, 4):
+        c = k * PLATE
+        _line(lambda t: (t, c), jm, inner, Z + 0.0008, w=0.07)
+    if region is None:                               # a few drips and one tarred repair, faint: this tile repeats
+        _speckle(1.0, 1.0, 15.0, 15.0, 3, ("#96968e", "#9a9a93"), seed, z=Z + 0.0011, s=(0.4, 0.9))
 
 
 def _cells(cells, m, z):
@@ -134,25 +166,91 @@ def yline(f, region=None, dashed=False):
         rod(x0, y0, Z + 0.001, x1, y1, Z + 0.001, 0.09, m)
 
 
-TAXI_HP = {   # the same tarmac regions as half-planes a x + b y > c, for straight edges
-    "ns_west": ((1, -1, 8),), "ew_south": ((1, 1, 20),), "xing_south": ((1, -1, -8.5), (-1, 1, -8.5)),
-    "xing_west": ((1, 1, 5), (-1, -1, -19)), "ns_ctr": ((1, -1, -8.5), (-1, 1, -8.5)),
-    "xing_east": ((1, 1, 4), (-1, -1, -19)), "ns_east": ((-1, 1, 9),), "ew_north": ((-1, -1, -4),),
-    "ew_ctr": ((1, 1, 4), (-1, -1, -19)),
+TAXI_HP = {    # the same edges as half-planes a x + b y >= c. All pieces share two strips: 4 < x + y < 20 and |x - y| < 8.5
+    "ns_west": ((1, -1, 7.5),), "ew_south": ((1, 1, 20),), "xing_south": ((1, -1, -8.5), (-1, 1, -8.5)),
+    "xing_west": ((1, 1, 4), (-1, -1, -20)), "ns_ctr": ((1, -1, -8.5), (-1, 1, -8.5)),
+    "xing_east": ((1, 1, 4), (-1, -1, -20)), "ns_east": ((-1, 1, 7.5),), "ew_north": ((-1, -1, -4),),
+    "ew_ctr": ((1, 1, 4), (-1, -1, -20)),
+}
+
+TAXI_LAMPS = {   # blue taxiway lights on the lawn, a step off the concrete
+    "ns_west": ((10.6, 4.0),), "ew_south": ((8.0, 10.6), (13.0, 5.6)), "xing_south": ((12.6, 2.6), (2.6, 12.6)),
+    "xing_west": ((1.4, 1.4), (12.6, 9.0)), "ns_ctr": ((12.6, 2.6), (2.6, 12.6)), "xing_east": ((1.4, 1.4), (12.6, 9.0)),
+    "ns_east": ((4.0, 10.6),), "ew_north": ((3.0, 2.6),), "ew_ctr": ((1.4, 1.4), (12.6, 9.0)),
 }
 
 TAXI = {      # sprite -> (tarmac region, centre lines)
     "apron": (None, ()),
-    "ns_west": (lambda x, y: x - y > 8, ()),
+    "ns_west": (lambda x, y: x - y > 7.5, ()),
     "ew_south": (lambda x, y: x + y > 20, ()),
     "xing_south": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
-    "xing_west": (lambda x, y: 5 < x + y < 19, ("ew",)),
+    "xing_west": (lambda x, y: 4 < x + y < 20, ("ew",)),
     "ns_ctr": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
-    "xing_east": (lambda x, y: 4 < x + y < 19, ("ew",)),
-    "ns_east": (lambda x, y: y - x > 9, ()),
+    "xing_east": (lambda x, y: 4 < x + y < 20, ("ew",)),
+    "ns_east": (lambda x, y: y - x > 7.5, ()),
     "ew_north": (lambda x, y: x + y < 4, ()),
-    "ew_ctr": (lambda x, y: 4 < x + y < 19, ("ew",)),
+    "ew_ctr": (lambda x, y: 4 < x + y < 20, ("ew",)),
 }
+
+
+def stain(x, y, rx, ry, seed, colour="#8f8f87"):
+    """A faint oil or soot stain: three uneven ovals."""
+    rnd = _rand(seed)
+    for k, c in enumerate((colour, "#898982", "#83837c")):
+        f = 1.0 - 0.3 * k
+        n, pts = 18, []
+        for i in range(n):
+            a, r = 2 * math.pi * i / n, f * (0.8 + 0.35 * rnd())
+            pts.append((x + rx * r * math.cos(a), y + ry * r * math.sin(a), Z + 0.0010 + k * 0.0001))
+        mesh(pts, [tuple(range(n))], mat(c, tex="flat"), "stain")
+
+
+LAMP = "#ffe9b0"
+
+
+def edge_lamp(x, y, z=0.0, colour=LAMP, r=0.2):
+    """A steady edge light: a warm glass on a low dark socket. It is always lit: the game's own running lights are pure
+    black three quarters of the time, and a row of them looks like pepper on concrete (docs/guide/glow.md)."""
+    cyl(x, y, z, z + 0.12, r * 1.7, mat("#4a4a46", tex="flat"), n=10)
+    cyl(x, y, z + 0.12, z + 0.3, r * 0.8, mat("#5c5c58", tex="flat"), n=8)
+    ball(x, y, z + 0.38, r, mat(colour, emit=1.1, tex="flat"), n=8)
+
+
+RUNWAY = ("#74746f", "#71716c", "#777772", "#6f6f6a", "#757570")
+
+
+def runway(end, seed):
+    """Runway along x: a dark strip (y 3 .. 13) between shoulders of apron concrete, so it reads as a runway at 1x; white
+    edge lines, rubber where the wheels run, steady edge lights. The end piece has the piano keys and red end lights, steady too: off, red_a and red_b are black."""
+    slabs(seed=seed, tones=("#96968f", "#93938c", "#99988f", "#90908a", "#97978f"))                    # shoulders
+    y0, y1 = 3.0, 13.0
+    for k in range(5):                                                      # lanes of the strip, each its own shade
+        box(A, y0 + k * 2.0, 0, B, y0 + 2.0 + k * 2.0, Z + 0.0012, mat(RUNWAY[k], tex="plaster"))
+        if k:
+            box(A, y0 + k * 2.0 - 0.03, 0, B, y0 + k * 2.0 + 0.03, Z + 0.0016, mat("#62625d", tex="flat"))
+    for k in range(3):
+        box(k * PLATE - 0.03, y0, 0, k * PLATE + 0.03, y1, Z + 0.0016, mat("#666661", tex="flat"))
+    # rubber: streaks along the whole tile, so that they join on every piece
+    for yy, w, c in ((6.0, 0.9, "#6a6a65"), (5.8, 0.3, "#60605b"), (6.7, 0.25, "#64645f"), (9.8, 0.9, "#6a6a65"), (10.0, 0.3, "#60605b"),
+                     (9.3, 0.25, "#64645f"), (7.5, 0.35, "#696964")):
+        box(A, yy - w / 2, 0, B, yy + w / 2, Z + 0.0018 + w * 1e-4, mat(c, tex="flat"))
+    wm = mat("#d4d2c8", tex="flat")
+    for yy in (y0 + 0.35, y1 - 0.35):
+        box(A, yy - 0.14, 0, B, yy + 0.14, Z + 0.0026, wm)
+    if not end:
+        for k in range(2):                                                  # centre line
+            box(1.0 + k * 8.0, 7.78, 0, 6.0 + k * 8.0, 8.22, Z + 0.0026, wm)
+    else:
+        for k in range(6):                                                  # threshold: piano keys, worn in the middle
+            yy = 4.0 + k * 1.3 + (0.7 if k >= 3 else 0)
+            box(2.5, yy, 0, 12.5, yy + 0.75, Z + 0.0026, wm)
+            box(6.0 + (k % 3) * 0.6, yy, 0, 7.6 + (k % 2) * 1.2, yy + 0.75, Z + 0.0028, mat("#b4b2a9", tex="flat"))
+    for yy in (2.7, 13.25):                                                 # the near row just clears the fence in front of it
+        for k, xx in enumerate((4.0, 12.0)):
+            if end:                                                         # red at the runway's ends
+                edge_lamp(xx, yy, colour="#d8321e", r=0.24)
+            else:
+                edge_lamp(xx, yy)
 
 
 @gkind
@@ -181,38 +279,26 @@ def _apt_ground(v="apron", seed=1):
                 yline(lambda t: (t, t), reg)
             else:
                 yline(lambda t: (t, 11.5 - t), reg)
+        for (x, y) in TAXI_LAMPS.get(v, ()):
+            edge_lamp(x, y, colour="#7fa4ff", r=0.17)
         return
     if v == "stand":
         slabs(seed=seed)
-        m = mat(YLW, tex="flat")
-        for (a, b, c, d) in ((1.0, 1.0, 14.0, 1.15), (1.0, 14.85, 14.0, 15.0), (1.0, 1.0, 1.15, 15.0)):
-            box(a, b, Z, c, d, Z + 0.001, m)
-        yline(lambda t: (t, 8.0) if 2.0 < t < 15.0 else (2.0, 8.0))
-        box(13.4, 7.0, Z, 13.6, 9.0, Z + 0.001, mat(WHITE, tex="flat"))       # stop bar
+        z1 = Z + 0.0016
+        m = mat("#c8a84c", tex="flat")
+        stain(8.2, 7.4, 2.2, 1.0, seed)                                       # engines drip and scorch here
+        stain(5.0, 8.4, 1.3, 0.6, seed + 1)
+        for (x, y) in ((3.2, 2.6), (3.2, 13.4)):                             # hydrant pits
+            cyl(x, y, Z, z1, 0.45, mat("#6c6c66", tex="flat"), n=12)
+        box(2.0, 7.9, Z, 15.0, 8.1, z1, m)                                    # lead-in line, stop bar
+        box(2.0, 6.7, Z, 2.25, 9.3, z1, m)
+        for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                   # corners of the stand only: a box would draw a grid
+            x, y = 8 - sx * 6.6, 8 - sy * 6.6
+            box(min(x, x + sx * 1.8), y - 0.1, Z, max(x, x + sx * 1.8), y + 0.1, z1, m)
+            box(x - 0.1, min(y, y + sy * 1.8), Z, x + 0.1, max(y, y + sy * 1.8), z1, m)
         return
     if v in ("runway", "runway_end"):
-        box(A, A, 0, B, B, Z, mat("#8c8c86", tex="panel"))                    # runway concrete, darker, rubber marks
-        jm = mat("#6c6c66", tex="flat")
-        for k in range(9):
-            box(A, k * 2.0 - 0.03, Z, B, k * 2.0 + 0.03, Z + 0.0005, jm)
-        for k in range(3):
-            box(k * 7.5 - 0.03, A, Z, k * 7.5 + 0.03, B, Z + 0.0005, jm)
-        _speckle(0.5, 5.0, 15.5, 11.0, 4, ("#74746e", "#7c7c76"), seed, z=Z + 0.0007, s=(1.0, 3.0))   # faint rubber
-        wm = mat(WHITE, tex="flat")
-        if v == "runway":
-            for k in range(2):                                              # centreline dashes along x
-                box(1.0 + k * 8.0, 7.75, Z + 0.001, 6.0 + k * 8.0, 8.25, Z + 0.002, wm)
-        else:
-            for k in range(6):                                              # threshold piano keys
-                yy = 2.2 + k * 2.1 + (1.0 if k >= 3 else 0)
-                box(2.0, yy, Z + 0.001, 12.0, yy + 0.9, Z + 0.002, wm)
-        # edge lights along both long edges
-        for k in range(4):
-            xx = 2.0 + k * 4.0
-            for yy in (0.4, 15.6):
-                box(xx - 0.12, yy - 0.12, 0, xx + 0.12, yy + 0.12, 0.35, mat("#f0e8c0", emit=1.5, tex="flat"))
-                kit.blinker(xx, yy, 0.3, 0.32, "lamp%d" % k, 1.2)                   # a light runs along the runway
-        return
+        return runway(v == "runway_end", seed)
     if v in ("grass_left", "grass_right"):
         # half grass over the apron (drawn on top of it): the right (y > x) or left (x > y) half of the diamond
         from kit import mesh as _mesh
@@ -235,21 +321,12 @@ def _apt_ground(v="apron", seed=1):
             for k in range(4):
                 box(2.0 + k * 3.5, 2.0, Z, 3.0 + k * 3.5, 2.5, Z + 0.06, mat(WHITE, tex="flat"))
         return
-    if v in ("strip", "strip_end"):
+    if v in ("strip", "strip_end"):                 # the rolled earth strip itself is a trace (lots_spec.py): soft edges
         grass(seed=seed)
-        box(A, 3.0, 0, B, 13.0, Z, mat("#7c7050", tex="roof"))              # rolled earth strip along x
-        rnd = _rand(seed)                                                  # worn patches, never overlapping
-        placed = []
-        for k in range(8):
-            x, y, a = 0.5 + rnd() * 15.0, 3.6 + rnd() * 8.8, 0.8 + rnd() * 1.2
-            if any(abs(x - px) < (a + pa) / 2 + 0.1 and abs(y - py) < (a + pa) * 0.35 + 0.1 for (px, py, pa) in placed):
-                continue
-            placed.append((x, y, a))
-            box(x - a / 2, y - a * 0.35, 0, x + a / 2, y + a * 0.35, Z + 0.001, mat(("#6c6040", "#8c8058")[k % 2], tex="roof"))
         if v == "strip_end":
             for yy in (3.0, 12.4):
                 for k in range(4):
-                    box(2.0 + k * 3.5, yy, Z, 3.0 + k * 3.5, yy + 0.6, Z + 0.1, mat(WHITE, tex="flat"))
+                    box(2.0 + k * 3.5, yy, Z, 3.0 + k * 3.5, yy + 0.5, Z + 0.1, mat("#d0cec4", tex="flat"))
         return
     raise ValueError(v)
 
@@ -262,33 +339,126 @@ def aeroflot_sign(x, y0, y1, z, h=1.6):
     roof_letters("АЭРОФЛОТ", x, y0, y1, z, h=h, m=mat(AEROFLOT, emit=0.0, tex="flat"))
 
 
+# ground equipment. It stands only on building tiles, on the strip in front of the wall: no aircraft taxies there
+# (airport_movement.h), and it is lower than the wall behind it, so it never hides one.
+
+def cart_train(x, y, n=3, tug=True):
+    """A battery tug with n baggage carts along +y, the tug in front (at the larger y)."""
+    dk = mat("#2a2a28", tex="flat")
+    bags = ("#6c4c38", "#3c4c5c", "#8a7a5c", "#5c2c28", "#4a5a44")
+    for k in range(n):
+        y0 = y + k * 1.75
+        box(x, y0, 0.35, x + 1.0, y0 + 1.4, 0.47, mat("#8a8a84", tex="metal"))
+        for (a, b) in ((0.05, 0.1), (0.85, 0.1), (0.05, 1.1), (0.85, 1.1)):
+            box(x + a, y0 + b, 0.0, x + a + 0.12, y0 + b + 0.3, 0.32, dk)
+        box(x + 0.45, y0 + 1.4, 0.3, x + 0.55, y0 + 1.75, 0.38, dk)
+        for (a, b, c, d, h, i) in ((0.08, 0.08, 0.5, 0.65, 0.5, 0), (0.55, 0.1, 0.92, 0.7, 0.36, 1), (0.1, 0.72, 0.6, 1.3, 0.34, 2),
+                                   (0.62, 0.78, 0.92, 1.3, 0.55, 3)):
+            if (i + k) % 5 != 4:
+                box(x + a, y0 + b, 0.47, x + c, y0 + d, 0.47 + h, mat(bags[(i * 2 + k) % 5], tex="plaster"))
+    if tug:
+        y0, m = y + n * 1.75, mat("#c89a30", tex="metal")
+        box(x + 0.05, y0, 0.25, x + 0.95, y0 + 1.7, 0.7, m)
+        box(x + 0.05, y0 + 1.1, 0.7, x + 0.95, y0 + 1.7, 0.95, m)
+        box(x + 0.2, y0 + 0.45, 0.7, x + 0.8, y0 + 0.75, 1.1, dk)
+        for (a, b) in ((0.0, 0.1), (0.85, 0.1), (0.0, 1.2), (0.85, 1.2)):
+            box(x + a, y0 + b, 0.0, x + a + 0.15, y0 + b + 0.4, 0.4, dk)
+
+
+def air_stairs(x, y, colour="#d8d4c8"):
+    """SPT-20 boarding stairs on a light lorry chassis, along y: the cab at small y, the flight rising to 3.2 m."""
+    dk, wm = mat("#2a2a28", tex="flat"), mat(colour, tex="metal")
+    box(x + 0.1, y + 0.1, 0.45, x + 1.8, y + 5.2, 0.75, mat("#4c4c48", tex="metal"))
+    for yy in (y + 0.7, y + 4.0):
+        for xx in (x + 0.05, x + 1.55):
+            limb((xx, yy, 0.42), (xx + 0.3, yy, 0.42), 0.42, 0.42, dk, n=12, smooth=False)
+    box(x + 0.15, y, 0.7, x + 1.75, y + 1.4, 1.9, mat("#3f6a94", tex="metal"))
+    box(x + 1.75, y + 0.3, 1.25, x + 1.78, y + 1.2, 1.75, mat("#2c3844", tex="flat"))
+    v = [(x + 0.3, y + 5.6, 0.5), (x + 1.6, y + 5.6, 0.5), (x + 1.6, y + 1.6, 2.9), (x + 0.3, y + 1.6, 2.9)]
+    mesh(v + [(a, b, c + 0.25) for a, b, c in v], [(4, 5, 6, 7), (1, 2, 6, 5), (0, 1, 5, 4), (3, 0, 4, 7)], wm, "flight")
+    for k in range(9):
+        t = (k + 0.5) / 9
+        box(x + 0.4, y + 5.6 - 4.0 * t - 0.08, 0.76 + 2.4 * t, x + 1.5, y + 5.6 - 4.0 * t + 0.08, 0.8 + 2.4 * t, mat("#5c5c58", tex="flat"))
+    box(x + 0.3, y + 0.3, 2.95, x + 1.6, y + 1.7, 3.15, wm)
+    for xx in (x + 0.33, x + 1.57):
+        rod(xx, y + 5.6, 1.5, xx, y + 1.6, 3.95, 0.05, wm)
+        rod(xx, y + 1.6, 3.95, xx, y + 0.3, 3.95, 0.05, wm)
+        for t in (0.0, 0.33, 0.66, 1.0):
+            rod(xx, y + 5.6 - 4.0 * t, 0.75 + 2.4 * t, xx, y + 5.6 - 4.0 * t, 1.5 + 2.45 * t, 0.04, wm)
+
+
+def apron_lorry(x, y, heading=90, **kw):
+    from models.industry_vehicles import lorry, put
+    put(lorry, x, y, 0.0, heading, **kw)
+
+
+def fascia(x0, y0, x1, y1, z0, z1, m=None):
+    box(x0, y0, z0, x1, y1, z1, m or mat("#d6d2c6", tex="panel"))
+
+
+def gravel_roof(x0, y0, x1, y1, z, c="#77766f", parapet=0.45):
+    flat_roof(x0, y0, x1, y1, z, parapet=parapet, m_par=mat("#c2beb2", tex="panel"), roof=c)
+
+
 @kind
 def terminal_a():
-    """Main terminal: a long glazed hall on a podium, white panel attic with the AEROPORT name,
-    AEROFLOT letters on the roof, a canopy over the doors. Origin at (2, 0)."""
-    x0, y0, x1, y1 = 2.5, 0.5, 13.0, 15.5
-    box(x0, y0, 0, x1, y1, 0.8, mat(CONC_D, tex="panel"))
-    # glass hall: tall glazing on both visible faces
-    box(x0, y0, 0.8, x1, y1, 9.0, mat("#d0ccc0", tex="panel"))
-    ribbon_windows("x", x0, y0, x1, y1, 1.2, 6.6, pitch=1.3)
-    ribbon_windows("y", x0, y0, x1, y1, 1.2, 6.6, pitch=1.3)
-    box(x0 - 0.2, y0 - 0.2, 8.4, x1 + 0.2, y1 + 0.2, 11.2, mat(WHITE, tex="panel"))          # attic band
-    box(x1 + 0.2, y0, 8.4, x1 + 0.25, y1, 8.8, mat(CC, tex="flat"))
-    text("АЭРОПОРТ", x1 + 0.25, 2.0, 9.1, 1.5, mat(AEROFLOT, tex="flat"), face="x", depth=0.08, width=12.0)
-    box(x0, y0, 11.2, x1, y1, 11.4, mat(ROOF, tex="roof"))
-    aeroflot_sign(x1 - 1.0, 2.0, 14.0, 11.4, h=2.0)
-    # entrance canopy and columns
-    box(x1, 3.0, 4.0, x1 + 2.4, 13.0, 4.3, mat(WHITE, tex="panel"))
-    for yy in (3.5, 8.0, 12.5):
-        cyl(x1 + 2.0, yy, 0, 4.0, 0.18, mat(STEEL, metal=0.5), n=8)
-    # a rotunda waiting hall at the back
-    cyl(5.5, 8.0, 0.8, 12.5, 2.6, mat("#c8c4b8", tex="panel"), n=24)
-    cyl(5.5, 8.0, 12.5, 12.8, 2.8, mat(WHITE, tex="panel"), n=24)
-    for a, b, z, k in ((5.5, 8.0, 13.1, "red_b"), (x0 + 0.3, y1 - 0.3, 11.7, "red_a")):  # obstruction lights
-        kit.blinker(a, b, z, 0.32, k)
-    # flagpole with the red flag
-    box(x1 + 2.6, 0.8, 0, x1 + 2.7, 0.9, 10.0, mat(STEEL, metal=0.5))
-    box(x1 + 2.6, 0.9, 8.6, x1 + 2.66, 2.8, 9.9, mat(RED, tex="flat"))
+    """The departure hall: four thin concrete barrel vaults (the roof of Kiev-Boryspil, 1965) over a tall glass front with
+    white piers. The vaults run into the next tile, so two halls side by side (international airport) are one long hall;
+    no name on it for the same reason. Baggage carts and boarding stairs on the airside. Origin at (2, 0)."""
+    x0, xf, xe = 2.2, 11.4, 12.9                                       # back wall, glass front, edge of the vaults
+    zs, rise = 7.0, 1.7                                                # springing line, height of a vault
+    shell, pier = mat("#b4b2a8", tex="plaster"), mat("#d6d2c6", tex="panel")
+    glass, bar = mat("#3a444e", rough=0.12, metal=0.3, tex="flat"), mat("#8f928e", tex="flat")
+    box(x0, 0.0, 0, xf + 0.9, 16.0, 0.5, mat(CONC_D, tex="panel"))
+    box(x0, 0.0, 0.5, xf, 16.0, zs, mat("#c8c4b8", tex="panel"))
+    box(xf, 0.0, 0.7, xf + 0.05, 16.0, zs - 0.5, glass)
+    for k in range(17):                                                # glazing bars
+        box(xf + 0.05, k - 0.04, 0.7, xf + 0.1, k + 0.04, zs - 0.5, bar)
+    for zz in (0.75, 3.1, 4.9):
+        box(xf + 0.05, 0.0, zz - 0.05, xf + 0.12, 16.0, zz + 0.05, bar)
+    n = 14
+    arc = lambda c, t, r=1.0: (c - 2.0 * math.cos(math.pi * t), zs + rise * r * math.sin(math.pi * t))
+    for k in range(4):
+        c = 2.0 + 4.0 * k
+        pts = [arc(c, i / n) for i in range(n + 1)]
+        # the glazed lunette under the arch, with a fan of bars
+        mesh([(xf, y, z) for y, z in pts], [tuple(range(n + 1))], glass, "lunette")
+        for t in (0.25, 0.5, 0.75):
+            y, z = arc(c, t)
+            rod(xf + 0.06, c, zs, xf + 0.06, y, z, 0.07, bar)
+        mesh([(x0, y, z) for y, z in pts], [tuple(range(n, -1, -1))], pier, "gable")
+        for i in range(n):                                             # the shell: top, front rim
+            (ya, za), (yb, zb) = pts[i], pts[i + 1]
+            top = mesh([(x0 - 0.2, ya, za + 0.24), (xe, ya, za + 0.24), (xe, yb, zb + 0.24), (x0 - 0.2, yb, zb + 0.24)], [(0, 1, 2, 3)], shell, "shell")
+            mesh([(xe, ya, za - 0.06), (xe, yb, zb - 0.06), (xe, yb, zb + 0.24), (xe, ya, za + 0.24)], [(0, 1, 2, 3)], mat("#e0dcd0", tex="flat"), "rim")
+            mesh([(xf, ya, za - 0.06), (xe, ya, za - 0.06), (xe, yb, zb - 0.06), (xf, yb, zb - 0.06)], [(0, 3, 2, 1)], shell, "soffit")
+        for xx in (5.0, 8.0, 11.0):                                    # stiffening ribs over the shell
+            for i in range(n):
+                (ya, za), (yb, zb) = pts[i], pts[i + 1]
+                mesh([(xx, ya, za + 0.27), (xx + 0.25, ya, za + 0.27), (xx + 0.25, yb, zb + 0.27), (xx, yb, zb + 0.27)], [(0, 1, 2, 3)],
+                     mat("#9a988e", tex="flat"), "rib")
+        for yy in ((c - 2.0) if k else 0.0, ):
+            box(x0, yy - 0.18 if k else 0.0, zs + 0.2, xe - 0.1, yy + 0.18, zs + 0.42, mat("#6a6962", tex="roof"))    # valley gutter
+    box(x0, 15.82, zs + 0.2, xe - 0.1, 16.0, zs + 0.42, mat("#6a6962", tex="roof"))
+    for k in range(5):                                                  # piers under the valleys, leaning out to the rim
+        y = 4.0 * k
+        a, b = max(0.0, y - 0.22), min(16.0, y + 0.22)
+        v = [(xf, a, 0.5), (xf + 0.55, a, 0.5), (xe - 0.05, a, zs + 0.2), (xf, a, zs + 0.2)]
+        mesh(v + [(p, b, q) for p, _, q in v], [(0, 1, 2, 3), (7, 6, 5, 4), (1, 5, 6, 2)], pier, "pier")
+    box(xf + 0.12, 0.0, zs - 0.45, xf + 0.3, 16.0, zs - 0.2, mat(CC, tex="flat"))
+    # gate canopy with doors, low enough to leave the glass visible
+    box(xf, 0.0, 3.0, xe + 0.1, 16.0, 3.25, pier)
+    for y in (3.0, 6.0, 10.0, 13.0):
+        box(xf + 0.05, y - 0.8, 0.5, xf + 0.16, y + 0.8, 2.7, mat("#23282e", tex="flat"))
+        box(xf + 0.16, y - 0.05, 0.5, xf + 0.2, y + 0.05, 2.7, bar)
+    # the end wall: white panels with one tall window strip
+    box(x0, 15.86, 0.5, xf, 15.95, zs, mat("#cbc7bb", tex="panel"))
+    for xx in (4.0, 6.0, 8.0, 10.0):
+        box(xx - 0.55, 15.95, 1.2, xx + 0.55, 15.99, zs - 0.7, glass)
+    cyl(3.0, 8.0, zs + 0.3, zs + 2.9, 0.2, mat(STEEL_D, metal=0.4), n=8)          # obstruction light on a short mast
+    kit.glow(ball(3.0, 8.0, zs + 3.0, 0.3, mat("#7a1a14", tex="flat"), n=8), "red_b")
+    cart_train(13.9, 1.0, 3)
+    air_stairs(13.5, 9.6)
 
 
 @kind
@@ -337,76 +507,157 @@ def control_tower():
 
 @kind
 def concourse():
-    """Low concourse: two storeys of ribbon glazing under a deep white fascia, gates on the airside."""
-    x0, y0, x1, y1 = 0.5, 1.5, 14.0, 14.5
-    box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
-    box(x0, y0, 0.5, x1, y1, 7.4, mat("#c8c4b8", tex="panel"))
-    for z in (1.0, 4.4):
-        ribbon_windows("x", x0, y0, x1, y1, z, 2.2, pitch=1.4)
-        ribbon_windows("y", x0, y0, x1, y1, z, 2.2, pitch=1.4)
-    box(x0 - 0.3, y0 - 0.3, 7.4, x1 + 0.3, y1 + 0.3, 8.4, mat(WHITE, tex="panel"))
-    box(x1 + 0.3, y0, 7.6, x1 + 0.34, y1, 8.0, mat(CC, tex="flat"))
-    box(x0, y0, 8.4, x1, y1, 8.6, mat(ROOF, tex="roof"))
-    from models.industry_detail import vent_unit, skylight_strip, mushroom_vent, door as sdoor, downpipe, roof_hatch
-    vent_unit(2.6, 3.4, 6.0, 6.4, 8.6, h=1.3)
-    skylight_strip(7.0, 6.0, 12.6, 8.0, 8.6, along="x")
-    mushroom_vent(10.0, 11.6, 8.6, r=0.45)
-    roof_hatch(4.0, 11.6, 8.6)
-    for a, b, z, k in ((6.0, 6.4, 10.4, "red_b"), (10.0, 11.6, 10.2, "red_a")):         # obstruction lights
-        kit.blinker(a, b, z, 0.3, k)
-    for u in (4.0, 11.0):                                                  # gate doors on the airside
-        sdoor("x", x1, u, z=0.5, w=1.8, h=2.6, colour="#5a6470", canopy=True)
-    downpipe("y", y1, x0 + 0.6, 0.5, 8.4)
+    """The satellite: the round "wine glass" of Sheremetyevo-1 (1964): a glazed drum, a flared concrete bowl and a glazed
+    ring under a wide saucer roof. Jetways and the passenger tunnel dock under the bowl. Origin (0, 1)."""
+    cx, cy, n = 7.1, 8.0, 48
+    pier = mat("#d6d2c6", tex="panel")
+    glass = mat("#3a444e", rough=0.12, metal=0.3, tex="flat")
+    bar = mat("#9a9c98", tex="flat")
+    smooth = lambda o: [setattr(q, "use_smooth", True) for q in o.data.polygons if len(q.vertices) == 4] and o
+    cyl(cx, cy, 0, 0.35, 5.2, mat(CONC_D, tex="panel"), n=n)
+    cyl(cx, cy, 0.35, 3.0, 4.2, glass, n=n)
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        cyl(cx + 4.3 * math.cos(a), cy + 4.3 * math.sin(a), 0.35, 3.0, 0.16 if k % 2 else 0.08, pier if k % 2 else bar, n=6)
+    smooth(cyl(cx, cy, 3.0, 5.4, 4.4, mat("#c2beb2", tex="panel"), n=n, r1=6.4))       # the bowl
+    for k in range(24):                                                             # its ribs
+        a = 2 * math.pi * (k + 0.5) / 24
+        limb((cx + 4.4 * math.cos(a), cy + 4.4 * math.sin(a), 3.05), (cx + 6.4 * math.cos(a), cy + 6.4 * math.sin(a), 5.4), 0.12, 0.16,
+             mat("#dedace", tex="flat"), n=4, smooth=False)
+    cyl(cx, cy, 5.4, 5.9, 6.5, pier, n=n)
+    cyl(cx, cy, 5.9, 8.1, 6.15, glass, n=n)
+    for k in range(32):
+        a = 2 * math.pi * k / 32
+        cyl(cx + 6.18 * math.cos(a), cy + 6.18 * math.sin(a), 5.9, 8.1, 0.07, bar, n=5)
+    cyl(cx, cy, 6.9, 6.98, 6.2, bar, n=n)
+    cyl(cx, cy, 8.1, 8.9, 6.85, mat("#e0dcd0", tex="panel"), n=n)                         # saucer edge
+    cyl(cx, cy, 8.32, 8.58, 6.88, mat(CC, tex="flat"), n=n)
+    cyl(cx, cy, 8.9, 9.7, 6.6, mat("#8b8a82", tex="roof"), n=64, r1=2.3)                 # low cone, painted sheet (flat facets: smooth ones speckle)
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        limb((cx + 6.55 * math.cos(a), cy + 6.55 * math.sin(a), 8.93), (cx + 2.3 * math.cos(a), cy + 2.3 * math.sin(a), 9.73), 0.07, 0.07,
+             mat("#6c6b65", tex="flat"), n=4, smooth=False)
+    cyl(cx, cy, 9.6, 10.6, 2.2, glass, n=24)                                           # lantern over the waiting hall
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        cyl(cx + 2.22 * math.cos(a), cy + 2.22 * math.sin(a), 9.6, 10.6, 0.06, pier, n=5)
+    cyl(cx, cy, 10.6, 10.85, 2.5, mat("#d6d2c6", tex="panel"), n=24)
+    cyl(cx, cy, 10.85, 11.1, 1.0, mat("#8b8a82", tex="roof"), n=16)
+    cyl(cx, cy, 11.1, 12.6, 0.18, mat(STEEL_D, metal=0.4), n=8)
+    kit.glow(ball(cx, cy, 12.7, 0.3, mat("#7a1a14", tex="flat"), n=8), "red_a")
+    cart_train(12.7, 12.0, 1)
+
+
+def mosaic(x0, x1, y, z0, z1):
+    """A smalt mosaic on a wall facing +Y: a white aircraft climbing over sun rays and a blue sky, in flat pieces."""
+    w, h = x1 - x0, z1 - z0
+    P = lambda u, v, d: (x1 - u * w, y + d, z0 + v * h)                          # u runs to the right on screen
+    def poly(pts, c, d):
+        mesh([P(u, v, d) for u, v in pts], [tuple(range(len(pts)))], mat(c, tex="flat"), "mosaic")
+    box(x0 - 0.15, y, z0 - 0.15, x1 + 0.15, y + 0.06, z1 + 0.15, mat("#cfcabc", tex="flat"))
+    poly([(0, 0), (1, 0), (1, 1), (0, 1)], "#35587c", 0.07)
+    for k, (a, b, c) in enumerate(((0.0, 0.16, "#b98b3c"), (0.30, 0.46, "#a87a38"), (0.62, 0.8, "#4d7597"), (0.94, 1.12, "#4d7597"))):
+        poly([(0.0, 0.0), (min(1.0, 1.15 - a * 0.4), min(1.0, a * 1.05)), (min(1.0, 1.15 - b * 0.4), min(1.0, b * 1.05))], c, 0.075 + k * 0.001)
+    poly([(0, 0), (0.26, 0.0), (0.24, 0.16), (0.14, 0.27), (0, 0.32)], "#a63a2c", 0.085)
+    f = "#e6e2d6"
+    poly([(0.20, 0.30), (0.30, 0.27), (0.88, 0.72), (0.90, 0.80), (0.82, 0.80)], f, 0.09)       # fuselage
+    poly([(0.50, 0.53), (0.62, 0.55), (0.66, 0.16), (0.58, 0.14)], f, 0.092)                     # near wing
+    poly([(0.50, 0.55), (0.60, 0.63), (0.34, 0.86), (0.28, 0.82)], f, 0.093)                     # far wing
+    poly([(0.22, 0.32), (0.32, 0.38), (0.17, 0.58), (0.12, 0.56)], f, 0.094)                     # fin
 
 
 @kind
 def terminal_b():
-    """Airport hotel / administration: four storeys of white panels with a blue sign. Origin (3, 3)."""
-    x0, y0, x1, y1 = 3.5, 3.5, 12.8, 13.8
-    box(x0, y0, 0, x1, y1, 13.6, mat("#d0ccc0", tex="panel"))
-    for k in range(4):
-        z = 0.6 + k * 3.2
-        ribbon_windows("x", x0, y0, x1, y1, z + 0.9, 1.5, pitch=1.6)
-        ribbon_windows("y", x0, y0, x1, y1, z + 0.9, 1.5, pitch=1.6)
-    flat_roof(x0, y0, x1, y1, 13.6)
-    from models.industry_detail import lift_room, vent_unit, mushroom_vent, door as sdoor
-    lift_room(4.4, 4.4, 7.4, 7.4, 13.72, h=2.4)
-    vent_unit(8.6, 4.4, 11.4, 6.8, 13.72, h=1.1)
-    mushroom_vent(10.6, 11.4, 13.72, r=0.4)
-    for (u, v) in ((x0 + 1.5, 0), (x1 - 1.5, 0)):
-        pass
-    box(x0 + 2.0, y1, 3.6, x1 - 2.0, y1 + 1.8, 3.85, mat(WHITE, tex="panel"))            # entrance canopy
-    sdoor("y", y1, (x0 + x1) / 2, z=0.0, w=2.0, h=2.6, colour="#4a5058", canopy=False, lamp=False)
-    box(x0 + 0.5, y1, 12.0, x1 - 0.5, y1 + 0.06, 13.2, mat(AEROFLOT, tex="flat"))
-    text("ГОСТИНИЦА", x1 - 0.8, y1 + 0.06, 12.2, 0.8, mat(WHITE, tex="flat"), face="y", depth=0.04, width=x1 - x0 - 1.6)
-    box(x1, y0 + 0.5, 13.6, x1 + 0.06, y1 - 0.5, 14.0, mat(CC, tex="flat"))
+    """The airport's name building (one on every airport): a glazed ground floor set back under two concrete storeys with
+    deep fins, AEROPORT in standing letters on the roof edge, a mosaic of a climbing aircraft on the side wall, a fuel
+    bowser in front. Origin (3, 3)."""
+    x0, y0, x1, y1 = 3.2, 3.2, 12.4, 13.8
+    wall, fin = mat("#c6c2b6", tex="panel"), mat("#d8d4c8", tex="panel")
+    glass = mat("#3a444e", rough=0.12, metal=0.3, tex="flat")
+    box(x0, y0, 0, x1 + 0.2, y1, 0.35, mat(CONC_D, tex="panel"))
+    box(x0, y0, 0.35, x1 - 0.8, y1 - 0.8, 3.4, glass)
+    for k in range(6):                                                      # columns of the arcade
+        y = y0 + 0.4 + k * (y1 - y0 - 0.8) / 5
+        box(x1 - 0.45, y - 0.2, 0.35, x1 - 0.05, y + 0.2, 3.4, fin)
+    for k in range(5):
+        x = x0 + 0.4 + k * (x1 - x0 - 1.2) / 4
+        box(x - 0.2, y1 - 0.45, 0.35, x + 0.2, y1 - 0.05, 3.4, fin)
+    for y in (5.4, 8.5, 11.4):
+        box(x1 - 0.8, y - 0.7, 0.35, x1 - 0.72, y + 0.7, 2.6, mat("#8c5a34", tex="wood"))                # wooden doors
+        box(x1 - 0.72, y - 0.04, 0.35, x1 - 0.7, y + 0.04, 2.6, mat("#3c2c20", tex="flat"))
+    box(x0, y0, 3.4, x1, y1, 10.0, wall)
+    for z in (4.2, 7.1):                                                      # two rows of windows between deep fins
+        box(x1, y0 + 0.5, z, x1 + 0.05, y1 - 0.5, z + 2.0, glass)
+    box(x1, y0, 6.4, x1 + 0.3, y1, 6.9, fin)
+    k = y0 + 0.5
+    while k < y1 - 0.3:
+        box(x1, k - 0.12, 3.9, x1 + 0.55, k + 0.12, 9.4, fin)
+        k += (y1 - y0 - 1.0) / 8
+    fascia(x0 - 0.15, y0 - 0.15, x1 + 0.65, y1 + 0.15, 9.4, 10.3)
+    box(x1 + 0.65, y0, 9.5, x1 + 0.7, y1, 9.75, mat(CC, tex="flat"))
+    mosaic(x0 + 2.0, x1 - 0.7, y1, 4.0, 9.0)
+    box(x0 + 0.5, y1, 4.0, x0 + 1.4, y1 + 0.06, 9.0, glass)                       # stair window beside it
+    for z in (5.0, 6.0, 7.0, 8.0):
+        box(x0 + 0.5, y1 + 0.06, z - 0.05, x0 + 1.4, y1 + 0.1, z + 0.05, fin)
+    gravel_roof(x0, y0, x1 + 0.5, y1, 10.3)
+    from models.industry import roof_letters
+    from models.industry_detail import lift_room, vent_unit, mushroom_vent
+    roof_letters("АЭРОПОРТ", x1 + 0.2, y0 + 0.3, y1 - 0.3, 10.6, h=2.3, m=mat("#2f5da8", tex="flat"))
+    lift_room(4.0, 4.0, 6.6, 7.0, 10.42, h=2.1)
+    vent_unit(4.4, 9.4, 7.0, 11.6, 10.42, h=1.0)
+    mushroom_vent(9.4, 12.2, 10.42, r=0.35)
+    apron_lorry(14.45, 8.6, cab="zil130", body="tank", col="#c8c6bc")
 
 
 @kind
 def terminal_c():
-    """Long terminal block with the AEROFLOT letters along its roof. Origin (0, 3)."""
-    x0, y0, x1, y1 = 0.5, 3.5, 15.5, 13.5
+    """The long office and transit block beside the hall: white ribs over three storeys, a set-back glazed restaurant on the
+    roof terrace, AEROFLOT in standing letters along the front, an entrance porch. Origin (0, 3)."""
+    x0, y0, x1, y1 = 0.4, 3.4, 13.4, 13.4
+    wall, rib = mat("#bab6aa", tex="panel"), mat("#d8d4c8", tex="panel")
+    glass = mat("#3a444e", rough=0.12, metal=0.3, tex="flat")
+    span = mat("#5d7484", tex="flat")                                          # faded blue spandrel glass
     box(x0, y0, 0, x1, y1, 0.6, mat(CONC_D, tex="panel"))
-    box(x0, y0, 0.6, x1, y1, 10.0, mat("#c8c4b8", tex="panel"))
-    for z in (1.0, 4.2, 7.2):
-        ribbon_windows("x", x0, y0, x1, y1, z, 2.0, pitch=1.4)
-        ribbon_windows("y", x0, y0, x1, y1, z, 2.0, pitch=1.4)
-    box(x0 - 0.2, y0 - 0.2, 10.0, x1 + 0.2, y1 + 0.2, 10.8, mat(WHITE, tex="panel"))
-    box(x0, y1 + 0.2, 10.2, x1, y1 + 0.24, 10.6, mat(CC, tex="flat"))
-    box(x0, y0, 10.8, x1, y1, 11.0, mat(ROOF, tex="roof"))
-    text("АЭРОФЛОТ", x1 - 1.0, 10.0, 11.0, 2.0, mat(AEROFLOT, tex="flat"), face="y", depth=0.2, width=13.0)
-    box(1.0, 9.6, 11.0, 15.0, 9.8, 11.2, mat(STEEL_D, tex="flat"))
-    from models.industry_detail import vent_unit, mushroom_vent, roof_hatch, downpipe
-    vent_unit(2.0, 4.4, 5.4, 7.2, 11.0, h=1.2)
-    for xx in (8.0, 12.0):
-        mushroom_vent(xx, 5.6, 11.0, r=0.4)
-    roof_hatch(13.8, 5.0, 11.0)
-    for u in (4.0, 8.0, 12.0):                                             # pilasters between the glazing bays
-        box(u - 0.2, y1, 0.6, u + 0.2, y1 + 0.15, 10.0, mat("#b4b0a6", tex="panel"))
-    downpipe("y", y1 + 0.15, x1 - 0.5, 0.6, 10.0)
-    box(x1, y0 + 1.5, 2.8, x1 + 2.2, y1 - 1.5, 3.05, mat(WHITE, tex="panel"))          # canopy over the doors
-    for yy in (y0 + 2.0, y1 - 2.0):
-        cyl(x1 + 1.9, yy, 0.0, 2.8, 0.12, mat(STEEL, metal=0.5), n=8)
+    box(x0, y0, 0.6, x1, y1, 9.6, wall)
+    for z in (0.9, 3.9, 6.9):
+        box(x1, y0 + 0.4, z, x1 + 0.05, y1 - 0.4, z + 1.9, glass)
+        box(x0 + 0.4, y1, z, x1 - 0.4, y1 + 0.05, z + 1.9, glass)
+        if z > 1:
+            box(x1, y0 + 0.4, z - 0.9, x1 + 0.04, y1 - 0.4, z, span)
+            box(x0 + 0.4, y1, z - 0.9, x1 - 0.4, y1 + 0.04, z, span)
+    for k in range(9):
+        y = y0 + 0.4 + k * (y1 - y0 - 0.8) / 8
+        box(x1, y - 0.11, 0.6, x1 + 0.4, y + 0.11, 9.6, rib)
+    for k in range(11):
+        x = x0 + 0.4 + k * (x1 - x0 - 0.8) / 10
+        box(x - 0.11, y1, 0.6, x + 0.11, y1 + 0.35, 9.6, rib)
+    fascia(x0, y0, x1 + 0.5, y1 + 0.45, 9.3, 10.0)
+    box(x0, y1 + 0.45, 9.45, x1 + 0.5, y1 + 0.5, 9.7, mat(CC, tex="flat"))
+    gravel_roof(x0, y0, x1 + 0.45, y1 + 0.4, 10.0, c="#6f6e68", parapet=0.3)
+    from models.industry_detail import railing, vent_unit, mushroom_vent, door as sdoor
+    rx0, ry0, rx1, ry1 = 1.6, 4.4, 9.6, 10.0                                      # restaurant pavilion
+    box(rx0, ry0, 10.1, rx1, ry1, 12.6, glass)
+    for k in range(6):
+        y = ry0 + k * (ry1 - ry0) / 5
+        box(rx1, y - 0.06, 10.1, rx1 + 0.08, y + 0.06, 12.6, rib)
+    for k in range(8):
+        x = rx0 + k * (rx1 - rx0) / 7
+        box(x - 0.06, ry1, 10.1, x + 0.06, ry1 + 0.08, 12.6, rib)
+    fascia(rx0 - 0.4, ry0 - 0.3, rx1 + 0.7, ry1 + 0.7, 12.6, 13.0)
+    box(rx0 - 0.2, ry0 - 0.1, 13.0, rx1 + 0.5, ry1 + 0.5, 13.08, mat("#84837b", tex="roof"))
+    vent_unit(2.4, 5.0, 4.8, 7.0, 13.08, h=0.9)
+    mushroom_vent(7.4, 7.4, 13.08, r=0.35)
+    text("АЭРОФЛОТ", x1 - 0.2, y1 + 0.05, 10.55, 2.1, mat("#2f5da8", tex="flat"), face="y", depth=0.14, width=12.0)
+    fr = mat(STEEL_D, tex="flat")
+    for k in range(7):
+        x = x0 + 0.8 + k * 2.0
+        rod(x, y1 - 0.05, 10.1, x, y1 - 0.05, 12.2, 0.05, fr)
+    # porch
+    box(x1, 5.4, 0, x1 + 2.2, 11.4, 0.3, mat(CONC, tex="panel"))
+    box(x1, 5.2, 3.0, x1 + 2.2, 11.6, 3.35, rib)
+    for y in (5.6, 8.4, 11.2):
+        box(x1 + 1.75, y - 0.1, 0.3, x1 + 1.95, y + 0.1, 3.0, rib)
+    box(x1 + 0.05, 7.4, 0.6, x1 + 0.45, 9.4, 2.8, mat("#23282e", tex="flat"))
 
 
 @kind
@@ -426,8 +677,7 @@ def heliport():
         box(a, b, 16.64, c, d, 16.66, mat(WHITE, tex="flat"))
     for k in range(8):                                         # edge lights
         a = 2 * math.pi * k / 8
-        ball(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.75, 0.15, mat("#f0d040", emit=2.0, tex="flat"), n=6)
-        kit.blinker(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.8, 0.28, "lamp%d" % (k % 4), 1.2)
+        edge_lamp(8.0 + 6.2 * math.cos(a), 8.0 + 6.2 * math.sin(a), 16.6, r=0.17)
     from models.industry_detail import railing, door as sdoor, downpipe, m_dark
     # safety net round the roof edge, the stair head to the pad, an entrance canopy, downpipes
     for (p0, p1) in (((x1 + 0.3, y0), (x1 + 0.3, y1)), ((x0, y1 + 0.3), (x1, y1 + 0.3))):
@@ -440,10 +690,30 @@ def heliport():
     downpipe("x", x1, y0 + 0.4, 0.0, 16.0)
 
 
+def workshop(x0, x1, y0, y1):
+    """The hangar's lean-to along x: white brick, a row of windows, a door, a sloping felt roof, a stove pipe, and what
+    mechanics leave outside: oxygen bottles, oil drums, an engine cowl on a stand."""
+    from models.industry_detail import door as sdoor, window_row
+    ym = y1 - 0.75                                                         # the drums stand on the last 0.75 m
+    box(x0, y0, 0, x1, ym, 0.3, mat(CONC_D, tex="panel"))
+    box(x0, y0, 0.3, x1, ym, 3.1, mat("#beb8a8", tex="brick"))
+    v = [(x0 - 0.1, y0, 4.3), (x1 + 0.1, y0, 4.3), (x1 + 0.1, ym + 0.25, 3.1), (x0 - 0.1, ym + 0.25, 3.1)]
+    mesh(v + [(a, b, c - 0.18) for a, b, c in v], [(0, 1, 2, 3), (2, 1, 5, 6), (3, 2, 6, 7)], mat("#5f5f5a", tex="roof"), "leanto")
+    mesh([(x1, y0, 3.0), (x1, ym, 3.0), (x1, ym, 3.1), (x1, y0, 4.2)], [(0, 1, 2, 3)], mat("#beb8a8", tex="brick"), "cheek")
+    window_row("y", x1, ym, 1.2, x0 + 0.8, x0 + 8.6, 4, w=1.3, h=1.3)
+    sdoor("y", ym, x0 + 10.0, z=0.3, w=1.0, h=2.1, colour="#4c5c50")
+    window_row("x", x1, ym, 1.3, y0 + 0.5, ym - 0.2, 1, w=0.9, h=1.1)
+    cyl(x0 + 3.0, y0 + 0.9, 3.6, 5.6, 0.16, mat("#4a4a46", metal=0.4), n=8)
+    for k, c in enumerate(("#4a5a48", "#6a4a34", "#4a5a48")):
+        cyl(x0 + 11.6 + k * 0.68, ym + 0.42, 0, 0.88, 0.29, mat(c, tex="metal"), n=12)
+    for k in range(4):
+        cyl(x0 + 7.0 + k * 0.32, ym + 0.25, 0, 1.45, 0.13, mat("#4f7ba0", tex="metal"), n=8, r1=0.11)
+
+
 @kind
 def hangar(small=False, door="x"):
-    """A steel arch hangar: corrugated walls on a concrete plinth, arched roof ribs with rust patches and
-    skylight strips, a lean-to workshop with windows along one side, a gutter with downpipes.
+    """A steel arch hangar: corrugated walls on a concrete plinth, arched roof ribs with patched sheets and
+    skylight strips, a brick lean-to workshop with windows along one side (not the small one), a gutter with downpipes.
     door: "x" = big sliding doors open on the +X end (the plane can go in), "y" = the same facing +Y,
     "back_x" / "back_y" = the doors face away (-X / -Y): the visible end is the closed rear gable with a
     personnel door, windows and a ventilation louvre. Origin at the front bounding box (14, 0)."""
@@ -451,8 +721,10 @@ def hangar(small=False, door="x"):
     from models.industry_detail import (door as sdoor, downpipe, louvre, window_row, m_dark, swap_xy, glazing)
     before = set(bpy.data.objects)
     x0, y0, x1, y1 = 0.5, 0.8, 15.6, 15.2
-    h = 6.0 if small else 8.0
-    wc = "#9c9c94" if not small else "#8c7c64"
+    if not small:
+        y1 = 12.6                                                       # the door is then where the aircraft come out (4 to 8 m)
+    h = 6.0 if small else 7.6
+    wc = "#9c9c94" if not small else "#7c8470"
     wall = mat(wc, rough=0.6, metal=0.3, tex="metal")
     rib = mat("#7c7c74", tex="flat")
     dk = m_dark()
@@ -519,20 +791,22 @@ def hangar(small=False, door="x"):
         window_row("x", x1 + 0.03, y1, 2.6, y0 + 1.0, cy + 1.6, 3, w=1.4, h=1.4)
         louvre("x", x1, cy - 1.2, cy + 1.2, h + 0.8, h + 2.0)
         box(x1, y0, h - 0.2, x1 + 0.04, y1, h - 0.05, mat(CC, tex="flat"))
+    if not small:
+        workshop(x0 + 0.4, x1 - 0.3, y1, 15.5)
     if door in ("y", "back_y"):
         swap_xy(before)
-    if open_front and not small:
+    if open_front:                                                      # what stood over every Soviet hangar door
+        w, u, zt = (5.4, 2.7, h + 0.75) if not small else (6.4, 3.2, h - 1.05)
         if door == "x":
-            text("АЭРОФЛОТ", x1 + 0.02, cy + 3.5, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="x", depth=0.04, width=7.0)
+            text("НЕ КУРИТЬ", x1 + 0.05, cy - u, zt, 0.95, mat("#a8302a", tex="flat"), face="x", depth=0.05, width=w)
         else:
-            text("АЭРОФЛОТ", cy + 3.5, x1 + 0.02, h + 0.3, 1.0, mat(AEROFLOT, tex="flat"), face="y", depth=0.04, width=7.0)
+            text("НЕ КУРИТЬ", cy + u, x1 + 0.05, zt, 0.95, mat("#a8302a", tex="flat"), face="y", depth=0.05, width=w)
 
 
 @kind
 def helipad(cx=8.0, cy=8.0, d=12.4, z=0.0):
     """A helicopter pad decal over the apron: a round pad of darker sealed concrete with expansion
-    joints, the white touchdown ring and H, a dashed outer edge line, yellow edge lights on little
-    housings, tie-down rings, and a weight/size marking. Centred on (cx, cy), diameter d, at height z."""
+    joints, the white touchdown ring and H, a dashed outer edge line, steady edge lights, tie-down rings, and a weight/size marking. Centred on (cx, cy), diameter d, at height z."""
     r = d / 2
     z0 = z + 0.004
     cyl(cx, cy, z, z0, r, mat("#6a6a66", tex="panel"), n=48)
@@ -558,14 +832,9 @@ def helipad(cx=8.0, cy=8.0, d=12.4, z=0.0):
                              (cx - hh, cy + hw - 0.25, cx + hh, cy + hw + 0.25),
                              (cx - 0.25, cy - hw, cx + 0.25, cy + hw)):
         box(a0, b0, z0 + 0.001, a1, b1, z0 + 0.003, wm)
-    lm = mat("#ffd040", emit=2.0, tex="flat")
-    hm = mat("#3c3c38", tex="flat")
-    for k in range(8):                                                  # edge lights
+    for k in range(8):                                                  # edge lights, steady, on the dark rim
         a = 2 * math.pi * (k + 0.5) / 8
-        px, py = cx + (r + 0.1) * math.cos(a), cy + (r + 0.1) * math.sin(a)
-        cyl(px, py, z, z + 0.14, 0.16, hm, n=8)
-        cyl(px, py, z + 0.14, z + 0.24, 0.1, lm, n=8)
-        kit.blinker(px, py, z + 0.2, 0.28, "lamp%d" % (k % 4), 1.2)
+        edge_lamp(cx + (r - 0.3) * math.cos(a), cy + (r - 0.3) * math.sin(a), z, r=0.17)
     for a in (0.785, 2.356, 3.927, 5.498):                              # tie-down rings
         px, py = cx + rt * 0.75 * math.cos(a), cy + rt * 0.75 * math.sin(a)
         cyl(px, py, z0, z0 + 0.01, 0.16, mat("#2c2c2a", tex="flat"), n=10)
@@ -612,19 +881,20 @@ def windsock(frame=0):
 
 @kind
 def apt_fence(along="y"):
-    """Concrete airfield fence panels with a barbed-wire top, along y (x = 0..0.3) or x."""
-    m = mat("#a09e96", tex="panel")
-    wm = mat("#3c3c3c", tex="flat")
-    if along == "y":
-        box(0.05, 0, 0, 0.3, 16, 2.0, m)
-        for k in range(5):
-            box(0.0, k * 4.0, 0, 0.35, k * 4.0 + 0.3, 2.2, mat(CONC_D, tex="panel"))
-        box(0.15, 0, 2.4, 0.2, 16, 2.45, wm)
-    else:
-        box(0, 0.05, 0, 16, 0.3, 2.0, m)
-        for k in range(5):
-            box(k * 4.0, 0.0, 0, k * 4.0 + 0.3, 0.35, 2.2, mat(CONC_D, tex="panel"))
-        box(0, 0.15, 2.4, 16, 0.2, 2.45, wm)
+    """The airfield fence along y (x = 0..0.3) or x: PO-2 concrete panels with their pillow relief, 1.7 m high (a higher
+    one hides the runway lights behind it), on footings, with a trodden drain gutter. Its ends are cut at the tile's edge
+    (palettize.py trim_tile)."""
+    F = _AB("y" if along == "y" else "x")
+    m, d = mat("#a3a198", tex="panel"), mat("#8b8980", tex="panel")
+    F.box(0.0, 0.08, 0.0, 16.6, 0.24, 1.6, m)
+    F.box(0.0, 0.04, 1.6, 16.6, 0.28, 1.7, mat("#b4b2a8", tex="panel"))                  # coping
+    for k in range(4):
+        for i in range(4):                                                   # pillows: a raised diamond in each field
+            a, b = k * 4.0 + 0.72 + i * 0.86, 0.24
+            F.mesh([(a - 0.36, b, 0.85), (a, b, 0.3), (a + 0.36, b, 0.85), (a, b, 1.4), (a, b + 0.1, 0.85)],
+                   [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)] if along == "y" else [(1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4)], m, "pillow")
+    for k in range(5):                                                       # posts between the panels
+        F.box(max(0.0, k * 4.0 - 0.15), 0.0, 0.0, min(16.0, k * 4.0 + 0.15), 0.34, 1.78, d)
 
 
 @gkind
@@ -648,7 +918,7 @@ def airfield_building(v="a"):
         box(12.0, 4.0, 2.2, 12.06, 8.0, 2.9, mat(AEROFLOT, tex="flat"))
         downpipe("y", 9.0, 11.6, 0.4, 3.0)
         cyl(5.0, 6.0, 3.6, 5.0, 0.25, mat("#8c4c3c", tex="brick"), n=8)      # stove chimney
-        slabs(lambda x, y: x > 12.5, seed=4)
+        slabs(lambda x, y: x > 12.5, seed=4, hps=((1, 0, 12.5),))
     elif v == "b":
         from models.industry_detail import horizontal_tank, door as sdoor, window_row
         box(1.6, 2.6, 0, 8.6, 12.4, 0.12, mat(CONC_D, tex="panel"))               # bund floor and kerb
@@ -664,9 +934,9 @@ def airfield_building(v="a"):
         box(13.0, 3.4, 1.9, 13.04, 4.6, 2.4, mat("#c8b040", tex="flat"))       # fuel grade plate
         for yy in (5.0, 10.0):                                                  # filling pipes to the pump house
             pipe((7.6, yy, 0.6), (10.0, min(yy, 6.6), 0.6), 0.08, mat("#5c5c58", metal=0.5, tex="metal"))
-        slabs(lambda x, y: x > 13.5, seed=5)
+        slabs(lambda x, y: x > 13.5, seed=5, hps=((1, 0, 13.5),))
     else:
-        slabs(lambda x, y: x > 2.0, seed=6)
+        slabs(lambda x, y: x > 2.0, seed=6, hps=((1, 0, 2.0),))
 
 
 @kind
@@ -693,7 +963,7 @@ LEVEL = 3.27         # one OpenTTD height level in model metres (8 px at 1x)
 # lengths measured from them), so they meet the buildings where OpenGFX's do. Not clipped to the tile.
 JETWAYS = {
     # n: (rotunda centre in tile coordinates, [(direction, length m, telescopic?)])
-    1: ((8.5, 12.5), [((1, -1), 2.6, True), ((-1, -1), 4.0, False), ((0, 1), 2.4, False)]),
+    1: ((8.5, 12.5), [((1, -1), 2.6, True), ((-1, -1), 4.0, False), ((0, 1), 5.0, False)]),
     2: ((3.5, 8.5), [((1, -1), 3.0, True), ((-1, 0), 8.0, False)]),
     3: ((4.5, 3.5), [((-1, 1), 5.0, True), ((0, -1), 5.6, False)]),
 }
@@ -723,7 +993,7 @@ def jetway(n=1, part=None):
     (bbox (0, 8), 14 x 3) along x."""
     cm = mat("#8c8c86", rough=0.5, metal=0.4, tex="metal")
     if n == 4:
-        _tube((-0.5, 9.5), (14.5, 9.5), z0=1.4, h=2.6, w=2.6)
+        _tube((-3.0, 9.5), (17.2, 9.5), z0=1.4, h=2.6, w=2.6)
         for xx in (2.0, 7.0, 12.0):
             box(xx - 0.25, 9.25, 0, xx + 0.25, 9.75, 1.4, cm)
         return

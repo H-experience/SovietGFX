@@ -34,6 +34,8 @@ Each of these cost us hours. Traps that belong to one subject are on its page: [
 - **Shared helpers change other areas silently.** `bld.crane`, `town._clip`, `treeplace` or a window material are used by towns, industries and
   climates alike. Nothing changes until somebody re-renders, and then sprites change that nobody is looking at. After changing a
   helper, find its users, re-render them in the same round, and look at them.
+- **A half-transparent edge on a flat ground sprite flickers** at the tile's left and right tip: a partial redraw paints it over itself. That was the
+  "fence flicker" of the airports at 4x. Grounds need the hard outline of the grass tile (`palettize.py` SLABS).
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
   its arctic and tropic wagon files did.

@@ -1,6 +1,6 @@
 # Lights and glow
 
-What flickers, blinks or glimmers in the game: flames, molten iron, warning lamps, runway lights, the lamps of a closed level crossing.
+What flickers, blinks or glimmers in the game: flames, molten iron, warning lamps, the lamps of a closed level crossing.
 
 ## How it works
 
@@ -19,7 +19,7 @@ What flickers, blinks or glimmers in the game: flames, molten iron, warning lamp
 |---|---|---|---|
 | `fire` | 232-238 | red to yellow, the bright step runs along the wave (`axis`, `wave`: length in metres) twice a lamp round | flares, tapped iron, slag, furnace doors, the cinema's bulbs |
 | `red_a`, `red_b` | 239, 240 | red, about half of the time on, the two take turns | crossing lamps, masts, towers, crane and derrick tops |
-| `lamp0` … `lamp3` | 241-244 | yellow, one of the four is on, the others are **black** | runway and helipad edges, lighthouse, roof lamps |
+| `lamp0` … `lamp3` | 241-244 | yellow, one of the four is on, the others are **black** | lighthouse, roof lamps. **Not** runway and helipad edges: a row of them is three quarters black dots |
 
 A round of the lamps takes 32 steps, a little under a second. The colours themselves can't be changed. Blitters without palette
 animation (32bpp-optimized) show one fixed step.
@@ -27,7 +27,8 @@ animation (32bpp-optimized) show one fixed step.
 ## Rules
 
 - **A light needs a source.** A tap hole, a burner, a lamp on a mast. No bright spots on walls and no lit window rows.
-- **At 1x a lamp is one or two pixels.** Smaller vanishes, larger looks like a traffic light. Off lamps are black: put them on something dark, or small.
+- **At 1x a lamp is one or two pixels.** Smaller vanishes, larger looks like a traffic light. Off lamps are black: put them on something dark, or small,
+  and never in a row on concrete (runway and helipad edges are painted lamps that stay lit, the red ones at the ends too: `red_a` and `red_b` are black when off as well).
 - **Fire needs a long wave.** With all seven colours within a few pixels it is noise. Let the wave run the way the thing moves: up a flame, along a runner.
 - **Below 0.8 brightness yellow turns olive.** Keep glow bright and make it smaller instead. Nothing glows on a building site.
 - **Restraint.** One or two glowing places per industry tile. The palace of culture and the shop signs stay dark on purpose.

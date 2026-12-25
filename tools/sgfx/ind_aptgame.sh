@@ -35,10 +35,14 @@ quantity_sea_lakes = 0
 max_loan = 2000000000
 infinite_money = true
 max_no_competitors = 0
-town_council_tolerance = 2
+town_council_tolerance = 3
 [economy]
 larger_towns = 1
 station_noise_level = true
+town_noise_population[0] = 1
+town_noise_population[1] = 1
+town_noise_population[2] = 1
+town_noise_population[3] = 1
 initial_city_size = 6
 town_layout = 2
 [vehicle]

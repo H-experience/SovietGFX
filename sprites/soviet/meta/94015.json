@@ -1,1 +1,1 @@
-{"base": [37, 18, -7, -9, "ANIM"], "extra": ["extra-openttd-gui.pnml", 86], "z4": [148, 75, -28, -38, true], "z2": [74, 38, -14, -19, true], "z1": [37, 20, -7, -10, true]}
+{"base": [37, 18, -7, -9, ""], "extra": ["extra-openttd-gui.pnml", 86], "z4": [148, 75, -28, -38, false], "z2": [74, 38, -14, -19, false], "z1": [37, 20, -7, -10, false]}

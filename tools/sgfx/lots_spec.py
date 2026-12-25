@@ -324,11 +324,28 @@ lot(2077, GRASS, F(worn(0.55, 0.05, 2.2, "mud"), worn(0.5, 0.2, 0.9, "lush"), pa
 # the northern forest stands in snow: a ski track
 lot(102077, SNOW, F(path((-1.0, 4.2), (17.0, 4.2), w=0.35, a=0.6, end=1.0), path((-1.0, 4.9), (17.0, 4.9), w=0.35, a=0.6, end=1.0), worn(0.35, 0.3, 2.0)), [])
 
-# ---------------------------------------------------------------- airfield lawns (the same sprites in every climate), HQ
-lot(list(range(2636, 2645)) + list(range(2669, 2676)), GRASS)
-lot(2665, GRASS, F(ring((2.8, 2.8, 12.2, 9.2), 0.7), path((9.0, 9.4), (9.6, 13.0), (13.4, 14.0), a=0.65, w=1.0), worn(0.3)), [("bench", 6.0, 11.4, "x"), ("wood", 1.6, 10.4, 1.6, "x")])
-lot(2666, GRASS, F(ring((1.6, 2.6, 8.6, 12.4), 0.6, m="mud"), ruts((17.0, 9.8), (12.0, 9.6), (9.8, 12.8)), patch(10.6, 9.6, 1.4, 1.8, a=0.55, m="mud"), worn(0.3)))
-lot(2667, GRASS)
+# ---------------------------------------------------------------- airfield lawns, with copies for the other climates, HQ
+def verge(*lines):
+    """Trodden earth where a lawn meets the airfield's concrete, so that the edge is not a ruled line."""
+    return [path(a, b, w=1.2, a=0.5, soft=1.1, rough=1.1, end=1.0) for a, b in lines]
+
+
+STRIP = F(rect(-3.0, 3.2, 19.0, 12.8, a=0.92, soft=1.3, rough=0.9, end=1.0), rect(-3.0, 5.6, 19.0, 10.4, a=0.55, m="sand", soft=2.0, rough=1.2, end=1.0),
+          ruts((-2.0, 8.0), (18.0, 8.0), gauge=2.6, w=0.5, a=0.5, end=1.0))
+NS, SN = ((7.5, -1.0), (17.0, 8.5)), ((-1.0, 7.5), (8.5, 17.0))
+AIRFIELD = {2636: verge(((6.5, -1.0), (17.0, 9.5))), 2637: verge(((3.0, 17.0), (17.0, 3.0))), 2638: verge(NS, SN), 2640: verge(NS, SN),
+            2639: verge(((5.0, -1.0), (-1.0, 5.0)), ((3.0, 17.0), (17.0, 3.0))), 2641: verge(((5.0, -1.0), (-1.0, 5.0)), ((3.0, 17.0), (17.0, 3.0))),
+            2642: verge(((-1.0, 6.5), (9.5, 17.0))), 2643: verge(((5.0, -1.0), (-1.0, 5.0))),
+            2644: verge(((5.0, -1.0), (-1.0, 5.0)), ((3.0, 17.0), (17.0, 3.0))),
+            2665: F(ring((2.8, 2.8, 12.2, 9.2), 0.7), path((9.0, 9.4), (9.6, 13.0), (13.4, 14.0), a=0.65, w=1.0), worn(0.3), verge(((12.4, -1.0), (12.4, 17.0)))),
+            2666: F(ring((1.6, 2.6, 8.6, 12.4), 0.6, m="mud"), ruts((17.0, 9.8), (12.0, 9.6), (9.8, 12.8)), patch(10.6, 9.6, 1.4, 1.8, a=0.55, m="mud"),
+                    worn(0.3), verge(((13.4, -1.0), (13.4, 17.0)))),
+            2667: verge(((1.9, -1.0), (1.9, 17.0))), 2669: F(worn(0.3)), 2670: F(worn(0.35)), 2671: F(worn(0.3)), 2672: F(worn(0.35)),
+            2673: STRIP, 2674: STRIP, 2675: STRIP}
+for sid, t in AIRFIELD.items():
+    props = [("bench", 6.0, 11.4, "x"), ("wood", 1.6, 10.4, 1.6, "x")] if sid == 2665 else []
+    for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):     # these are not in the climate grfs: climate_pnml.py BY_ACTION_A
+        lot(off + sid, base, t, props, src=sid if off else None)
 HQ = {2603: (0, 0), 2604: (0, 1), 2605: (1, 0), 2606: (1, 1), 2607: (0, 0), 2608: (0, 1), 2609: (1, 0), 2610: (1, 1), 2613: (0, 1), 2615: (1, 0), 2617: (1, 1)}
 for sid, p in HQ.items():
     t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(worn(0.25))
@@ -336,6 +353,7 @@ for sid, p in HQ.items():
         lot(off + sid, base, t, part=p, tiles=(2, 2), seed=603, src=sid if off else None)
 
 # ground sprites that a model of their own renders, with paving (the others have nothing flat in their render)
+SLABS_ON = set(range(2636, 2645))                                          # taxiways: the concrete goes on over the tile's edge
 PAVED = set(HQ) | {o + i for o in (100000, 200000) for i in HQ} | set(range(1479, 1483)) | set(range(1554, 1558)) | set(range(2636, 2676))
 
 

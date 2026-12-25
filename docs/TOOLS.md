@@ -119,7 +119,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `detail_render.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `env.sh` | Reads $SGFX_ENV, sgfx.env in the repo root and ~/.config/sgfx.env (see sgfx.env.example) |
 | `glow_film.sh` `BUNDLE_DIR SAVE.sav OUTDIR NAME:X:Y[:big\|normal[:SECONDS]] ...` | Film places in a savegame at the game's own speed |
-| `grass_half.py` `- make the airport half-grass overlays (extra airport sprites 13 and 14 = jobs 94013 GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981, so they match the grass next to them with no seam` | The right (y > x) or left half of the tile diamond, cut at the vertical diagonal |
+| `grass_half.py` `- make the airport half-grass overlays (extra airport sprites 13 and 14 = jobs 94013 GRASS_RIGHT and 94014 GRASS_LEFT) from the landscape's own flat grass tile 3981, so they match the grass next to them with no seam` | The right (y > x) or left half of the tile diamond, cut at the vertical diagonal, where the turf ends in a ragged edge on the concrete |
 | `icons.py` `[ID ...]` | Toolbar icons, cursors, the bridge list and the airport previews, made from our own sprites |
 | `ind_rp.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `infra_build.sh` `ID\|A-B\|MODEL ...` | Sprites that lie on the ground (roads, track, crossings, tunnels, bridges) |

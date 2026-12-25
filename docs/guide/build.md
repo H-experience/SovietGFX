@@ -104,8 +104,9 @@ run inside Blender (`render.py`, `kit.py`, `mono_layers.py`, `track_layers.py`, 
 
 Commit all of them, for every id you changed.
 
-Climate-grf sprites use the ids `100000 + base` (sub-arctic) and `200000 + base` (sub-tropical). `climate_pnml.py`
-writes them into `arctic.pnml` and `tropic.pnml`; its `MIRROR` table reuses a base sprite unchanged.
+Climate-grf sprites use the ids `100000 + base` (sub-arctic) and `200000 + base` (sub-tropical). A base sprite that the climate grfs do not
+contain (the airport lawns) gets its climate copy through the extra grf instead: `BY_ACTION_A` in `climate_pnml.py`. That script also
+writes the climate grf ones into `arctic.pnml` and `tropic.pnml`; its `MIRROR` table reuses a base sprite unchanged.
 Extra-grf sprites use ids from 90000 up, and only their file names use that id. **Reserve a block for each area
 before branches start** ([sprite-map.md](sprite-map.md)): two 1.2 branches both took 94000.
 

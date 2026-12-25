@@ -59,6 +59,13 @@ MIRROR = {"arctic": _SHARED,
           "tropic": _SHARED + [(1454, 1455)]}    # town statue and fountain
 
 
+# Climate copies of sprites that are not in the climate grfs (airfield lawns, lots_spec.AIRFIELD; the airport's half lawns,
+# grass_half.HALVES). The extra grf is a NewGRF: there Action A (NML "replace") can swap a base sprite in one climate only,
+# and Action 5 ("replacenew") one of its own. base id -> None, or (NML's name of the Action 5 set, position in it).
+BY_ACTION_A = {i: None for i in list(range(2636, 2645)) + [2665, 2666, 2667] + list(range(2669, 2676))}
+BY_ACTION_A.update({94013: ("AIRPORTS", 13), 94014: ("AIRPORTS", 14)})
+
+
 def climate_of(sid):
     """("arctic"|"tropic", base id) for one of our climate job ids, else None."""
     for name, off, _ in CLIMATES:
@@ -75,7 +82,7 @@ def write():
                  "// Included last by the climate grf's pnml; numbers are positions in that grf.", ""]
         n = 0
         have = set(ids)
-        todo = [(sid, sid) for sid in ids if off <= sid < off + 100000]
+        todo = [(sid, sid) for sid in ids if off <= sid < off + 100000 and sid - off not in BY_ACTION_A]
         todo += [(off + b, b) for a, z in MIRROR[name] for b in range(a, z + 1) if b in have and off + b not in have]
         for sid, src in sorted(todo):
             k = grf_index(table, sid - off)
@@ -102,7 +109,7 @@ def write():
 
 def write_extra():
     """sprites/soviet/climate_extra.pnml, included at the end of sgfxe_extra.pnml: the extra grf's
-    sub-arctic / sub-tropical branches. Our concrete inclined and half-tile foundations (92000-92089,
+    sub-arctic / sub-tropical branches. The airport lawns (BY_ACTION_A), our concrete inclined and half-tile foundations (92000-92089,
     climate-neutral like the base ones) for those climates (OpenGFX's are red brick / sandstone there),
     then the climate water edges (climate_water.py)."""
     from palettize import ZOOMS
@@ -123,6 +130,23 @@ def write_extra():
                 w, h, xo, yo = m["z%d" % z][:4]
                 L.append('\t[0, 0, %d, %d, %d, %d, NOCROP, "sprites/soviet/z%d/%d.png"]' % (w, h, xo, yo, z, i))
             L.append("}")
+        L.append("}")
+        L.append("")
+    for off, climate in ((ARCTIC, "CLIMATE_ARCTIC"), (TROPIC, "CLIMATE_TROPICAL")):      # airport lawns
+        have = [b for b in sorted(BY_ACTION_A) if os.path.exists(os.path.join(META, "%d.json" % (off + b)))]
+        if not have:
+            continue
+        L.append("if (climate == %s) {" % climate)
+        for b in have:
+            sid, slot = off + b, BY_ACTION_A[b]
+            m = json.load(open(os.path.join(META, "%d.json" % sid)))
+            f = '"sprites/soviet/png/%d.png"' % sid
+            head = "replacenew sov%d(%s, %s, %d)" % (sid, slot[0], f, slot[1]) if slot else "replace sov%d(%d, %s)" % (sid, b, f)
+            L.append("%s { [0, 0, %d, %d, %d, %d] }" % ((head,) + tuple(m["base"][:4])))
+            for z, zname in ZOOMS:
+                w, h, xo, yo, mask = m["z%d" % z]
+                files = '"sprites/soviet/z%d/%d.png"' % (z, sid) + (', "sprites/soviet/z%d/%d_m.png"' % (z, sid) if mask else "")
+                L.append("alternative_sprites(sov%d, %s, BIT_DEPTH_32BPP, %s) { [0, 0, %d, %d, %d, %d] }" % (sid, zname, files, w, h, xo, yo))
         L.append("}")
         L.append("")
     wp = os.path.join(OUT, "water", "climate_water_extra.pnml")
