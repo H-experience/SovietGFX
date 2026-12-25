@@ -17,6 +17,10 @@ This page is updated with every version, newest first.
   bright orange
 - Airports: new terminal hall, round boarding hall with jetways and hangars; proper runways whose edge lamps stay lit
   instead of turning into black dots; airports no longer flicker
+- Rocks and desert: stones that spread into fields instead of repeating one clump, in every climate; calmer sand;
+  layered sandstone in the desert
+- Vehicles: soft shadows under buses and lorries; diesel, electric, monorail and maglev engines you can tell apart,
+  also at normal zoom
 - Ship depot: a brick repair hall between two quays with a gantry crane, instead of an empty shed
 - Industries: far fewer slogans, stars and flags; most buildings now carry ordinary signs with what they are
 
@@ -39,6 +43,14 @@ This page is updated with every version, newest first.
 **City airport: old on the left, new on the right**
 
 ![City airport: old on the left, new on the right](docs/changelog/1.4-05-airports.jpg)
+
+**Desert and tundra rocks: old on the left, new on the right**
+
+![Desert and tundra rocks: old on the left, new on the right](docs/changelog/1.4-06-rocks-and-sand.jpg)
+
+**Engines, buses and lorries: old above, new below**
+
+![Engines, buses and lorries: old above, new below](docs/changelog/1.4-07-vehicles.jpg)
 
 ## 1.3 (24 Dec 2026)
 

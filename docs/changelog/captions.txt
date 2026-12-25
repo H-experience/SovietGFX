@@ -3,3 +3,5 @@
 1.4-03-ship-depot.jpg: Ship depot: old on the left, new on the right
 1.4-04-trees.jpg: Woods: old on the left, new on the right
 1.4-05-airports.jpg: City airport: old on the left, new on the right
+1.4-06-rocks-and-sand.jpg: Desert and tundra rocks: old on the left, new on the right
+1.4-07-vehicles.jpg: Engines, buses and lorries: old above, new below
