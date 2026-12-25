@@ -196,9 +196,9 @@ lot(1466, GRASS, urban((3.3, 1.3, 13.6, 14.6), [(13.6, 0.4, 15.7, 15.7)]), at=(3
 lot(1469, GRASS, urban((2.5, 1.0, 13.8, 15.0), [(13.8, 0.4, 15.7, 15.7)]), at=(2, 0), **own)
 lot(1475, GRASS, urban((1.5, 2.5, 14.0, 13.6), [(14.0, 4.6, 15.7, 10.4)], path((7.0, 14.2), (7.6, 17.0), a=0.6, w=1.1)), at=(1, 2), **own)
 lot(1478, GRASS, urban((1.5, 1.0, 13.0, 14.0), [(13.0, 4.0, 15.7, 11.0)], path((14.0, 11.0), (13.4, 17.0), a=0.55, w=1.0)), at=(1, 0), **own)
-# the war memorial's park: sand paths, trodden round the plinth
-lot(1457, GRASS, F(path((-1.0, 8.0), (17.0, 8.0), w=2.8, m="sand", rough=0.2, soft=0.4, end=0.8), ring((5.0, 5.0, 11.0, 11.0), 0.8, m="sand"),
-                   path((12.0, 9.0), (13.6, 12.4), (12.8, 17.0), a=0.6, w=1.1)), [("bench", 12.6, 10.4, "y"), ("bench", 3.0, 10.4, "x")], **own)
+# the two parks (models/mon_memorial.py): the squares and paths of stone are in the render, here only what feet and weather did to the lawn
+lot(1457, GRASS, F(rect(4.6, 6.9, 13.2, 13.9, m="sand", a=0.55, soft=0.7, rough=0.4), ring((9.8, 0.5, 14.2, 7.0), 0.35, a=0.6, m="sand"), worn(0.25)), **own)
+lot(1456, GRASS, F(rect(5.4, 4.0, 11.8, 13.6, m="sand", a=0.55, soft=0.7, rough=0.4), patch(2.0, 2.4, 1.0, 1.0, a=0.35), patch(2.4, 12.6, 1.0, 1.0, a=0.35), worn(0.15)), **own)
 
 # the stadiums: the pitch is mown and watered turf in stripes, calm enough for the white lines at 1x (the meadow broke them up)
 for ids, (x0, y0, x1, y1) in ((range(1479, 1483), (7.7, 8.0, 24.3, 24.0)), (range(1554, 1558), (8.7, 9.0, 23.3, 23.0))):

@@ -634,4 +634,6 @@ def emblem_stele(stage=3):
         o.matrix_world = m @ o.matrix_world
 
 
-KINDS["emblem_stele"] = emblem_stele
+from models import mon_memorial            # the parks 1456 and 1457 (the functions above are the 1.3 versions)
+
+KINDS.update(emblem_stele=mon_memorial.emblem_stele, war_memorial=mon_memorial.war_memorial)
