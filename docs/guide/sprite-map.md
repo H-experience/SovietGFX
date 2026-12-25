@@ -30,7 +30,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Monuments, parks, company statue | 1454–1457, 2632 (tropic copies 201454, 201455) | jobs.py, climate_jobs_houses.py | models/monuments.py (list), mon_square.py, mon_memorial.py, sculpt_a.py |
 | Ground: grass, clear, rough, rocky (second set 4042–4060), concrete | 3924–4060, 1420; the same concrete as paved plots: 1536–1544, 1562, 1564, 4404, 4434, 4458, 4462 | jobs_terrain.py, jobs_town.py, climate_jobs_houses.py | terrain_gen.py (painted), terrain_grass.py, terrain_meadow.py, terrain_rough.py |
 | Fields | 4126–4296 | jobs_terrain.py | climate_terrain.py (painted; `rebuild_all.sh --only climates`, not `terrain`), terrain_fields.py |
-| Field fences and hedges | 4090–4125 | jobs_terrain.py | models/terrain_fences.py |
+| Field fences and hedges | 4090–4125, 104102–104107, 204102–204107 (Action A in the extra grf) | jobs_terrain.py | models/terrain_fences.py |
 | Snow and desert ground | 4493–4568 (snow), 204493–204568 (desert) | climate_jobs_terrain.py | climate_terrain.py (painted) |
 | Trees (all sets), roadside tree | 1576–1946, 4626 | jobs_terrain.py, climates | models/wood_trees.py (broadleaves, pine, larch), terrain_trees.py and climate_trees.py (spruce, Siberian pine, juniper, roadside tree) |
 | Roads, lights, road works | 1313–1350, 1406–1407, 1414–1419 | jobs_infra.py | models/infra.py, infra_bld.py |

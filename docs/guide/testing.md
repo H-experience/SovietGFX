@@ -57,6 +57,9 @@ with trains waiting in them. Spots: `rx_4` (rail, X axis, 4 platforms, long ones
 YEAR=2030 SIZE=3840x2160 JOBS=4 tools/sgfx/yard.sh BUNDLE qa/stations tools/sgfx/station_ai       # add spots to photograph only those
 ```
 
+Fields: `FAST=1 YEAR=1980 tools/sgfx/yard.sh BUNDLE qa/fields tools/sgfx/fields_ai` builds farms on flat land and hills and waits three years for all stages and
+fences; `CLIMATE=arctic SNOWCOV=0` or `CLIMATE=tropic DESERT=0` for the others. `FAST=1` runs without a picture, years in seconds (for AIs that only wait).
+
 Trees: `YEAR=1980 TREES=2 tools/sgfx/yard.sh BUNDLE qa/woods tools/sgfx/woods_ai` runs a double track, signals and a road through woods of all ages, with a few
 hills. `CLIMATE=arctic SNOWCOV=100` is deep snow, `CLIMATE=tropic DESERT=100` desert.
 

@@ -42,7 +42,7 @@ PORTAL_U = {"NE": 7.5, "NW": 7.5, "SE": 5.0, "SW": 5.0}
 
 COVER, GUIDEWAY = None, None
 # cover -> (flat ground sprite, cap of the lit slopes: terrain_gen.LIT_CAP of that ground)
-GROUND = {None: (3981, None), "tundra": (103981, None), "snow": (4550, 0.17), "steppe": (203981, 0.66),
+GROUND = {None: (3981, None), "tundra": (103981, None), "snow": (4550, 0.17), "steppe": (203981, 0.42),
           "desert": (204550, 0.42)}
 
 
@@ -148,9 +148,24 @@ def _light(nx, ny, nz, cap):
     if out < 1:                                     # terrain_gen.shade_floor (SHADE_MAX, SHADE_P)
         d = 1 - out
         out = 1 - d / (1 + (d / 0.63) ** 4) ** 0.25
-    elif cap:
+    else:
+        cap = cap or 0.45                           # LIT_MAX
         out = 1 + cap * math.tanh((out - 1) / cap)
     return min(1.5, out)
+
+
+def _unstretched(u, v, up, base, ax, ay, k):
+    """Where the ground sprite takes the grass for a point `up` metres above the hill: at the place where the hill shows on
+    screen what the mound shows there, so the blades keep their size on the steep mound (up to 1.4 they were pulled down
+    it like hair). Past the tile's edge the pattern is mirrored, so it stays in one piece."""
+    d = 0.0
+    for _ in range(25):                             # move d metres along x and along y until the screen height is the same
+        d = (-up * k + (base(u + d * (ax[0] + ax[1]), v) - base(u, v)) * k) / 2
+    out = []
+    for q in (u + d * (ax[0] + ax[1]), v + d * (ay[0] + ay[1])):
+        t = (q - 0.9) % 28.4
+        out.append(0.9 + (t if t < 14.2 else 28.4 - t))
+    return out
 
 
 def surface(F, sid, hgt, base, u0, u1, v0, v1, shade=lambda u, v: 1.0, keep=None, step=0.25, relight=True):
@@ -178,12 +193,14 @@ def surface(F, sid, hgt, base, u0, u1, v0, v1, shade=lambda u, v: 1.0, keep=None
             verts.append((x, y, hgt(u, v)))
             # where the ground sprite shows this point (kept off its stair-stepped outline)
             cu, cv = min(max(u, 0.9), 15.1), min(max(v, 0.9), 15.1)
+            if hgt is not base:
+                cu, cv = _unstretched(u, v, hgt(u, v) - base(u, v), base, ax, ay, k)
             cx, cy = F.pt(cu, cv)
             sx, sy = 2.0 * (cy - cx), cx + cy - base(cu, cv) * k
             uv.append(((4 * sx + 4 - xo) / iw, 1.0 - (4 * sy - yo) / ih))
             f = shade(u, v)
             if relight:
-                f *= _light(*normal(hgt, u, v), cap) / _light(*normal(base, u, v), cap)
+                f *= (_light(*normal(hgt, u, v), cap) / _light(*normal(base, u, v), cap)) ** 0.6     # near the hill's own tone
             light.append(f)
     faces = []
     for i in range(nu):

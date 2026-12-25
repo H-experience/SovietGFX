@@ -10,6 +10,11 @@ Useful for answering requests. Everything here needs a NewGRF or a change in the
   headframes of a coal mine, the three equal blocks of a factory or printing works. So put nothing unique (a name, a tower) on such a tile, and make the
   copies join into one larger building.
 - **Shared pictures.** Some sprites serve several objects ([traps.md](traps.md#shared-sprites-and-shared-code)) and must suit all of them.
+- **Bare roofs above the snow line** in the sub-arctic. A house has two types, one below and one above the snow line, and the game's own table gives the
+  snowy types 0x2D, 0x2F, 0x31, 0x39 and 0x3F the *summer* picture as their last building stage: 4422 (five-storey block), 4426, 4432, 4450, 4456 and
+  4469 (slate roof, two storeys) stand bare on brown land in the snow until they are finished. The same pictures are the finished houses below
+  the snow line, so they can't be snowed. The finished snowy houses all have snow. A NewGRF could change it, a base set can't.
+- **No snowy field fences.** The game plants no fields near the snow line and draws no fences on snow.
 - **Height:** OpenTTD assumes buildings are at most 200 px high at 1x. Higher ones can leave drawing errors.
 - **Smoke and sparks** start where the game's code says ([alignment.md](alignment.md#smoke)).
 - **Signal side** is each player's own setting, "Show signals" (left, driving side, right; older versions: "Show signals on the drive side").

@@ -34,6 +34,11 @@ def add_jobs(add):
         ground_set(add, 4493 + 19 * d, "snow%d" % d, False)
         ground_set(add, TROPIC + 4493 + 19 * d, "desert%d" % d, True)
 
+    # the only field fence of these two climates (terrain_fences.py). It is not in the climate grfs: climate_pnml.BY_ACTION_A
+    for off, kind in ((ARCTIC, "wire_north"), (TROPIC, "wire_south")):
+        for piece in range(6):
+            add(off + 4102 + piece, "terrain_fences", test=True, args=dict(kind=kind, piece=piece, seed=3))
+
     # trees (tree_land.h): sub-arctic types use sets 1709..1758, on snow (density >= 2) the
     # snowy sets 56 sprites further on; sub-tropical rainforest / cactus / normal types use 1821..1946.
     for n, (species, seed) in enumerate(ARCTIC_TREES):

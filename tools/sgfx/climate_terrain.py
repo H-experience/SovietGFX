@@ -310,11 +310,12 @@ def _lowpass(fc):
 #   edge that of the next one, which is exactly what the tiles above show. So the snow line has no edges at all
 #   above the first quarter.
 SNOW_LOOK = {   # density: (share of the ground under drifts, softness of their edges, snow in their middle, straw, ragged edges)
-    0.25: (0.22, 1.5, 0.42, 0.3, 0.45),            # a soft dusting: with crisp edges it looked like gravel
-    0.5: (0.55, 1.3, 0.8, 0.7, 0.7),               # half and quarter stay dark: the game keeps roads, track and plots there free
+    0.25: (0.25, 1.7, 0.42, 0.3, 0.15),            # a soft dusting: with crisp edges it looked like gravel
+    0.5: (0.55, 1.4, 0.78, 0.7, 0.25),             # half and quarter stay dark: the game keeps roads, track and plots there free
     0.75: (0.98, 0.9, 1.0, 0.9, 1.0),              # of snow, and they stood in white snow like islands. The big step to white is at 3/4
 }
-SNOW_FIELD = dict(seed=906, bands=((3.0, 6.0, 0.9), (6.0, 11.0, 0.5), (11.0, 22.0, 0.3)), aniso=1.0, ang=-0.62)
+# broad drifts with soft edges: in 1.4 half their size and ragged, which was camouflage at 4x and noisy concrete at 1x
+SNOW_FIELD = dict(seed=906, bands=((3.0, 4.6, 1.2), (4.6, 7.0, 0.45), (8.0, 16.0, 0.12)), aniso=1.0, ang=-0.62)
 STRAW, SNOW_THIN = col("#968c62"), col("#ecf0f4")
 # waves per tile from, to; along the tile's directions?; most rms of OKLab lightness; of a and b
 SNOW_BUDGET = ((0.0, 1.9, None, 0.0014, 0.0008), (1.9, 4.0, True, 0.0025, 0.0010), (1.9, 4.0, False, 0.0120, 0.0060),
@@ -735,12 +736,13 @@ def rough_steppe(variant=0):
 # All beds of the land rise the same way, as they do in nature: that ties the outcrops of a field together.
 RISE = 0.45
 LEDGE = 0.85                                                       # stones from this radius on are outcrops, below it scree
-SANDSTONE = {"desert": (1.65, 1.6, 1.5, 1.4, 1.25, 1.1, 0.95, 0.65, 0.55, 0.5, 0.45, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.25, 0.22, 0.22, 0.2, 0.2),
-             "t_rocks": (2.0, 1.7, 1.3, 1.0, 0.65, 0.55, 0.5, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.22, 0.2),
-             "t_rocksb": (1.8, 1.6, 1.4, 0.9, 0.7, 0.5, 0.45, 0.45, 0.35, 0.35, 0.3, 0.25, 0.25, 0.22, 0.2)}
+SANDSTONE = {"desert": (1.35, 1.3, 1.3, 1.25, 1.2, 1.15, 1.1, 1.0, 0.9, 0.65, 0.55, 0.5, 0.45, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.25, 0.22, 0.22, 0.2, 0.2),
+             "t_rocks": (1.45, 1.4, 1.3, 1.2, 1.05, 0.9, 0.65, 0.55, 0.5, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.22, 0.2),
+             "t_rocksb": (1.45, 1.35, 1.25, 1.15, 1.0, 0.9, 0.6, 0.5, 0.45, 0.45, 0.35, 0.35, 0.3, 0.25, 0.25, 0.22, 0.2)}
 
 
-FLAT_PICK = {"desert": (60000, 13986), "t_rocks": (100000, 15540), "t_rocksb": (100000, 15540)}     # seeds of the flat tiles, chosen by eye
+
+FLAT_PICK = {"desert": (61700, 13986), "t_rocks": (100800, 15540), "t_rocksb": (100600, 15540)}     # seeds of the flat tiles: best of 18 at 1x (terrain_rough.stones)
 
 
 def outcrops(k, name):
@@ -828,12 +830,12 @@ for _d in range(4):
     TG.MATERIALS["snow%d" % _d] = (lambda f: lambda: snow(f))((_d + 1) / 4 if _d < 3 else 1.0)
     TG.MATERIALS["desert%d" % _d] = (lambda d: lambda: desert(d))(_d)
 # sunlit snow slopes: capped short of white, with blue-grey wind ripples (critic N10)
-TG.LIT_CAP.update({"snow0": 0.75, "snow1": 0.38, "snow2": 0.28, "snow3": 0.17})
+TG.LIT_CAP.update({"snow0": 0.3, "snow1": 0.3, "snow2": 0.28, "snow3": 0.17})
 # sunlit sand would burn out to white, and sunlit steppe came out as pale as sand, which means desert
-TG.LIT_CAP.update({m: 0.66 for m in ["t_grass", "t_bare1", "t_bare2"] + ["t_rough%d" % _i for _i in range(5)]
+TG.LIT_CAP.update({m: 0.42 for m in ["t_grass", "t_bare1", "t_bare2"] + ["t_rough%d" % _i for _i in range(5)]
                    + ["%s@%d" % (_m, _i) for _m in ("t_rocks", "t_rocksb") for _i in range(19)]})
-TG.LIT_CAP.update({"desert0": 0.6, "desert1": 0.52, "desert2": 0.46, "desert3": 0.42})
-TG.CAP_CREASE.update({0.38: 0.75, 0.28: 0.5, 0.17: 0.42})
+TG.LIT_CAP.update({"desert%d" % _i: 0.42 for _i in range(4)})
+TG.CAP_CREASE.update({0.3: 0.6, 0.28: 0.5, 0.17: 0.42})
 _BLUE = (0.70, 0.77, 0.86)
 TG.SLOPE_STREAKS.update({"snow1": (0.2, _BLUE), "snow2": (0.4, _BLUE), "snow3": (0.55, _BLUE)})
 # the snow stages in the order of height: on a slope each height level brings the next one (terrain_gen.HEIGHT_LEVELS)

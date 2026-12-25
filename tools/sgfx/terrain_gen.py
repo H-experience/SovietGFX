@@ -414,10 +414,12 @@ G_ONE = 8.0 * Z_M / T     # height gradient of a one-level slope (metres per wor
 # bright grounds (critic N10: sunlit snow slopes burnt out to flat white): material -> how far above flat
 # ground the lit side may go. Softly compressed, before the crest and toe creases, so the edges between
 # levels stay as marked as on the other grounds. climate_terrain.py sets the snow entries.
-LIT_CAP = {}
+LIT_MAX = 0.45            # every other ground: sunlit hillsides stop at about 1.18 times the flat tile's screen brightness (OpenGFX: 1.2).
+# Without it they stood at 1.43 and looked like pale strips of another material (critic, 1.5). The shaded side carries the relief.
+LIT_CAP = {"bare0": 0.6, "bare1": 0.52, "bare2": 0.48}      # bare earth has no pattern that shows the slope: a little more
 # the lit side of snow is so near white that crest and toe drew a lattice of tile outlines over it: strength of the
 # creases there, by the material's LIT_CAP (roads and track on snow pass the same cap, so they follow)
-CAP_CREASE = {}
+CAP_CREASE = {LIT_MAX: 0.7, 0.42: 0.7}
 # material -> (strength, colour factor of the streaks): wind streaks that only show on its slopes, so a
 # capped slope still differs from the flat ground beside it
 SLOPE_STREAKS = {}
@@ -431,7 +433,8 @@ EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: 
 # turns away from the light with both edges and is seen nearly from the side: a strip 8 pixels high, as dark as the steepest
 # slope and as long as the hill. Those strips were the long dark bands on hills at 1x (1.4). OpenGFX hardly shades them at all.
 # They keep this share of the light they lose: still darker than flat land, about as a slope up along y alone.
-BAND = 0.5
+# Their counterpart, land falling straight away from the viewer (only N up, only S down, the steep N), drew the brightest strips.
+BAND, BAND_LIT = 0.5, 0.6
 
 
 def _plane_rel(k, x, y):
@@ -443,7 +446,8 @@ def _plane_rel(k, x, y):
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     rel = (n @ SUN) / SUN[2] - 1.0
     rel = np.where(rel < 0, 0.6 * rel, rel)          # overcast: slopes facing away stay readable
-    return rel * (1 - (1 - BAND) * np.clip(np.minimum(zx, zy) / G_ONE, 0, 1))
+    rel = rel * (1 - (1 - BAND) * np.clip(np.minimum(zx, zy) / G_ONE, 0, 1))
+    return rel * (1 - (1 - BAND_LIT) * np.clip(np.minimum(-zx, -zy) / G_ONE, 0, 1))
 
 
 # ... and the shade stops short of black (critic 4, M2: the steepest slopes stood at 0.58 of the flat brightness and
@@ -478,8 +482,8 @@ def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None, shade=SHADE_MAX):
     rel = ra * (1 - t) + rb * t
     rel = np.where(rel > 0, LIT_BOOST * rel, rel)   # sunlit slopes gain as much as shaded ones lose (OpenGFX-like)
     out = shade_floor(1.0 + gain * rel, shade)
-    if cap:
-        out = np.where(out > 1, 1 + cap * np.tanh((out - 1) / cap), out)
+    cap = cap or LIT_MAX
+    out = np.where(out > 1, 1 + cap * np.tanh((out - 1) / cap), out)
     if not k:
         return out
     x = np.asarray(x, float)
