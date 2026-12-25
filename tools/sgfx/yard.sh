@@ -1,7 +1,8 @@
 #!/bin/bash
 # yard.sh BUNDLE_DIR OUTDIR AI_DIR|YARD.sav [SPOT ...] - a test AI builds a yard on flat land; every spot it names is photographed.
 # Env: CLIMATE=temperate|arctic|tropic, YEAR=2030, TREES=0 (2 = woods of all ages everywhere), BLITTER=32bpp-anim, SIZE=1920x1080 (picture size in pixels at 4x), Z=big
-# (big = 4x, normal = 1x), JOBS=8 (games at a time), WAIT=600 (seconds the AI may take), LAND=generated (a map with sea and rivers, seed SEED=4242, not flat land). About two minutes to build and one per 8 spots.
+# (big = 4x, normal = 1x), JOBS=8 (games at a time), WAIT=600 (seconds the AI may take), LAND=generated (a map with sea and rivers, seed SEED=4242, not flat land), FAST=1 (build at full speed: for an AI that waits
+# for years, such as fields_ai). About two minutes to build and one per 8 spots.
 # The AI logs "YARD SPOT name x y" for every place worth a picture (tile coordinates), "FAIL ..." for what it could not build,
 # and "YARD DONE". Failures are printed and make the exit code 1. The finished yard is kept as OUTDIR/yard.sav with yard.spots:
 # give that .sav instead of the AI to photograph the same yard with another bundle (a save doesn't store its graphics).
@@ -16,7 +17,7 @@ T=$(mktemp -d); trap 'kill -9 $(cat "$T"/*.pid 2>/dev/null) 2>/dev/null; rm -rf 
 game() {   # game FOLDER ARGS...: start OpenTTD offscreen and silent with its own data folder, pid in FOLDER.pid
     local h=$1; shift
     (cd "$h" && SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME=$h XDG_CONFIG_HOME=$h HOME=$h \
-        exec "$OTTD" -c "$h/openttd.cfg" -I "$NAME" -s null -m null -v sdl -r "${RES:-1280x800}" -b "${BLITTER:-32bpp-anim}" "$@" > "$h/log.txt" 2>&1) &
+        exec "$OTTD" -c "$h/openttd.cfg" -I "$NAME" -s null -m null -v "${VIDEO:-sdl}" -r "${RES:-1280x800}" -b "${BLITTER:-32bpp-anim}" "$@" > "$h/log.txt" 2>&1) &
     echo $! > "$h.pid"
 }
 alive() { kill -0 "$(cat "$1.pid")" 2>/dev/null; }
@@ -51,8 +52,13 @@ found_town = 1
 [station]
 never_expire_airports = true
 [construction]
+terraform_per_64k_frames = 1073741824
+terraform_frame_burst = 1073741824
 build_on_slopes = true
+raw_industry_construction = 1
 extra_tree_placement = 0
+[economy]
+multiple_industry_per_town = true
 [vehicle]
 never_expire_vehicles = true
 [gui]
@@ -62,6 +68,7 @@ screenshot_format = png
 CFG
     printf 'unpause\nstart_ai %s\nschedule on-next-calendar-month scripts/wait.scr\n' "$AI" > "$h/scripts/game_start.scr"
     printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$h/scripts/wait.scr"
+    [ -z "${FAST:-}" ] || export VIDEO=null:ticks=100000000          # no picture and no clock: years in seconds
     if [ "${LAND:-flat}" = generated ]; then game "$h" -G "${SEED:-4242}" -g -d script=5; else game "$h" -G "${SEED:-4242}" -g "$h/flat.png" -d script=5; fi
     for _ in $(seq $((${WAIT:-600} * 2))); do grep -q "YARD DONE" "$h/log.txt" && break; alive "$h" || break; sleep 0.5; done
     ! grep -q "FAIL " "$h/log.txt" || { grep -o "FAIL .*" "$h/log.txt" | sort | uniq -c; rc=1; }
@@ -70,7 +77,7 @@ CFG
     for _ in $(seq 240); do [ -s "$h/save/yard.sav" ] && break; alive "$h" || break; sleep 0.5; done
     sleep 1; cp "$h/save/yard.sav" "$OUT/yard.sav" || exit 1
     grep -o "YARD SPOT .*" "$h/log.txt" | cut -d' ' -f3- > "$OUT/yard.spots"
-    kill -9 "$(cat "$h.pid")"; SRC=$OUT/yard.sav
+    kill -9 "$(cat "$h.pid")"; SRC=$OUT/yard.sav; unset VIDEO
 fi
 shot() {
     local name=$1 x=$2 y=$3 Z=${4:-${Z:-big}} SIZE=${5:-${SIZE:-1920x1080}} h=$T/$1; mkdir -p "$h/baseset" "$h/scripts" "$h/ai"; ln -s "$SET" "$h/baseset/set"

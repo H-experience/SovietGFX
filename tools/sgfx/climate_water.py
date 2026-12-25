@@ -93,7 +93,7 @@ def land_rocks(d, kind="arctic"):
     Tropic: outcrops of sandstone (climate_terrain.sandstone_layer), one set for every density (d = 0): the game
     draws only the first, on every rocky desert tile."""
     if kind == "arctic":
-        return [W.write_named("landrocks%d_%d" % (d, k), arctic_rocks(k, (0, 0.45, 0.65, 0.8, 0.95)[d])) for k in range(19)]
+        return [W.write_named("landrocks%d_%d" % (d, k), arctic_rocks(k, (0, 0.25, 0.5, 0.75, 0.95)[d])) for k in range(19)]
     return [W.write_named("desertrocks%d_%d" % (d, k), desert_rocks(k)) for k in range(19)]
 
 
@@ -125,8 +125,8 @@ def desert_rocks(k):
     """The sandstone outcrops, an apron of blown sand round them and their soft shadow."""
     m, xo, yo = TG.mask1x(k)
     return _overlay(k, CT.sandstone_layer(k, m.shape[1], m.shape[0], xo, yo, "desert"),
-                    [(col("#c0af8a"), 0.42 * CT.sand_skirt(k, "desert")),
-                     (col("#5d4a33"), 0.80 * CT.contact_shade(CT.outcrops(k, "desert")))])
+                    [(col("#c0af8a"), 0.55 * CT.sand_skirt(k, "desert")),
+                     (col("#5d4a33"), 0.45 * CT.contact_shade(CT.outcrops(k, "desert")))])
 
 
 def spriteset(L, name, sprites):

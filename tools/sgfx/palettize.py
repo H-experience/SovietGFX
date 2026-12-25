@@ -125,6 +125,9 @@ def steady(im, first, tol=12):
 
 _boxes = {}
 EDGE_CUT = {2663: (-1, 33), 2664: (-32, 1)}     # airport fences along y / x: the 1x columns of their tile's edge
+for _i in range(4090, 4126):                    # field hedges and fences: exactly the half tile the game redraws (terrain_fences.SIDE)
+    for _c in (0, 100000, 200000):
+        EDGE_CUT[_c + _i] = (0, 32) if _i % 2 else (-32, 0)
 SLABS = {2634, 2635, *range(2645, 2650), *range(94000, 94006)}      # airport concrete: exactly the outline of the grass tile
 
 

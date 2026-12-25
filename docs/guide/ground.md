@@ -50,6 +50,16 @@ A set has 19 sprites: slopes 0 to 14, then the steep N, S, W and E slopes. The f
 
 If it is forgotten, the old ground shows as a strip along every line. 1.2's new snow needed the whole round twice.
 
+**Light on slopes** (`terrain_gen.slope_light`): the sunlit side stops at about 1.18 times the flat tile's screen brightness (`LIT_MAX`, and `LIT_CAP` for snow and
+sand), as in OpenGFX; the shaded side goes down to 0.75. At 1.43 (up to 1.4) sunlit hillsides looked like strips of another material. `infra_tunnel._light` has the
+same numbers.
+
+**Slopes that rise straight towards the viewer** (2, 7, 16) are 8 pixel high strips on screen. As dark as the others they ran through the hills as long
+dark bands; `terrain_gen.BAND` gives them half the shade. No track or road can lie on them, so only grounds, shores and rocks follow.
+
+**Fields** (`terrain_fields.py`): one picture per stage on every tile, so whatever has an outline becomes a grid. Rows, drill passes and windrows run along x
+and join; haystacks were tried twice and gave dots. The stages differ in colour first: dark earth, brown with a green haze, green, yellow, gold, strips, straw.
+
 ## Checks after a repaint
 
 - `python3 tools/sgfx/stale_ground.py REV` compares every baked copy with today's ground at 1x, 2x and 4x. REV is a commit from before the repaint; without
@@ -110,7 +120,7 @@ landscape grounds: bare land, concrete, desert), and the render with its shadow.
   list in `extra-rocks.pnml`. Rocks in the desert and under snow are one overlay per slope: the engine has no second picture there.
 - **Laying out stones** (`terrain_rough.scatter`): what shows the repeat is one large or oddly shaped stone, a gap in the same place, or a row
   running on over the tiles. So: many stones of middling size, gaps measured over the tile edges, the second set kept off the lines of the first.
-  The flat tile's seed is picked by eye from a dozen, in a field at 1x. No stone may hang over the tile's outline: it would be cut there.
+  The flat tile's seed is the best of 18: the one where, blurred at 1x, no spot stands out. Then look at a whole field. No stone may hang over the tile's outline: it would be cut there.
 - **Desert rocks** (`ledge`, `shard`): tilted, eroded beds of sandstone with a soft skirt of sand and a shadow. Straight, even beds read as sandwiches.
   The same function paints the overlays (`climate_water.py desertrocks`) and the rocky steppe.
 - **Desert sand** (`climate_terrain.sand`): fine warped ripples and grain, and hardly any slow drift (`DRIFT_SAND`). Broad ripples made wallpaper.

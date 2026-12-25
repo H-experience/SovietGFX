@@ -63,6 +63,10 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   sprites stand on keep OpenGFX's full rect: job flags `NOCROP` and `rect=`.
 - A sprite must not draw outside its bounding box where OpenTTD doesn't sort it against neighbours
   (station roofs, bridge decks, trusses and pylons that overhang the tile). Keep every part inside its tile.
+  **Field hedges** have half of that room: a growing field redraws its own 64 columns, and the hedge of its NE or NW side is a piece that starts half a tile over.
+  Each piece stays in its own 32 columns (`terrain_fences.SIDE`, cut exactly by `palettize.EDGE_CUT`).
+  What the flicker test still counts in growing fields at 4x (up to about 130 pixels a view) is the right tip of the ground tile itself, 3 columns wide: the original
+  tile outline lies one pixel to the right of the area the game redraws. OpenGFX has it too, 1x shows 0.
   Ground sprites aren't sorted at all: a bulldozer on a waste heap that stuck out 8 px above its diamond flickered.
 - Children placed relative to the parent's top-left corner (station glass, switchyard sparks, the house lift)
   move when the parent is cropped differently: palettize `unify=True` / `child_of=`.
