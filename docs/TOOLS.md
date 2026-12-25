@@ -188,6 +188,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 
 | Script | What it does |
 |---|---|
+| `changelog_page.py` | Write CHANGELOG.md (the page players get linked to) from changelog.txt and the pictures in docs/changelog |
 | `climate_z4.py` `OUT.png ITEM ... [--z 4\|2]` | Our 32bpp sprites (GND+BLD stacks) side by side, origins aligned |
 | `climveh_shift.py` `[--write]` | Roadshift.py for the sub-arctic / sub-tropical lorries (climate_jobs_vehicles.ROAD) |
 | `finish.py` | The last step of the 8bpp / 32bpp output pipeline, applied at BUILD time |
