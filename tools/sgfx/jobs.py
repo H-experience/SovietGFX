@@ -58,7 +58,7 @@ house((1454,), "honour_board", model="monuments")
 house((1455,), "fountain", model="monuments")
 house((1456,), "emblem_stele", model="monuments")
 house((1457,), "war_memorial", model="monuments")
-add(2632, "monuments", args=dict(kind="company_statue"), cc=True)
+add(2632, "monuments", args=dict(kind="company_statue"), cc=True, cc_clean=True)
 
 import jobs_town
 jobs_town.add_town(lambda ids, kind, flags="", **kw: house(ids, kind, flags, model="town", **kw), add)

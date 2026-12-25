@@ -6188,10 +6188,10 @@ base_graphics sov2631(2631, "sprites/soviet/png/2631.png") { [0, 0, 64, 31, -31,
 alternative_sprites(sov2631, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2631.png", "sprites/soviet/z4/2631_m.png") { [0, 0, 258, 130, -126, -3] }
 alternative_sprites(sov2631, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2631.png", "sprites/soviet/z2/2631_m.png") { [0, 0, 129, 66, -63, -2] }
 alternative_sprites(sov2631, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2631.png", "sprites/soviet/z1/2631_m.png") { [0, 0, 65, 33, -32, -1] }
-base_graphics sov2632(2632, "sprites/soviet/png/2632.png") { [0, 0, 60, 56, -29, -25] }
-alternative_sprites(sov2632, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2632.png", "sprites/soviet/z4/2632_m.png") { [0, 0, 244, 228, -118, -103] }
-alternative_sprites(sov2632, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2632.png", "sprites/soviet/z2/2632_m.png") { [0, 0, 122, 114, -59, -51] }
-alternative_sprites(sov2632, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2632.png", "sprites/soviet/z1/2632_m.png") { [0, 0, 62, 57, -30, -26] }
+base_graphics sov2632(2632, "sprites/soviet/png/2632.png") { [0, 0, 62, 55, -30, -24] }
+alternative_sprites(sov2632, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2632.png", "sprites/soviet/z4/2632_m.png") { [0, 0, 248, 223, -120, -97] }
+alternative_sprites(sov2632, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2632.png", "sprites/soviet/z2/2632_m.png") { [0, 0, 124, 112, -60, -49] }
+alternative_sprites(sov2632, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/2632.png", "sprites/soviet/z1/2632_m.png") { [0, 0, 62, 57, -30, -25] }
 base_graphics sov2633(2633, "sprites/soviet/png/2633.png") { [0, 0, 58, 73, -28, -43, ANIM] }
 alternative_sprites(sov2633, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/2633.png", "sprites/soviet/z4/2633_m.png") { [0, 0, 234, 294, -113, -174] }
 alternative_sprites(sov2633, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/2633.png", "sprites/soviet/z2/2633_m.png") { [0, 0, 118, 147, -57, -87] }
