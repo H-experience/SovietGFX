@@ -434,7 +434,7 @@ EDGES = ((lambda x, y: x, (-1, 0)), (lambda x, y: T - x, (1, 0)), (lambda x, y: 
 # slope and as long as the hill. Those strips were the long dark bands on hills at 1x (1.4). OpenGFX hardly shades them at all.
 # They keep this share of the light they lose: still darker than flat land, about as a slope up along y alone.
 # Their counterpart, land falling straight away from the viewer (only N up, only S down, the steep N), drew the brightest strips.
-BAND, BAND_LIT = 0.5, 0.6
+BAND, BAND_LIT = 0.5, 0.9
 
 
 def _plane_rel(k, x, y):
@@ -501,6 +501,7 @@ def slope_light(k, x, y, gain=SLOPE_GAIN, cap=None, shade=SHADE_MAX):
     else:
         c = (hn + hs) / 2 - (hw + he) / 2
     c = np.clip(c / 8.0, -1, 1)
+    calm = np.where(out > 1.02, 0.35 * calm, 1.0)               # on sunlit land the folds drew rows of little triangles
     out = out * (1 + FOLD_CREASE * c * (1 - sstep(0.0, CREASE_W, np.abs(d))) * calm)
     return out
 
