@@ -37,6 +37,8 @@ Each of these cost us hours. Traps that belong to one subject are on its page: [
 - **Climate grfs** replace base sprites again in sub-arctic and sub-tropical. A temperate-only fix does not
   show there until it gets a climate copy or a MIRROR entry. The other way round, OpenGFX's extra files can hide ours:
   its arctic and tropic wagon files did.
+- **Some house slots are drawn off the tile's corner** (`tile_boxes.json`, "at"): 1454 by (6, 5), 1455 by (3, 3). A model that ignores it
+  hangs over the road and is cut by the neighbour, as our first fountain was.
 - **Slots that towns build often** (the statue slot `1454`, parks) must not hold a unique landmark. Those belong in the church slot
   (1434–1436, once per town) or the stadium slot.
 - **8bpp = 32bpp:** what a player sees in 8bpp is finish.py's quantisation of the z1 sprite, not palettize's png/

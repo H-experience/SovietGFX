@@ -27,7 +27,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 |---|---|---|---|
 | Town houses (temperate) | 1421–1575, 4405–4417 (without the grounds below) | jobs.py, jobs_town.py | models/bld.py, town.py |
 | Plots, yards, building sites, lawns of all buildings | among 1424–1574, 4418–4486, 4570–4580, farm grounds 2106–2116, 2077, 2173, HQ 2603–2617, airfield 2636–2675 + climate copies (all in `lots_spec.py`) | lots_spec.py | models/lots.py, lots.py |
-| Monuments, parks, company statue | 1454–1457, 2632 | jobs.py | models/monuments.py |
+| Monuments, parks, company statue | 1454–1457, 2632 (tropic copies 201454, 201455) | jobs.py, climate_jobs_houses.py | models/monuments.py (list), mon_square.py, mon_memorial.py, sculpt_a.py |
 | Ground: grass, clear, rough, rocky (second set 4042–4060), concrete | 3924–4060, 1420; the same concrete as paved plots: 1536–1544, 1562, 1564, 4404, 4434, 4458, 4462 | jobs_terrain.py, jobs_town.py, climate_jobs_houses.py | terrain_gen.py (painted), terrain_grass.py, terrain_meadow.py, terrain_rough.py |
 | Fields | 4126–4296 | jobs_terrain.py | climate_terrain.py (painted; `rebuild_all.sh --only climates`, not `terrain`), terrain_fields.py |
 | Field fences and hedges | 4090–4125 | jobs_terrain.py | models/terrain_fences.py |

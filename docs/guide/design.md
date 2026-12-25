@@ -3,6 +3,9 @@
 **1x first.** Most people play at 1x. A sprite must be recognisable there before any detail at 4x counts: one clear shape, a few areas of clearly
 different brightness, and no texture finer than a pixel.
 
+- **People are sculpted, never put together from tubes and balls.** The first company statue looked like two shop-window dummies. Build a
+  figure from many body masses melted into one skin, with hands, a face and heavy folds (`models/sculpt_a.py`, `mon_memorial.py`,
+  `mon_square.py`), and check the black silhouette at 4x and 1x before any detail: a figure is only 20 pixels tall at 1x.
 - **No bare geometry.** Every box, cylinder and cone needs something that says what it is: a door, a ladder, a pipe, a railing, vents, a sign. A plain grey box
   on a roof reads as a mistake; with a door and louvres it is a machine room (`industry_detail.py` has such parts).
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.

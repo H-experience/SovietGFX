@@ -22,7 +22,8 @@
 
 ## Company colour
 
-Paint the part magenta (#a800a8 / #ff00ff) AND set `cc=True` on the job. Without the
+Paint the part magenta (#a800a8 / #ff00ff) AND set `cc=True` on the job (small cloths and stripes: also `cc_clean=True`, or their
+edges keep purple pixels in every company's colour). Without the
 flag the magenta stays raw in 32bpp; [a scan](testing.md#all-checks-at-once) catches it. Only for things a company owns (vehicles, HQ,
 stations, airports, docks, depots): industries have no owner, so OpenTTD paints their mask in a random bright colour.
 

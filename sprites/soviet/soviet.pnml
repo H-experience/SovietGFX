@@ -1755,7 +1755,7 @@ alternative_sprites(sov1453, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet
 base_graphics sov1454(1454, "sprites/soviet/png/1454.png") { [0, 0, 62, 48, -28, -27] }
 alternative_sprites(sov1454, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1454.png") { [0, 0, 252, 192, -114, -109] }
 alternative_sprites(sov1454, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1454.png") { [0, 0, 126, 97, -57, -55] }
-alternative_sprites(sov1454, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1454.png") { [0, 0, 64, 48, -29, -27] }
+alternative_sprites(sov1454, ZOOM_LEVEL_NORMAL, BIT_DEPTH_32BPP, "sprites/soviet/z1/1454.png") { [0, 0, 63, 48, -29, -27] }
 base_graphics sov1455(1455, "sprites/soviet/png/1455.png") { [0, 0, 62, 38, -30, -12] }
 alternative_sprites(sov1455, ZOOM_LEVEL_IN_4X, BIT_DEPTH_32BPP, "sprites/soviet/z4/1455.png") { [0, 0, 252, 154, -122, -51] }
 alternative_sprites(sov1455, ZOOM_LEVEL_IN_2X, BIT_DEPTH_32BPP, "sprites/soviet/z2/1455.png") { [0, 0, 126, 77, -61, -25] }
