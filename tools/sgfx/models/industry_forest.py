@@ -18,6 +18,8 @@ from models.climate_industry_common import ckind
 COLS = 15.2                 # |y - x| a crown may reach
 
 SEED_TREES = ((1.4, 2.4, "pine", 13.4, 81), (1.0, 9.4, "birch", 10.4, 84))      # left standing on the cut
+# bare crowns are brown spots in the white wood: one birch and one larch a tile, half a tile apart, or they line up
+NORTH_MIX = tuple({4: "birch", 16: "aspen"}.get(k, "pine" if k % 3 == 1 else "spruce") for k in range(23))
 NORTH = {"spruce": "sib_spruce", "pine": "sib_pine", "birch": "birch", "aspen": "larch"}
 
 
@@ -105,7 +107,7 @@ def wood(age, north):
         return
     for t in {1: lambda: layout(20, 5, ("birch", "spruce", "birch", "pine", "spruce"), 3.4, 6.2),
               2: lambda: layout(20, 3, ("pine", "birch", "pine", "spruce"), 7.0, 10.0),
-              3: lambda: layout(23, 1, ("spruce", "birch", "spruce", "pine", "spruce", "birch", "spruce", "aspen" if not north else "pine", "pine"), 10.0, 15.2)}[age]():
+              3: lambda: layout(23, 1, NORTH_MIX if north else ("spruce", "birch", "spruce", "pine", "spruce", "birch", "spruce", "aspen", "pine"), 10.0, 15.2)}[age]():
         tree(*t, north=north)
     grass_tufts(age, (0, 26, 20, 16)[age] // (2 if north else 1), north)
     if age == 1:
