@@ -108,3 +108,8 @@ becomes one grey wall. At most two or three settings in total: each one is a sec
 
 Trees in town plots, parks, monuments and at the roadside (4626, 104626, 204626) still have the old round crowns; the
 landscape trees were redone in 1.4. Redo them together with the houses in 1.5 (`tree_embed_scan.py` lists the sprites).
+
+Step 1 done 2026-12-25 (branch v15-blocks, `models/cityblock.py`, sprites 1432 and 1545, temperate only, finished stage only): the
+joint works in the game in both directions, in rows, corners, groups and on slopes. L plan with the courtyard at the back, both
+fronts on the tile's edge. With only two similar designs a city at 1x turns into a grey carpet, and replacing the towers
+costs the skyline: the family needs different wall and roof colours, and towers, landmarks and offices stay.

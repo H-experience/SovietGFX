@@ -30,7 +30,9 @@ def add_town(house, add):
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
     # small block of flats 1968 (house 2, 12 x 12 box)
-    house((1430, 1431, 1432), "smallflats")
+    one(1430, "smallflats", stage=1)
+    one(1431, "smallflats", stage=2)
+    add(1432, "cityblock", args=dict(kind="panel"), flags="")
 
     # office block 1957 (house 1, box 14 x 16): polyclinic
     house((1426, 1427, 1428), "polyclinic")
