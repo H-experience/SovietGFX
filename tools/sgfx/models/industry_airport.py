@@ -1314,7 +1314,7 @@ def dock_slope(slope="ne"):
                 (0.0, bb + 0.05, zr(0.0) + 0.02)], [(0, 1, 2, 3)], mat("#9c9c98", metal=0.7, tex="flat"), "rail")
     dkm = mat("#3c3e3c", tex="flat")
     # transit shed on the high end: brick below, sheet cladding above, a band of windows, sliding doors behind a loading
-    # platform with its canopy; a slate roof with a ridge ventilator. Company colour: the doors only
+    # platform with its canopy; a slate roof with a ridge ventilator. Company colour: the foot of the doors only, whole doors looked like lit windows
     from models import industry_detail as D, roofs
     s0, s1 = (0.4, 7.4) if hi0 else (8.6, 15.6)
     zs, w0, w1, eave = LEVEL, b0 + 0.4, b1 - 0.9, LEVEL + 4.3
@@ -1331,12 +1331,14 @@ def dock_slope(slope="ne"):
     face = lambda f, plane, z, h, u0, u1, rows: D.glazing(f, 0.0, 0.0, plane, plane, z, h, u0, u1, pitch=0.85, rows=rows, frame="#c8c4b8", sill=False)
     face(side, w1 + 0.03, zs + 3.2, 0.75, s0 + 0.5, s1 - 0.5, 1)
     cd_ = mat("#a800a8", tex="flat")                                                  # dimmed: a bright company must not glow
+    steel = mat("#6a7670", rough=0.6, metal=0.3, tex="metal")
     for dc in (s0 + 1.9, s1 - 1.9):
         F.box(dc - 1.25, w1, zs + 0.45, dc + 1.25, w1 + 0.05, zs + 2.65, stone)
-        F.box(dc - 1.1, w1 + 0.05, zs + 0.45, dc + 1.1, w1 + 0.12, zs + 2.55, cd_)
+        F.box(dc - 1.1, w1 + 0.05, zs + 1.15, dc + 1.1, w1 + 0.12, zs + 2.55, steel)
+        F.box(dc - 1.1, w1 + 0.05, zs + 0.45, dc + 1.1, w1 + 0.12, zs + 1.15, cd_)
         for u in (-1.1, -0.04, 1.02):
             F.box(dc + u, w1 + 0.12, zs + 0.45, dc + u + 0.08, w1 + 0.16, zs + 2.55, dkm)
-        for z in (0.45, 1.5, 2.47):
+        for z in (0.45, 1.11, 2.47):
             F.box(dc - 1.1, w1 + 0.12, zs + z, dc + 1.1, w1 + 0.15, zs + z + 0.08, dkm)
     F.box(s0, w1, zs - 0.3, s1, b1 - 0.05, zs + 0.4, stone)                            # loading platform, rubber edge
     F.box(s0, b1 - 0.05, zs + 0.2, s1, b1, zs + 0.4, mat("#1c1c1a", tex="flat"))
@@ -1354,10 +1356,11 @@ def dock_slope(slope="ne"):
     F.box(s0 + 1.2, bm_ - 0.8, zt + 0.5, s1 - 1.2, bm_ + 0.8, zt + 0.62, mat("#64625c", tex="roof"))
     if hi0:                                                          # the end that faces the water and the viewer
         F.box(s1, bm_ - 1.6, zs, s1 + 0.05, bm_ + 1.6, zs + 2.75, stone)
-        F.box(s1 + 0.05, bm_ - 1.4, zs, s1 + 0.12, bm_ + 1.4, zs + 2.6, cd_)
+        F.box(s1 + 0.05, bm_ - 1.4, zs + 0.8, s1 + 0.12, bm_ + 1.4, zs + 2.6, steel)
+        F.box(s1 + 0.05, bm_ - 1.4, zs, s1 + 0.12, bm_ + 1.4, zs + 0.8, cd_)
         for u in (-1.4, -0.05, 1.3):
             F.box(s1 + 0.12, bm_ + u, zs, s1 + 0.16, bm_ + u + 0.1, zs + 2.6, dkm)
-        for z in (0.05, 1.3, 2.5):
+        for z in (0.0, 0.75, 2.5):
             F.box(s1 + 0.12, bm_ - 1.4, zs + z, s1 + 0.15, bm_ + 1.4, zs + z + 0.1, dkm)
         face(end_, s1 + 0.03, zs + 3.2, 0.75, w0 + 0.5, w1 - 0.5, 1)
         F.box(s1, bm_ - 1.9, eave + 0.05, s1 + 0.1, bm_ + 1.9, eave + 0.85, mat("#2c4454", tex="flat"))
