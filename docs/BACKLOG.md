@@ -98,3 +98,16 @@ Measured in the server save classic.sav (62,952 house tiles; share of tiles that
 
 So one house or a small family is too little: use one shared system of edges, floor height and roof line for all city
 blocks, with heights in two or three fixed steps. First step: two different blocks that fit together, seen in the game.
+
+Order of work for 1.5 (agreed 2026-12-25). Stop, and drop the feature, as soon as a step fails:
+
+1. Two different blocks that fit together, in the game: alone, pair, row, slope. Stop if the joint looks fake.
+2. A setting "City blocks: separate / merged", so the old look stays. Since OpenTTD 14 a base set can have parameters
+   (changelog: #11347; `extra_params` in `base_media_graphics.h`). They only reach the extra GRF, so the merged houses
+   have to replace the normal ones from there. Not tested yet. Older versions show the default look only.
+   If it does not work, ask the owner again whether the old look may be replaced.
+3. Four blocks in a real city from the server save. The owner decides on the picture, old against new.
+4. All 14 types, only after a yes to step 3.
+
+Landmarks, churches, cinemas and cottages do not merge. The fronts must differ (colour, balconies, shops), or it
+becomes one grey wall. At most two or three settings in total: each one is a second set of pictures to make and test.
