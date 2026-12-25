@@ -6,6 +6,7 @@ only +X / +Y faces and tops visible.
 import math
 import kit
 from kit import box, cyl, cone, mat, mesh, text, limb, ball, rod
+from models import mon_square
 
 GRANITE = "#6c4038"          # red granite
 GREY_GRANITE = "#8c8c88"
@@ -516,7 +517,7 @@ def honour_board(stage=3):
     lamp(9.0, 12.2)
 
 
-KINDS = dict(honour_board=honour_board, lenin_statue=lenin_statue, fountain=fountain, park_bust=park_bust, war_memorial=war_memorial,
+KINDS = dict(honour_board=mon_square.park_sculpture, lenin_statue=lenin_statue, fountain=mon_square.fountain, park_bust=park_bust, war_memorial=war_memorial,
              company_statue=company_statue)
 
 
