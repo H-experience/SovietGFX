@@ -178,11 +178,13 @@ def canopy(F, tile, glass=False):
         sheet(S, u - 0.04 if u else 0, u + 0.04, *LIGHT, md, lift=0.06, th=0.07)
     for d in LIGHT:
         sheet(S, 0, TILE, d - 0.05, d + 0.05, md, lift=0.05, th=0.12)
-    # ridge cap, eave gutter with the company colour below it, the end boards
+    # ridge cap, eave gutter, the end boards; the company colour only on the board that faces the viewer (of the other one its end
+    # would show as a stray dot)
+    cc = mat(CC, tex="flat")
     sheet(S, 0, TILE, 0.0, 0.25, mat(SEAM, tex="metal"), lift=0.09, th=0.08)
     S.box(0, EAVE - 0.1, EAVE_Z - 0.05, TILE, EAVE + 0.08, EAVE_Z + 0.12, ms)
-    S.box(0, EAVE - 0.08, EAVE_Z - 0.36, TILE, EAVE + 0.02, EAVE_Z - 0.05, mat(CC, tex="flat"))
-    S.box(0, 0.0, RIDGE_Z - 0.34, TILE, 0.1, RIDGE_Z + 0.02, mat(CC, tex="flat"))
+    S.box(0, EAVE - 0.08, EAVE_Z - 0.36, TILE, EAVE + 0.02, EAVE_Z - 0.05, cc if S.rear else ms)
+    S.box(0, 0.0, RIDGE_Z - 0.34, TILE, 0.1, RIDGE_Z + 0.02, ms if S.rear else cc)
     for u0, u1 in ((0.0, 0.1), (TILE - 0.1, TILE)):
         sheet(S, u0, u1, 0.0, EAVE, ms, lift=-0.26, th=0.36)
 

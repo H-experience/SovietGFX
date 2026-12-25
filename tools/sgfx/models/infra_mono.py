@@ -653,7 +653,7 @@ def _canopy(F, tile, glass, IS, rt):
     """Half an island's canopy. Monorail: a flat slab under grey roofing felt between light concrete edge beams. Maglev: folded plates across
     the platform with a sawtooth edge. Both with the company colour along the edge."""
     S = IS.Side(F, "rear" if tile == "a" else "front")
-    Z, E = SLAB_Z, IS.EAVE
+    Z, E = SLAB_Z, IS.EAVE if S.rear else 3.5      # the front one stands between the viewer and its train: shorter
     mc, md = mat(CONC, tex="panel"), mat(CONC_D, tex="panel")
     if glass:                          # the transparent child sprite must exist: a dot
         top = Z + (0.28 if rt == "mono" else 0.2)
@@ -667,8 +667,10 @@ def _canopy(F, tile, glass, IS, rt):
         S.box(0, E - 0.4, Z, TILE, E, Z + 0.42, mc)                                  # edge beam
         for u in IS.COLS:              # the slab is stiffened over the columns
             S.box(u - 0.16, 0.0, Z + 0.2, u + 0.16, E - 0.4, Z + 0.36, mc)
-        S.box(0, E - 0.03, Z + 0.1, TILE, E + 0.03, Z + 0.34, mat(CC, tex="flat"))
-        S.box(0, 0, Z + 0.04, TILE, 0.05, Z + 0.24, mat(CC, tex="flat"))
+        if S.rear:                     # the company colour only on the edge that faces the viewer
+            S.box(0, E - 0.03, Z + 0.1, TILE, E + 0.03, Z + 0.34, mat(CC, tex="flat"))
+        else:
+            S.box(0, 0, Z + 0.04, TILE, 0.05, Z + 0.24, mat(CC, tex="flat"))
         return
     zv, zr, th, p = Z + 0.2, Z + 0.95, 0.18, TILE / FOLDS
     lit, dark = mat("#b2aea4", tex="panel"), mat("#7e7b74", tex="panel")
@@ -681,7 +683,8 @@ def _canopy(F, tile, glass, IS, rt):
     for d0, d1 in ((0.05, 0.16), (E - 0.19, E - 0.03)):                                       # tie beam under the folds
         S.box(0, d0, Z, TILE, d1, Z + 0.2, mc)
         a, b = (0, 0.05) if d0 < 1 else (E - 0.03, E + 0.03)
-        S.box(0, a, Z - 0.04, TILE, b, Z + 0.22, mat(CC, tex="flat"))
+        if S.rear == (d0 > 1):
+            S.box(0, a, Z - 0.04, TILE, b, Z + 0.22, mat(CC, tex="flat"))
 
 
 def _pavilion(F, axis, rt, IS):
