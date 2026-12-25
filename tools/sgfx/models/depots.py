@@ -125,7 +125,7 @@ def ladder(P, s, z0, z1, w=0.5):
         z += 0.36
 
 
-def leaf(F, u0, v, h, n=2, w=0.85, far=False, glazed=True):
+def leaf(F, u0, v, h, n=2, w=0.85, far=False):
     """One side of the open folding gate: n panels folded against each other, standing out from the wall at u0 beside the
     opening. The panel ends stay inside the tile."""
     m, fr = mat(CC, tex="flat"), mat("#3c3e3c", rough=0.6, metal=0.3, tex="flat")
@@ -146,9 +146,8 @@ def leaf(F, u0, v, h, n=2, w=0.85, far=False, glazed=True):
         part(0.0, 1.0, h - 0.14, h + 0.02, t + 0.04, fr)
         part(0.0, 0.08, 0.12, h, t + 0.04, fr)
         part(0.92, 1.0, 0.12, h, t + 0.04, fr)
-        if glazed:
-            part(0.18, 0.82, h * 0.56, h * 0.86, t + 0.03, g)
-            part(0.46, 0.54, h * 0.56, h * 0.86, t + 0.05, fr)
+        part(0.18, 0.82, h * 0.56, h * 0.86, t + 0.03, g)
+        part(0.46, 0.54, h * 0.56, h * 0.86, t + 0.05, fr)
 
 
 def stripes(P, s0, s1, z0, n=4, h=0.4):
@@ -467,7 +466,7 @@ def modern(F, rt):
     F.box(u1 - 0.6, vb, 0, u1, g0, gh, light)
     G = F.wall("gate", u1)
     stripes(G, g0 - 0.45, g0, 0.0, n=5)
-    leaf(F, u1 + 0.05, g0 - 0.6, gh - 0.2, n=2, w=0.78, far=True, glazed=False)
+    leaf(F, u1 + 0.05, g0 - 0.6, gh - 0.2, n=2, w=0.78, far=True)
     P.take("back", t)
 
     t = set(bpy.data.objects)
@@ -476,7 +475,7 @@ def modern(F, rt):
     F.box(u1 - 0.6, g1, 0, u1, vf, gh, light)
     F.box(u1 - 0.6, vb, gh, u1, vf, H, light)
     stripes(G, g1, g1 + 0.45, 0.0, n=5)
-    leaf(F, u1 + 0.05, g1 + 0.1, gh - 0.2, n=2, w=0.78, glazed=False)
+    leaf(F, u1 + 0.05, g1 + 0.1, gh - 0.2, n=2, w=0.78)
     S, E = F.wall("front", vf), F.wall("end", u0)
     lamp(G, (g0 + g1) / 2, gh + 0.25)
     for Q, a, b in ((S, u0, u1), (E, vb, vf)):
