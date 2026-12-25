@@ -150,7 +150,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `terrain_gen.py` `[ID\|MATERIAL ...]` | Procedural ground tiles (grass, bare land, rough, rocks, concrete, fields) |
 | `terrain_grass.py` | The temperate grass and cleared earth |
 | `terrain_meadow.py` | The plants of the temperate grass |
-| `terrain_rough.py` | What grows and lies on temperate rough land (4000-4022) and rocky land (4023-4060) |
+| `terrain_rough.py` | What grows and lies on temperate rough land (4000-4022) and rocky land (4023-4060); all climates' stones |
 | `water_gen.py` `[ID\|NAME ...]` | Procedural temperate shore / water-edge sprites |
 | `water_remask.py` `[--check]` | Give every water pixel of our sprites the current water pattern |
 | `water_restyle.py` `ID ...` | NOT IN USE (don't run it on aqueducts) |
