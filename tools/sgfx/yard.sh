@@ -45,6 +45,11 @@ terrain_type = 1
 quantity_sea_lakes = 2
 infinite_money = true
 max_loan = 2000000000
+town_council_tolerance = 3
+[economy]
+found_town = 1
+[station]
+never_expire_airports = true
 [construction]
 build_on_slopes = true
 extra_tree_placement = 0

@@ -106,7 +106,21 @@ def clean_paint(im):
 
 def render_of(job, renderdir):
     im = Image.open(os.path.join(renderdir, "%s.png" % job["id"]))
+    if job.get("steady"):
+        im = steady(im, os.path.join(renderdir, "%s.png" % job["steady"]))
     return trim_tile(job["id"], clean_paint(im) if job.get("paint") else im)
+
+
+def steady(im, first, tol=12):
+    """An animation's frame (steady=ID of its first frame): what stands still becomes exactly the first frame's pixels. The turning part
+    changes the light on the rest by a shade or two, and in 8bpp a wall then jumps between two palette colours."""
+    import numpy as np
+    if not os.path.exists(first):
+        print("WARNING: no render of the first frame, %s: this frame may shimmer" % first)
+        return im
+    a, b = (np.asarray(i.convert("RGBA")).astype(int) for i in (im, Image.open(first)))
+    same = (np.abs(a - b).max(-1) <= tol) & (a[..., 3] == b[..., 3])
+    return Image.fromarray(np.where(same[..., None], b, a).astype("uint8"), "RGBA")
 
 
 _boxes = {}

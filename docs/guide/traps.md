@@ -70,6 +70,8 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   (at 1x, `MarkTileDirtyByTile`). Trees, crane jibs and fences must not stick out sideways: `render.py` slides plants inwards
   (`treeplace.keep_in_tile`), `palettize.py` cuts the soft edge and warns above 1 px, and `redraw_scan.py` checks every such sprite.
 - A ground sprite is drawn before all buildings: whatever stands on it must stay inside its own diamond on screen (an HQ flag was cut off by the wing).
+- An animated building (the airport radar, 2680-2691): the part that turns changes the light on the walls by a shade, and in 8bpp a wall then jumps between two
+  palette colours. The job flag `steady=FIRST_ID` takes everything that stands still from the first frame. Render all frames together.
 - Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
 - Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
   worse than OpenGFX in the same scene.
