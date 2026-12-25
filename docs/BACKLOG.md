@@ -88,3 +88,13 @@ picture cannot react to its neighbours. The effect must come from the drawing al
 - Check: fixed sprite offsets per house, drawing order at the tile border, construction stages, snow versions.
 
 Separate idea, not 1.5: a houses NewGRF ("Soviet Towns") with real 2x2 buildings and pictures that do react to neighbours.
+
+Measured in the server save classic.sav (62,952 house tiles; share of tiles that touch a partner):
+
+- One mid-height house type alone: 7 to 11 %, best 22 % (type 2, small block of flats).
+- Best family of 4 types (2, 27, 28, 30): 36 %. Best 6 (plus 1, 13): 45 %.
+- All 14 office and flat types: about 60 %, 24 % in rows of 3 or more.
+- Types 6 and 26 (cottages, villas) are half of all tiles and 70 % touch each other, but they stay separate houses.
+
+So one house or a small family is too little: use one shared system of edges, floor height and roof line for all city
+blocks, with heights in two or three fixed steps. First step: two different blocks that fit together, seen in the game.
