@@ -517,7 +517,7 @@ def honour_board(stage=3):
 
 
 KINDS = dict(honour_board=honour_board, lenin_statue=lenin_statue, fountain=fountain, park_bust=park_bust, war_memorial=war_memorial,
-             company_statue=company_statue)
+             company_statue=lambda **kw: __import__("models.sculpt_a", fromlist=["x"]).company_statue(**kw))
 
 
 def build(kind, **kw):
