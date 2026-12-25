@@ -57,13 +57,19 @@ def strip(z0, z1, out, m):
 
 # ---------------------------------------------------------------- roofs
 
+# felt roofs of the corner houses besides bld.ROOF_PAL; "calm" for the house that repeats most: hardly any difference between the strips
+ROOFS = dict(grey=("#6b6b69", "#5e5e5c", "#757573"), calm=("#696762", "#64625d", "#6e6c67"))
+
+
 def felt_roof(top, wall, roof="aluminium", seed=61):
-    """Flat roof: felt laid in strips across each wing, a low edge with a metal drip, vents over the kitchens, the way out, aerials."""
+    """Flat roof: felt laid in strips across each wing, a low edge with a metal drip, vents over the kitchens, the way out, aerials.
+    The calm one has fewer things on it, all of concrete."""
+    calm = roof == "calm"
     strip(top - 0.05, top + 0.30, 0.14, mat(SLAB, tex="panel"))
     body(top, top + 0.16, mat(SLAB, tex="panel"))
     cap = mat(bld.CAP, rough=0.6, metal=0.3, tex="metal")
     strip(top + 0.30, top + 0.36, 0.17, cap)
-    field, dark, light = (mat(c, rough=0.95, tex="roof") for c in bld.ROOF_PAL[roof])
+    field, dark, light = (mat(c, rough=0.95, tex="roof") for c in ROOFS.get(roof) or bld.ROOF_PAL[roof])
     rnd = random.Random(seed)
     z = top + 0.16
     q = T - 0.2
@@ -82,13 +88,15 @@ def felt_roof(top, wall, roof="aluminium", seed=61):
     strip2 = mat(SLAB, tex="panel")
     box(q, 0.0, z - 0.12, T + 0.02, T + 0.02, z + 0.1, strip2)          # the low edge along both streets
     box(EX, q, z - 0.12, q, T + 0.02, z + 0.1, strip2)
-    for x, y in ((2.6, 10.6), (6.6, 13.6), (13.4, 6.4), (10.6, 2.4), (13.2, 13.6)):
-        roofs.vent_stack(x, y, z, h=0.75 + rnd.random() * 0.35)
+    vents = ((2.6, 10.6), (6.6, 13.6), (13.4, 6.4), (10.6, 2.4), (13.2, 13.6))
+    for x, y in vents[::2] if calm else vents:
+        roofs.vent_stack(x, y, z, h=0.75 + rnd.random() * 0.35, brick=not calm)
     roofs.roof_hatch(10.6, 10.8, z)
     for x, y in ((4.6, 12.0), (12.0, 4.4)):
         roofs.drain(x, y, z + 0.03)
     roofs.tv_mast(9.0, 13.6, z, h=2.6, along="x", seed=seed)
-    roofs.tv_mast(13.8, 9.4, z, h=2.2, along="y", seed=seed + 1)
+    if not calm:
+        roofs.tv_mast(13.8, 9.4, z, h=2.2, along="y", seed=seed + 1)
 
 
 # ---------------------------------------------------------------- balconies, doors, shops
@@ -290,9 +298,19 @@ def panel(stage=3):
     felt_roof(top, wall)
 
 
-def pane(face, wall, c, w, z, h, d=0.14, bars=1, on=_on, frame=kit.MULLION):
+def dark_glass():
+    """Window glass without the lit rooms and the blue reflections: on the commonest house the eye would find the same bright window in every copy."""
+    m = glz(GLASS).copy()
+    ramp = next(n for n in m.node_tree.nodes if n.type == "VALTORGB").color_ramp
+    for e, pos in zip(list(ramp.elements), (0.0, 0.5, 0.985, 0.992, 0.998)):
+        e.position = pos
+    kit._tex_of[m.name] = "glass"
+    return m
+
+
+def pane(face, wall, c, w, z, h, d=0.14, bars=1, on=_on, frame=kit.MULLION, glass=None):
     """One window: its own pane of glass (so every one reflects a little differently), a frame and bars upright bars."""
-    on(face, wall, c - w / 2, c + w / 2, z, z + h, 0, d, glz(GLASS))
+    on(face, wall, c - w / 2, c + w / 2, z, z + h, 0, d, glass or glz(GLASS))
     m, t = mat(frame, tex="flat"), 0.07
     for k in range(bars + 2):
         u = c - w / 2 + (w - t) * k / (bars + 1)
@@ -308,7 +326,8 @@ def low(stage=3):
     top = PLINTH + floors * FH
     body(0, PLINTH - 0.01, mat("#6c6862"))
     body(PLINTH, top, mat(wall, tex="panel"))
-    j, light = mat("#8f8264"), mat("#dcd6c6", tex="panel")
+    j, light = mat("#a59672"), mat("#dcc89c", tex="panel")
+    g = dark_glass()
     doors = dict(x=2, y=3)
     for f in range(1, floors):
         strip(PLINTH + f * FH - 0.06, PLINTH + f * FH + 0.06, 0.04, j)
@@ -320,13 +339,13 @@ def low(stage=3):
             if i == doors[face]:                                         # the stairs: a light strip, landing windows between the storeys
                 _on(face, T, bay(i) - 0.95, bay(i) + 0.95, 3.2, top - 0.1, 0, 0.09, light)
                 for f in range(floors - 1):
-                    pane(face, T, bay(i), 1.2, PLINTH + f * FH + 2.45, 1.0, d=0.16)
+                    pane(face, T, bay(i), 1.2, PLINTH + f * FH + 2.45, 1.0, d=0.16, glass=g)
                 continue
             for f in range(floors):
-                pane(face, T, bay(i), 1.75 if i % 2 else 1.3, PLINTH + f * FH + 0.8, 1.4, bars=2 if i % 2 else 1)
+                pane(face, T, bay(i), 1.75 if i % 2 else 1.3, PLINTH + f * FH + 0.8, 1.4, bars=2 if i % 2 else 1, glass=g)
         entrance(face, bay(doors[face]))
-    balconies((1, 4), range(1, floors), ("#a07c40", "#98743a", "#a8864c"), salt=1, styles=("panel", "white", "laundry", "panel", "skis", "rail", "brown"))
-    felt_roof(top, wall, roof="ruberoid", seed=67)
+    balconies((1, 4), range(1, floors), ("#b4925a", "#ae8c54", "#b89660"), salt=1, styles=("panel", "skis", "rail", "panel", "laundry"))
+    felt_roof(top, wall, roof="calm", seed=67)
 
 
 def shopblock(stage=3):
@@ -350,7 +369,7 @@ def shopblock(stage=3):
                 pane(face, T, (i + 0.5) * T / n, 1.55, z + 0.8, 1.4, d=0.12, bars=1 + i % 2)
     shop_front(dict(x=("#3f5c7c", "КНИГИ"), y=("#3f5c7c", "АПТЕКА")),
                dict(x=("#8c4438", "#3c5478", "#b89c5c", "#4c6448", "#c8c0ac"), y=("#d4d0c4", "#c4ccc8", "#7ca494", "#d8d4c8", "#a4b4b4")))
-    felt_roof(top, wall, roof="bitumen", seed=71)
+    felt_roof(top, wall, roof="grey", seed=71)
 
 
 # ---------------------------------------------------------------- the free-standing houses
@@ -520,7 +539,7 @@ def slab5(stage=3):
     w = (x1 - x0) / 3
     for f in range(floors):                                              # the end wall: blank panels, one row of small windows
         pane("y", y1, x0 + 1.5 * w, 1.0, PLINTH + f * FH + 0.8, 1.35, on=put)
-    bld._roof[0] = "ruberoid"
+    bld._roof[0] = "aluminium"
     zt = bld.flat_roof(x0, y0, x1, y1, top, m_wall=mat(wall, tex="panel"), h=0.55, seed=23)
     roof_kit(x0 + 0.8, y0 + 0.8, x1 - 0.8, y1 - 0.8, zt, seed=5, n=5, hatch=(8.0, 8.0), masts=2)
     bld.yard(seed=13, trees=((14.6, 7.6, "lime", 9.0), (1.2, 14.8, "poplar", 13.0), (14.9, 14.8, "birch", 9.0)),
@@ -565,7 +584,7 @@ def shopslab(stage=3):
     box(x0 + 0.2, y1, shop - 0.05, x1 + 0.05, ys + 0.15, shop + 0.02, mat("#4c4945", tex="roof"))
     put("y", ys + 0.35, x1 - 9.2, x1 - 0.8, shop - 0.12, shop + 0.92, -0.12, 0.0, mat("#8c7444", tex="flat"))
     text("ГАСТРОНОМ", x1 - 1.1, ys + 0.35, shop + 0.05, 0.78, mat("#ece4d0", tex="flat"), face="y", width=7.8, depth=0.05)
-    bld._roof[0] = "ruberoid"
+    bld._roof[0] = "gravel"
     zt = bld.flat_roof(x0, y0, x1, y1, top, m_wall=mat(wall, tex="panel"), h=0.55, seed=27)
     roof_kit(x0 + 0.8, y0 + 0.8, x1 - 0.8, y1 - 0.8, zt, seed=9, n=5, hatch=(8.0, 7.6), masts=1)
     bld.yard(seed=14, trees=((14.6, 1.6, "lime", 9.0),), bushes=((12.4, 1.8, 0.7),))
