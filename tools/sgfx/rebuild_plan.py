@@ -32,8 +32,8 @@ AREAS = {
                  "climate_south"},
 }
 # vehicle models whose company colour gets veh_defringe.py (the climate vehicles of models/climate_vehicles.py
-# use base ids inside the same 2733-3904 range; ships and effects are left alone)
-DEFRINGE = {"veh", "rail", "planes", "climate_vehicles"}
+# use base ids inside the same 2733-3904 range; effects are left alone)
+DEFRINGE = {"veh", "rail", "ships", "planes", "climate_vehicles"}
 PAINTED = {"terrain_ground": "painted-terrain", "water_painted": "painted-water",
            "climate_ground": "painted-climate", "extra_found": "painted-found"}
 
