@@ -81,8 +81,8 @@ The test for it: [testing.md](testing.md#flicker-test).
 ### Things that look cheap at 4x
 
 - Ball-and-stick trees inside building models: use `models/treeplace.py`, not `kit.ball`.
-- Changing the crowns in `terrain_trees.py` changes every house, park and industry with a tree in it (`tree_embed_scan.py` lists them).
-  The landscape's own broadleaves are in `wood_trees.py` (`wood=True` in the jobs) and touch nothing else.
+- Changing the skeleton or the TOWN table in `wood_trees.py`, or the spruce in `terrain_trees.py`, changes every house, park and industry with a tree in it (`tree_embed_scan.py` lists them).
+  An entry of its TREES table alone touches only the landscape (`wood=True` in the jobs).
 - Toy-box vehicles on industry tiles: build them from `trucks.py` / `vparts.py` parts (`models/industry_vehicles.py`).
 - Deep pits cut into tiles: OpenTTD crops a ground sprite 16 px below its diamond, so model a pit as one
   continuous terrain mesh and show each tile only through its own diamond (`models/industry_pit.py`).

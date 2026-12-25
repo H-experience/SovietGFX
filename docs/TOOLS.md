@@ -64,7 +64,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `mono_check.py` `[RENDERDIR=qa/r] [COMPDIR=qa/rc] [--blk=4\|2\|1] [--sheet=OUT.png]` | Every flat junction combination of the monorail and the maglev, stacked from the composites (mono_post.py) as rail_cmd.cpp DrawTrackBits() draws them |
 | `mono_flicker.sh` `SAVE OUT_PREFIX X Y [ZOOM] [SHOTS]   (env SET_DIR = bundle) flicker_ingame.sh on a saved game` | Loads SAVE with the bundle, scrolls to tile X,Y at ZOOM (0 = 4x, 2 = 1x) and, once a month, takes the viewport / full render pair; flicker_diff.py compares |
 | `overhang_audit.py` `[--min N] [--ids A-B,C ...] [--extra]` | Where do our sprites paint outside OpenGFX's? |
-| `redraw_scan.py` `[--strict] [--ogfx] [--all] [ID ...]` | House, construction, industry and object sprites wider than the area the game redraws |
+| `redraw_scan.py` `[--strict] [--ogfx] [--all] [ID ...]` | House, construction, industry, object and roadside tree sprites wider than the area the game redraws |
 | `saveflicker.sh` `BUNDLE_DIR SAVE.sav OUT_PREFIX NAME:X:Y[:ZOOM] ...` | Flicker test at places in a savegame, without any window |
 | `set_check.py` `NAME` | One of the quick checks of the sprite files that check_all.sh runs |
 | `signal_compare.py` `OUT.png SHOT_A.png SHOT_B.png [AREA=block] [--side right\|left]` | Side by side crops of every signal of signal_ingame.sh's 4x shots (OUT_PREFIX-<area>-big.png) of two base sets |

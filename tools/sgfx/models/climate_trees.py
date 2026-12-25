@@ -15,6 +15,7 @@ willow, juniper (archa), pistachio, and the desert shrubs saxaul, tamarisk, came
 and kok_saghyz, the crop of the rubber plantation tile.
 """
 import math, random
+import bpy
 from models import terrain_trees as TT
 from models.terrain_trees import Leaves, leafmat, leafmats, barkmat, lobe, crown, conifer_body, branches, twigs
 from kit import mat, limb
@@ -55,7 +56,7 @@ def _core(cols, mute):
 # --------------------------------------------------------------------------- conifers
 
 def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leaders=1, flat=False, mute=0.12,
-            snow=False, snow_amount=0.85, snow_col=SNOW):   # (review L3: 0.5 left too little snow to read at 1x / 8bpp)
+            snow=False, snow_amount=0.85, snow_col=SNOW, z0=0.06):   # (review L3: 0.5 left too little snow to read at 1x / 8bpp)
     """Tiered conifer: a dark core under drooping fronds of needle cards (Siberian spruce, pine, archa)."""
     s = SCALE[stage]
     H, R = H * s * rnd.uniform(0.92, 1.06), R * s * rnd.uniform(0.9, 1.1)
@@ -77,12 +78,12 @@ def conifer(rnd, stage, H, R, cols, bark_col, droop=0.45, tiers_per_m=0.9, leade
     for li in range(leaders):
         if li == 0:
             ox = oy = 0.0
-            hh, rr, z0 = H, R, 0.06
+            hh, rr, zb = H, R, z0
         else:
             ox, oy = rnd.uniform(-0.25, 0.25) * R, rnd.uniform(-0.25, 0.25) * R
-            hh, rr, z0 = H * rnd.uniform(0.8, 0.92), R * 0.7, 0.45
+            hh, rr, zb = H * rnd.uniform(0.8, 0.92), R * 0.7, 0.45
             limb((0, 0, hh * 0.4), (ox, oy, hh), tr * 0.6, 0.04, bark, n=6)
-        conifer_body(Lv, rnd, hh, rr, mats, core, s, keep, droop=droop, tiers_per_m=tiers_per_m * 0.85, z0=z0,
+        conifer_body(Lv, rnd, hh, rr, mats, core, s, keep, droop=droop, tiers_per_m=tiers_per_m * 0.85, z0=zb,
                      flat=flat, ox=ox, oy=oy, snow=snowm, snow_amount=snow_amount)
     Lv.flush()
 
@@ -330,9 +331,10 @@ def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
     if species == "sib_spruce" and street:
         # the avenue tree of the north (critic N3: the bare birch was a grey-white wire tangle that hid whole
         # streets): a young, narrow, dark spruce with frosted fronds. One sprite stands on every
-        # street, a tree per tile side, so it has to be small and solid: road and houses show between them.
-        conifer(rnd, stage, 11.5, 2.45, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.5,
-                tiers_per_m=1.1, snow=snow, snow_amount=0.6, snow_col=FROST)
+        # street, two trees per tile side, so it has to be small and solid: road and houses show between them. The lowest
+        # boughs are cut off, so a trunk stands on the pavement.
+        conifer(rnd, stage, 10.5, 2.15, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.5,
+                tiers_per_m=1.1, snow=snow, snow_amount=0.6, snow_col=FROST, z0=0.25)
     elif species == "sib_spruce":
         conifer(rnd, stage, 17.0, 2.4, ("#26422e", "#2c4834", "#203826", "#32503a"), "#463a2e", droop=0.55,
                 tiers_per_m=1.0, snow=snow)
@@ -395,9 +397,14 @@ def _build(species, stage, rnd, seed, snow, street=False, autumn=False):
 
 def build(species="sib_spruce", stage=3, seed=1, snow=False, street=False, autumn=False, wood=False):
     """wood=True: the landscape's sprites (wood_trees.py; its conifers are still the ones here)."""
+    from models import wood_trees
+    if street and species == "poplar_pyr":
+        return wood_trees.street(species, seed, 14.0)
     if wood:
-        from models import wood_trees
         if species in wood_trees.TREES:
             return wood_trees.build(species, stage, seed, autumn=autumn, winter=snow)
     rnd = random.Random(seed * 37 + stage)
+    before = set(bpy.data.objects)
     _build(species, stage, rnd, seed, snow, street, autumn)
+    if street:
+        wood_trees.to_kerb(before)

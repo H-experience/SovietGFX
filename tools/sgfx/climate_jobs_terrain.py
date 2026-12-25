@@ -49,7 +49,7 @@ def add_jobs(add):
     # town roadside trees (one sprite each, the grown tree): a narrow young spruce with a pale bloom, no snow
     # in the north (the one sprite stands in every street, snowy or not), a poplar in the south
     add(ARCTIC + 4626, "climate_trees", test=True, args=dict(species="sib_spruce", stage=3, seed=71, snow=True, street=True))
-    add(TROPIC + 4626, "climate_trees", test=True, args=dict(species="poplar_pyr", stage=3, seed=72))
+    add(TROPIC + 4626, "climate_trees", test=True, args=dict(species="poplar_pyr", stage=3, seed=2, street=True))
 
 
 ARCTIC_TREES = (("sib_spruce", 1), ("birch", 2), ("larch", 3), ("sib_spruce", 4), ("larch", 5),

@@ -67,21 +67,17 @@ def poplar(x, y, h=11.0, r=0.9):
     treeplace.place(x, y, "poplar_pyr", h=h, seed=int(x * 7 + y * 13))
 
 
-POMEGRANATE = ("#4e7424", "#5a7e2a", "#46681e", "#64822e")
-
-
 def crown_tree(x, y, h=5.0, r=2.0, color="#5c7440"):
-    """A yard tree: a plane tree (chinar) when it is a big one, else an elm (karagach) or an apricot, and
-    a low one a big pomegranate bush; never the pollarded mulberry, whose dense dome read as a green ball
-    behind every yard wall."""
+    """A yard tree: a plane tree (chinar) when it is a big one, else an elm (karagach), a mulberry or an apricot, and
+    a low one a big pomegranate bush."""
     from models import treeplace
     seed = int(x * 11 + y * 5)
     if r >= 3.0:
         treeplace.place(x, y, "chinar", h=h, seed=seed)
     elif h <= 4.0:
-        treeplace.shrub(x, y, 0.0, r * 1.15, seed=seed, h=h * 0.75, cols=POMEGRANATE)
+        treeplace.place(x, y, "pomegranate", h=h * 0.8, seed=seed)
     else:
-        treeplace.place(x, y, "karagach" if seed % 3 else "apricot", h=h, seed=seed)
+        treeplace.place(x, y, ("karagach", "mulberry", "apricot")[seed % 3], h=h, seed=seed)
 
 
 def aryk(axis="x", at=15.0, a=G0, b=G1):
