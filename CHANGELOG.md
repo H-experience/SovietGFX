@@ -7,7 +7,7 @@ This page is updated with every version, newest first.
 [releases page](https://github.com/H-experience/SovietGFX/releases).
 **Something looks wrong?** [Open an issue](https://github.com/H-experience/SovietGFX/issues), a screenshot helps most.
 
-## 1.4 (not released yet)
+## 1.4 (25 Dec 2026)
 
 - Monuments: all five made again as real sculptures, among them the company statue, the war memorial, the fountain
   and the girl with an oar
