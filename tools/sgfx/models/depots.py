@@ -21,7 +21,7 @@ from models.infra import ASPHALT, gmat, new_objs, poly
 from models.infra_bld import Frame
 from models.town import _shift
 
-CORNER = 22                                        # screen px (1x) from the tile's middle: from here on outwards see after()
+CORNER = 17                                        # screen px (1x) from the tile's middle: from here on outwards see after()
 CC = "#a800a8"                                     # dimmed: a bright company must not glow
 GLASS = dict(rough=0.12, metal=0.35, tex="flat")
 DARK = "#24282a"
@@ -605,9 +605,9 @@ _front = []                                    # the front part's objects while 
 
 def after(job, path):
     """Electric track puts a mast at the gate, right where the far end of the eaves is on the screen. The game can't tell
-    whether that mast or the front part is nearer (one is ahead along x, the other along y), so the corner flickered. The back
+    whether that mast (and its arms) or the front part is nearer (one is ahead along x, the other along y), so the corner flickered. The back
     part is behind the mast for certain: it gets everything in the outermost columns. Nothing of the depot in them is nearer
-    than v = 3.5, so it never covers a train."""
+    than v = 6, so it never covers a train."""
     import numpy as np
     a = job["args"]
     if a["kind"] == "road" or not a.get("part"):
