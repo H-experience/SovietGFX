@@ -173,5 +173,5 @@ def add_jobs(add):
             add(fx, "infra_bridge", args=dict(kind="bridge_mid", axis="x", style=style, part="front", piece=piece), paint=True)
             add(fy, "infra_bridge", args=dict(kind="bridge_mid", axis="y", style=style, part="front", piece=piece), paint=True)
             if px:
-                add(px, "infra_bridge", args=dict(kind="bridge_mid", axis="x", part="pillar"))
-                add(py, "infra_bridge", args=dict(kind="bridge_mid", axis="y", part="pillar"))
+                add(px, "infra_bridge", args=dict(kind="bridge_mid", axis="x", part="pillar", piece="joint"))
+                add(py, "infra_bridge", args=dict(kind="bridge_mid", axis="y", part="pillar", piece="joint"))

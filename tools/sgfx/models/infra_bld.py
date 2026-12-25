@@ -266,7 +266,7 @@ def loading_shed(F, u0, u1, v0, v1, seed=0):
     F.box(u0, v0, 0, u1, v1 - 1.2, H, mb)
     F.box(u0, v0, H, u1, v1 - 1.2, H + 0.3, mat(ROOF, tex="roof"))
     F.box(u0 - 0.2, v0, H + 0.3, u1 + 0.2, v1 + 0.2, H + 0.5, mat("#9c9a92", tex="panel"))  # canopy over the dock
-    F.box(u0 - 0.2, v1 + 0.0, H + 0.3, u1 + 0.2, v1 + 0.2, H + 0.5, mat(CC, tex="flat"))
+    F.box(u0 - 0.22, v1 + 0.0, H + 0.28, u1 + 0.22, v1 + 0.23, H + 0.48, mat(CC, tex="flat"))
     F.box(u0, v1 - 1.2, 0, u1, v1, 1.1, mat("#8c887e", tex="panel"))                  # loading platform
     F.box(u0 + 0.8, v1 - 1.25, 1.1, u1 - 0.8, v1 - 1.2, 3.1, mat("#6c7464", rough=0.6, metal=0.3, tex="metal"))
     for k in range(int((u1 - u0 - 1.6) / 0.25)):

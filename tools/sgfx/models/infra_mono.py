@@ -507,16 +507,11 @@ def _bridge_deck(rt):
         if road:
             return orig(F, road, t0, t1, sides, wood, track_t0)
         tt = t0 if track_t0 is None else min(t0, track_t0)
-        mc = mat(BR.WOOD, tex="wood") if wood else mat(BR.CONCRETE, tex="panel")
-        F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mc)
         if wood:
-            mp = mat("#7c6448", tex="wood")
-            k = math.floor(t0 / 0.8)
-            while k * 0.8 < t1:
-                a = k * 0.8
-                F.box(max(a, t0), 1.2, -0.02, min(a + 0.72, t1), 14.8, 0.04, mp)
-                k += 1
+            BR.wood_deck(F, t0, t1, False)
+            F.box(t0, 5.4, -0.4, t1, 10.6, 0.0, mat(BR.WOOD_D, tex="wood"))        # a bed of beams under the guideway
         else:
+            F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mat(BR.CONCRETE, tex="panel"))
             F.box(t0, 4.6, -0.02, t1, 11.4, 0.02, gmat("#8a8880", "concrete"))
             F.box(t0, 1.2, -0.02, t1, 4.6, 0.12, mat("#8e8c84", tex="panel"))      # service walkways
             F.box(t0, 11.4, -0.02, t1, 14.8, 0.12, mat("#8e8c84", tex="panel"))

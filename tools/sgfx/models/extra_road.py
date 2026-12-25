@@ -10,6 +10,7 @@ import random
 import bpy
 import kit
 from kit import mat, box, cyl
+from models import site
 from models.infra import gmat, new_objs, MARK, KERB
 from models.infra_bld import Frame, Sub, bus_pavilion, loading_shed, railing, CC
 
@@ -142,5 +143,6 @@ def oneway(axis="x", way=1):
             poly([P(a - 0.25, b - 0.85), P(a + 0.25, b - 0.85), P(a + 0.25, b + 0.85), P(a - 0.25, b + 0.85)], 0.03, paint)
 
 
+@site.apart
 def build(kind, **kw):
     KINDS[kind](**kw)
