@@ -17,17 +17,17 @@ from models import roofs, town as T
 from models.bld import FH, FH_PUBLIC, FH_SHOP, GLASS, GLASS2, CONCRETE, glz, crane, tar_roof, ROOF_OF
 from models.town import (kind, GREEN, block, raw_top, put, wins, ribbon, shopfront, sign_text, mosaic, parapet_roof, roof_bits, door, L, B_, P_)
 
-OFFWHITE, SAND, GREY, TILE = "#d6d4ca", "#c6ba9e", "#bcbbb4", "#c3cacc"          # wall families
-JOINT = {OFFWHITE: "#aaa89e", SAND: "#9c927c", GREY: "#93928c", TILE: "#9ba2a4"}
+OFFWHITE, SAND, GREY, TILE = "#e4e1d5", "#d9caa6", "#cac9c1", "#d0d7d8"          # wall families
+JOINT = {OFFWHITE: "#b8b5aa", SAND: "#ac9f82", GREY: "#a09f98", TILE: "#a9b0b2"}
 PALE, PLINTH_C, STEEL = "#dedcd2", "#6e6e6a", "#8c8e8c"
-GREENGREY, OCHRE, RUST, BLUE = "#87a09a", "#b0925c", "#8c5a48", "#7088a0"        # accents, one per house
+GREENGREY, OCHRE, RUST, BLUE = "#a3b8b0", "#b0925c", "#8c5a48", "#7088a0"        # accents, one per house
 
 ROOF_OF.update(clinic="ruberoid", institute="gravel", hotel="ruberoid", culture="gravel", bakery="bitumen", bureau="aluminium", corner="ruberoid")
 GREEN.update({
     ("clinic", None): GREEN[("polyclinic", None)], ("institute", None): GREEN[("ministry", "nii")],
     ("bakery", None): GREEN[("merchant", None)], ("bureau", None): GREEN[("stalin_arch", None)],
     ("corner", None): GREEN[("gastronom_corner", None)],
-    ("culture", None): dict(trees=((14.6, 1.6, L, 9.0), (14.6, 14.4, L, 9.5)), bushes=((14.0, 3.4, 0.6), (3.0, 15.0, 0.6), (6.0, 15.1, 0.6))),
+    ("culture", None): dict(trees=((14.8, 1.2, L, 9.0),), bushes=((14.0, 3.4, 0.6), (14.8, 14.8, 0.8), (12.6, 15.1, 0.7), (6.6, 15.1, 0.7))),
     ("blockhouse", None): dict(trees=((14.4, 14.4, B_, 10.0),), bushes=((14.2, 4.0, 0.9), (14.2, 11.8, 0.8), (6.0, 14.4, 0.8), (10.6, 14.4, 0.7))),
 })
 
@@ -114,7 +114,7 @@ def clinic(stage=3):
                 z = z0 + k * fh
                 if k:
                     p(u + 0.2, v - 0.2, z + 0.12, z + 0.85, 0, 0.05, acc)
-                pane(p, u + 0.2, v - 0.2, z + 0.85, z + 2.65, n=3)
+                pane(p, u + 0.2, v - 0.2, z + 0.85, z + 2.65, n=2)
     porch(x1, 8.0, 5.0, z0, h=2.7)
     p = on("x", x0, y0, x1, y1)
     pane(p, 6.6, 9.4, z0, z0 + 2.5, n=4, glass=GLASS2, frame="#6c6e6c")
@@ -136,7 +136,7 @@ def institute(stage=3):
     top = z0 + n * fh
     conc, d = mat(SAND, tex="panel"), 0.55
     box(x0, y0, 0, x1, y1, z0, mat(PLINTH_C, tex="panel"))
-    box(x0, y0, z0, x1, y1, top, mat("#6c675c", tex="panel"))
+    box(x0, y0, z0, x1, y1, top, mat("#8a8372", tex="panel"))
     for f in "xy":
         p = on(f, x0, y0, x1, y1)
         a, b = (y0, y1) if f == "x" else (x0, x1)
@@ -145,7 +145,7 @@ def institute(stage=3):
         for k in range(1, n):
             z = z0 + k * fh
             for u, v in bs:
-                pane(p, u + 0.1, v - 0.1, z + 0.75, z + fh - 0.3, n=2, d=0.06)
+                pane(p, u + 0.1, v - 0.1, z + 0.75, z + fh - 0.3, n=2, d=0.06, frame="#8e8b82")
         for k in range(1, n + 1):
             p(a, b + (d if f == "x" else 0), z0 + k * fh - 0.22, z0 + k * fh + 0.24, 0, d, conc)
         for u in [q[0] for q in bs] + [b]:
@@ -171,6 +171,14 @@ def motif_waves(s, t):
     import math
     k = int((t + 0.035 * math.sin(s * 11)) * 14)
     return ("#54707c", "#7c949a", "#486270", "#94a6a4")[k % 4]
+
+
+def motif_labour(s, t):
+    """town.motif_workers after thirty winters: every colour drawn half way to a warm grey."""
+    c = T.motif_workers(s, t)
+    v = [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+    g = 0.3 * v[0] + 0.55 * v[1] + 0.15 * v[2]
+    return "#%02x%02x%02x" % tuple(int(0.45 * a + 0.55 * (0.7 * g + 0.3 * b)) for a, b in zip(v, (176, 166, 148)))
 
 
 @kind
@@ -251,7 +259,7 @@ def culture(stage=3):
         c = y0 + 0.2 + i * (y1 - y0 - 0.4) / 8
         box(x1 + 0.55, c - 0.16, z0, x1 + 1.35, c + 0.16, h1 - 1.7, conc)
     sign_text("x", 0, 0, x1 + 1.5, y1, y0 + 0.6, y1 - 0.6, h1 - 1.55, 1.45, "ДОМ КУЛЬТУРЫ", ink="#7c4438", d=0.0, fill=0.9)
-    mosaic("y", 0, y1, 5.4, 1.6, 4.0, h2 - 1.6, T.motif_workers, cell=0.25, seed=9)
+    mosaic("y", 0, y1, 5.4, 1.6, 4.0, h2 - 1.6, motif_labour, cell=0.25, seed=9)
     box(2.6, y1, 0, 4.4, y1 + 0.08, 2.6, mat("#54504a", tex="flat"))            # the stage door
     parapet_roof(xh + 0.22, y0 - 0.2, x1 + 1.5, y1 + 0.2, h1, conc, h=0.35, t=0.25, seed=4)
     parapet_roof(x0, y0, xh, y1, h2, grey, h=0.6, seed=5)
@@ -361,7 +369,7 @@ def corner(stage=3):
                 pane(p, c - 0.75, c + 0.75, z + 0.85, z + 2.3, n=2)
                 if i in (1, 2) and k:                                          # a pair of balconies in the middle of each front
                     T.put(f, x0, y0, x1, y1, u + 0.15, v - 0.15, z - 0.1, z + 0.06, 0, 1.05, mat(CONCRETE, tex="panel"))
-                    p(u + 0.15, v - 0.15, z + 0.06, z + 0.95, 0.93, 1.05, mat("#8a9ca0" if (k + i) % 3 else PALE, tex="panel"))
+                    p(u + 0.15, v - 0.15, z + 0.06, z + 0.95, 0.93, 1.05, mat("#7f95a6" if (k + i) % 3 else PALE, tex="panel"))
                     if (k * 5 + i * 3 + (f == "x")) % 3 == 0:                      # glazed in by the owners
                         pane(lambda a, b, za, zb, d0, d1, m: p(a, b, za, zb, 0.93 + d0, 0.93 + d1, m), u + 0.15, v - 0.15, z + 0.95, z + 2.3, n=4, d=0.06)
     parapet_roof(x0, y0, x1, y1, top, mat(TILE, tex="panel"), h=0.6, seed=98)

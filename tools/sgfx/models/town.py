@@ -808,19 +808,19 @@ def constructivist(stage=3, v="grey"):
     """1930s constructivist block: ribbon windows, a glazed round stair tower at the front corner,
     flat roof with a roof terrace railing. v=grey (box x 1..15, y 3..14) or v=pink (L-shaped)."""
     if v == "grey":
-        x0, y0, x1, y1, floors, wall, acc = 1.5, 3.3, 13.0, 13.3, 5, "#c8c5ba", "#7e8c8c"
+        x0, y0, x1, y1, floors, wall, acc = 1.5, 3.3, 13.0, 13.3, 5, "#d6d3c8", "#7e8c8c"
     else:
-        x0, y0, x1, y1, floors, wall, acc = 1.5, 1.5, 13.2, 13.5, 4, "#cfccc0", "#a08c64"
+        x0, y0, x1, y1, floors, wall, acc = 1.5, 1.5, 13.2, 13.5, 4, "#d6d0be", "#a08c64"
     fh, z0 = FH_PUBLIC, 0.6
     if stage < 3:
-        top = block(x0, y0, x1, y1, floors, fh, wall, stage, plinth_h=z0, pitch=2.0, win_w=1.5, win_h=1.4)
+        top = block(x0, y0, x1, y1, floors, fh, wall, stage, tex="panel", plinth_h=z0, pitch=2.0, win_w=1.5, win_h=1.4)
         raw_top(x0, y0, x1, y1, top)
         if stage == 1:
             crane(1.7, y1 + 1.0 if y1 < 14.5 else 15.2, top + 9, jib_dir="x", jib=7, back=1.9)
         return
     top = z0 + floors * fh
     box(x0, y0, 0, x1, y1, z0, mat("#5c5c5c"))
-    box(x0, y0, z0, x1, y1, top, mat(wall, tex="plaster"))
+    box(x0, y0, z0, x1, y1, top, mat(wall, tex="panel"))
     g = glz(GLASS)
     for fl in range(floors):
         z = z0 + fl * fh + 0.9
@@ -855,8 +855,8 @@ def constructivist(stage=3, v="grey"):
         box(x1, 5.6, z0 + 0.3, x1 + 0.16, 6.8, top - 0.8, glz("#6878a0"))
         door("x", x0, y0, x1, y1, 6.2, z0 - 0.3, w=1.4, stage=3)
         shopfront("y", x0, y0, x1, y1, x0 + 0.5, x1 - 5.0, 0.2, fh + 0.4, "#5a7458", sign_h=0.6, label="ОВОЩИ")
-    parapet_roof(x0, y0, x1, y1, top, mat(wall, tex="plaster"), h=0.9)
-    box(x0 + 1.0, y0 + 1.0, top, x0 + 4.5, y0 + 5.0, top + 2.6, mat(wall, tex="plaster"))     # roof pavilion
+    parapet_roof(x0, y0, x1, y1, top, mat(wall, tex="panel"), h=0.9)
+    box(x0 + 1.0, y0 + 1.0, top, x0 + 4.5, y0 + 5.0, top + 2.6, mat(wall, tex="panel"))     # roof pavilion
     tar_roof(x0 + 0.9, y0 + 0.9, x0 + 4.6, y0 + 5.1, top + 2.6, seed=23, t=0.15)
     put("x", x0 + 1.0, y0 + 1.0, x0 + 4.5, y0 + 5.0, y0 + 2.4, y0 + 3.3, top + 0.15, top + 2.2, 0, 0.05,
         mat("#4c5048", rough=0.6, metal=0.3))                                           # steel door
@@ -959,7 +959,7 @@ def tower(stage=3):
     x0, y0, x1, y1 = 3.0, 3.0, 13.0, 13.0
     floors = 16
     slab_block(x0, y0, x1, y1, floors, FH, "#dcdad2", "#94948c", stage=stage, pitch=2.5, win_w=1.3,
-               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc=("#8094a8", "#b4b2aa", "#a3a7a8", "#b4b2aa", "#8c9aa6"), crane_at=(1.2, 1.2))
+               balconies=(("x", 5.0), ("x", 11.0), ("y", 4.6), ("y", 10.4)), balc=("#8a9eb2", "#d0cec5", "#c4c6c4", "#d0cec5", "#a4b2bd"), crane_at=(1.2, 1.2))
     if stage < 3:
         return
     top = PLINTH + floors * FH
