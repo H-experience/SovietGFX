@@ -116,4 +116,8 @@ costs the skyline: the family needs different wall and roof colours, and towers,
 
 Second test 2026-12-25: five blocks in different colours (red brick, yellow plaster, turquoise and ochre panels, sand-lime brick), house types
 1, 2, 4, 27, 28 and 30 replaced in the save, towers and landmarks kept. No longer grey, but different walls and roofs next to each other
-read as neighbours rather than one building, and long rows are rare. The owner decides on the picture.
+read as neighbours rather than one building, and long rows are rare.
+
+**Decided 2026-12-25: no merging feature and no setting.** Three of the blocks stay as ordinary corner houses: red brick (1545), turquoise
+panels (1442) and a three-storey yellow one (1432, which also stands in small towns). Two of a kind may join by chance. Villas with red roofs,
+towers and landmarks stay. The other part of 1.5 is new trees in the towns.
