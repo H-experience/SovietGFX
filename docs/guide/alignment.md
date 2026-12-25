@@ -32,13 +32,13 @@ stations, airports, docks, depots): industries have no owner, so OpenTTD paints 
 - Build them driving towards +X, centred on the origin.
 - The jobs give `dir` 0–7 (N, NE, E, SE, S, SW, W, NW) and `scale`.
 - Trains are 8 m long and stretched by √2 on the diagonal views.
-- Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py, shipshift.py).
+- Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py).
 
 **Vehicles in the wrong lane.** A vehicle's lane comes from its game position, but where it appears comes
 from the sprite's offsets. Rotating a model around the origin is not enough. Measure every vehicle sprite
 against OpenGFX's per direction (horizontal centre and bottom edge): `tools/sgfx/roadshift.py --write` writes
-`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains and ships have the same
-correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every direction should be within
+`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains have the same
+correction (jobs_rail.py); ships follow the game's own box ([below](#ships)). Re-measure after re-rendering: every direction should be within
 0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
 the result back with `--write`.
 
@@ -56,7 +56,15 @@ Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): 
   *back*, which reaches over into the north tile.
 - The game has no fixed order for *north* and *back* (one is behind along x, the other along y). No pixel may be in both, or it flickers when a ship
   passes: each is rendered with the other as a holdout. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
-- Ships appear and vanish at the middle of the north tile, but their sprites lie half a tile further south and 4 units towards the front quay.
+- Ships appear and vanish at the middle of the north tile. Their hulls lie on the middle of the basin (below).
+
+## Ships
+
+The origin of a vehicle's sprite is the corner of its bounding box, not its position: for ships 3 units back on both axes on the diagonal views and 16 units
+back along the axis on the axis views. `jobs_rail.ship_shift` undoes that and puts the middle of the hull on the same point in all eight views. Do not match
+OpenGFX's offsets view by view, as 1.4 did: they differ by up to 5 units, so a ship jumped when it turned, and the north-west view hung over the parapet of an
+aqueduct and under the front quay of the depot. A long ship at a dock still reaches some units into the dock's tile when it lies head on: it is longer than a tile.
+Test yard with all headings, docks on four sides, locks and aqueducts: `LAND=generated YEAR=1990 yard.sh BUNDLE OUT tools/sgfx/ship_ai`.
 
 ## Track, crossings, junctions
 

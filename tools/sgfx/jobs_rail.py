@@ -79,52 +79,24 @@ SHIPS = [
     (3685, "river"),         # MPS / FFP passenger ferries -> Moskvich river boat
     (3693, "raketa"),        # Bakewell 300 hovercraft -> Raketa hydrofoil
 ]
-# OpenGFX draws ships off their position (half a tile or more on the axis views); measured
-# world shift per direction (x, y), see railsheet.py --ships.
-# Do not re-measure these with shipshift.py --write: since the rounded sterns (r12industry) the NW
-# views 3676/3684/3692 measure 1-2 units off because the silhouette changed, not the hull centre;
-# in game they sit in the middle of the lane (checked at 4x in ind_dockgame.sh).
-SHIP_SHIFT = {
-    3669: (2.88, 3.12),
-    3670: (12.25, 4.75),
-    3671: (3.88, 4.12),
-    3672: (3.00, 15.00),
-    3673: (3.38, 3.62),
-    3674: (12.75, 3.25),
-    3675: (3.88, 3.12),
-    3676: (5.75, 14.25),
-    3677: (5.88, 6.12),
-    3678: (17.75, 4.25),
-    3679: (4.50, 4.50),
-    3680: (4.50, 19.50),
-    3681: (4.38, 4.62),
-    3682: (19.62, 4.38),
-    3683: (4.50, 3.50),
-    3684: (6.88, 20.12),
-    3685: (2.50, 2.50),
-    3686: (15.88, 4.12),
-    3687: (4.75, 5.25),
-    3688: (3.62, 15.38),
-    3689: (1.00, 1.00),
-    3690: (16.38, 3.62),
-    3691: (4.25, 3.75),
-    3692: (5.38, 15.62),
-    3693: (6.50, 6.50),
-    3694: (20.38, 5.62),
-    3695: (4.50, 4.50),
-    3696: (5.12, 18.88),
-    3697: (4.50, 4.50),
-    3698: (18.38, 5.62),
-    3699: (4.75, 4.25),
-    3700: (5.38, 20.62),
-}
+# Where the hull's centre lies from the sprite's origin, in world units (= metres) along x and y. The game puts the origin
+# at the corner of the ship's bounding box, not at its position: 3 units back on both axes, 16 along the axis on the axis
+# views (Ship::UpdateDeltaXY in ship_cmd.cpp). Undoing that and nothing else keeps the centre on one point in all eight
+# views: no jump when the ship turns, and the hull stays in the middle of a canal, a lock, an aqueduct and the depot's basin.
+# OpenGFX's sprites are up to 5 units off that, each view differently; do not measure against them (shipshift.py).
+SHIP_BOX = {1: (16.0, 3.0), 5: (16.0, 3.0), 3: (3.0, 16.0), 7: (3.0, 16.0)}        # by view; the diagonal ones: (3, 3)
+SHIP_OFF = (1.0, 1.0)         # straight down on the screen: the middle of the hull's height, not its waterline, on the lane
+
+
+def ship_shift(d):
+    x, y = SHIP_BOX.get(d, (3.0, 3.0))
+    return x + SHIP_OFF[0], y + SHIP_OFF[1]
 
 
 def add_ships(add):
     for first, kind in SHIPS:
         for d in range(8):
-            sh = SHIP_SHIFT.get(first + d, (0.0, 0.0))
-            add(first + d, "ships", args=dict(kind=kind, dir=d, shift=sh), dir=d, scale=1.0, cc=True)
+            add(first + d, "ships", args=dict(kind=kind, dir=d, shift=ship_shift(d)), dir=d, scale=1.0, cc=True)
 
 
 # ---------------------------------------------------------------- aircraft (models/planes.py), 8 views each

@@ -145,7 +145,9 @@ Soft edges, too: crisp little snow patches looked like gravel. Industries have o
   never its hue.
   - Every water pixel animates. Mixing in still, grey pixels to get another water colour read as noise at 4x and in canals;
     the code is still there for experiments (`STILL_WATER=1`). The lighter shore band is a soft brightness lift
-    (`SHALLOW_LIFT`).
+    (`SHALLOW_LIFT`),
+    almost a quarter tile wide (`W0`). More lift than about 0.6 turns it into a bright blue halo. Ripples or stronger swell on the open sea were tried
+    for 1.5 and dropped: one sea sprite repeats on every tile, so any stroke the eye can pick out becomes wallpaper.
   - Sprites that hold water have their own zoomed-out levels (below).
   - palettize.py writes an aqueduct's meta without them: run trams_water.py after it (`render.sh` and `rebuild_all.sh` do). Never run `water_restyle.py` on aqueducts.
 

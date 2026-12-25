@@ -7,9 +7,12 @@ ship sprites occupy (about two tiles). shift: a world offset applied after the j
 and passes it), so build() turns it back into model space here.
 
 tanker   Volgoneft-style river-sea tanker: low hull, pipe deck, aft superstructure
-cargo    Volgo-Don / Sormovsky dry-cargo ship: long hatch covers, aft bridge, deck crane
-river    Moskvich-style river passenger boat: white two-deck superstructure
+cargo    Volgo-Don / Sormovsky dry-cargo ship: long steel hatch covers, aft bridge, deck crane
+river    Moskvich / OM-style river passenger boat: saloon with a round front, promenade deck, wheelhouse
 raketa   Raketa hydrofoil: long low glazed cabin raised on foils
+
+Company colour sits where a shipping line paints it: the topsides of the hull (a broad strake), a line round the
+superstructure, the funnel. Never on hatch covers or whole decks: a bright company would glow.
 """
 import math
 import bpy
@@ -17,21 +20,30 @@ from mathutils import Matrix, Vector
 import kit
 from kit import box, mat
 from models import vparts
-from models.vparts import LAMP, TAIL, acyl, m_cc, m_glass, pane, prism, sbox
+from models.vparts import LAMP, acyl, m_glass, prism, sbox
 
 WHITE = "#e4e2da"
 HULL = "#2a2c2c"
-RED = "#7a1c16"
+RED = "#8a2a1e"
 DECK = "#4a5444"
+OXIDE = "#8e4434"          # red-lead deck paint of the tankers
+COVER = ("#8e9184", "#878b80", "#94958a")       # hatch covers: grey-green steel, no two quite alike
+FOAM = "#8fa3ac"
 
 
 def dark(c="#141414"):
     return mat(c, 0.8, tex="flat")
 
 
-def hull(L, b, fh, bow=0.25, stern=0.08, col=HULL, cc_band=True, sheer=0.3, counter=0.0):
+def paint():
+    """Company colour on a hull or a funnel: a shade darker than on trains, the areas here are large and face the light."""
+    return mat("#980098", 0.6)      # darker still and kit.grade would take it for a normal colour
+
+
+def hull(L, b, fh, bow=0.25, stern=0.08, col=HULL, cc_band=(0.66, 0.14), sheer=0.3, counter=0.0, deck=DECK, lap=True):
     """Hull above the waterline: plan with a pointed bow and rounded stern, freeboard fh, bow
-    raised by sheer. A company-colour band along the top, a red boot line at the waterline.
+    raised by sheer. A company-colour strake along the top (cc_band: from .. to this far below the deck edge), a red
+    boot line at the waterline and, with lap, the broken light line where the water laps at the plates.
     counter: how far the stern overhangs the water (the waterline is that much shorter aft)."""
     xb, xs = L / 2, -L / 2
     # stations: dense over the rounded stern and the bow, so both read as shapes, not a blunt wedge
@@ -65,7 +77,7 @@ def hull(L, b, fh, bow=0.25, stern=0.08, col=HULL, cc_band=True, sheer=0.3, coun
         faces.append((i, (i + 1) % n, n + (i + 1) % n, n + i))
     ob = kit.mesh(verts, faces, mat(col, 0.6, tex="metal"), "hull")
     # boot topping and a company-colour sheer strake as thin shells just outside the hull
-    for (z0, z1, m) in ((0.0, 0.25, mat(RED, 0.7)),) + (((fh - 0.45, fh - 0.15, m_cc()),) if cc_band else ()):
+    for (z0, z1, m) in ((0.0, 0.25, mat(RED, 0.7)),) + (((fh - cc_band[0], fh - cc_band[1], paint()),) if cc_band else ()):
         v2 = []
         for z in (z0, z1):
             for x, y in plan:
@@ -75,8 +87,41 @@ def hull(L, b, fh, bow=0.25, stern=0.08, col=HULL, cc_band=True, sheer=0.3, coun
         kit.mesh(v2, f2, m, "strake")
     # deck
     v3 = [(x * 0.99, y * 0.95, fh - 0.05 + (sheer * max(0.0, (x - xb * 0.4) / (xb * 0.6)) ** 2)) for x, y in plan]
-    kit.mesh(v3, [tuple(range(n))], mat(DECK, 0.8), "deck")
+    kit.mesh(v3, [tuple(range(n))], mat(deck, 0.8), "deck")
+    if lap:
+        waterline([(under(x, 0.0), y * 0.97) for x, y in plan])
     return plan
+
+
+def waterline(plan):
+    """Water lapping at the hull: a thin flat ribbon round the waterline, uneven in width and broken here and there."""
+    pts = []
+    n = len(plan)
+    for i in range(n):                             # about one point per 0.45 m
+        (x0, y0), (x1, y1) = plan[i], plan[(i + 1) % n]
+        d = math.hypot(x1 - x0, y1 - y0)
+        k = max(1, round(d / 0.45))
+        if d > 1e-6:
+            nx, ny = (y1 - y0) / d, -(x1 - x0) / d
+            pts += [(x0 + (x1 - x0) * j / k, y0 + (y1 - y0) * j / k, nx, ny) for j in range(k)]
+    w = [0.13 + 0.09 * math.sin(1.7 * i) + 0.08 * math.sin(0.61 * i + 1.0) for i in range(len(pts))]
+    v, f = [], []
+    for (x, y, nx, ny), wd in zip(pts, w):
+        v += [(x, y, 0.02), (x + nx * max(0.0, wd), y + ny * max(0.0, wd), 0.02)]
+    m = len(pts)
+    for i in range(m):
+        j = (i + 1) % m
+        if w[i] > 0.04 or w[j] > 0.04:
+            f.append((2 * i, 2 * i + 1, 2 * j + 1, 2 * j))
+    kit.mesh(v, f, mat(FOAM, 0.5, tex="flat"), "lap")
+
+
+def anchor(x, b, z):
+    """An anchor in its hawse on both bows: a dark plate, shank and flukes."""
+    d = dark("#1a1a1a")
+    for s in (1, -1):
+        sbox(x - 0.22, x + 0.22, s, b - 0.05, b + 0.05, z - 0.05, z + 0.4, d)
+        sbox(x - 0.34, x + 0.34, s, b - 0.02, b + 0.1, z - 0.2, z - 0.06, mat("#4c4e4c", 0.6, tex="flat"))
 
 
 def sheer_z(x, L, sheer):
@@ -170,7 +215,7 @@ def windows_row(x0, x1, z0, z1, b, n, s_both=True):
             sbox(c - step * 0.3, c + step * 0.3, s, b, b + 0.03, z0, z1, m_glass())
 
 
-def house(x0, x1, b, z0, h, decks=2, col=WHITE, front_glass=True, n_win=None):
+def house(x0, x1, b, z0, h, decks=2, col=WHITE, front_glass=True, n_win=None, stripe=True):
     """Superstructure: decks stacked with windows, a bridge on top with front glazing."""
     w = mat(col, 0.6, tex="plain")
     z = z0
@@ -179,6 +224,8 @@ def house(x0, x1, b, z0, h, decks=2, col=WHITE, front_glass=True, n_win=None):
         xa, xb, bb = x0 + inset, x1 - inset * 0.5, b - inset * 0.4
         box(xa, -bb, z, xb, bb, z + h, w)
         box(xa - 0.1, -bb - 0.1, z + h, xb + 0.1, bb + 0.1, z + h + 0.08, mat("#9a9a94", 0.6))
+        if d == decks - 1 and stripe:                       # the line's colour under the bridge deck
+            box(xa - 0.03, -bb - 0.03, z + h - 0.24, xb + 0.03, bb + 0.03, z + h, paint())
         windows_row(xa + 0.2, xb - 0.2, z + h * 0.35, z + h * 0.75, bb, n_win or max(2, int((xb - xa) / 1.1)))
         nw = max(2, int(bb * 2 / 1.1))
         for i in range(nw):                       # portholes / windows on the aft and forward faces
@@ -205,17 +252,32 @@ def mast(x, z0, h, m=None):
 def funnel(x, z0, h, r=0.55, cc_top=True):
     acyl("z", (x, 0), z0, z0 + h, r, mat("#2a2a2a", 0.6), n=12, r1=r * 0.9)
     if cc_top:
-        acyl("z", (x, 0), z0 + h * 0.45, z0 + h * 0.8, r * 0.96, m_cc(), n=12)
+        acyl("z", (x, 0), z0 + h * 0.36, z0 + h * 0.8, r * 1.0, paint(), n=12)
         acyl("z", (x, 0), z0 + h * 0.8, z0 + h, r * 0.92, dark("#101010"), n=12)
-    # red band with the hammer and sickle is too small to show: a red ring stands for it
-    acyl("z", (x, 0), z0 + h * 0.3, z0 + h * 0.42, r * 0.98, mat(RED, 0.6), n=12)
 
 
-def lifeboat(x, s, y, z):
-    from models.trucks import ecyl_x
+def lifeboat(x, s, y, z, half=1.0):
+    """A double-ended wooden boat on its chocks, orange, under a grey canvas with the ridge pole showing."""
     sb = 1 if s > 0 else -1
-    ecyl_x(sb * y, z, x - 0.9, x + 0.9, 0.35, 0.25, mat("#d87a28", 0.6), n=10)
-    box(x - 0.85, sb * y - 0.3, z + 0.12, x + 0.85, sb * y + 0.3, z + 0.28, mat("#e0dcd0", 0.6))
+    n = 9
+    st = [(x + half * (2 * i / (n - 1) - 1), max(0.04, 0.36 * (1 - abs(2 * i / (n - 1) - 1) ** 2.4))) for i in range(n)]
+    v, f = [], []
+    for (px, w), i in zip(st, range(n)):
+        up = 0.1 * abs(2 * i / (n - 1) - 1) ** 2           # the sheer: bow and stern a little higher
+        v += [(px, sb * y - w, z + 0.14 + up), (px, sb * y - w * 0.55, z - 0.2 + up), (px, sb * y + w * 0.55, z - 0.2 + up),
+              (px, sb * y + w, z + 0.14 + up)]
+    for i in range(n - 1):
+        a, b = 4 * i, 4 * i + 4
+        f += [(a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1), (a + 2, a + 3, b + 3, b + 2)]
+    kit.mesh(v, f, mat("#d87a28", 0.6), "boat")
+    v, f = [], []
+    for (px, w), i in zip(st, range(n)):
+        up = 0.1 * abs(2 * i / (n - 1) - 1) ** 2
+        v += [(px, sb * y - w - 0.02, z + 0.12 + up), (px, sb * y, z + 0.32 + up), (px, sb * y + w + 0.02, z + 0.12 + up)]
+    for i in range(n - 1):
+        a, b = 3 * i, 3 * i + 3
+        f += [(a, b, b + 1, a + 1), (a + 1, b + 1, b + 2, a + 2)]
+    kit.mesh(v, f, mat("#b8b4a4", 0.8), "canvas")
 
 
 def stern_deck(xs, b, fh, x_house):
@@ -310,29 +372,45 @@ def bridge_top(x0, x1, b, z, r=0.55):
 # ---------------------------------------------------------------- ships
 
 def tanker():
-    L, b, fh, sh = 25.0, 2.6, 1.4, 0.5
-    plan = hull(L, b, fh, sheer=sh, counter=0.9)
-    # trunk deck with the pipe run and valves
-    box(-6.2, -1.35, fh - 0.05, 9.0, 1.35, fh + 0.35, mat(DECK, 0.8))
-    for y in (-0.75, -0.5, 0.5, 0.75):
-        acyl("x", (y, fh + 0.5), -6.0, 8.6, 0.08, mat("#8a3a24", 0.6), n=6)
-    for x in (-4.5, -1.5, 1.5, 4.5, 7.5):
+    L, b, fh, sh = 25.0, 2.6, 1.4, 0.6
+    plan = hull(L, b, fh, sheer=sh, counter=0.9, deck=OXIDE)
+    anchor(11.0, 1.1, fh - 0.45)
+    ox, pipe = mat(OXIDE, 0.8), mat("#a39d8a", 0.55, tex="flat")
+    # trunk deck over the tanks: chamfered long edges, seams at the bulkheads
+    prism("x", [(-1.55, fh - 0.05), (1.55, fh - 0.05), (1.55, fh + 0.22), (1.3, fh + 0.4), (-1.3, fh + 0.4), (-1.55, fh + 0.22)],
+          -6.2, 9.0, ox, "trunk")
+    for x in (-6.2, -3.0, 0.0, 3.0, 6.0, 9.0):
+        prism("x", [(-1.6, fh), (1.6, fh), (1.6, fh + 0.24), (1.33, fh + 0.45), (-1.33, fh + 0.45), (-1.6, fh + 0.24)],
+              x - 0.05, x + 0.05, mat("#5c3128", 0.8), "seam")
+    # the cargo pipes, light grey: two pairs along the deck
+    for y in (-0.72, -0.48, 0.48, 0.72):
+        acyl("x", (y, fh + 0.56), -6.0, 8.6, 0.085, pipe, n=6)
+    for x in (-4.6, -1.6, 1.4, 4.4, 7.4):
         for s in (1, -1):
-            acyl("z", (x, s * 1.05), fh + 0.35, fh + 0.62, 0.24, mat("#6a7264", 0.7), n=10)     # tank hatches
-        acyl("z", (x + 0.8, 0.95), fh + 0.35, fh + 0.95, 0.09, mat("#8a3a24", 0.6), n=8)        # vents
-        box(x - 0.06, -1.3, fh + 0.35, x + 0.06, 1.3, fh + 0.46, dark("#2a2a28"))
-    # loading manifold amidships: cross pipes out to both sides, a hose boom
-    for dx in (-0.35, 0.0, 0.35):
-        acyl("y", (dx, fh + 0.62), -1.9, 1.9, 0.09, mat("#8a3a24", 0.6), n=6)
-    kit.rod(0.8, 0.0, fh + 0.4, 0.8, 0.0, fh + 2.3, 0.1, mat("#a89c78", 0.6, tex="flat"))
-    kit.rod(0.8, 0.0, fh + 0.9, 3.6, 0.0, fh + 2.2, 0.06, mat("#a89c78", 0.6, tex="flat"))
+            acyl("z", (x, s * 1.05), fh + 0.38, fh + 0.66, 0.25, mat("#8f9088", 0.7), n=10)     # tank hatches with their wheels
+            acyl("z", (x, s * 1.05), fh + 0.66, fh + 0.74, 0.12, dark("#2a2a28"), n=8)
+        kit.rod(x + 0.8, 0.98, fh + 0.35, x + 0.8, 0.98, fh + 1.25, 0.05, pipe)                 # vents with their hoods
+        box(x + 0.68, 0.88, fh + 1.2, x + 0.92, 1.08, fh + 1.34, pipe)
+        for y in (-0.72, 0.48):                                                                  # red valve wheels on the lines
+            acyl("z", (x + 1.6, y), fh + 0.6, fh + 0.86, 0.13, mat("#a83020", 0.6), n=8)
+    # loading manifold amidships: cross pipes to both sides with drip trays, a derrick for the hoses
+    for dx in (-0.36, 0.0, 0.36):
+        acyl("y", (dx, fh + 0.68), -2.0, 2.0, 0.095, pipe, n=6)
+        for s in (1, -1):
+            acyl("y", (dx, fh + 0.68), s * 2.0 - 0.05, s * 2.0 + 0.05, 0.17, mat("#a83020", 0.6), n=8)
+    for s in (1, -1):
+        box(-0.65, min(s * 1.65, s * 2.2), fh, 0.65, max(s * 1.65, s * 2.2), fh + 0.18, mat("#55534c", 0.7))
+    buff = mat("#c8a050", 0.6, tex="flat")
+    kit.rod(0.9, 0.0, fh + 0.4, 0.9, 0.0, fh + 2.7, 0.11, buff)
+    kit.rod(0.9, 0.0, fh + 1.05, 4.2, 0.0, fh + 2.3, 0.07, buff)
+    kit.rod(0.9, 0.0, fh + 2.65, 4.2, 0.0, fh + 2.3, 0.02, dark("#202020"))
     # the catwalk over the pipes, on posts, with its handrails
-    box(-6.4, -0.22, fh + 0.86, 9.6, 0.22, fh + 0.92, mat("#90928a", 0.7))
-    for y in (-0.22, 0.22):
-        kit.rod(-6.4, y, fh + 1.3, 9.6, y, fh + 1.3, 0.025, mat("#c8c8c0", 0.5, tex="flat"))
+    grey = mat("#c8c8c0", 0.5, tex="flat")
+    box(-6.4, -0.24, fh + 0.86, 9.6, 0.24, fh + 0.92, mat("#84867e", 0.7))
+    for y in (-0.24, 0.24):
+        kit.rod(-6.4, y, fh + 1.35, 9.6, y, fh + 1.35, 0.03, grey)
         for k in range(9):
-            box(-6.4 + 2 * k - 0.025, y - 0.025, fh + 0.3, -6.4 + 2 * k + 0.025, y + 0.025, fh + 1.3,
-                mat("#c8c8c0", 0.5, tex="flat"))
+            box(-6.4 + 2 * k - 0.03, y - 0.03, fh + 0.3, -6.4 + 2 * k + 0.03, y + 0.03, fh + 1.35, grey)
     rail_outline(plan, L, fh, sh, x_max=9.6)
     bulwark(plan, L, fh, sh, 9.6)
     # aft superstructure set in from the round stern; the mooring deck behind it
@@ -354,21 +432,66 @@ def forecastle(x0, x1, fh, sh, L):
     pole_mast(x0 + 0.9, z, 1.9)
 
 
+def hatch(x0, x1, w, z, n):
+    """A cargo hatch: riveted coaming with stiffeners, over it n rolling covers of ribbed steel sheet, each with a
+    slight camber, wheels on the rail and rust at the joints."""
+    co = mat("#5e4a40", 0.75)
+    box(x0, -w, z - 0.05, x1, w, z + 0.55, co)
+    k = x0 + 0.35
+    while k < x1 - 0.1:                                        # stiffeners down the coaming
+        for s in (1, -1):
+            sbox(k - 0.04, k + 0.04, s, w, w + 0.07, z, z + 0.5, mat("#4a3b34", 0.7, tex="flat"))
+        k += 0.75
+    for s in (1, -1):
+        sbox(x0, x1, s, w - 0.02, w + 0.1, z + 0.48, z + 0.56, mat("#787a72", 0.6))              # the rail the covers roll on
+    p = (x1 - x0) / n
+    for i in range(n):
+        a, b = x0 + i * p + 0.05, x0 + (i + 1) * p - 0.05
+        m = mat(COVER[(i * 2 + int(abs(x0) * 3)) % 3], 0.65, 0.1, tex="metal")
+        zc = z + 0.58
+        prism("x", [(-w + 0.03, zc), (w - 0.03, zc), (w - 0.03, zc + 0.16), (0.0, zc + 0.26), (-w + 0.03, zc + 0.16)], a, b, m, "cover")
+        for q in (1, 2):                                       # ribs across the sheet
+            x = a + (b - a) * q / 3
+            prism("x", [(-w + 0.1, zc + 0.1), (w - 0.1, zc + 0.1), (w - 0.1, zc + 0.2), (0.0, zc + 0.305), (-w + 0.1, zc + 0.2)],
+                  x - 0.05, x + 0.05, mat("#6e7268", 0.7, tex="flat"), "rib")
+        box(b - 0.02, -w + 0.05, zc - 0.05, b + 0.12, w - 0.05, zc + 0.14, mat("#4c4038", 0.8, tex="flat"))     # the joint, dark and rusty
+
+
+def deck_crane(x, z, reach):
+    """A slewing deck crane on its pedestal: machinery house with the driver's window, lattice jib laid forward, hook."""
+    oc = mat("#c89a30", 0.6)
+    acyl("z", (x, 0), z, z + 1.35, 0.32, mat("#b4b4aa", 0.6), n=12)
+    acyl("z", (x, 0), z + 1.35, z + 1.5, 0.5, dark("#3a3a38"), n=12)
+    prism("y", [(x - 0.75, z + 1.5), (x + 0.55, z + 1.5), (x + 0.55, z + 2.0), (x + 0.3, z + 2.6), (x - 0.75, z + 2.6)], -0.5, 0.5, oc, "cab")
+    prism("y", [(x + 0.57, z + 2.02), (x + 0.6, z + 2.02), (x + 0.36, z + 2.55), (x + 0.33, z + 2.55)], -0.38, 0.38, m_glass(), "screen")
+    for s in (1, -1):
+        sbox(x - 0.1, x + 0.3, s, 0.5, 0.52, z + 2.05, z + 2.45, m_glass())
+    box(x - 0.85, -0.36, z + 1.55, x - 0.75, 0.36, z + 2.2, dark("#4a4a46"))
+    # the jib: two chords each side with lacing, held by the topping lift
+    xa, za, xb, zb = x + 0.5, z + 1.75, x + reach, z + 2.9
+    P = lambda t, y, up: (xa + (xb - xa) * t, y * (1 - 0.6 * t), za + (zb - za) * t + up * (1 - 0.7 * t))
+    for y in (-0.3, 0.3):
+        kit.rod(*P(0, y, 0), *P(1, y, 0), 0.06, oc)
+        kit.rod(*P(0, y, 0.3), *P(1, y, 0.3), 0.045, oc)
+        for k in range(8):
+            kit.rod(*P(k / 8, y, 0.3 * (k % 2)), *P((k + 1) / 8, y, 0.3 * (1 - k % 2)), 0.03, oc)
+    kit.rod(x - 0.2, 0, z + 3.15, xb - 0.1, 0, zb + 0.08, 0.022, dark("#202020"))
+    kit.rod(x - 0.45, 0, z + 2.6, x - 0.2, 0, z + 3.2, 0.05, oc)
+    kit.rod(xb, 0, zb, xb, 0, zb - 1.1, 0.022, dark("#202020"))
+    box(xb - 0.1, -0.08, zb - 1.35, xb + 0.1, 0.08, zb - 1.05, dark("#2a2a28"))
+
+
 def cargo():
-    L, b, fh, sh = 28.0, 2.9, 1.5, 0.5
-    plan = hull(L, b, fh, sheer=sh, counter=1.0)
-    # hatch coamings with company-colour folding covers
-    for x0, x1 in ((-6.5, -0.4), (0.0, 6.0), (6.4, 10.6)):
-        w = b - 0.55 if x1 < 10 else 1.65
-        box(x0, -w, fh - 0.05, x1, w, fh + 0.55, mat("#3a3c3a", 0.7))
-        box(x0 + 0.05, -w + 0.05, fh + 0.55, x1 - 0.05, w - 0.05, fh + 0.75, m_cc())
-        for k in range(1, 4):
-            x = x0 + (x1 - x0) * k / 4
-            box(x - 0.04, -w + 0.05, fh + 0.55, x + 0.04, w - 0.05, fh + 0.78, dark("#141414"))
-    # a deck crane between the hatches
-    acyl("z", (-0.2, 0), fh, fh + 2.6, 0.25, mat("#c8a020", 0.6), n=8)
-    kit.rod(-0.2, 0, fh + 2.4, 4.5, 0.0, fh + 3.4, 0.08, mat("#c8a020", 0.6))
-    kit.rod(4.5, 0, fh + 3.4, 4.5, 0.0, fh + 1.2, 0.015, dark("#202020"))
+    L, b, fh, sh = 28.0, 2.9, 1.5, 0.6
+    plan = hull(L, b, fh, sheer=sh, counter=1.0, cc_band=(0.74, 0.14))
+    anchor(12.3, 1.3, fh - 0.45)
+    hatch(-6.5, -0.75, b - 0.6, fh, 4)
+    hatch(0.95, 6.2, b - 0.6, fh, 4)
+    hatch(6.9, 10.6, 1.65, fh, 3)
+    deck_crane(0.1, fh, 5.0)
+    for x, s in ((6.55, 1), (6.55, -1), (-6.85, 1), (-6.85, -1)):                      # mushroom ventilators between the hatches
+        acyl("z", (x, s * 1.3), fh, fh + 0.75, 0.12, mat("#b4b4aa", 0.6), n=8)
+        acyl("z", (x, s * 1.3), fh + 0.72, fh + 0.88, 0.24, mat("#b4b4aa", 0.6), n=10, r1=0.14)
     rail_outline(plan, L, fh, sh, x_max=11.0)
     bulwark(plan, L, fh, sh, 11.0)
     top = house(-11.8, -7.2, b - 0.45, fh, 0.95, decks=2)
@@ -378,67 +501,239 @@ def cargo():
     forecastle(11.2, 13.0, fh, sh, L)
 
 
+def saloon(xf, xr, b, z0, h, rf, rr, z_glass, pitch, col=WHITE, n=5):
+    """A deckhouse with a round front: white walls, one long band of windows (z_glass: from .. to, above z0) with
+    posts every pitch metres, following the round corners too."""
+    w = mat(col, 0.6)
+    vparts.loft([(z0, xf, xr, b, rf, rr), (z0 + h, xf - 0.06, xr, b - 0.03, rf, rr)], [w, w], n)
+    ga, gb = z_glass
+    ring = vparts.rrect(xf + 0.0, xr - 0.03, b + 0.01, rf, rr, n)
+    m = len(ring)
+    # the glass: one pane per stretch between posts, so that each catches the light in its own way
+    run, posts = 0.0, []
+    for i in range(m):
+        (x0, y0), (x1, y1) = ring[i], ring[(i + 1) % m]
+        d = math.hypot(x1 - x0, y1 - y0)
+        if d < 1e-4:
+            continue
+        k = max(1, round(d / pitch))
+        for j in range(k):
+            p = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in (j / k, (j + 1) / k)]
+            kit.mesh([(*p[0], z0 + ga), (*p[1], z0 + ga), (*p[1], z0 + gb), (*p[0], z0 + gb)], [(0, 1, 2, 3)], m_glass(), "glass")
+            posts.append(p[0])
+    for x, y in posts:
+        box(x - 0.07, y - 0.07, z0 + ga, x + 0.07, y + 0.07, z0 + gb, w)
+
+
+def lifebuoy(x, s, y, z):
+    """A red and white ring on the railing."""
+    acyl("y", (x, z), s * y - 0.03, s * y + 0.03, 0.27, mat("#c03020", 0.6, tex="flat"), n=12)
+    acyl("y", (x, z), s * (y + 0.01) - 0.035, s * (y + 0.01) + 0.035, 0.13, mat("#e4e2da", 0.6, tex="flat"), n=10)
+
+
+def bench(x, y0, y1, z):
+    """A slatted deck bench across the ship, with its back."""
+    wd = mat("#8a6238", 0.8, tex="wood")
+    box(x - 0.2, y0, z + 0.3, x + 0.2, y1, z + 0.36, wd)
+    box(x - 0.24, y0, z + 0.4, x - 0.18, y1, z + 0.72, wd)
+    for y in (y0 + 0.1, y1 - 0.1):
+        box(x - 0.2, y - 0.04, z, x + 0.2, y + 0.04, z + 0.3, dark("#3a3a38"))
+
+
 def river():
-    """Moskvich-type river passenger boat: white hull, long two-deck cabin with windows all
-    round, open stern deck with benches, company colour on the hull band."""
-    L, b, fh = 17.0, 2.2, 1.0
-    plan = hull(L, b, fh, col="#d8d6ce", bow=0.3, sheer=0.35)
+    """River passenger boat (OM / Moskvich family): white, a long saloon with a round glazed front, above it the
+    promenade deck with benches under an awning, the wheelhouse forward and a raked funnel."""
+    L, b, fh, sh = 17.6, 2.2, 1.05, 0.6
+    plank, roof = "#94764e", mat("#a8aaa4", 0.7)
+    plan = hull(L, b, fh, col="#dcdad2", bow=0.32, stern=0.12, sheer=sh, cc_band=(0.62, 0.16), deck=plank)
+    anchor(7.0, 1.0, fh - 0.3)
+    # main deck: the saloon; its roof is the promenade, planked, running out to the ship's side
+    saloon(5.0, -5.6, b - 0.32, fh, 1.45, 1.5, 0.35, (0.5, 1.15), 1.05)
+    zp = fh + 1.45
+    vparts.loft([(zp, 5.15, -5.9, b - 0.12, 1.5, 0.4), (zp + 0.12, 5.15, -5.9, b - 0.12, 1.5, 0.4)], [mat(WHITE, 0.6), mat(plank, 0.8, tex="plain")], 5)
+    zp += 0.12
+    vparts.loft([(zp - 0.17, 5.18, -5.93, b - 0.09, 1.5, 0.4), (zp - 0.02, 5.18, -5.93, b - 0.09, 1.5, 0.4)], [paint(), paint()], 5)
+    box(-5.63, -0.35, fh, -5.6, 0.35, fh + 1.2, mat("#7a5a38", 0.7))                 # aft door
+    # wheelhouse with raked windows all round, on it the searchlight, horn and mast
     w = mat(WHITE, 0.6)
-    box(-6.0, -b + 0.2, fh, 5.5, b - 0.2, fh + 1.5, w)
-    windows_row(-5.8, 5.3, fh + 0.5, fh + 1.25, b - 0.2, 9)
-    box(-6.1, -b + 0.1, fh + 1.5, 5.6, b - 0.1, fh + 1.6, mat("#9a9a94", 0.6))
-    box(-3.5, -b + 0.35, fh + 1.6, 4.0, b - 0.35, fh + 2.8, w)                    # upper deck saloon
-    windows_row(-3.3, 3.8, fh + 2.0, fh + 2.55, b - 0.35, 6)
-    box(4.0, -b + 0.35, fh + 1.9, 4.05, b - 0.35, fh + 2.6, m_glass())
-    box(-3.6, -b + 0.25, fh + 2.8, 4.1, b - 0.25, fh + 2.9, mat("#7a7c78", 0.6))  # awning roof
+    vparts.loft([(zp, 3.7, 1.5, 1.2, 0.5, 0.2), (zp + 0.62, 3.7, 1.5, 1.2, 0.5, 0.2), (zp + 1.22, 3.98, 1.45, 1.28, 0.5, 0.2)],
+                [w, m_glass(1), w], 4)
+    for y in (-0.62, 0.0, 0.62):
+        kit.rod(3.72, y, zp + 0.62, 4.0, y * 1.05, zp + 1.22, 0.045, w)
     for s in (1, -1):
-        sbox(-6.0, 5.5, s, b - 0.2, b - 0.17, fh + 1.38, fh + 1.5, m_cc())
-    rail_outline(plan, L, fh, 0.35, x_max=-6.1)
-    rail_line(-3.5, 4.0, b - 0.35, fh + 2.9, mat("#c8c8c0", 0.5, tex="flat"))
-    for x in (-7.5, -7.0):
-        box(x - 0.15, -1.2, fh, x + 0.15, 1.2, fh + 0.45, dark("#5a4030"))       # benches
-    mast(4.5, fh + 2.9, 1.2)
-    acyl("z", (-2.5, 0), fh + 2.9, fh + 3.6, 0.3, mat("#2a2a2a", 0.6), n=10)
-    acyl("z", (-2.5, 0), fh + 3.3, fh + 3.5, 0.31, m_cc(), n=10)
-    lifeboat(-1.0, 1, b - 0.5, fh + 3.0)
+        for x in (1.62, 2.4, 3.15):
+            kit.rod(x, s * 1.21, zp + 0.62, x + 0.02, s * 1.29, zp + 1.22, 0.05, w)
+    vparts.loft([(zp + 1.22, 4.15, 1.2, 1.42, 0.5, 0.3), (zp + 1.34, 4.1, 1.25, 1.36, 0.5, 0.3)], [w, roof], 4)
+    acyl("x", (0.55, zp + 1.52), 3.2, 3.55, 0.14, mat("#d8d6ce", 0.4), n=10)
+    pole_mast(2.2, zp + 1.34, 1.5, yard=0.4)
+    # funnel behind the wheelhouse: oval, raked, the line's colour with a black top
+    def oval(x0, z0, x1, z1, r0, m):
+        n = 14
+        v = [(x + rr * 1.35 * math.cos(2 * math.pi * i / n), rr * 0.8 * math.sin(2 * math.pi * i / n), z)
+             for x, z, rr in ((x0, z0, r0), (x1, z1, r0 * 0.94)) for i in range(n)]
+        kit.mesh(v, [tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m, "funnel")
+    oval(0.45, zp, 0.34, zp + 0.45, 0.5, w)
+    oval(0.34, zp + 0.45, 0.16, zp + 1.15, 0.5, paint())
+    oval(0.16, zp + 1.15, 0.08, zp + 1.45, 0.48, dark("#181818"))
+    # awning over the after half: grey canvas over bent hoops, sagging between them, open at the sides
+    hoops = [-5.3, -4.1, -2.9, -1.7, -0.6]
+    v, f = [], []
+    xs = []
+    for a, c in zip(hoops, hoops[1:]):
+        xs += [(a, 0.0), (a * 0.5 + c * 0.5, -0.07)]
+    xs.append((hoops[-1], 0.0))
+    ys = [(-1.75, 1.22), (-1.55, 1.42), (-0.8, 1.58), (0.0, 1.63), (0.8, 1.58), (1.55, 1.42), (1.75, 1.22)]
+    for x, dz in xs:
+        v += [(x, y, zp + h + dz) for y, h in ys]
+    k = len(ys)
+    for i in range(len(xs) - 1):
+        f += [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for j in range(k - 1)]
+    kit.mesh(v, f, mat("#b9b6a6", 0.9), "awning")
+    grey = mat("#c8c8c0", 0.5, tex="flat")
+    for x in hoops:
+        for s in (1, -1):
+            kit.rod(x, s * 1.75, zp, x, s * 1.75, zp + 1.24, 0.04, grey)
+    for x in (-4.9, -3.9, -2.9, -1.9):
+        bench(x, -1.25, -0.3, zp)
+        bench(x, 0.3, 1.25, zp)
+    deck_rail(-5.75, -b + 0.22, 1.2, b - 0.22, zp, h=0.62, skip="f")
+    for s in (1, -1):
+        lifebuoy(-0.1, s, b - 0.2, zp + 0.36)
+        lifebuoy(-4.7, s, b - 0.2, zp + 0.36)
+        kit.rod(1.2, s * (b - 0.22), zp + 0.62, 4.0, s * (b - 0.55), zp + 0.62, 0.035, grey)
+    # foredeck and the after mooring deck
+    rail_outline(plan, L, fh, sh, x_max=6.4)
+    bulwark(plan, L, fh, sh, 6.4, h=0.35, col="#dcdad2")
+    z = fh + sheer_z(6.2, L, sh)
+    box(5.9, -0.4, z - 0.2, 6.4, 0.4, z + 0.22, mat("#5a6a5a", 0.6, 0.3))
+    acyl("y", (6.15, z + 0.26), -0.55, 0.55, 0.14, dark("#2a2a28"), n=10)
+    for s in (1, -1):
+        acyl("z", (-7.9, s * 1.1), fh, fh + 0.32, 0.11, dark("#2a2a28"), n=8)
+        bench(-6.7, s * 0.95 - 0.55, s * 0.95 + 0.55, fh)
+    kit.rod(-8.5, 0, fh, -8.8, 0, fh + 1.5, 0.04, grey)                              # ensign
+    box(-8.7, -0.02, fh + 0.95, -8.0, 0.02, fh + 1.45, mat("#b02818", 0.7, tex="flat"))
+
+
+# the Raketa's cabin: half widths and heights over the deck, from the sill to the middle of the roof
+CAB = [(1.0, 0.0), (1.0, 0.12), (0.93, 0.62), (0.76, 0.84), (0.42, 1.0), (0.0, 1.05)]
 
 
 def raketa():
-    """Raketa hydrofoil (1957): a long low cigar of a hull with a glazed saloon roof, the
-    wheelhouse hump forward, standing on its foils just clear of the water."""
-    L, b = 18.0, 2.1
-    lift = 0.7
-    # foils and struts
-    for x, w in ((5.5, 2.4), (-6.0, 1.8)):
-        box(x - 0.4, -w, 0.05, x + 0.4, w, 0.15, dark("#2a2a2a"))
+    """Raketa hydrofoil (1957): a long low arrow of a hull on its foils; a glazed cabin that starts as a teardrop on the
+    foredeck, windows round into the roof, the wheelhouse as a blister on top, engine deck with grilles aft."""
+    L, b, lift, dk = 19.0, 2.05, 0.5, 1.15
+    wht, alu = mat("#dcdad4", 0.5), mat("#b2b8bb", 0.45, 0.3, tex="metal")
+    # foils: a broad arched wing under the bow, one under the stern, on raked struts
+    for x, w in ((5.2, 2.3), (-6.2, 2.0)):
         for s in (1, -1):
-            sbox(x - 0.08, x + 0.08, s, w - 0.15, w - 0.05, 0.05, lift + 0.2, dark("#2a2a2a"))
-    # hull: a pointed boat hull lifted onto the foils, light grey with the company colour band
+            kit.rod(x + 0.5, s * (w - 0.35), lift + 0.35, x, s * (w - 0.1), 0.04, 0.1, dark("#3c4042"))
+            kit.rod(x - 0.5, s * (w - 0.5), lift + 0.3, x - 0.3, s * (w - 0.2), 0.04, 0.07, dark("#3c4042"))
+        box(x - 0.45, -w, 0.04, x + 0.25, w, 0.12, dark("#3c4042"))
     before = set(bpy.data.objects)
-    hull(L, b, 1.25, bow=0.4, stern=0.1, col="#c8c8c0", sheer=0.25)
+    plan = hull(L, b, dk, bow=0.46, stern=0.1, col="#d4d2ca", sheer=0.45, cc_band=(0.66, 0.22), deck="#a4a8a6", lap=False)
     for o in bpy.data.objects:
         if o not in before and o.type == "MESH":
             o.matrix_world = Matrix.Translation((0, 0, lift)) @ o.matrix_world
-    # saloon: a low rounded glazed cabin along most of the length
-    from models.trucks import ecyl_x
-    alu = mat("#d4d2ca", 0.5, tex="metal")
-    box(-7.0, -b + 0.3, lift + 1.2, 4.6, b - 0.3, lift + 1.7, alu)
-    ecyl_x(0, lift + 1.7, -7.0, 4.6, b - 0.3, 0.55, alu, n=16)
-    for s in (1, -1):
-        for i in range(10):
-            x = -6.6 + i * 1.12
-            sbox(x, x + 0.85, s, b - 0.3, b - 0.26, lift + 1.35, lift + 1.85, m_glass())
-    # wheelhouse forward on the roof, mast and a short exhaust aft
-    prism("y", [(2.6, lift + 2.55), (4.0, lift + 2.55), (5.2, lift + 1.2), (2.6, lift + 1.2)], -1.0, 1.0,
-          alu, "wheelhouse")
-    prism("y", [(4.02, lift + 2.5), (5.18, lift + 1.25), (5.24, lift + 1.3), (4.08, lift + 2.56)], -0.85, 0.85,
-          m_glass(), "screen")
-    mast(3.0, lift + 2.55, 0.9)
-    acyl("z", (-7.6, 0.8), lift + 1.2, lift + 2.0, 0.15, dark("#2a2a2a"), n=8)
-    # spray thrown up by the foils
-    for x in (5.5, -6.0):
+    z = lift + dk
+    # the cabin: width and height along the ship; a gap amidships is the open boarding platform
+    W = 1.72
+    def size(x):
+        if x > 2.6:                                      # the nose tapers to a point
+            t = min(1.0, (x - 2.6) / 4.1)
+            return math.cos(t * math.pi / 2) ** 0.75, math.cos(t * math.pi / 2) ** 0.6
+        if x < -5.6:
+            t = min(1.0, (-5.6 - x) / 1.4)
+            return 1 - 0.18 * t * t, 1 - 0.55 * t * t
+        return 1.0, 1.0
+    def at(x, j, out=0.0):
+        w, h = size(x)
+        i = min(len(CAB) - 2, int(j)); t = j - i
+        y = CAB[i][0] + (CAB[i + 1][0] - CAB[i][0]) * t
+        zz = CAB[i][1] + (CAB[i + 1][1] - CAB[i][1]) * t
+        return (x + (out if x > 3.2 else 0), W * w * y + out * (y > 0.1), z + sheer_z(x, L, 0.45) * 0.6 + 1.28 * h * zz + out * 0.8)
+    def strip(xs, j0, j1, m, out, name):
         for s in (1, -1):
-            kit.ball(x - 0.6, s * 2.3, 0.15, 0.4, mat("#e8f0f0", 0.3), sx=2.0, sy=0.6, sz=0.5, n=8)
+            v = []
+            js = [j0] + [j for j in range(len(CAB)) if j0 < j < j1] + [j1]
+            for x in xs:
+                v += [(p[0], s * p[1], p[2]) for p in (at(x, j, out) for j in js)]
+            k = len(js)
+            f = []
+            for i in range(len(xs) - 1):
+                for q in range(k - 1):
+                    a, c = i * k + q, (i + 1) * k + q
+                    f.append((a, c, c + 1, a + 1) if s > 0 else (a, a + 1, c + 1, c))
+            o = kit.mesh(v, f, m, name)
+            for p in o.data.polygons:
+                p.use_smooth = name == "roof"
+    span = lambda a, c, n: [a + (c - a) * i / n for i in range(n + 1)]
+    for a, c, n in ((-7.0, -1.9, 12), (-0.7, 6.68, 22)):
+        strip(span(a, c, n), 0, 2.15, wht, 0.0, "wall")
+        strip(span(a, c, n), 2.15, 5, alu, 0.0, "roof")
+        for x in (a, c):                                 # the bulkheads at the platform and aft
+            w = [at(x, j) for j in range(len(CAB))]
+            v = [(p[0], p[1], p[2]) for p in w] + [(p[0], -p[1], p[2]) for p in reversed(w[:-1])]
+            if w[0][1] > 0.1:
+                kit.mesh(v, [tuple(range(len(v)))], wht, "bulkhead")
+                box(x - 0.03, -0.3, z, x + 0.03, 0.3, z + 0.85, mat("#5a6468", 0.6))
+    # windows: tall side panes, over them the small ones that curve into the roof
+    for a, c, n in ((-6.7, -2.1, 5), (-0.5, 2.7, 3), (2.75, 5.6, 4)):
+        p = (c - a) / n
+        for i in range(n):
+            xs = span(a + i * p + 0.07, a + (i + 1) * p - 0.07, 3)
+            strip(xs, 1.12, 1.98, m_glass(), 0.025, "pane")
+            strip(xs, 2.3, 3.2, mat("#46586a", 0.4, tex="flat"), 0.02, "skylight")
+    # boarding platform: a rail with buoys each side, a canopy over it
+    box(-2.0, -1.2, z + 1.26, -0.6, 1.2, z + 1.34, alu)
+    grey = mat("#c8c8c0", 0.5, tex="flat")
+    for s in (1, -1):
+        for zz in (0.35, 0.7):
+            kit.rod(-1.9, s * 1.68, z + zz, -0.7, s * 1.68, z + zz, 0.035, grey)
+        lifebuoy(-1.3, s, 1.7, z + 0.42)
+    # the wheelhouse: a low blister with a raked wrap-round screen
+    zr = z + 1.2
+    vparts.loft([(zr, 3.05, -0.1, 0.98, 0.7, 0.3), (zr + 0.2, 2.95, -0.1, 0.96, 0.7, 0.3), (zr + 0.62, 2.35, 0.0, 0.84, 0.6, 0.3),
+                 (zr + 0.72, 2.1, 0.1, 0.74, 0.5, 0.3)], [wht, m_glass(0), alu, alu], 4)
+    for y in (-0.42, 0.42):
+        kit.rod(2.98, y, zr + 0.2, 2.37, y * 0.9, zr + 0.63, 0.035, wht)
+    for s in (1, -1):
+        for x in (0.55, 1.45):
+            kit.rod(x, s * 0.97, zr + 0.2, x, s * 0.85, zr + 0.63, 0.04, wht)
+    pole_mast(0.7, zr + 0.7, 1.15, yard=0.35)
+    acyl("x", (0.0, zr + 0.83), 1.7, 1.95, 0.11, mat("#d8d6ce", 0.4), n=8)
+    # engine deck aft: casing with grilles, twin exhausts, rail and ensign
+    vparts.loft([(z, -7.0, -8.4, 1.2, 0.2, 0.4), (z + 0.35, -7.0, -8.3, 1.1, 0.2, 0.4)], [wht, mat("#84898a", 0.7)], 3)
+    for k in range(4):
+        box(-7.3 - k * 0.24, -0.75, z + 0.35, -7.2 - k * 0.24, 0.75, z + 0.39, dark("#2c2e2e"))
+    for s in (1, -1):
+        acyl("x", (s * 1.45, z + 0.22), -8.3, -7.1, 0.12, dark("#34302c"), n=8)
+    kit.rod(-9.1, 0, z, -9.4, 0, z + 1.2, 0.035, grey)
+    box(-9.3, -0.02, z + 0.72, -8.7, 0.02, z + 1.14, mat("#b02818", 0.7, tex="flat"))
+    # foredeck: rail round the bow, mooring bitts
+    for s in (1, -1):
+        acyl("z", (7.4, s * 0.35), z + 0.1, z + 0.5, 0.08, dark("#2a2a28"), n=8)
+    spray((5.0, 2.35), 3.2)
+    spray((-6.4, 2.05), 2.6)
+
+
+def spray(at, length):
+    """The water a foil throws up: two flat ragged tongues trailing aft from the struts, and the disturbed water between."""
+    x0, y0 = at
+    fm, thin = mat("#c4d0d6", 0.5, tex="flat"), mat("#7d93a4", 0.5, tex="flat")
+    for s in (1, -1):
+        for m, y, w, l, h in ((thin, y0 + 0.02, 0.34, 1.0, 0.02), (fm, y0, 0.2, 0.72, 0.05)):
+            n = 12
+            v, f = [], []
+            for i in range(n + 1):
+                t = i / n
+                ww = w * (0.25 + 1.6 * t) * (1 - t) ** 0.55 + 0.03 * math.sin(5.1 * i + s)
+                c = y + 0.35 * t + 0.05 * math.sin(2.3 * i + s)
+                x = x0 + 0.3 - length * l * t
+                v += [(x, s * (c - max(ww, 0.02)), h), (x, s * (c + max(ww, 0.02)), h)]
+            for i in range(n):
+                a = 2 * i
+                f.append((a, a + 1, a + 3, a + 2) if s > 0 else (a, a + 2, a + 3, a + 1))
+            kit.mesh(v, f, m, "spray")
 
 
 SHIPS = {"tanker": tanker, "cargo": cargo, "river": river, "raketa": raketa}

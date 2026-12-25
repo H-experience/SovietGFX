@@ -126,10 +126,13 @@ def edge_noise():
 # --------------------------------------------------------------------------- shore painting
 # e = surface height in screen pixels above the water + noise: water below W0, then a dark wet
 # waterline, sand and pebbles, reeds along the edge, then the steppe grass. The water between the
-# waterline (e = W0) and the sea plane (z = 0) is the shallow band: W0 = 1 px is 2 world units (1/8
-# tile) on a one-step slope. e is continuous across tile edges (z is, the edge noise is tile-periodic
+# waterline (e = W0) and the sea plane (z = 0) is the shallow band: W0 = 1.8 px is 3.6 world units
+# (almost a quarter tile) on a one-step slope; with 1 px and a lift of 0.35 (up to 1.4) nobody saw it at 1x, and
+# from a lift of 0.8 on it becomes a bright blue halo. e is continuous across tile edges (z is, the edge noise is tile-periodic
 # and fades out at z = 0), so the band joins between shore tiles and fades out before the sea tiles.
-W0, MUD1, SAND1, GRASS1 = 1.0, 1.6, 2.5, 3.5
+W0, MUD1, SAND1, GRASS1 = 1.8, 2.2, 3.0, 3.9
+EDGE = 0.36                 # how far the edge noise bends the lines, in the same pixels
+POOL = 0.3                  # no water higher than this above W0: small blue pools in the sand repeat on every tile
 
 
 def paint_shore(k, aa=3):
@@ -149,20 +152,20 @@ def paint_shore(k, aa=3):
             sy = (jj + (b_ + 0.5) / aa) / SS + yo
             x, y = TG.screen_to_world(k, sx, sy)
             z = TG.height_z(k, x, y)
-            e = z + 0.45 * sample(en, x, y) * sstep(0.0, 1.2, z)
+            e = z + EDGE * sample(en, x, y) * sstep(0.0, 1.2, z)
             light = land_light(k, x, y)
             land = mix(sample(s, x, y), land_at(k, x, y), sstep(SAND1, GRASS1, e))
             land = mix(MUD + sample(s, x, y) * 0.25, land, sstep(W0 + 0.1, MUD1 + 0.3, e))
             # reeds standing in clumps along the waterline
             def want(cx, cy):
                 zc = TG.height_z(k, cx, cy)
-                ec = zc + 0.45 * sample(en, cx, cy) * sstep(0.0, 1.2, zc)
+                ec = zc + EDGE * sample(en, cx, cy) * sstep(0.0, 1.2, zc)
                 dens = sstep(0.2, 1.0, sample(clump, cx, cy))
                 return dens * sstep(W0 - 0.4, W0 + 0.1, ec) * sstep(MUD1 + 0.8, MUD1, ec)
             reed, rcol = reed_stalks(k, x, y, sx, want)
             light = np.where(reed[..., None], 1.0, light)
             land = np.where(reed[..., None], rcol, land)
-            water = (e < W0) & ~reed
+            water = (e < W0) & (z < W0 + POOL) & ~reed
             acc += land * light
             wacc += water
             eacc += e
@@ -258,7 +261,7 @@ P_DEEP, P_SWELL, P_SHALLOW = 0.65, 0.82, 0.95
 # (the old pattern at full strength); the shallow band is a soft 32bpp brightness lift instead
 # (SHALLOW_LIFT). The still-pixel code stays for experiments (STILL_WATER=1).
 STILL_WATER = bool(os.environ.get("STILL_WATER"))
-SHALLOW_LIFT = 0.35
+SHALLOW_LIFT = 0.45
 
 
 def still_rand(h, w, xo, yo, z, layer=0):
