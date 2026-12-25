@@ -141,13 +141,9 @@ def add_jobs(add_job):
     b(2160, "site_crane", 3, 0, 0)
     g(2149, kind="factory_ground", v="yard", seed=7, cc=True)
 
-    # ---- kolkhoz (gfx 33-38): office over two tiles, cowshed, machine yard, silage towers, grain dryer
-    b(2108, "kolkhoz_office", 3, 0, 0, part=(0, 0), cc=True)
-    b(2109, "kolkhoz_office", 3, 0, 0, part=(0, 1), cc=True)
-    b(2111, "cow_shed", 3, 0, 0, cc=True)
-    b(2113, "machine_yard", 3, 0, 0)
-    b(2115, "silage_towers", 3, 0, 0)
-    b(2117, "grain_dryer", 3, 0, 0)
+    # ---- kolkhoz (gfx 33-38): models/industry_kolkhoz.py
+    for sid, kk in ((2108, "kolkhoz_house"), (2109, "grain_point"), (2111, "cow_shed"), (2113, "machine_shed"), (2115, "plank_barn"), (2117, "hay_yard")):
+        b(sid, kk)
 
     # ---- Gosbank (gfx 58-59, two tiles along x)
     b(2180, "gosbank", 3, 0, 0, part=(0, 0))

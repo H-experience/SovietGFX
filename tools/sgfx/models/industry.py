@@ -76,9 +76,7 @@ def bake(objs):
 # colour (neon stripes). Only company-owned kinds (HQ, airports, docks, ship depots) keep CC; in all
 # others the magenta parts are repainted in a fixed dull paint after building (decc).
 CC_MODULES = ("models.industry_objects", "models.industry_airport")
-PAINT = {"steel_works": "#944e30", "bf_unit": "#944e30",   # rust brown saturated enough to stay brown in 8bpp
-         "factory": "#4e6676", "site_crane": "#4e6676",
-         "kolkhoz_office": "#5a6a4c", "cow_shed": "#5a6a4c", "arctic_farm": "#5a6a4c"}
+PAINT = {"steel_works": "#944e30", "bf_unit": "#944e30"}   # rust brown saturated enough to stay brown in 8bpp
 PAINT_DEFAULT = "#55646e"            # faded blue-grey factory paint
 
 
@@ -660,7 +658,7 @@ def fence(x0, y0, x1, y1, h=1.8, sides="XY", m=None):
 
 def hyperboloid(x, y, r0, rw, r1, h, zw, m, n=32, rings=14, inner=None, z0=0.0):
     """Hyperbolic cooling-tower shell: radius r0 at the base, rw at height zw (the waist), r1 at the top;
-    open at the top with a dark inside."""
+    open at the top, the inner wall in view."""
     def rad(z):
         if z <= zw:
             t = z / zw
@@ -681,13 +679,27 @@ def hyperboloid(x, y, r0, rw, r1, h, zw, m, n=32, rings=14, inner=None, z0=0.0):
     ob = mesh(verts, faces, m, "shell")
     for p in ob.data.polygons:
         p.use_smooth = True
-    # inner wall (slightly smaller) so the open top shows a dark throat
-    inner = inner or mat("#3a3a38", tex="roof")
-    verts2 = [(x + (v[0] - x) * 0.95, y + (v[1] - y) * 0.95, v[2]) for v in verts]
-    ob2 = mesh(verts2, [tuple(reversed(f)) for f in faces], inner, "shell_in")
-    # lip ring
-    cyl(x, y, z0 + h - 0.25, z0 + h + 0.05, r1 + 0.08, mat(CONC_D, tex="panel"), n=n)
-    cyl(x, y, z0 + h - 0.24, z0 + h + 0.06, r1 * 0.95 - 0.02, inner, n=n)
+    # the inner wall, open to the sky: concrete at the lip, wetter and darker the deeper it goes. From the game's camera one
+    # looks down the far side to a depth of about 1.2 radii; ribs of the formwork lifts give it scale
+    lip = r1 * 0.93
+    steps = ((0.0, 0.6, "#97948a"), (0.6, 1.5, "#87847b"), (1.5, 2.5, "#74726b"), (2.5, 3.5, "#605f5a"), (3.5, 4.6, "#4e4e4b"), (4.6, 5.8, "#3e3f3e"), (5.8, 9.0, "#2c2e2e"))
+    for d0, d1, c in steps:
+        q0, q1 = max(0.0, h - d0), max(0.0, h - d1)
+        if q0 <= q1:
+            break
+        a0, a1 = rad(q0) * 0.93, rad(q1) * 0.93
+        vv = [(x + r_ * math.cos(2 * math.pi * j / n), y + r_ * math.sin(2 * math.pi * j / n), z0 + q) for r_, q in ((a0, q0), (a1, q1)) for j in range(n)]
+        o2 = mesh(vv, [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)], inner or mat(c, tex="panel"), "shell_in")
+        for p in o2.data.polygons:
+            p.use_smooth = True
+    fl = max(0.05, h - 9.0)
+    mesh([(x + rad(fl) * 0.93 * math.cos(2 * math.pi * j / n), y + rad(fl) * 0.93 * math.sin(2 * math.pi * j / n), z0 + fl) for j in range(n)], [tuple(range(n))],
+         mat("#202222", tex="flat"), "shell_floor")
+    # the lip: a stiffening ring with a walkway, as an open annulus
+    lm = mat("#b2afa5", tex="panel")
+    ring = [(lip, h - 0.35), (lip, h + 0.12), (r1 + 0.22, h + 0.12), (r1 + 0.22, h - 0.35), (rad(h - 0.5) + 0.01, h - 0.5)]
+    vv = [(x + r_ * math.cos(2 * math.pi * j / n), y + r_ * math.sin(2 * math.pi * j / n), z0 + q) for r_, q in ring for j in range(n)]
+    mesh(vv, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(ring) - 1) for j in range(n)], lm, "shell_lip")
     return ob, rad
 
 
@@ -696,6 +708,7 @@ import models.industry_power         # noqa: E402,F401
 import models.industry_misc          # noqa: E402,F401
 import models.industry_oil           # noqa: E402,F401
 import models.industry_farm          # noqa: E402,F401
+import models.industry_kolkhoz       # noqa: E402,F401
 import models.industry_heavy         # noqa: E402,F401
 import models.industry_copper        # noqa: E402,F401
 import models.industry_factory       # noqa: E402,F401

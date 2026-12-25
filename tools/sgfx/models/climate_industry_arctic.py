@@ -875,7 +875,7 @@ def arctic_felled():
 
 
 @ckind()
-def arctic_farm(kind_="cow_shed", part=(0, 0)):
+def arctic_farm(kind_="cow_shed"):
     """A kolkhoz building in the north: the temperate one, without snow (the game founds farms below the
     snow line only)."""
     _master(kind_)
