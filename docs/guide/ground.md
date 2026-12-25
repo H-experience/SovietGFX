@@ -50,6 +50,10 @@ A set has 19 sprites: slopes 0 to 14, then the steep N, S, W and E slopes. The f
 
 If it is forgotten, the old ground shows as a strip along every line. 1.2's new snow needed the whole round twice.
 
+**Light on slopes** (`terrain_gen.slope_light`): the sunlit side stops at about 1.18 times the flat tile's screen brightness (`LIT_MAX`, and `LIT_CAP` for snow and
+sand), as in OpenGFX; the shaded side goes down to 0.75. At 1.43 (up to 1.4) sunlit hillsides looked like strips of another material. `infra_tunnel._light` has the
+same numbers.
+
 **Slopes that rise straight towards the viewer** (2, 7, 16) are 8 pixel high strips on screen. As dark as the others they ran through the hills as long
 dark bands; `terrain_gen.BAND` gives them half the shade. No track or road can lie on them, so only grounds, shores and rocks follow.
 

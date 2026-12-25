@@ -742,7 +742,7 @@ SANDSTONE = {"desert": (1.35, 1.3, 1.3, 1.25, 1.2, 1.15, 1.1, 1.0, 0.9, 0.65, 0.
 
 
 
-FLAT_PICK = {"desert": (61700, 13986), "t_rocks": (100800, 15540), "t_rocksb": (100600, 15540)}     # seeds of the flat tiles: best of 18 at 1x (terrain_rough.stones)
+FLAT_PICK = {"desert": (61700, 13986), "t_rocks": (100000, 15540), "t_rocksb": (100000, 15540)}     # seeds of the flat tiles, chosen by eye
 
 
 def outcrops(k, name):
