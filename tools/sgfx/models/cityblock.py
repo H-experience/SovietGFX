@@ -1,17 +1,22 @@
-"""Three corner houses (1.5) in place of the plainest grey blocks. L plan: both street fronts stand on the tile's edge and run its full
-length, the yard is the open corner at the back.
+"""Prefab housing of the temperate city (1.5): pale concrete, flat felt roofs, one dull accent colour per type.
 
-  panel    1440-1442, 4569 with snow   five storeys of large panels, turquoise balconies, flat felt roof
-  brick    1541, 1543, 1545            five storeys of red brick over a row of shops, green iron roof
-  plaster  1430-1432                   three storeys of yellow plaster, red-brown iron roof (stands in small towns too)
+Corner houses, L plan: both street fronts stand on the tile's edge and run its full length, the yard is the open corner at the back.
+  panel     1440-1442, 4569 with snow   five storeys of large panels, turquoise balconies
+  low       1430-1432                   four storeys of sand-coloured panels, stair windows, ochre balconies (stands in small towns too)
+  shopblock 1541, 1543, 1545            off-white, ribbon windows (horizontal stripes) over a glazed row of shops, blue signs
+Free-standing, with a strip of yard:
+  loggia9   1458-1460                   nine storeys, corner plan, sand walls with off-white loggia columns (vertical stripes), rust
+  slab5     1521, 1523                  a narrow five-storey slab along the street, grid of dark joints, blank end wall, faded blue balconies
+  shopslab  1525, 1527, 1529            a slab of blue-grey tiles the other way round, behind a flat-roofed Gastronom
 
-Two of a kind may stand side by side, so all of them have six window bays per front (half a bay to each border), nothing special at
-the borders (no pillar, no end wall), and gable roofs whose ridges run on over the border. The yard's ground can never be seen: every
-wall in front of it is taller. No trees in it: only their crowns showed, and at 1x they looked like bushes growing on the roof.
+Two of a corner house may stand side by side, so those have nothing special at the borders (no pillar, no end wall) and window bays
+that run on over the border. The yard's ground can never be seen: every wall in front of it is taller. No trees in it: only their
+crowns showed, and at 1x they looked like bushes growing on the roof.
 """
 import random
 
 import bpy
+import kit
 from kit import box, mat, windows, text, rod
 from models import bld, roofs, site
 from models.bld import FH, PLINTH, CONCRETE, GLASS, GLASS2, glz
@@ -51,45 +56,6 @@ def strip(z0, z1, out, m):
 
 
 # ---------------------------------------------------------------- roofs
-
-def tin_roof(z, h, paint, seed, over=0.2):
-    """A gable roof over both wings: hip over the street corner, valley over the yard's corner, so every slope drains to its own eave.
-    The gable ends lie on the hidden borders. Returns (roofs.Roof, height of the roof at x, y)."""
-    X, xi, y0, x0 = T + over, IN - over, 0.0, EX + over
-    R = (X - xi) / 2
-    s = h / R
-    F = roofs.Face
-    faces = [F((X, X, z), (0, -1, 0), (-1, 0, 0), X - y0, R, s, 1, 0), F((x0, X, z), (1, 0, 0), (0, -1, 0), X - x0, R, s, 0, 1),
-             F((xi, y0, z), (0, 1, 0), (1, 0, 0), xi - y0, R, s, 0, -1), F((xi, xi, z), (-1, 0, 0), (0, 1, 0), xi - x0, R, s, -1, 0)]
-    c = xi + R
-    top = (c, c, z + h)
-    rnd = random.Random(seed)
-    acc = roofs.Acc()
-    core = mat("#3c3a36", rough=0.95)
-    for f in faces:
-        acc.poly([f.p(f.lo(0), 0), f.p(f.hi(0), 0), f.p(f.hi(R), R), f.p(f.lo(R), R)], core, out=f.n)
-        back = f.w[0] + f.w[1] > 0                       # seen at a flat angle: fewer and lower seams, or they close up into stripes
-        roofs._cover_tin(acc, f, rnd, paint=paint, pitch=1.3 if back else 0.8, seam_h=0.06 if back else 0.11)
-    m = mat(roofs.TIN[paint][0][1], rough=0.6, metal=0.2, tex="metal")
-    for a, b, i, j in (((c, y0, z + h), top, 0, 2), ((x0, c, z + h), top, 1, 3), ((X, X, z), top, 0, 1)):
-        roofs._cap(acc, a, b, faces[i], faces[j], m, w=0.18, hgt=0.08)
-    acc.build("tinroof")
-    g = mat(roofs.GUTTER, rough=0.5, metal=0.4, tex="metal")
-    box(X, 0.5, z - 0.16, X + 0.14, X + 0.14, z + 0.0, g)
-    box(0.8, X, z - 0.16, X, X + 0.14, z + 0.0, g)
-
-    def at(x, y):
-        d = max(min(X - x, x - xi, X - y), min(X - y, y - xi, X - x))
-        return z + s * min(max(d, 0.0), R)
-    return roofs.Roof(faces, [], z, h, "gable", None), at
-
-
-def downpipes(z0, z1, us=(0.75, T - 0.35)):
-    g = mat(roofs.GUTTER, rough=0.5, metal=0.4, tex="metal")
-    for face in FACES:
-        for u in us:
-            _on(face, T, u - 0.07, u + 0.07, z0, z1, 0.02, 0.16, g)
-
 
 def felt_roof(top, wall, roof="aluminium", seed=61):
     """Flat roof: felt laid in strips across each wing, a low edge with a metal drip, vents over the kitchens, the way out, aerials."""
@@ -297,7 +263,7 @@ def the_site(stage, floors, wall, tex, seed, ground=None):
     bld.crane(3.4, 3.4, top + 5.5, jib=8.5, back=3.0, jib_dir="y" if seed % 2 else "x")
 
 
-# ---------------------------------------------------------------- the three houses
+# ---------------------------------------------------------------- the corner houses
 
 def panel(stage=3):
     wall, floors = "#d4d2c8", 5
@@ -324,71 +290,292 @@ def panel(stage=3):
     felt_roof(top, wall)
 
 
-def brick(stage=3):
-    wall, floors = "#a4584a", 5
-    shop = PLINTH + FH
-    if stage < 3:
-        return the_site(stage, floors, "#9c5a4c", "brick", 8, ground=shop)
-    top = PLINTH + floors * FH
-    body(0, 0.5, mat("#5c5c58"))
-    body(0.5, shop, mat("#8c8478", tex="plaster"))
-    body(shop, top, mat(wall, tex="brick"))
-    trim = mat("#d0c8b4", tex="plaster")
-    wall_windows(floors, w=1.35, skip=(0,), frame=mat(WHITE))
-    strip(PLINTH + 4 * FH - 0.09, PLINTH + 4 * FH + 0.09, 0.07, trim)
-    shop_front(dict(x=("#6c2c28", "КНИГИ"), y=("#2c5444", "АПТЕКА")),
-               dict(x=("#8c4438", "#3c5478", "#b89c5c", "#4c6448", "#c8c0ac"), y=("#d4d0c4", "#c4ccc8", "#7ca494", "#d8d4c8", "#a4b4b4")))
-    balconies((1, 4), range(2, floors), ("#d0c8b4", "#c8bea8"), salt=2, styles=("rail", "white", "skis", "rail", "brown", "laundry", "panel"))
-    cornice(top, trim, dentils=True)
-    r, at = tin_roof(top + 0.42, 1.9, "green", seed=53)
-    chimneys(at, ((12.0, 3.2), (12.0, 9.4), (4.2, 12.0)), "#8c4c40")
-    roofs.dormer(r, "x", 6.4, paint="green", frame="#c8c0ac", seed=1)
-    roofs.dormer(r, "y", 6.4, paint="green", frame="#c8c0ac", seed=2)
-    downpipes(4.0, top + 0.2)
+def pane(face, wall, c, w, z, h, d=0.14, bars=1, on=_on, frame=kit.MULLION):
+    """One window: its own pane of glass (so every one reflects a little differently), a frame and bars upright bars."""
+    on(face, wall, c - w / 2, c + w / 2, z, z + h, 0, d, glz(GLASS))
+    m, t = mat(frame, tex="flat"), 0.07
+    for k in range(bars + 2):
+        u = c - w / 2 + (w - t) * k / (bars + 1)
+        on(face, wall, u, u + t, z, z + h, d, d + 0.03, m)
+    for zz in (z, z + h - t):
+        on(face, wall, c - w / 2, c + w / 2, zz, zz + t, d, d + 0.03, m)
 
 
-def plaster(stage=3):
-    wall, floors = "#dcb060", 3
+def low(stage=3):
+    wall, floors = "#d8bd86", 4
     if stage < 3:
-        return the_site(stage, floors, site.BRICK, "brick", 11)
+        return the_site(stage, floors, wall, "panel", 11)
     top = PLINTH + floors * FH
-    trim = mat("#e8e0cc", tex="plaster")
-    body(0, PLINTH, mat("#7c766c", tex="plaster"))
-    body(PLINTH, top, mat(wall, tex="plaster"))
-    strip(PLINTH - 0.06, PLINTH + 0.06, 0.06, mat("#a49a88"))
+    body(0, PLINTH - 0.01, mat("#6c6862"))
+    body(PLINTH, top, mat(wall, tex="panel"))
+    j, light = mat("#8f8264"), mat("#dcd6c6", tex="panel")
     doors = dict(x=2, y=3)
-    wall_windows(floors, doors, w=1.25, frame=trim)
-    strip(PLINTH + FH - 0.1, PLINTH + FH + 0.1, 0.07, trim)
+    for f in range(1, floors):
+        strip(PLINTH + f * FH - 0.06, PLINTH + f * FH + 0.06, 0.04, j)
     for face in FACES:
-        entrance(face, bay(doors[face]), canopy="#7e4a3a")
-    balconies((1, 4), (1, 2), ("#e0d8c4", "#d4ccb8"), salt=1, styles=("rail", "laundry", "panel", "rail", "white"))
-    cornice(top, trim)
-    r, at = tin_roof(top + 0.42, 1.8, "brown", seed=59)
-    chimneys(at, ((12.0, 2.8), (12.0, 10.4), (3.6, 12.0)), "#8c5444")
-    roofs.dormer(r, "x", 6.6, paint="brown", frame="#d8d0bc", seed=1)
-    roofs.dormer(r, "y", 6.6, paint="brown", frame="#d8d0bc", seed=2)
-    downpipes(0.3, top + 0.2)
+        for i in range(BAYS + 1):
+            c = min(max(i * BAY, 0.07 if face == "x" else EX + 0.16), T - 0.07)
+            _on(face, T, c - 0.06, c + 0.06, PLINTH, top - 0.06, 0, 0.045, j)
+        for i in range(BAYS):
+            if i == doors[face]:                                         # the stairs: a light strip, landing windows between the storeys
+                _on(face, T, bay(i) - 0.95, bay(i) + 0.95, 3.2, top - 0.1, 0, 0.09, light)
+                for f in range(floors - 1):
+                    pane(face, T, bay(i), 1.2, PLINTH + f * FH + 2.45, 1.0, d=0.16)
+                continue
+            for f in range(floors):
+                pane(face, T, bay(i), 1.75 if i % 2 else 1.3, PLINTH + f * FH + 0.8, 1.4, bars=2 if i % 2 else 1)
+        entrance(face, bay(doors[face]))
+    balconies((1, 4), range(1, floors), ("#a07c40", "#98743a", "#a8864c"), salt=1, styles=("panel", "white", "laundry", "panel", "skis", "rail", "brown"))
+    felt_roof(top, wall, roof="ruberoid", seed=67)
 
 
-def cornice(top, trim, dentils=False):
-    strip(top - 0.3, top - 0.12, 0.1, trim)
-    if dentils:
+def shopblock(stage=3):
+    wall, floors = "#d6d3c8", 5
+    shop = 3.98
+    if stage < 3:
+        return the_site(stage, floors, wall, "panel", 8, ground=shop)
+    top = shop + (floors - 1) * FH
+    body(0, 0.5, mat("#5c5c58"))
+    body(0.5, shop, mat("#7c7c78", tex="panel"))
+    body(shop, top, mat(wall, tex="panel"))
+    infill, j = mat("#7f8a92", tex="panel"), mat("#a8a69c")
+    n = 8                                                                # ribbon: window, narrow painted panel, window ...
+    for f in range(floors - 1):
+        z = shop + f * FH
+        strip(z + 0.78, z + 2.22, 0.05, infill)
+        if f:
+            strip(z - 0.05, z + 0.05, 0.035, j)
         for face in FACES:
-            for i in range(24):
-                u = max((i + 0.5) * T / 24, 0.75)
-                _on(face, T, u - 0.16, u + 0.16, top - 0.12, top + 0.12, 0, 0.14, trim)
-        body(top - 0.02, top + 0.4, trim)
-    else:
-        body(top - 0.02, top + 0.4, trim)
-    strip(top + 0.12, top + 0.4, 0.18, trim)
+            for i in range(n):
+                pane(face, T, (i + 0.5) * T / n, 1.55, z + 0.8, 1.4, d=0.12, bars=1 + i % 2)
+    shop_front(dict(x=("#3f5c7c", "КНИГИ"), y=("#3f5c7c", "АПТЕКА")),
+               dict(x=("#8c4438", "#3c5478", "#b89c5c", "#4c6448", "#c8c0ac"), y=("#d4d0c4", "#c4ccc8", "#7ca494", "#d8d4c8", "#a4b4b4")))
+    felt_roof(top, wall, roof="bitumen", seed=71)
 
 
-def chimneys(at, places, color):
-    for i, (x, y) in enumerate(places):
-        roofs.stack(x, y, at(x, y), h=0.95 + 0.12 * (i % 2), w=0.8 if i % 2 else 1.1, d=0.8, color=color, cap="hood" if i % 2 else "slab", seed=i)
+# ---------------------------------------------------------------- the free-standing houses
+
+put = bld._on
 
 
-KINDS = dict(panel=panel, brick=brick, plaster=plaster)
+def loggias(face, wall, c, w, z0, floors, front, frame, seed, depth=0.95):
+    """A column of loggias in front of the wall: two side walls and the slabs in the light colour frame, parapets in the colours of front;
+    some are glazed by their owners, the open ones show a door and a window in their shade."""
+    fm, slab = mat(frame, tex="panel"), mat("#c2bfb4", tex="panel")
+    top = z0 + floors * FH
+    for u in (c - w / 2 - 0.16, c + w / 2):
+        put(face, wall, u, u + 0.16, z0 - 0.3, top + 0.12, 0, depth + 0.06, fm)
+    rnd = random.Random(seed)
+    for f in range(floors):
+        z = z0 + f * FH
+        put(face, wall, c - w / 2, c + w / 2, z - 0.16, z + 0.02, 0, depth, slab)
+        put(face, wall, c - w / 2, c + w / 2, z + 0.02, z + 1.02, depth - 0.1, depth - 0.01, mat(front[(f + seed) % len(front)], tex="panel"))
+        k = rnd.random()
+        if k < 0.45:                                                     # glazed in
+            fr = mat("#d8d4c8" if k < 0.3 else "#6c5440", tex="flat")
+            put(face, wall, c - w / 2, c + w / 2, z + 1.02, z + FH - 0.17, depth - 0.12, depth - 0.07, glz(GLASS2))
+            for i in range(4):
+                u = c - w / 2 + (w - 0.07) * i / 3
+                put(face, wall, u, u + 0.07, z + 1.02, z + FH - 0.17, depth - 0.069, depth - 0.02, fr)
+            put(face, wall, c - w / 2, c + w / 2, z + 1.9, z + 1.96, depth - 0.069, depth - 0.03, fr)
+        else:
+            put(face, wall, c - w / 2, c + w / 2, z + 0.02, z + FH - 0.17, 0, 0.03, mat("#7e7a70", tex="panel"))
+            pane(face, wall, c - w * 0.18, w * 0.5, z + 0.8, 1.4, d=0.08, on=put)
+            pane(face, wall, c + w * 0.27, w * 0.26, z + 0.1, 2.1, d=0.08, bars=0, on=put)
+            if k > 0.75:                                                 # washing
+                for i in range(3):
+                    u = c - w * 0.4 + i * w * 0.27
+                    put(face, wall, u, u + w * 0.2, z + 1.35, z + 1.95, depth - 0.3, depth - 0.26,
+                        mat(rnd.choice(("#d0ccc0", "#8c98a4", "#b0a48c")), tex="flat"))
+    put(face, wall, c - w / 2, c + w / 2, top - 0.16, top + 0.1, 0, depth + 0.02, slab)
+
+
+def porch(face, wall, c, z0=PLINTH):
+    """A house door in a free-standing block: steps, a dark double door, a concrete canopy on a side wall, a lamp."""
+    put(face, wall, c - 1.2, c + 1.2, 0.0, 0.3, 0, 1.3, mat("#8c8a84", tex="panel"))
+    put(face, wall, c - 0.8, c + 0.8, 0.3, 2.6, 0, 0.1, mat("#4c3c30", tex="wood"))
+    put(face, wall, c - 0.55, c + 0.55, 1.4, 2.4, 0.1, 0.13, glz(GLASS2))
+    put(face, wall, c - 0.03, c + 0.03, 0.3, 2.6, 0.13, 0.15, mat("#2c241c", tex="flat"))
+    put(face, wall, c - 1.35, c + 1.35, 2.8, 3.0, 0, 1.45, mat("#c2bfb4", tex="panel"))
+    put(face, wall, c + 1.17, c + 1.33, 0.0, 2.8, 0, 1.3, mat("#b0aea4", tex="panel"))
+
+
+def joints(x0, y0, x1, y1, z0, floors, nx, ny, color, t=0.06):
+    """The dark joints between the panels: ny bays on the +X front, nx on the +Y front."""
+    j = mat(color)
+    top = z0 + floors * FH
+    for f in range(1, floors):
+        z = z0 + f * FH
+        put("x", x1, y0, y1 + 0.03, z - t, z + t, 0, 0.03, j)
+        put("y", y1, x0, x1, z - t, z + t, 0, 0.03, j)
+    for face, wall, a, b, n in (("x", x1, y0, y1, ny), ("y", y1, x0, x1, nx)):
+        for i in range(n + 1):
+            u = min(max(a + (b - a) * i / n, a + t), b - t)
+            put(face, wall, u - t, u + t, z0, top, 0, 0.036, j)
+
+
+def roof_kit(x0, y0, x1, y1, z, seed, n=4, hatch=None, masts=1):
+    """What stands on a flat roof: vents in a loose row, the way out, drains, aerials."""
+    rnd = random.Random(seed)
+    along_x = x1 - x0 > y1 - y0
+    for i in range(n):
+        u = (i + 0.5) / n + rnd.uniform(-0.05, 0.05)
+        v = 0.3 if i % 2 else 0.72
+        x, y = (x0 + (x1 - x0) * u, y0 + (y1 - y0) * v) if along_x else (x0 + (x1 - x0) * v, y0 + (y1 - y0) * u)
+        roofs.vent_stack(x, y, z, h=0.7 + rnd.random() * 0.4, brick=False)
+    if hatch:
+        roofs.roof_hatch(*hatch, z)
+    for i in range(masts):
+        roofs.tv_mast(x0 + (x1 - x0) * (0.35 + 0.4 * i), y0 + (y1 - y0) * (0.55 - 0.3 * i), z, h=2.6 - 0.3 * i, along="xy"[i % 2], seed=seed + i)
+
+
+def slab_site(stage, x0, y0, x1, y1, floors, wall, seed, ground=None, crane_at=(1.2, 1.2), face="x"):
+    """Building site of a free-standing panel house."""
+    n = floors if stage == 2 else 2
+    box(x0, y0, 0, x1, y1, PLINTH, mat(site.RAW1, tex="panel"))
+    z = PLINTH
+    if ground:
+        z = site.shell(x0, y0, x1, y1, z, 1, ground - z, wall=site.RAW1, tex="panel", win_w=1.9, win_h=2.0, sill=0.1, n_open=0, pitch=2.6, seed=seed)
+        n = max(1, n - 1)
+    top = site.shell(x0, y0, x1, y1, z, n, FH, wall=wall, tex="panel", win_w=1.4, pitch=2.5, seed=seed + 1)
+    site.yard(x0, y0, x1, y1, tex="panel", seed=seed)
+    bld.crane(*crane_at, top + 5, jib=8 if face == "x" else 7.5, back=2.4)
+
+
+def loggia9(stage=3):
+    x0, y0, x1, y1, xi, yi, floors = 1.0, 1.0, 14.0, 14.0, 6.2, 6.2, 9
+    wall, light = "#d2b480", "#dcd9ce"
+    if stage < 3:
+        n = floors if stage == 2 else 3
+        box(x0, yi, 0, x1, y1, PLINTH, mat(site.RAW1, tex="panel"))
+        box(xi, y0, 0, x1, yi, PLINTH, mat(site.RAW1, tex="panel"))
+        site.shell(x0, yi, xi, y1, PLINTH, n, FH, wall=wall, tex="panel", win_w=1.4, pitch=2.5, seed=14)
+        top = site.shell(xi, y0, x1, y1, PLINTH, n, FH, wall=wall, tex="panel", win_w=1.4, pitch=2.6, seed=13)
+        site.yard(x0, y0, x1, y1, tex="panel", seed=13)
+        bld.crane(3.4, 3.4, top + 5, jib=8, back=2.6)
+        return
+    top = PLINTH + floors * FH
+    for a, b, c, d in ((x0, yi, x1, y1), (xi, y0, x1, yi)):
+        box(a, b, 0, c, d, PLINTH - 0.01, mat("#66645e", tex="panel"))
+        box(a, b, PLINTH, c, d, top, mat(wall, tex="panel"))
+    joints(x0, y0, x1, y1, PLINTH, floors, 6, 6, "#92825e", t=0.05)
+    B = (x1 - x0) / 6
+    for face, w, a in (("x", x1, y0), ("y", y1, x0)):
+        door = 3 if face == "x" else 2
+        for i in range(6):
+            c = a + (i + 0.5) * B
+            if i in (1, 4):
+                loggias(face, w, c, B - 0.1, PLINTH + FH, floors - 1, ("#94604a", "#8c5a46") if i == 1 else (light,), light, seed=i * 3 + (face == "y"))
+                pane(face, w, c, 1.4, PLINTH + 0.8, 1.35, on=put)
+                continue
+            for f in range(floors):
+                if i == door:
+                    if f:
+                        pane(face, w, c, 1.0, PLINTH + f * FH - 0.35, 1.0, on=put)
+                else:
+                    pane(face, w, c, 1.35, PLINTH + f * FH + 0.8, 1.4, on=put)
+            if i == door:
+                porch(face, w, c)
+    # the roof: a parapet round the L, felt in strips, two lift houses
+    par, cap = mat(light, tex="panel"), mat(bld.CAP, rough=0.6, metal=0.3, tex="metal")
+    bld._roof[0] = "gravel"
+    zt = bld.tar_roof(x0 + 0.3, yi + 0.3, x1 - 0.3, y1 - 0.3, top, seed=31)
+    bld.tar_roof(xi + 0.3, y0 + 0.3, x1 - 0.3, yi + 0.3, top, seed=32)
+    e = 0.3
+    for a, b, c, d in ((x1 - e, y0, x1, y1), (x0, y1 - e, x1 - e, y1), (xi, y0, x1 - e, y0 + e), (xi, y0 + e, xi + e, yi + e),
+                       (x0, yi, xi, yi + e), (x0, yi + e, x0 + e, y1 - e)):
+        box(a, b, top, c, d, top + 0.7, par)
+        box(a - 0.02, b - 0.02, top + 0.7, c + 0.02, d + 0.02, top + 0.77, cap)
+    strip9 = mat(light, tex="panel")
+    put("x", x1, y0, y1 + 0.1, top - 0.35, top + 0.5, 0, 0.1, strip9)
+    put("y", y1, x0, x1, top - 0.35, top + 0.5, 0, 0.1, strip9)
+    roofs.machine_room(8.6, 3.4, 11.8, 6.8, zt, 2.4, mat(wall, tex="panel"), seed=3)
+    roofs.machine_room(3.2, 8.6, 6.4, 11.6, zt, 2.4, mat(wall, tex="panel"), seed=4)
+    roof_kit(7.4, 8.2, 13.2, 13.2, zt, seed=8, n=4, masts=2)
+    bld.yard(seed=12, trees=((15.2, 1.4, "lime", 9.0), (1.4, 15.2, "birch", 9.5)))
+
+
+def slab5(stage=3):
+    x0, y0, x1, y1, floors = SLAB5 + (5,)
+    wall = "#bdbcb6"
+    if stage < 3:
+        return slab_site(stage, x0, y0, x1, y1, floors, wall, 21, crane_at=(1.4, 3.4))
+    top = PLINTH + floors * FH
+    box(x0, y0, 0, x1, y1, PLINTH - 0.01, mat("#62625e", tex="panel"))
+    box(x0, y0, PLINTH, x1, y1, top, mat(wall, tex="panel"))
+    joints(x0, y0, x1, y1, PLINTH, floors, 3, 6, "#7c7c76", t=0.07)
+    B = (y1 - y0) / 6
+    for i in range(6):
+        c = y0 + (i + 0.5) * B
+        for f in range(floors):
+            z = PLINTH + f * FH
+            if i in (1, 4):                                              # stairs: a dark strip of glass blocks over the door
+                if f:
+                    pane("x", x1, c, 1.1, z - 0.5, 1.9, bars=0, on=put)
+            else:
+                pane("x", x1, c, 1.5, z + 0.8, 1.4, on=put)
+        if i in (1, 4):
+            porch("x", x1, c)
+    loggias("x", x1, y0 + 3 * B, 2 * B - 0.5, PLINTH + FH, floors - 1, ("#74869a", "#7e8fa0", "#6c7e92"), wall, seed=5, depth=0.9)
+    w = (x1 - x0) / 3
+    for f in range(floors):                                              # the end wall: blank panels, one row of small windows
+        pane("y", y1, x0 + 1.5 * w, 1.0, PLINTH + f * FH + 0.8, 1.35, on=put)
+    bld._roof[0] = "ruberoid"
+    zt = bld.flat_roof(x0, y0, x1, y1, top, m_wall=mat(wall, tex="panel"), h=0.55, seed=23)
+    roof_kit(x0 + 0.8, y0 + 0.8, x1 - 0.8, y1 - 0.8, zt, seed=5, n=5, hatch=(8.0, 8.0), masts=2)
+    bld.yard(seed=13, trees=((14.6, 7.6, "lime", 9.0), (1.2, 14.8, "poplar", 13.0), (14.9, 14.8, "birch", 9.0)),
+             bushes=((14.0, 1.6, 0.7), (14.0, 13.0, 0.7)))
+
+
+def shopslab(stage=3):
+    x0, y0, x1, y1, floors = SHOPSLAB + (4,)
+    wall, shop, ys = "#b9c1c5", 3.9, y1 + 1.6
+    if stage < 3:
+        return slab_site(stage, x0, y0, x1, y1, floors + 1, wall, 25, ground=shop, crane_at=(3.0, 1.6), face="y")
+    top = shop + floors * FH
+    box(x0, y0, 0, x1, y1, shop, mat("#7c7e7e", tex="panel"))
+    box(x0, y0, shop, x1, y1, top, mat(wall, tex="panel"))
+    white = mat("#d8d8d2", tex="panel")
+    B = (x1 - x0) / 6
+    for i in range(6):
+        c = x0 + (i + 0.5) * B
+        for f in range(floors):
+            pane("y", y1, c, 1.7 if i in (0, 2, 3, 5) else 1.2, shop + f * FH + 0.8, 1.4, bars=2 if i in (0, 2, 3, 5) else 1, on=put)
+    for f in range(floors + 1):                                          # white floor bands
+        z = min(shop + f * FH, top - 0.2)
+        put("y", y1, x0, x1, z - 0.14, z + 0.14, 0, 0.05, white)
+        put("x", x1, y0, y1 + 0.05, z - 0.14, z + 0.14, 0, 0.05, white)
+    for i in (1, 4):
+        loggias("y", y1, x0 + (i + 0.5) * B, B - 0.3, shop + FH, floors - 1, ("#b09462", "#a68a58"), "#d8d8d2", seed=i + 2, depth=0.85)
+    D = (y1 - y0) / 3
+    for i in range(3):
+        for f in range(floors):
+            pane("x", x1, y0 + (i + 0.5) * D, 1.3, shop + f * FH + 0.8, 1.4, on=put)
+    # the Gastronom: a glazed hall in front of the ground floor
+    box(x0, y1, 0, x1, ys, 0.35, mat("#6c6c68", tex="panel"))
+    box(x0 + 0.05, y1, 0.35, x1 - 0.05, ys - 0.05, shop - 0.75, mat("#4c4e50", tex="flat"))
+    n = 5
+    for i in range(n):
+        w = (x1 - x0) / n
+        pane("y", ys - 0.05, x0 + (i + 0.5) * w, w - 0.12, 0.4, 2.5, d=0.05, bars=1, on=put)
+    pane("x", x1 - 0.05, (y1 + ys) / 2 - 0.05, ys - y1 - 0.2, 0.4, 2.5, d=0.05, bars=1, on=put)
+    for i in range(3):
+        pane("x", x1, y0 + (i + 0.5) * D, D - 0.5, 0.6, 2.2, d=0.08, bars=2, on=put)
+    box(x0, y1, shop - 0.75, x1 + 0.25, ys + 0.35, shop - 0.05, mat("#c8c8c2", tex="panel"))
+    box(x0 + 0.2, y1, shop - 0.05, x1 + 0.05, ys + 0.15, shop + 0.02, mat("#4c4945", tex="roof"))
+    put("y", ys + 0.35, x1 - 9.2, x1 - 0.8, shop - 0.12, shop + 0.92, -0.12, 0.0, mat("#8c7444", tex="flat"))
+    text("ГАСТРОНОМ", x1 - 1.1, ys + 0.35, shop + 0.05, 0.78, mat("#ece4d0", tex="flat"), face="y", width=7.8, depth=0.05)
+    bld._roof[0] = "ruberoid"
+    zt = bld.flat_roof(x0, y0, x1, y1, top, m_wall=mat(wall, tex="panel"), h=0.55, seed=27)
+    roof_kit(x0 + 0.8, y0 + 0.8, x1 - 0.8, y1 - 0.8, zt, seed=9, n=5, hatch=(8.0, 7.6), masts=1)
+    bld.yard(seed=14, trees=((14.6, 1.6, "lime", 9.0),), bushes=((12.4, 1.8, 0.7),))
+
+
+# the plots under them: lots_spec.py uses the same outlines
+SLAB5, SHOPSLAB = (3.4, 1.0, 12.4, 15.0), (1.0, 3.6, 15.0, 12.4)
+
+KINDS = dict(panel=panel, low=low, shopblock=shopblock, loggia9=loggia9, slab5=slab5, shopslab=shopslab)
+
 
 @site.apart
 def build(kind, stage=3, snow=False):
