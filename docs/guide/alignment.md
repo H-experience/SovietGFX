@@ -95,6 +95,10 @@ What remains visible: [engine-limits.md](engine-limits.md#track).
   recolours, and so do the bridge pictures in the build menu. finish.py keeps every other bridge pixel off the ramp (`OFF_PAINT`).
 - **Suspension bridge pieces.** Pylons stand where the engine puts the pillars: at the south end of A and D, the north end of B and C, both ends of E. The cable is at the deck
   between C and D, because lengths 7, 11, 15 ... put the plain concrete deck there.
+- **Piers stand at the joints of the tiles.** The engine draws one pier sprite per tile and, where the ground slopes, only its northern or southern half
+  (`half_pillar_sub_sprite`). So types 1, 2 and 9 have half a pier at each end of the tile, cantilever and tubular bridges (which get no pier in the first tile) a whole one at
+  the north end, the wooden bridge one bent in each half. A pier in mid-tile (up to 1.4) was cut in two on slopes. The segments repeat every level: no collars or caps.
+- **One front piece for rail and road.** 2549/2550, 2497/2498 ... are shared, so the deck's front edge must be at the same place for both (`W1` for the wooden deck).
 - **Bridge joints:** the engine can't sort a front girder against the southern ramp or the next far girder. The overlap that closes the
   seams flickered there, so `bridge_joints.py` gives every shared pixel to one sprite.
 

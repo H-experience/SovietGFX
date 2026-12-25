@@ -190,6 +190,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 
 | Script | What it does |
 |---|---|
+| `bridge_view.py` `OUT.png [--types 0,1,4] [--lengths 3,4,5] [--height 1] [--kind rail\|road\|mono\|maglev] [--axis x\|y\|xy] [--z 1\|2\|4] [--old REV] [--train ID]` | Whole bridges without a build |
 | `changelog_page.py` | Write CHANGELOG.md (the page players get linked to) from changelog.txt and the pictures in docs/changelog |
 | `climate_z4.py` `OUT.png ITEM ... [--z 4\|2]` | Our 32bpp sprites (GND+BLD stacks) side by side, origins aligned |
 | `climveh_shift.py` `[--write]` | Roadshift.py for the sub-arctic / sub-tropical lorries (climate_jobs_vehicles.ROAD) |

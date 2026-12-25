@@ -614,6 +614,17 @@ def boiler(x0, x1, cz, r, m, bands=True):
             acyl("x", (0, cz), x - 0.03, x + 0.03, r + 0.02, dark("#3a3a38"), n=20)
 
 
+def underboiler(x0, x1, z, cz, r):
+    """What fills the gap between the boiler and the running plate: the ash pan and frame plates with their ribs, and a feed
+    pipe. Without them the shadow there was one pure black band along the whole engine."""
+    for s in (1, -1):
+        sbox(x0, x1, s, 0.1, r * 0.93, z - 0.02, cz - r * 0.45, mat("#5e5e5a", 0.7, tex="flat"))
+        for k in range(int((x1 - x0) / 0.55)):
+            x = x0 + 0.3 + k * 0.55
+            sbox(x - 0.05, x + 0.05, s, r * 0.9, r * 0.97, z - 0.02, cz - r * 0.5, mat("#3a3a38", 0.7, tex="flat"))
+        acyl("x", (s * (r + 0.02), z + 0.16), x0 + 0.1, x1 - 0.2, 0.055, mat("#8a6a4c", 0.5, 0.3, tex="flat"), n=6)
+
+
 def smokebox(x0, x1, cz, r, star_on=True):
     blk = dark("#161616")
     acyl("x", (0, cz), x0, x1, r + 0.03, mat("#1a1a1a", 0.5), n=20)
@@ -693,6 +704,7 @@ def er():
     box(-1.0, -0.65, 0.6, 3.7, 0.65, 1.45, dark("#1a1a1a"))                        # frames
     footplate(-0.6, 3.85, 1.45)
     boiler(-0.4, 3.1, cz, br, blk)
+    underboiler(-0.35, 3.6, 1.45, cz, br)
     smokebox(3.1, 3.7, cz, br)
     chimney(3.35, cz + br - 0.1, cz + br + 0.65)
     dome(2.1, cz + br - 0.1, 0.3, 0.3)
@@ -725,6 +737,7 @@ def su():
     footplate(-1.4, 3.85, 1.62)
     boiler(-0.6, 3.0, cz, br, mat(BLACK, 0.45))      # black boiler: company colour on cab, tender, skirt band
     smokebox(3.0, 3.65, cz, br)
+    underboiler(-0.55, 3.55, 1.62, cz, br)
     for s in (1, -1):
         sbox(-1.4, 3.6, s, B - 0.04, B + 0.01, 1.42, 1.6, cc)
     chimney(3.3, cz + br - 0.1, cz + br + 0.55)

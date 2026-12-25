@@ -116,7 +116,45 @@ def t_func(axis, rev):
     return (lambda x, y: TILE - y) if rev else (lambda x, y: y)
 
 
-WOOD = "#6c543c"
+WOOD, WOOD_D, WOOD_L = "#7d5f3e", "#4f3a27", "#9a7c54"       # boards, tarred beams, new or worn boards
+W0, W1 = 2.8, 13.2           # edges of the wooden deck (one front railing for rail and road, so one width)
+
+
+def wood_deck(F, t0, t1, road):
+    """The timber deck. Road: cross planks with running boards for the wheels between kerb beams. Track: the sleepers lie
+    open on the stringers; a boarded walkway runs on either side of a gap that shows the beams below."""
+    md, mw = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
+    for v in (3.3, 5.6, 8.0, 10.4, 12.7):                                                   # stringers
+        F.box(t0, v - 0.22, -1.0, t1, v + 0.22, -0.3, md)
+    F.box(t0, W0 + 0.3, -1.06, t1, W1 - 0.3, -0.96, mat("#2e241b", tex="flat"))              # the dark under them
+    F.box(t0, W1 - 0.06, -0.62, t1, W1 + 0.08, -0.1, mw)                                    # edge boards
+    F.box(t0, W0 - 0.08, -0.62, t1, W0 + 0.06, -0.1, mw)
+    tones = [mat(c, tex="wood") for c in (WOOD, "#876a45", "#745738", WOOD_L, "#7b5e40")]
+
+    def boards(v0, v1, z, w=0.62):
+        k = math.floor(t0 / w)
+        while k * w < t1:
+            a, b = max(k * w + 0.03, t0), min(k * w + w - 0.03, t1)
+            if b - a > 0.05:
+                F.box(a, v0, z - 0.14, b, v1, z, tones[(k * 7 + k * k) % 5])
+            k += 1
+    if road:
+        F.box(t0, W0, -0.32, t1, W1, -0.12, md)
+        boards(W0, W1, 0.0)
+        for v in (4.55, 6.45, 9.55, 11.45):                                                 # running boards
+            F.box(t0, v - 0.42, 0.0, t1, v + 0.42, 0.07, mat(WOOD_L, tex="wood"))
+            F.box(t0, v - 0.02, 0.07, t1, v + 0.02, 0.075, mat(WOOD_D, tex="flat"))
+        for v in (3.05, 12.95):
+            F.box(t0, v - 0.14, 0.0, t1, v + 0.14, 0.3, md)
+    else:
+        for v0, v1 in ((W0, 4.5), (11.5, W1)):
+            boards(v0, v1, 0.12)
+        k = math.floor(t0 / 2.0)
+        while k * 2.0 < t1:                                                                  # cross beams that carry them
+            a, b = max(k * 2.0 + 0.8, t0), min(k * 2.0 + 1.2, t1)
+            if b > a:
+                F.box(a, W0, -0.3, b, W1, -0.02, md)
+            k += 1
 
 
 def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, track_t0=None):
@@ -124,24 +162,20 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
     track (ballast, sleepers, rails) starts there instead, past the deck's end (bridge heads).
     Returns the objects of that track."""
     tt = t0 if track_t0 is None else min(t0, track_t0)
-    mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
-    F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mc)
+    if not wood:
+        F.box(t0, 0.9, -0.7, t1, 15.1, -0.02, mat(CONCRETE, tex="panel"))
     if wood:
-        mp = mat("#7c6448", tex="wood")
-        k = math.floor(t0 / 0.8)
-        while k * 0.8 < t1:
-            a = k * 0.8
-            if road:
-                F.box(max(a, t0), 1.2, -0.02, min(a + 0.72, t1), 14.8, 0.06, mp)
-            k += 1
+        wood_deck(F, t0, t1, road)
         if not road:
             # timber sleepers on two stringers, rails at the plain track's height (infra_rail.py)
             n = 16
             for kk in range(-2, n + 2):
                 t = (kk + 0.5) * TILE / n
                 if t0 - 0.3 <= t <= t1 + 0.3:
-                    F.box(max(t - 0.2, t0), 8 - SLEEPER_LEN / 2, BH - 0.12, min(t + 0.2, t1), 8 + SLEEPER_LEN / 2, BH + 0.08,
-                          mat("#4a3a2c", tex="wood"))
+                    F.box(max(t - 0.22, t0), 8 - 2.5, BH - 0.2, min(t + 0.22, t1), 8 + 2.5, BH + 0.08,
+                          mat("#4a3a2c" if kk % 3 else "#574634", tex="wood"))
+            for v in (5.75, 10.25):                                      # guard timbers on the sleepers' ends
+                F.box(t0, v - 0.12, BH + 0.08, t1, v + 0.12, BH + 0.2, mat(WOOD_D, tex="wood"))        # (dark: light ones looked like two more rails)
             before = set(bpy.data.objects)
             if tt < t0:                    # the plain track leading on (concrete sleepers on ballast)
                 prism_ballast(F, tt, t0)
@@ -150,7 +184,7 @@ def deck_surface(F, road, t0=-OV, t1=TILE + OV, sides=(True, True), wood=False, 
             track = new_objs(before)
             for sgn in (-1, 1):
                 c = 8 + sgn * GAUGE / 2
-                F.box(t0, c - 0.2, -0.02, t1, c + 0.2, BH - 0.12, mat("#5c4430", tex="wood"))
+                F.box(t0, c - 0.25, -0.35, t1, c + 0.25, BH - 0.2, mat(WOOD_D, tex="wood"))
             return track
         return []
     if road:
@@ -211,10 +245,22 @@ def prism_ballast(F, t0, t1):
 
 def parapet(F, v, t0=-OV, t1=TILE + OV, style="rail", wood=False):
     """Edge of the deck at v (0.9 or 15.1): concrete cornice and a steel railing (or timber)."""
-    mc = mat(WOOD, tex="wood") if wood else mat(CONCRETE, tex="panel")
     s = -1 if v < 8 else 1
+    if wood:
+        v = W0 if v < 8 else W1
+        mw, ml = mat(WOOD, tex="wood"), mat(WOOD_L, tex="wood")
+        F.box(t0, v - 0.09, 1.12, t1, v + 0.09, 1.3, ml)
+        F.box(t0, v - 0.05, 0.62, t1, v + 0.05, 0.76, mw)
+        k = math.floor(t0 / 2.0)
+        while k * 2.0 <= t1:
+            t = k * 2.0 + 1.0
+            if t0 <= t - 0.12 and t + 0.12 <= t1:
+                F.box(t - 0.12, v - 0.11, -0.7, t + 0.12, v + 0.11, 1.12, mw)
+            k += 1
+        return
+    mc = mat(CONCRETE, tex="panel")
     F.box(t0, v - 0.35 if s > 0 else v - 0.05, -0.9, t1, v + 0.05 if s > 0 else v + 0.35, 0.3, mc)
-    ms = mat("#5c4430", tex="wood") if wood else mat(STEEL, rough=0.6, metal=0.4, tex="metal")
+    ms = mat(STEEL, rough=0.6, metal=0.4, tex="metal")
     vv = v - 0.15 * s
     F.box(t0, vv - 0.06, 1.05, t1, vv + 0.06, 1.15, ms)
     F.box(t0, vv - 0.04, 0.6, t1, vv + 0.04, 0.66, ms)
@@ -230,9 +276,50 @@ def parapet(F, v, t0=-OV, t1=TILE + OV, style="rail", wood=False):
 
 def concrete_beam(F):
     """Prestressed concrete box girder under the deck."""
-    mc = mat(CONCRETE2, tex="panel")
-    F.box(-OV, 2.5, -2.4, TILE + OV, 13.5, -0.7, mc)
-    F.box(-OV, 2.3, -2.5, TILE + OV, 13.7, -2.3, mc)
+    F.box(-OV, 3.6, -1.6, TILE + OV, 12.4, -0.7, mat(CONCRETE2, tex="panel"))
+
+
+def haunch(F, v0, v1):
+    """The concrete bridge's face girder: deep over the piers at the tile's ends, shallow in mid-span, in one curve."""
+    n, mc = 20, mat(CONCRETE, tex="panel")
+    ts = [-OV] + [TILE * i / n for i in range(n + 1)] + [TILE + OV]
+    low = lambda t: -1.0 - 2.1 * (abs(min(max(t, 0.0), TILE) - 8.0) / 8.0) ** 1.8
+    verts = [(*F.pt(t, v), z) for t in ts for v, z in ((v0, -0.6), (v1, -0.6), (v1, low(t)), (v0, low(t)))]
+    faces = [(4 * i + a, 4 * i + (a + 1) % 4, 4 * i + 4 + (a + 1) % 4, 4 * i + 4 + a) for i in range(len(ts) - 1) for a in range(4)]
+    m = len(verts)
+    faces += [(0, 1, 2, 3), (m - 1, m - 2, m - 3, m - 4)]
+    ob = kit.mesh(verts, faces, mc, "haunch")
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    for t in (4.0, 8.0, 12.0):                              # joints of the cast segments
+        F.box(t - 0.05, v1 - 0.02, low(t) + 0.05, t + 0.05, v1 + 0.015, -0.6, mat("#77736a", tex="flat"))
+    F.box(-OV, v0 - 0.02, -0.62, TILE + OV, v1 + 0.12, -0.5, mat("#77736a", tex="flat"))          # drip line under the cornice
+
+
+GIRDER, GIRDER_L = "#5c6f7b", "#8c9ea8"
+
+
+def plate_girder(F, v):
+    """Riveted plate girder: a solid web from under the deck to breast height, with flanges, stiffeners and splice plates."""
+    ms, ml = mat(GIRDER, rough=0.6, metal=0.2, tex="metal"), mat(GIRDER_L, rough=0.6, metal=0.2, tex="metal")
+    s = 1 if v > 8 else -1
+    F.box(-OV, v - 0.09, -1.75, TILE + OV, v + 0.09, 1.3, ms)
+    F.box(-OV, v - 0.38, 1.3, TILE + OV, v + 0.38, 1.46, ml)                # flanges
+    F.box(-OV, v - 0.36, -1.9, TILE + OV, v + 0.36, -1.75, ml)
+    F.box(-OV, v - 0.15, 0.95, TILE + OV, v + 0.15, 1.3, mat("#677a86", rough=0.6, metal=0.2, tex="metal"))      # flange angles
+    F.box(-OV, v - 0.15, -1.75, TILE + OV, v + 0.15, -1.4, mat("#677a86", rough=0.6, metal=0.2, tex="metal"))
+    for k in range(8):                                                       # stiffeners; a splice plate in mid-span
+        t = 1.0 + 2.0 * k
+        F.box(t - 0.07, v - 0.3, -1.75, t + 0.07, v + 0.3, 1.3, ml)
+    F.box(7.45, v - 0.13, -1.4, 8.55, v + 0.13, 0.95, mat("#6e818d", rough=0.6, metal=0.2, tex="metal"))
+    if s < 0:                                                                # brackets to the cross beams, on the deck side
+        for k in range(4):
+            t = 1.0 + 4.0 * k
+            F.box(t - 0.06, v + 0.1, 0.0, t + 0.06, v + 0.75, 0.5, ml)
 
 
 def truss(F, v, front, h0=5.6, h1=5.6, col="#a4aaa8"):
@@ -360,21 +447,25 @@ PROFILE = {"north": (2.6, 8.0), "middle": (8.0, 8.0), "south": (8.0, 2.6)}      
 
 
 def arch(F, v):
-    """Steel arch rib over the deck with vertical hangers: one arch per tile."""
-    ms = mat("#5c7488", rough=0.6, metal=0.1, tex="metal")
-    n = 16
-    H = 5.0
-    pts = []
-    for i in range(n + 1):
-        t = 16.0 * i / n
-        z = 0.3 + H * math.sin(math.pi * i / n)
-        x, y = F.pt(t, v)
-        pts.append((x, y, z))
-    for p0, p1 in zip(pts, pts[1:]):
-        limb(p0, p1, 0.34, 0.34, ms, n=6, smooth=False)
-    for i in range(2, n - 1, 2):
-        x, y, z = pts[i]
-        limb((x, y, 0.3), (x, y, z), 0.1, 0.1, ms, n=4, smooth=False)
+    """Steel arch over the deck, one per tile, springing from the piers at the joints: two ribs with lacing between them,
+    hangers and a tie girder."""
+    ms = mat("#929ea3", rough=0.6, metal=0.1, tex="metal")
+    md = mat("#78858b", rough=0.6, metal=0.2, tex="metal")
+    n, foot = 16, 0.75
+    span = TILE - 2 * foot
+    out = lambda i: (*F.pt(foot + span * i / n, v), 0.35 + 5.6 * (1 - (2.0 * i / n - 1) ** 2))
+    inn = lambda i: (*F.pt(foot + 0.9 + (span - 1.8) * i / n, v), 0.35 + 4.45 * (1 - (2.0 * i / n - 1) ** 2))
+    for i in range(n):
+        limb(out(i), out(i + 1), 0.3, 0.3, ms, n=4, smooth=False)
+        limb(inn(i), inn(i + 1), 0.2, 0.2, ms, n=4, smooth=False)
+    for i in range(1, n, 1):
+        limb(out(i), inn(i + 1 if i % 2 else i - 1), 0.09, 0.09, md, n=4, smooth=False)
+    F.box(-OV, v - 0.2, -0.25, TILE + OV, v + 0.2, 0.42, md)                       # tie girder
+    for i in range(3, n - 2, 2):
+        x, y, z = inn(i)
+        limb((x, y, 0.4), (x, y, z), 0.09, 0.09, md, n=4, smooth=False)
+    for t in (foot, TILE - foot):                                                  # bearing shoes over the piers
+        F.box(t - 0.7, v - 0.42, -0.35, t + 0.7, v + 0.42, 0.62, md)
 
 
 # Suspension bridge. The engine picks the middle pieces by their distance to the ends (tunnelbridge_cmd.cpp
@@ -480,15 +571,16 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
     wood = style == "wood"
     if part == "rear":
         deck_surface(F, road, wood=wood)
-        parapet(F, 0.9, wood=wood)
+        if style != "girder":
+            parapet(F, 0.9, wood=wood)
         if wood:
-            for t in (2.0, 6.0, 10.0, 14.0):
-                F.box(t - 0.2, 1.0, -1.6, t + 0.2, 15.0, -0.7, mat(WOOD, tex="wood"))      # cross beams
+            for t in (4.0, 12.0):
+                F.box(t - 0.32, W0 - 0.2, -1.5, t + 0.32, W1 + 0.2, -1.0, mat(WOOD_D, tex="wood"))      # cap beams on the bents
         if style == "concrete":
             concrete_beam(F)
         elif style == "girder":
             F.box(-OV, 1.6, -1.6, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
-            truss(F, 0.6, False)
+            plate_girder(F, 0.75)
         elif style == "arch":
             F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             arch(F, 0.6)
@@ -502,9 +594,20 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
             F.box(-OV, 1.6, -1.4, TILE + OV, 14.4, -0.7, mat(STEEL, rough=0.6, metal=0.4, tex="metal"))
             tube(F, 0.6, False, piece)
     elif part == "front":
-        parapet(F, 15.1, wood=wood)
-        if style == "girder":
-            truss(F, 15.4, True)
+        if style != "girder":
+            parapet(F, 15.1, wood=wood)
+        if wood:
+            # the visible side of the trestle: edge stringer, cap ends and the struts from the bents to the deck
+            mw, ml = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
+            F.box(-OV, W1 - 0.45, -1.02, TILE + OV, W1 - 0.12, -0.6, ml)
+            for t in (4.0, 12.0):
+                F.box(t - 0.32, W1 - 0.4, -1.5, t + 0.32, W1 + 0.35, -1.0, mw)
+                for d in (-1, 1):
+                    limb((*F.pt(t + d * 0.2, W1 - 0.15), -2.95), (*F.pt(t + d * 2.9, W1 - 0.15), -1.0), 0.17, 0.17, ml, n=4, smooth=False)
+        elif style == "concrete":
+            haunch(F, 13.7, 14.6)
+        elif style == "girder":
+            plate_girder(F, 15.25)
         elif style == "arch":
             arch(F, 15.4)
         elif style == "suspension":
@@ -514,27 +617,34 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
         elif style == "tubular":
             tube(F, 15.4, True, piece)
     elif part == "pillar" and wood:
-        # one level of a timber trestle bent: three posts and an X brace
-        mw = mat("#5c4430", tex="wood")
-        a, b = F.pt(8.0, -1.4), F.pt(8.0, 1.4)
-        for v in (-1.4, 0.0, 1.4):
-            F.box(7.75, v - 0.25, -LEVEL, 8.25, v + 0.25, 0.0, mw)
-        limb((a[0], a[1], -LEVEL + 0.3), (b[0], b[1], -0.3), 0.08, 0.08, mw, n=4, smooth=False)
-        limb((b[0], b[1], -LEVEL + 0.3), (a[0], a[1], -0.3), 0.08, 0.08, mw, n=4, smooth=False)
-        F.box(7.7, -1.8, -0.35, 8.3, 1.8, 0.0, mw)
+        # one level of two timber bents (t = 4 and 12): two posts, a diagonal and a waler; the engine shows only one of
+        # them where the ground slopes, so each has to stand on its own half of the tile
+        mw, ml = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
+        for t in (4.0, 12.0):
+            for v in (-1.35, 1.0):
+                F.box(t - 0.25, v - 0.25, -LEVEL, t + 0.25, v + 0.25, 0.0, ml)
+            limb((*F.pt(t + 0.28, -1.3), -LEVEL + 0.35), (*F.pt(t + 0.28, 0.95), -0.45), 0.1, 0.1, mw, n=4, smooth=False)
+            F.box(t - 0.32, -1.7, -0.42, t + 0.32, 1.3, -0.05, mw)
+        for v in (1.18,):                                  # a rail from bent to bent keeps them upright
+            F.box(4.0, v - 0.07, -LEVEL * 0.62, 12.0, v + 0.07, -LEVEL * 0.62 + 0.22, mw)
     elif part == "pillar":
         # one level of a pier: a column under each deck edge line (drawn at v = 12 and v = 3)
         mc = mat(CONCRETE2, tex="panel")
-        mh = mat(CONCRETE, tex="panel")
         if tile is None:
-            F.box(6.9, -1.0, -LEVEL, 9.1, 1.0, 0.0, mc)
-            F.box(6.7, -1.2, -0.45, 9.3, 1.2, 0.0, mh)
+            # Piers stand at the joints, under the ends of the spans (and where the engine cuts the sprite in two on a slope).
+            # Cantilever and tubular bridges draw only one sprite per joint: the whole pier, at the tile's north end.
+            for a, b in ((0.0, 2.3),) if piece == "joint" else ((0.0, 1.25), (TILE - 1.25, TILE)):
+                F.box(a, -1.15, -LEVEL, b, 1.15, 0.0, mc)
+                F.box(a, -1.17, -LEVEL + 0.02, b, 1.165, -LEVEL + 0.12, mat("#77736a", tex="flat"))      # the joint between two lifts
+                F.box((a + b) / 2 - 0.05, 1.15, -LEVEL, (a + b) / 2 + 0.05, 1.17, 0.0, mat("#77736a", tex="flat"))
         else:                                              # suspension: half a pier under each half pylon
             north, south = SUSP[tile]
-            for up, a, b, c in ((north, 0.0, 1.5, 1.7), (south, TILE, TILE - 1.5, TILE - 1.7)):
+            mj = mat("#77736a", tex="flat")
+            for up, a, b in ((north, 0.0, 1.5), (south, TILE, TILE - 1.5)):
                 if up:
-                    F.box(min(a, b), -1.1, -LEVEL, max(a, b), 1.1, 0.0, mc)
-                    F.box(min(a, c), -1.3, -0.45, max(a, c), 1.3, 0.0, mh)
+                    # from under the deck out to the pylon's plinth (v 14.35 to 16.45), which hung in the air beside a narrower pier
+                    F.box(min(a, b), -1.3, -LEVEL, max(a, b), 4.42, 0.0, mc)
+                    F.box(min(a, b), -1.32, -LEVEL + 0.02, max(a, b), 4.435, -LEVEL + 0.12, mj)
     objs = new_objs(before)
     if part == "front":
         _shift(objs, *((0.0, -12.0) if axis == "x" else (-12.0, 0.0)))
@@ -583,38 +693,40 @@ def bridge_head(axis="x", south=False, sloped=False, road=False, wood=False):
     # at the far edge (north heads) the neighbour's sprite ends two 4x pixels short of the line: reach half a metre further
     cut_at_edge(track, F, LEVEL if sloped else 0.0, 0.06 if south else 0.6)
     # substructure: side walls under the deck edges down to the ground, abutment at the bridge end
-    mc = mat("#5c4430", tex="wood") if wood else mat(CONCRETE2, tex="panel")
+    mc = mat(CONCRETE2, tex="panel")
     from models.infra_tunnel import prism
     gz = (lambda t: LEVEL * (1 - t / TILE)) if sloped else (lambda t: 0.0)
     dz = (lambda t: LEVEL) if sloped else (lambda t: LEVEL * t / TILE)
     if wood:
-        # an open timber trestle under the ramp (critic: "a flat brown plank ramp with no trestle"):
-        # bents of posts every 2.5 m where the deck is high enough, braced, on a sill
-        mw = mat("#5c4430", tex="wood")
-        t = 2.5
-        while t < 15.0:
-            top, bot = dz(t) - 0.7, gz(t) - 0.3
-            if top - bot > 0.5:
-                for v in (1.3, 5.5, 10.5, 14.7):
-                    a = F.pt(t, v)
-                    F.box(t - 0.18, v - 0.18, bot, t + 0.18, v + 0.18, top, mw)
-                for va, vb in ((1.3, 5.5), (10.5, 14.7)):
-                    pa, pb = F.pt(t, va), F.pt(t, vb)
-                    limb((pa[0], pa[1], bot + 0.2), (pb[0], pb[1], top - 0.1), 0.07, 0.07, mw, n=4, smooth=False)
-                F.box(t - 0.2, 1.0, top - 0.25, t + 0.2, 15.0, top, mw)          # cap beam
-            t += 2.5
-        # longitudinal braces along the visible side
-        for v in (1.3, 14.7):
-            pa, pb = F.pt(2.5, v), F.pt(12.5, v)
-            za, zb = gz(2.5) + 0.2 + (dz(2.5) - gz(2.5)) * 0.2, dz(12.5) - 0.9
-            if zb - za > 0.4:
-                limb((pa[0], pa[1], za), (pb[0], pb[1], zb), 0.06, 0.06, mw, n=4, smooth=False)
+        # an open timber trestle under the ramp: bents where the deck is high enough, braced, with a boarded end wall
+        mw, ml = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
+        t = 3.5
+        while t < 14.0:
+            top, bot = dz(t) - 1.0, gz(t) - 0.3
+            if top - bot > 0.7:
+                for v in (W0 + 0.3, 6.0, 10.0, W1 - 0.3):
+                    F.box(t - 0.22, v - 0.22, bot, t + 0.22, v + 0.22, top, ml)
+                if top - bot > 1.4:
+                    limb((*F.pt(t + 0.25, W1 - 0.3), bot + 0.3), (*F.pt(t + 0.25, 10.0), top - 0.2), 0.09, 0.09, mw, n=4, smooth=False)
+                    limb((*F.pt(t + 0.25, W0 + 0.3), bot + 0.3), (*F.pt(t + 0.25, 6.0), top - 0.2), 0.09, 0.09, mw, n=4, smooth=False)
+                F.box(t - 0.28, W0 - 0.1, top - 0.36, t + 0.28, W1 + 0.1, top, mw)          # cap beam
+            t += 3.0
+        ts = [t for t in (3.5, 6.5, 9.5, 12.5) if dz(t) - gz(t) > 2.0]
+        for v in (W0 + 0.3, W1 - 0.05):                                                 # braces along both sides
+            for ta, tb in zip(ts, ts[1:]):
+                limb((*F.pt(ta, v), gz(ta) + 0.2), (*F.pt(tb, v), dz(tb) - 1.3), 0.09, 0.09, mw, n=4, smooth=False)
+        k, z = 0, gz(16.0) - 0.3                                                       # end wall: squared logs, one on the other
+        while z < LEVEL - 1.05:
+            F.box(14.9, W0 + 0.05 * (k % 2), z, 16.0, W1 - 0.05 * (k % 2), min(z + 0.4, LEVEL - 1.0) - 0.05, ml if k % 2 else mw)
+            z += 0.4
+            k += 1
     else:
         for v0, v1 in ((1.0, 1.5), (14.5, 15.0)):
             prism(F, [(0.0, v0, gz(0.0) - 0.3, dz(0.0) - 0.6), (15.0, v0, gz(15.0) - 0.3, dz(15.0) - 0.6),
                       (15.0, v1, gz(15.0) - 0.3, dz(15.0) - 0.6), (0.0, v1, gz(0.0) - 0.3, dz(0.0) - 0.6)], mc, "wall")
-    F.box(14.6, 0.9, gz(16.0) - 0.3, 16.0, 15.1, LEVEL - 0.6, mc if wood else mat(CONCRETE, tex="panel"))  # abutment
-    F.box(15.6, 1.4, LEVEL - 1.2, 16.0, 14.6, LEVEL - 0.6, mat("#3c3c3c", tex="flat"))         # bearing shelf
+    if not wood:
+        F.box(14.6, 0.9, gz(16.0) - 0.3, 16.0, 15.1, LEVEL - 0.6, mat(CONCRETE, tex="panel"))  # abutment
+        F.box(15.6, 1.4, LEVEL - 1.2, 16.0, 14.6, LEVEL - 0.6, mat("#3c3c3c", tex="flat"))         # bearing shelf
     # lift whatever lies under the ground near the outer edge (slab underside, wall feet) up to it
     for o in new_objs(before):
         for vtx in o.data.vertices:

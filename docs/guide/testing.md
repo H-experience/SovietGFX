@@ -48,6 +48,18 @@ SIZE=7400x3700 tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai
 
 It prints what it could not build and then returns 1. For a new test copy `ends_ai` and change the name and short name in `info.nut`.
 
+## Bridges
+
+`bridge_view.py OUT.png --types 0,9 --lengths 4,5 --height 3 --kind road` puts whole bridges together from the sprites in a second, in the game's colours. In the game: `bridge_ai` builds
+all 13 types on both axes for rail, road, monorail and maglev, with 3 to 9 tiles, over a dip and a deep valley, a vehicle on each. The AI needs a quarter of an hour, so keep the `yard.sav`.
+
+```bash
+WAIT=3000 SIZE=11600x6000 JOBS=1 tools/sgfx/yard.sh BUNDLE qa/bridges tools/sgfx/bridge_ai ry        # spots rx ox mx gx, ry oy my gy
+AI=tools/sgfx/bridge_ai tools/sgfx/saveflicker.sh BUNDLE qa/bridges/yard.sav qa/flicker/br ry:80:35:0
+```
+
+Aircraft: `YEAR=2030 tools/sgfx/yard.sh BUNDLE qa/planes tools/sgfx/plane_ai` flies every type between two airports.
+
 ## Stations
 
 `station_ai` builds stations with 1, 2, 3, 4 and 8 platforms, 1 to 7 tiles long, on both axes, 8 platforms built one at a time, and some of each other rail type,
