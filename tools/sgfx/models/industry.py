@@ -75,7 +75,7 @@ def bake(objs):
 # Industries have no owner: OpenTTD would recolour a company-colour mask with the industry's random
 # colour (neon stripes). Only company-owned kinds (HQ, airports, docks, ship depots) keep CC; in all
 # others the magenta parts are repainted in a fixed dull paint after building (decc).
-CC_MODULES = ("models.industry_objects", "models.industry_airport")
+CC_MODULES = ("models.industry_objects", "models.hq", "models.industry_airport")
 PAINT = {"steel_works": "#944e30", "bf_unit": "#944e30",   # rust brown saturated enough to stay brown in 8bpp
          "factory": "#4e6676", "site_crane": "#4e6676",
          "kolkhoz_office": "#5a6a4c", "cow_shed": "#5a6a4c", "arctic_farm": "#5a6a4c"}
@@ -698,6 +698,7 @@ import models.industry_oil           # noqa: E402,F401
 import models.industry_farm          # noqa: E402,F401
 import models.industry_heavy         # noqa: E402,F401
 import models.industry_objects       # noqa: E402,F401
+import models.hq                     # noqa: E402,F401
 import models.industry_airport       # noqa: E402,F401
 import models.industry_vehicles      # noqa: E402,F401
 import models.industry_pit           # noqa: E402,F401

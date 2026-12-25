@@ -1250,45 +1250,124 @@ def cinema(stage=3):
 
 # ---------------------------------------------------------------- stadiums (2 x 2 tiles: 32 x 32 m)
 
-CROWD = ("#c43c30", "#2c58a0", "#e8e4dc", "#3c3c3c", "#d8b070", "#5c7c3c", "#8c4c40")
+BENCH, STEP = "#5c4632", "#c4beb0"
 
 
-def _tribune(face, a, b, base, rows, deep, rise, z0, seat, crowd=0.0, seed=0):
-    """Seating rising away from the pitch. face "y": rows along x from a to b, rising towards y = base
-    (the stand faces +Y); face "x": along y, rising towards x = base (faces +X)."""
-    rnd = random.Random(seed)
+def _tribune(face, a, b, base, rows, deep, rise, z0, seat, aisle=5.2):
+    """Seating rising away from the pitch: concrete steps, painted benches on them, stairs between the blocks.
+    face "y": rows along x from a to b, rising towards y = base (the stand faces +Y); "x": along y, rising towards x = base."""
+    conc = [mat(c, tex="panel") for c in ("#a29e94", "#9a968c")]
+    seatm, dark, stair = mat(seat, tex="wood"), mat("#5a574f", tex="flat"), mat(STEP, tex="panel")
+    n = max(1, round((b - a) / aisle))
+    cuts = [a + (b - a) * k / n for k in range(n + 1)]
+
+    def put_(u0, u1, d0, d1, za, zb, m):
+        if face == "y":
+            return box(u0, d0, za, u1, d1, zb, m)
+        return box(d0, u0, za, d1, u1, zb, m)
     for r in range(rows):
         z = z0 + (r + 1) * rise
         d0, d1 = base + (rows - r - 1) * deep, base + (rows - r) * deep
-        m = mat(seat if r % 2 else "#a8a8a0", tex="flat" if r % 2 else "panel")
-        # each row is its own block from d0 to d1: overlapping rows put coplanar end faces on top of each
-        # other, which rendered as the black wedges at the ends of the stands
-        if face == "y":
-            box(a, d0, 0, b, d1, z, m)
-        else:
-            box(d0, a, 0, d1, b, z, m)
-        if crowd:
-            u = a + 0.3
-            while u < b - 0.4:
-                if rnd.random() < crowd:
-                    c = mat(rnd.choice(CROWD), tex="flat")
-                    if face == "y":
-                        box(u, d1 - 0.55, z, u + 0.4, d1 - 0.2, z + 0.75, c)
-                    else:
-                        box(d1 - 0.55, u, z, d1 - 0.2, u + 0.4, z + 0.75, c)
-                u += 0.5
+        put_(a, b, d0, d1, 0, z, conc[r % 2])
+        for k in range(n):                                               # a bench per block, its shadow gap under it
+            u0, u1 = cuts[k] + 0.45, cuts[k + 1] - 0.45
+            put_(u0 + 0.1, u1 - 0.1, d0 + 0.2, d0 + 0.42, z, z + 0.26, dark)
+            put_(u0, u1, d0 + 0.12, d0 + 0.55, z + 0.26, z + 0.36, seatm)
+        for c in cuts[1:-1]:                                             # the stairs: half steps
+            put_(c - 0.4, c + 0.4, d0 + 0.02, d1 + deep * 0.5, 0, z + 0.02, stair)
     return base + rows * deep, z0 + rows * rise
 
 
-def _mast(x, y, h):
-    m = mat("#8c8c8c", rough=0.5, metal=0.6, tex="metal")
-    box(x - 0.25, y - 0.25, 0, x + 0.25, y + 0.25, h, m)
-    for k in range(int(h / 1.5)):
-        z = k * 1.5
-        box(x - 0.3, y - 0.3, z, x + 0.3, y + 0.3, z + 0.08, m)
-    box(x - 1.2, y - 1.2, h, x + 1.2, y + 1.2, h + 1.6, mat("#5c5c5c", tex="flat"))
-    box(x + 1.2, y - 1.0, h + 0.2, x + 1.26, y + 1.0, h + 1.4, mat("#f4f0d8", emit=0.6, tex="flat"))
-    box(x - 1.0, y + 1.2, h + 0.2, x + 1.0, y + 1.26, h + 1.4, mat("#f4f0d8", emit=0.6, tex="flat"))
+def _turned(before, x, y, deg):
+    """Turn what was built round (0, 0) since `before` by deg and set it down at (x, y)."""
+    from mathutils import Matrix
+    M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(deg), 4, "Z")
+    bpy.context.view_layer.update()
+    for o in bpy.data.objects:
+        if o not in before and o.type == "MESH":
+            o.data.transform(M @ o.matrix_world)
+            o.matrix_world = Matrix.Identity(4)
+
+
+def _mast(x, y, h, face):
+    """A floodlight mast: a tapering lattice of angle iron with a ladder, on top a platform and a rack of round lamps
+    that look towards `face` (degrees: 45 = towards the viewer)."""
+    from kit import rod, limb
+    before = set(bpy.data.objects)
+    m, dk = mat("#8a8c88", rough=0.5, metal=0.5, tex="flat"), mat("#4a4c4a", metal=0.3, tex="flat")
+    lens = mat("#cfd2c6", rough=0.2, tex="flat")
+    box(-0.8, -0.8, 0, 0.8, 0.8, 0.35, mat("#8c8880", tex="panel"))
+    w = lambda z: 0.62 - 0.36 * z / h
+    P = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    for sx, sy in P:
+        rod(sx * w(0), sy * w(0), 0.3, sx * w(h), sy * w(h), h, 0.075, m)
+    n = max(4, round(h / 1.7))
+    for i in range(n):
+        za, zb = 0.35 + (h - 0.35) * i / n, 0.35 + (h - 0.35) * (i + 1) / n
+        for k in range(4):
+            (ax, ay), (bx, by) = P[k], P[(k + 1) % 4]
+            if i % 2:
+                (ax, ay), (bx, by) = (bx, by), (ax, ay)
+            rod(ax * w(za), ay * w(za), za, bx * w(zb), by * w(zb), zb, 0.04, m)
+            rod(P[k][0] * w(zb), P[k][1] * w(zb), zb, P[(k + 1) % 4][0] * w(zb), P[(k + 1) % 4][1] * w(zb), zb, 0.04, m)
+    # platform with a rail, the rack leaning down towards the pitch
+    box(-0.7, -1.5, h, 0.55, 1.5, h + 0.08, dk)
+    for yy in (-1.5, 0.0, 1.5):
+        rod(-0.7, yy, h, -0.7, yy, h + 0.95, 0.035, m)
+    rod(-0.7, -1.5, h + 0.95, -0.7, 1.5, h + 0.95, 0.035, m)
+    q = lambda yy, t, d=0.0: (0.45 + 0.28 * t + d, yy, h + 0.25 + 2.0 * t - 0.14 * d)
+    for yy in (-1.45, 0.0, 1.45):
+        rod(*q(yy, 0), *q(yy, 1), 0.05, dk)
+        rod(-0.5, yy, h + 0.1, *q(yy, 0.75), 0.035, dk)
+    for t in (0.04, 0.5, 0.96):
+        rod(*q(-1.55, t), *q(1.55, t), 0.05, dk)
+    for t in (0.12, 0.5, 0.88):
+        for yy in (-1.2, -0.4, 0.4, 1.2):
+            limb(q(yy, t, -0.02), q(yy, t, 0.3), 0.17, 0.31, dk, n=12)
+            limb(q(yy, t, 0.3), q(yy, t, 0.33), 0.27, 0.27, lens, n=12)
+    _turned(before, x, y, face)
+
+
+def _stand_roof(x0, x1, y0, y1, z, lift, m, seam, glass=None, frames=5, truss=None, pitch=0.8):
+    """The roof of a main stand from its back edge y0 to the front y1: profiled steel sheets, some of them see-through
+    plastic; on frames of columns behind and lattice girders on top (truss: their paint), lifted towards the front."""
+    from kit import rod
+    zf = lambda y: z + lift * (y - y0) / (y1 - y0)
+    n = round((x1 - x0) / pitch)
+    st = (x1 - x0) / n
+    for i in range(n):
+        a = x0 + i * st
+        g = glass and i % 6 in (2, 3)
+        v = [(a, y0, zf(y0)), (a + st, y0, zf(y0)), (a + st, y1, zf(y1)), (a, y1, zf(y1))]
+        kit.mesh(v + [(p, q, r - 0.1) for p, q, r in v], [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (1, 0, 4, 5), (2, 1, 5, 6), (0, 3, 7, 4)],
+                 glass if g else m[i % len(m)], "sheet")
+        rod(a, y0, zf(y0) + 0.05, a, y1, zf(y1) + 0.05, 0.055, seam)
+    if truss:
+        for k in range(frames):
+            x = x0 + 0.7 + (x1 - x0 - 1.4) * k / (frames - 1)
+            hh = lambda y: 1.35 * (1 - 0.75 * (y - y0) / (y1 - y0))
+            rod(x, y0 + 0.1, zf(y0) + 0.14, x, y1 - 0.1, zf(y1) + 0.14, 0.09, truss)
+            rod(x, y0 + 0.1, zf(y0) + hh(y0), x, y1 - 0.1, zf(y1) + hh(y1), 0.09, truss)
+            c = 6
+            for i in range(c + 1):
+                ya, yb = y0 + 0.1 + (y1 - y0 - 0.2) * i / c, y0 + 0.1 + (y1 - y0 - 0.2) * min(c, i + 1) / c
+                rod(x, ya, zf(ya) + 0.14, x, ya, zf(ya) + hh(ya), 0.055, truss)
+                if i < c:
+                    rod(x, ya, zf(ya) + hh(ya), x, yb, zf(yb) + 0.14, 0.05, truss)
+    return zf
+
+
+def _goal(x, y, back, m):
+    """A goal with its net, 5 m wide, the mouth at x, the net going back by `back`."""
+    from kit import rod
+    net = mat("#b4b8ae", tex="flat")
+    for s in (-2.2, 2.2):
+        rod(x, y + s, 0, x, y + s, 1.9, 0.11, m)
+        rod(x, y + s, 1.9, x + back, y + s, 0, 0.035, net)
+    rod(x, y - 2.2, 1.9, x, y + 2.2, 1.9, 0.11, m)
+    for k in range(1, 8):
+        c = y - 2.2 + 4.4 * k / 8
+        rod(x, c, 1.9, x + back, c, 0, 0.02, net)
 
 
 @gkind
@@ -1329,91 +1408,201 @@ def _round_pitch(pitch, inside, z, m, n=96):
 
 
 def _markings(px0, py0, px1, py1, z):
+    """White lines a full pixel wide at 1x: thinner ones came out as dots."""
     w = mat("#f0f0e8", tex="flat")
-    t = 0.12
-    for (a0, b0, a1, b1) in ((px0, py0, px1, py0 + t), (px0, py1 - t, px1, py1), (px0, py0, px0 + t, py1),
-                             (px1 - t, py0, px1, py1), ((px0 + px1) / 2 - t / 2, py0, (px0 + px1) / 2 + t / 2, py1)):
-        box(a0, b0, z, a1, b1, z + 0.003, w)
-    cm = (px0 + px1) / 2, (py0 + py1) / 2
-    for k in range(16):
-        ang = 2 * math.pi * k / 16
-        x, y = cm[0] + 2.2 * math.cos(ang), cm[1] + 2.2 * math.sin(ang)
-        box(x - 0.08, y - 0.08, z, x + 0.08, y + 0.08, z + 0.003, w)
-    for (xa, xb) in ((px0, px0 + 2.6), (px1 - 2.6, px1)):
-        ya, yb = cm[1] - 3.5, cm[1] + 3.5
-        for (a0, b0, a1, b1) in ((xa, ya, xb, ya + t), (xa, yb - t, xb, yb), ((xb if xa == px0 else xa) - t / 2, ya,
-                                                                              (xb if xa == px0 else xa) + t / 2, yb)):
-            box(a0, b0, z, a1, b1, z + 0.003, w)
+    t, h = 0.32, 0.003
+    cx, cy = (px0 + px1) / 2, (py0 + py1) / 2
+
+    def ring(x, y, r, a0=0.0, a1=360.0, n=40):
+        v = []
+        for k in range(n + 1):
+            a = math.radians(a0 + (a1 - a0) * k / n)
+            v += [(x + math.cos(a) * q, y + math.sin(a) * q, z + h) for q in (r - t / 2, r + t / 2)]
+        kit.mesh(v, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(n)], w, "ring")
+    lines = [(px0, py0, px1, py0 + t), (px0, py1 - t, px1, py1), (px0, py0 + t, px0 + t, py1 - t), (px1 - t, py0 + t, px1, py1 - t),
+             (cx + 0.3, py0 + t, cx + 0.3 + t, py1 - t)]        # beside the joint of the tiles, whose stairs would cut it up
+    for a, s_ in ((px0, 1), (px1, -1)):
+        for d, hw in ((3.0, 4.0),):                                      # the penalty area
+            x0, x1 = sorted((a + s_ * t, a + s_ * d))
+            lines += [(x0, cy - hw, x1, cy - hw + t), (x0, cy + hw - t, x1, cy + hw)]
+            e = sorted((a + s_ * d, a + s_ * (d - t)))
+            lines.append((e[0], cy - hw + t, e[1], cy + hw - t))
+        ring(a + s_ * 2.0, cy, 1.75, -52 if s_ > 0 else 128, 52 if s_ > 0 else 232, 12)
+        _goal(a, cy, -s_ * 1.1, w)
+    for (a0, b0, a1, b1) in lines:
+        box(a0, b0, z, a1, b1, z + h, w)
+    ring(cx, cy, 2.5)
+    box(cx + 0.2, cy + 0.2, z, cx + 0.75, cy + 0.75, z + h + 0.001, w)              # the spot: clear of the joint too
+
+
+def _outer_wall(face, a, b, v0, v1, h, wall, trim, n, gates, plinth, gate_m, pier=None):
+    """The back of a low stand as the street sees it: piers, a plinth and a coping, slatted gates between lamps,
+    high ventilation slots in the closed bays. (a, b): along the wall; v0, v1: its depth, v1 outside."""
+    x0, y0, x1, y1 = (v0, a, v1, b) if face == "x" else (a, v0, b, v1)
+    box(x0, y0, 0, x1, y1, h, wall)
+    p = lambda u0, u1, z0, z1, d0, d1, m: put(face, x0, y0, x1, y1, u0, u1, z0, z1, d0, d1, m)
+    p(a, b, 0, 0.45, 0, 0.1, plinth)
+    p(a, b, h - 0.3, h + 0.05, -0.35, 0.22, trim)
+    p(a, b, h, h + 0.03, -(v1 - v0), -0.36, mat("#8a867c", tex="roof"))
+    st = (b - a) / n
+    dk = mat("#2c2a26", tex="flat")
+    for i in range(n + 1):
+        c = min(max(a + st * i, a + 0.25), b - 0.25)
+        p(c - 0.25, c + 0.25, 0, h - 0.3, 0, 0.2, pier or trim)
+    for i in range(n):
+        c = a + st * (i + 0.5)
+        if i in gates:
+            p(c - 0.95, c + 0.95, 0, 2.15, 0, 0.05, dk)
+            for k in range(8):
+                u = c - 0.88 + 1.76 * k / 7
+                p(u - 0.05, u + 0.05, 0.08, 2.05, 0.05, 0.11, gate_m)
+            for z in (0.25, 1.1, 1.95):
+                p(c - 0.92, c + 0.92, z - 0.05, z + 0.05, 0.05, 0.13, gate_m)
+            p(c - 1.1, c + 1.1, 2.15, 2.35, 0, 0.5, trim)
+        else:
+            for k in (-0.55, 0.55):
+                p(c + k - 0.35, c + k + 0.35, h - 0.95, h - 0.6, 0, 0.03, dk)
+            p(c - 0.6, c + 0.6, 0.8, 1.55, 0, 0.05, mat(("#b8ab8c", "#8c3a30", "#c4bca4", "#3e5a78")[i % 4], tex="flat"))      # posters
+            p(c - 0.45, c + 0.05, 0.95, 1.4, 0.05, 0.06, mat(("#8c3a30", "#d8d0b8", "#3e5a78", "#d8d0b8")[i % 4], tex="flat"))
+
+
+def _diag_text(s, x, y, z, size, m, width):
+    """Letters facing the viewer, centred on (x, y)."""
+    before = set(bpy.data.objects)
+    kit.text(s, 0, -width / 2, z, size, m, face="x", depth=0.08, width=width)
+    _turned(before, x, y, 45)
+
+
+def _scoreboard(y0, y1, z, rows, back, frame):
+    """The scoreboard over the end stand, facing +X: a boarded back on a lattice, team names and figures."""
+    from kit import rod
+    for y in (y0 + 0.3, (y0 + y1) / 2, y1 - 0.3):
+        rod(0.55, y, z - 1.8, 0.55, y, z + 2.6, 0.09, frame)
+        rod(0.3, y, z - 1.8, 0.5, y, z + 1.6, 0.05, frame)
+    box(0.65, y0, z, 0.85, y1, z + 2.6, back)
+    fl = mat("#d8d2bc", tex="flat")
+    for (a0, b0, a1, b1) in ((y0, z, y1, z + 0.12), (y0, z + 2.48, y1, z + 2.6), (y0, z, y0 + 0.12, z + 2.6), (y1 - 0.12, z, y1, z + 2.6)):
+        box(0.85, a0, b0, 0.92, a1, b1, fl)
+    for k, (name, n) in enumerate(rows):
+        zz = z + 1.45 - k * 1.05
+        kit.text(name, 0.86, y0 + 0.35, zz, 0.85, fl, face="x", depth=0.04, width=(y1 - y0) * 0.58)
+        kit.text(n, 0.86, y1 - 1.0, zz, 0.95, mat("#d8a838", tex="flat"), face="x", depth=0.04, width=0.5)
 
 
 @kind
 def stadium(v=1, stage=3):
-    """v=1: an old stadium with brick-walled stands, a covered main stand and a columned gate.
-    v=2 (1958+): a concrete stadium with a big main stand under a cantilever roof and floodlights.
-    Only stands and masts here; the pitch is stadium_ground."""
+    """v=1: the old village stadium: brick-walled stands with wooden benches, a main stand under a tin roof on timber
+    posts, a columned gate. v=2 (1958+): the city stadium: concrete stands, a steel roof hung under lattice girders,
+    a scoreboard, floodlights on lattice masts. Only stands and masts here; the pitch is stadium_ground."""
+    from kit import rod
+    before = set(bpy.data.objects)
     rows = 6 if v == 1 else 10
-    wall = mat("#a85c4c", tex="brick") if v == 1 else mat("#b8b8b0", tex="panel")
-    seat = "#5c7c3c" if v == 1 else "#2c58a0"
-    rise, deep = (0.45, 0.75) if v == 1 else (0.5, 0.75)
+    wall = mat("#a85c4c", tex="brick") if v == 1 else mat("#b4aea0", tex="panel")
+    trim = mat("#d8d0bc", tex="plaster") if v == 1 else mat("#c8c2b4", tex="panel")
+    seat = "#4e6e3c" if v == 1 else "#38629c"
+    rise, deep = (0.45, 0.75) if v == 1 else (0.48, 0.75)
+    pl = mat("#77736a", tex="panel")
     # main stand: along the upper-left edge (y = 0.5), facing +Y
-    y_end, z_top = _tribune("y", 5.0, 27.0, 0.5, rows, deep, rise, 0.4, seat, seed=1)
+    y_end, z_top = _tribune("y", 5.0, 27.0, 0.5, rows, deep, rise, 0.4, seat)
     box(5.0, 0.3, 0, 27.0, 0.5, z_top + 0.8, wall)
-    for xx in (4.8, 27.0):
-        box(xx, 0.3, 0, xx + 0.2, y_end, z_top + 0.8, wall)
+    for xx in (4.8, 27.0):                                              # the side walls step down with the rows
+        for r in range(rows):
+            box(xx, 0.3 if r == rows - 1 else 0.5 + (rows - r - 1) * deep, 0, xx + 0.2, 0.5 + (rows - r) * deep, 0.4 + (r + 1) * rise + 0.8, wall)
+            box(xx - 0.03, 0.5 + (rows - r - 1) * deep, 0.4 + (r + 1) * rise + 0.8, xx + 0.23, 0.5 + (rows - r) * deep, 0.4 + (r + 1) * rise + 0.88, trim)
+    rail = mat("#c8c4b4", tex="flat")
+    for z in (0.55, 1.05):                                              # the barrier in front of the first row
+        rod(5.2, y_end + 0.25, z, 26.8, y_end + 0.25, z, 0.045, rail)
+    for k in range(12):
+        rod(5.2 + 21.6 * k / 11, y_end + 0.25, 0, 5.2 + 21.6 * k / 11, y_end + 0.25, 1.05, 0.045, rail)
     if v == 1:
-        for xx in (7.0, 12.0, 17.0, 22.0, 26.5):
-            box(xx - 0.1, y_end - 0.2, 0, xx + 0.1, y_end, z_top + 2.6, mat("#d8d8d8"))
-        box(6.5, 0.3, z_top + 2.6, 27.0, y_end + 0.3, z_top + 2.9, mat("#747474", tex="metal"))
+        wd = mat("#c4bca8", tex="wood")
+        z = z_top + 2.5
+        for xx in (6.6, 11.3, 16.0, 20.7, 25.4):
+            box(xx - 0.12, y_end - 0.3, 0, xx + 0.12, y_end - 0.06, z - 0.2, wd)
+            for s in (-1, 1):
+                rod(xx, y_end - 0.18, z - 1.2, xx + s * 1.0, y_end - 0.18, z - 0.25, 0.07, wd)
+            rod(xx, 0.6, z - 0.2, xx, y_end + 0.1, z - 0.2, 0.09, wd)
+        roofs.roof(5.6, 0.4, 26.4, y_end + 0.2, z - 0.1, 1.5, cover="tin", paint="green", shape="gable", along="x", over=0.25, seed=79,
+                   gable_m=mat("#b8a888", tex="wood"), fascia="#d8d0bc")
+        kit.text("О СПОРТ, ТЫ — МИР!", 21.6, y_end + 0.5, z - 0.32, 0.6, mat("#8c2c24", tex="flat"), face="y", width=11.0, depth=0.05)
     else:
-        for xx in (6.0, 11.5, 16.0, 20.5, 26.0):
-            box(xx - 0.2, 0.0, 0, xx + 0.2, 0.6, z_top + 3.6, mat("#d0d0c8", tex="panel"))
-            box(xx - 0.15, 0.0, z_top + 3.2, xx + 0.15, y_end + 0.6, z_top + 3.6, mat("#d0d0c8", tex="panel"))
-        box(5.0, 0.0, z_top + 3.6, 27.0, y_end + 0.6, z_top + 3.8, mat("#5c5c58", rough=0.6, metal=0.3, tex="metal"))
+        sheet = [mat(c, rough=0.55, metal=0.3, tex="metal") for c in ("#8b8f8e", "#868a89", "#90948f")]
+        steel = mat("#5f7484", rough=0.5, metal=0.3, tex="flat")
+        z = z_top + 3.0
+        zf = _stand_roof(5.0, 27.0, 0.1, y_end + 0.7, z, 1.1, sheet, mat("#6a6e6e", tex="flat"), glass=mat("#b4bfbd", rough=0.4, tex="flat"), truss=steel)
+        for k in range(5):
+            xx = 5.7 + 20.6 * k / 4
+            for d in (0.2, 0.75):
+                rod(xx, d, z_top - 0.5, xx, d, z + 0.1, 0.1, steel)
+            rod(xx, 0.75, z_top + 0.5, xx, 4.6, zf(4.6) - 0.1, 0.08, steel)
+        y1 = y_end + 0.7
+        box(5.0, y1, zf(y1) - 0.55, 27.0, y1 + 0.08, zf(y1) + 0.12, mat("#c8c2b0", tex="flat"))                 # fascia with the club's name
+        kit.text("ДИНАМО", 20.6, y1 + 0.08, zf(y1) - 0.45, 0.62, mat("#2c5490", tex="flat"), face="y", width=9.2, depth=0.05)
         # press box
-        box(13.0, 0.3, z_top - 0.2, 19.0, 2.0, z_top + 2.2, mat("#d8d8d0", tex="panel"))
-        tar_roof(13.0, 0.3, 19.0, 2.0, z_top + 2.2, seed=94, t=0.1)
-        box(13.2, 2.0, z_top + 0.6, 18.8, 2.1, z_top + 1.9, glz(GLASS))
-    # stand along the upper-right edge (x = 0.5), facing +X
+        box(12.6, 0.5, z_top - 0.3, 19.4, 2.2, z_top + 2.0, mat("#c4bca8", tex="panel"))
+        box(12.4, 0.4, z_top + 2.0, 19.6, 2.5, z_top + 2.15, pl)
+        ribbon("y", 12.6, 0.5, 19.4, 2.2, z_top + 0.55, 1.1, glz(GLASS), mull_pitch=1.1)
+    # stand along the upper-right edge (x = 0.5), facing +X, with the scoreboard over it
     rows2 = rows - 2 if v == 1 else rows - 3
-    x_end, z2 = _tribune("x", 6.5, 25.5, 0.5, rows2, deep, rise, 0.4, seat, seed=2)
+    x_end, z2 = _tribune("x", 6.5, 25.5, 0.5, rows2, deep, rise, 0.4, seat)
     box(0.3, 6.5, 0, 0.5, 25.5, z2 + 0.6, wall)
-    # low stands along the front edges: we see their back walls with gates
-    for face in ("x", "y"):
-        if face == "y":
-            x0, y0, x1, y1 = 5.0, 29.0, 27.0, 31.5
-        else:
-            x0, y0, x1, y1 = 29.0, 6.5, 31.5, 25.5
-        h = 2.4 if v == 1 else 3.2
-        box(x0, y0, 0, x1, y1, h, wall)
-        a, b = (y0, y1) if face == "x" else (x0, x1)
-        n = 4
-        for i in range(n):
-            c = a + (b - a) * (i + 0.5) / n
-            put(face, x0, y0, x1, y1, c - 0.8, c + 0.8, 0, 2.0, 0, 0.05, mat("#3c2c20", tex="flat"))
-        put(face, x0, y0, x1, y1, a, b, h - 0.3, h, 0, 0.1, mat("#e8e4dc" if v == 1 else "#c43c30"))
-        # seats on the pitch side, faced away from us: just the top rows behind the wall
-        if face == "y":
-            box(x0, y0 - 1.5, 0, x1, y0, h - 0.6, mat(seat, tex="flat"))
-        else:
-            box(x0 - 1.5, y0, 0, x0, y1, h - 0.6, mat(seat, tex="flat"))
+    box(0.26, 6.5, z2 + 0.6, 0.54, 25.5, z2 + 0.72, trim)
     if v == 1:
-        # gate with columns at the front corner, a scoreboard at the back
-        gx, gy = 29.5, 29.5
-        for (cx, cy) in ((27.6, 30.6), (30.6, 27.6), (28.6, 31.6), (31.6, 28.6)):
-            cyl(cx, cy, 0, 4.4, 0.32, mat(TRIM), n=10)
-        prism([(27.0, 30.0), (30.0, 27.0), (32.0, 29.0), (29.0, 32.0)], 4.4, 5.2, mat(TRIM))
-        prism([(27.6, 30.4), (30.4, 27.6), (31.4, 28.6), (28.6, 31.4)], 5.2, 6.4, mat("#e8dcc4", tex="plaster"))
-        box(29.4, 29.4, 6.4, 29.6, 29.6, 8.0, mat("#d8d8d8"))
-        box(29.4, 29.6, 7.0, 29.46, 30.8, 7.9, mat("#c40000", tex="flat"))
-        box(1.0, 1.0, 0, 4.0, 4.6, 0.4, wall)
-        box(1.4, 2.0, 0.4, 1.7, 2.3, 4.0, mat("#5c5c5c"))
-        box(1.4, 3.4, 0.4, 1.7, 3.7, 4.0, mat("#5c5c5c"))
-        box(1.4, 1.6, 4.0, 2.0, 4.4, 6.4, mat("#2c2c2c", tex="flat"))
-        for k in range(3):
-            box(2.0, 1.9 + k * 0.85, 4.6, 2.04, 2.5 + k * 0.85, 5.8, mat("#e8b030", emit=0.3, tex="flat"))
+        _scoreboard(13.4, 18.6, z2 + 0.9, (("ХОЗЯЕВА", "2"), ("ГОСТИ", "1")), mat("#33463a", tex="wood"), mat("#6c5c48", tex="wood"))
     else:
-        for (mx, my) in ((2.0, 2.0), (2.0, 30.0), (30.0, 2.0), (30.0, 30.0)):
-            _mast(mx, my, 20.0)
+        _scoreboard(12.2, 19.8, z2 + 1.1, (("ДИНАМО", "3"), ("ШАХТЁР", "2")), mat("#26302e", tex="metal"), mat("#5f7484", metal=0.3, tex="flat"))
+    # low stands along the front edges: we see their back walls with the gates
+    h = 2.6 if v == 1 else 3.3
+    gm = mat("#4e6e3c" if v == 1 else "#5f7484", tex="flat")
+    for face, a, b in (("y", 5.0, 26.4), ("x", 6.5, 26.4)):
+        _outer_wall(face, a, b, 29.6, 31.4, h, wall, trim, 6, (1, 4), pl, gm, pier=wall if v == 1 else None)
+        seatm, conc = mat(seat, tex="wood"), mat("#a29e94", tex="panel")
+        for r, d in enumerate((28.9, 28.2)):                            # two rows in front of the wall, their backs to us
+            zz = h - 0.75 - r * 0.45
+            q = (lambda u0, d0, z0, u1, d1, z1, m: box(u0, d0, z0, u1, d1, z1, m)) if face == "y" else \
+                (lambda u0, d0, z0, u1, d1, z1, m: box(d0, u0, z0, d1, u1, z1, m))
+            q(a, d, 0, b, d + 0.7, zz, conc)
+            q(a + 0.4, d + 0.12, zz + 0.2, b - 0.4, d + 0.5, zz + 0.32, seatm)
+    # the gate at the front corner
+    red = mat("#c40000", tex="flat")
+    if v == 1:
+        for (cx, cy) in ((27.5, 30.5), (30.5, 27.5), (28.6, 31.6), (31.6, 28.6)):
+            box(cx - 0.45, cy - 0.45, 0, cx + 0.45, cy + 0.45, 0.35, pl)
+            cyl(cx, cy, 0.35, 4.1, 0.34, mat(TRIM), n=12, r1=0.28)
+            box(cx - 0.42, cy - 0.42, 4.1, cx + 0.42, cy + 0.42, 4.35, mat(TRIM))
+        cream = mat("#dccfae", tex="plaster")
+        prism([(26.9, 30.0), (30.0, 26.9), (32.0, 28.9), (28.9, 32.0)], 4.35, 5.35, cream)
+        prism([(26.7, 29.9), (29.9, 26.7), (32.05, 28.85), (28.85, 32.05)], 5.35, 5.6, mat(TRIM))
+        _diag_text("СТАДИОН", 30.47, 30.47, 4.55, 0.75, mat("#8c2c24", tex="flat"), 3.6)
+        g = set(bpy.data.objects)                                       # a low pediment, seen from the front
+        kit.mesh([(d, u, z) for d in (-0.35, 0.35) for (u, z) in ((-2.3, 5.6), (2.3, 5.6), (0, 6.75))],
+                 [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], cream, "pediment")
+        _turned(g, 29.9, 29.9, 45)
+        from models.monuments import star
+        star(30.2, 30.2, 6.0, 0.36, red, depth=0.08)
+        box(29.55, 29.55, 6.5, 29.65, 29.65, 9.2, mat("#d8d8d8"))
+        box(29.57, 29.65, 8.0, 29.63, 31.2, 9.1, red)
+    else:
+        # two ticket pylons with a sign between them, flags of the sports societies
+        st = mat("#c8c0ac", tex="plaster")
+        for (cx, cy) in ((27.7, 30.7), (30.7, 27.7)):
+            box(cx - 0.8, cy - 0.8, 0, cx + 0.8, cy + 0.8, 0.4, pl)
+            box(cx - 0.7, cy - 0.7, 0.4, cx + 0.7, cy + 0.7, 4.6, st)
+            box(cx - 0.85, cy - 0.85, 4.6, cx + 0.85, cy + 0.85, 4.9, trim)
+            for f in ("x", "y"):
+                put(f, cx - 0.7, cy - 0.7, cx + 0.7, cy + 0.7, (cy if f == "x" else cx) - 0.4, (cy if f == "x" else cx) + 0.4, 1.2, 2.2, 0, 0.05, glz(GLASS))
+                put(f, cx - 0.7, cy - 0.7, cx + 0.7, cy + 0.7, (cy if f == "x" else cx) - 0.5, (cy if f == "x" else cx) + 0.5, 2.3, 2.6, 0, 0.3, trim)
+        g = set(bpy.data.objects)
+        box(-0.15, -3.0, 4.9, 0.15, 3.0, 6.0, mat("#2c5490", tex="flat"))
+        _turned(g, 29.2, 29.2, 45)
+        _diag_text("СТАДИОН", 29.32, 29.32, 5.1, 0.85, mat("#e4dfcc", tex="flat"), 5.0)
+        for k, c in enumerate(("#2c5490", "#c40000", "#e0dcc8")):
+            x = 8.0 + k * 1.4
+            box(x, 30.4, 3.3, x + 0.08, 30.48, 6.6, mat("#d8d8d8"))
+            box(x + 0.01, 30.48, 5.5, x + 0.07, 31.7, 6.5, mat(c, tex="flat"))
+        # no fourth mast in the front corner: it would stand before the pitch
+        for (mx, my, f) in ((2.4, 2.4, 45), (2.4, 29.0, -45), (29.0, 2.4, 135)):
+            _mast(mx, my, 13.5, f)
 
 
 # ---------------------------------------------------------------- department store (2 x 2 tiles)
