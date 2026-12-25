@@ -1,4 +1,4 @@
-"""terrain_rough.py - what grows and lies on temperate rough land (4000-4022) and rocky land (4023-4060).
+"""terrain_rough.py - what grows and lies on temperate rough land (4000-4022) and rocky land (4023-4060); all climates' stones.
 
 terrain_gen.paint() paints the ground; this module gives it two things per material:
 * a ground texture: grass() exactly as next door, with soft patches laid on it (worn earth, wet peat, contact shadows).
@@ -10,7 +10,8 @@ terrain_gen.paint() paints the ground; this module gives it two things per mater
 OpenTTD draws flat rough land by position: rough0, 1 and 2 on two tiles in eight each, rough3 and 4 on one each. The
 calm ones (tussocks, meadow, willow scrub) are the common ones, the ones the eye remembers (bog, old wheel track)
 the rare ones. Slopes have one sprite each: tussocks and a little scrub, scattered differently on every slope.
-Rocky land has two sets (rocks, rocksb), on alternating tiles: see sprites/extra/extra-rocks.pnml.
+Rocky land has two sets (rocks, rocksb), on alternating tiles: see sprites/extra/extra-rocks.pnml. scatter() lays the stones
+out for a whole field, over the tile edges, and boulder(), ledge() and shard() draw them; climate_terrain.py uses these too.
 """
 import math
 import numpy as np
@@ -206,8 +207,8 @@ def trace(cv, x, y, reach, high, sdf, shade_fn):
     """Draw the solid sdf(p) (metres, p relative to the ground at (x, y)) with colours shade_fn(p, n) (linear)."""
     px, py = cv.at(x, y)
     S = cv.S
-    x0, x1 = int((px - reach * 2.9) * S), int((px + reach * 2.9) * S)
-    y0, y1 = int((py - high * UP - reach * 1.5) * S), int((py + reach * 1.5) * S)
+    x0, x1 = int((px - reach * 3.1 - 0.5) * S), int((px + reach * 3.1 + 0.5) * S)
+    y0, y1 = int((py - high * UP - reach * 2.0 - 0.5) * S), int((py + reach * 2.3 + 0.5) * S)      # (more in front: downhill the foot lies lower)
     x0, y0, x1, y1 = max(0, x0), max(0, y0), min(cv.im.width, x1), min(cv.im.height, y1)
     if x1 <= x0 or y1 <= y0:
         return
@@ -224,6 +225,8 @@ def trace(cv, x, y, reach, high, sdf, shade_fn):
     hit = (np.abs(sdf(p)) < 0.03) & (p[..., 2] > ground)
     if not hit.any():
         return
+    frame = [hit[:, 0].any() and x0 > 0, hit[:, -1].any() and x1 < cv.im.width, hit[0].any() and y0 > 0, hit[-1].any() and y1 < cv.im.height]
+    assert not any(frame), "stone at (%.1f, %.1f) is cut by its own frame: give trace() more reach %s" % (x, y, frame)
     e = 0.03
     n = np.stack([sdf(p + e * np.eye(3)[i]) - sdf(p - e * np.eye(3)[i]) for i in range(3)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
@@ -294,6 +297,199 @@ def boulder(cv, rng, x, y, r, tall):
         c = G.mix(c, MOSS * 1.1, moss)
         return c * (tone * sunlight(n, up))[..., None]
     trace(cv, x, y, max(rad[0], rad[1]), tall, sdf, colour)
+
+
+# Weathered sandstone of the south: low ledges of layered rock, half sunk in the sand, and the scree that fell off them.
+SST, SST_L, SST_D, SST_RED = G.col("#a08762"), G.col("#bba680"), G.col("#6a523a"), G.col("#8f6f50")
+SST_SAND = G.col("#b3a27e")
+
+
+def _sunk(c, p, up, seed, high):
+    """Sand blown against the foot of a stone, so that it comes out of the ground without an edge."""
+    line = high * (1 + 0.8 * vnoise(p, 1.1, seed)) + 0.05 * vnoise(p, 5.0, seed + 1)
+    return G.mix(c, SST_SAND, 0.9 * G.sstep(line + 0.10, line - 0.06, up))
+
+
+def _daylight(n, up):
+    """sunlight() with less dark at the foot: bright sand lights the rock from below."""
+    sky = 0.5 + 0.5 * n[..., 2]
+    lam = np.clip(n @ SUN, 0, None) / SUN[2]
+    return (0.10 + 0.30 * sky + 0.72 * lam) * (0.78 + 0.22 * G.sstep(0.0, 0.4, up))
+
+
+def ledge(cv, rng, x, y, r, tall, rise):
+    """An outcrop: beds of sandstone that come out of the sand at a slant, rise towards the direction `rise` and break off
+    there in a crumbling face. Several lobes, worn edges; the hard beds stand out a little over the soft ones."""
+    seed = int(rng.integers(1 << 20))
+    ang = rise + rng.normal(0, 0.28)
+    ca, sa = math.cos(ang), math.sin(ang)
+    dip = rng.uniform(0.20, 0.36)
+    el = rng.uniform(1.1, 1.4)                               # longer along the face than along the dip
+    lobes = []
+    for i in range(3):
+        cx, cy, q = (0.0, 0.0, 0.80) if not i else (rng.uniform(-0.35, 0.25), (-1) ** i * rng.uniform(0.35, 0.55), rng.uniform(0.40, 0.58))
+        n = int(rng.integers(5, 8))
+        sides = [(2 * math.pi * (j + rng.uniform(-0.36, 0.36)) / n, q * r * rng.uniform(0.74, 1.0)) for j in range(n)]
+        lobes.append((cx * r, cy * r, [(math.cos(t), math.sin(t), at) for t, at in sides], tall * (1.0 if not i else rng.uniform(0.55, 0.9))))
+    zs, back, beds = [], [], []
+    w, b = -2.0, 0.0
+    while w < tall + 0.8:
+        th = rng.uniform(0.20, 0.55)
+        nick = rng.uniform(0.02, 0.10)
+        zs += [w + 0.05, w + 0.7 * th, w + 0.88 * th]
+        back += [b, b + 0.02, b + nick]
+        beds.append((w, rng.uniform(-1, 1)))
+        w += th
+        b += rng.uniform(0.0, 0.10) * r * (w > 0)
+    bw, bt = np.array([q[0] for q in beds]), np.array([q[1] for q in beds])
+    warm, tone = rng.uniform(0.2, 0.6), rng.uniform(0.94, 1.03)
+
+    def local(p):
+        u, v = p[..., 0] * ca + p[..., 1] * sa, -p[..., 0] * sa + p[..., 1] * ca       # u: up the dip, v: along the face
+        return u, v / el, p[..., 2] - dip * (u - 0.3 * r) - 0.10 * vnoise(p, 0.8, seed + 11)
+
+    def sdf(p):
+        u, v, w = local(p)
+        flat = np.stack([p[..., 0], p[..., 1], 0.5 * p[..., 2]], -1)
+        wear = 0.17 * r * vnoise(flat, 1.4 / r, seed) + 0.10 * vnoise(flat, 2.6, seed + 1) + 0.045 * vnoise(p, 6.0, seed + 12)
+        cut = np.abs(vnoise(flat, 0.8, seed + 2) + 0.2 * vnoise(p, 3.0, seed + 13))                                         # joints, weathered open
+        wear = wear + np.interp(w, zs, back) + 0.09 * G.sstep(0.09, 0.0, cut)
+        crown = 0.16 * vnoise(p, 1.2, seed + 3) + 0.05 * vnoise(p, 4.0, seed + 4) + 0.06 * G.sstep(0.09, 0.0, cut)
+        out = np.full(u.shape, 9.0)
+        for cu, cv_, sides, high in lobes:
+            d = np.hypot(u - cu, v - cv_) - 1.12 * max(q[2] for q in sides)
+            for a, b_, at in sides:
+                d = np.maximum(d, (u - cu) * a + (v - cv_) * b_ - at)
+            d = d + wear + 0.22 * np.clip(p[..., 2], 0, None)                          # the face leans back
+            top = w - high + crown
+            k = 0.20
+            m = np.clip(0.5 + 0.5 * (top - d) / k, 0, 1)
+            out = np.minimum(out, d * (1 - m) + top * m + k * m * (1 - m))
+        return 0.66 * out
+
+    def colour(p, n_, up):
+        u, v, w = local(p)
+        t = np.interp(w, bw, bt)
+        thin = vnoise(np.stack([0.4 * u, 0.4 * v, 7.0 * w], -1), 1.0, seed + 5)
+        g, g2 = vnoise(p, 9.0, seed + 6), vnoise(p, 2.2, seed + 7)
+        c = G.mix(SST, SST_L, np.clip(0.36 + 0.24 * t + 0.16 * thin + 0.14 * g + 0.2 * g2, 0, 1))
+        c = G.mix(c, SST_RED, np.clip(warm * (0.35 - 0.4 * t) + 0.2 * g2, 0, 0.6))
+        wall = G.sstep(0.80, 0.35, n_[..., 2])
+        c = G.mix(c, SST_D, wall * np.clip(0.34 - 0.25 * t + 0.35 * g2 - 0.2 * thin, 0, 0.75))
+        nick = np.interp(w, zs, back) - np.interp(w - 0.10, zs, back)
+        c = c * (1 - 0.22 * G.sstep(0.02, 0.08, nick) * wall)[..., None]           # shade in the soft beds
+        lies = G.sstep(0.80, 0.97, n_[..., 2]) * G.sstep(-0.3, 0.5, vnoise(p, 1.3, seed + 8) + 0.3 * g)
+        c = G.mix(c, SST_SAND, 0.65 * lies)                                          # sand lying on the flat tops
+        c = _sunk(c, p, up, seed + 9, 0.12)
+        return c * (tone * _daylight(n_, up))[..., None]
+    trace(cv, x, y, 1.15 * el * r + 0.15, tall * 1.3 + 0.1, sdf, colour)
+
+
+def shard(cv, rng, x, y, r, tall):
+    """A fallen piece of a bed: a flat angular block, lying a little askew."""
+    seed = int(rng.integers(1 << 20))
+    ang, tx, ty = rng.uniform(0, math.pi), rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)
+    ca, sa = math.cos(ang), math.sin(ang)
+    n = int(rng.integers(4, 7))
+    sides = []
+    for i in range(n):
+        t = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / n
+        sides.append((math.cos(t), math.sin(t), r * rng.uniform(0.68, 1.0)))
+    tone, red = rng.uniform(0.86, 1.02), rng.uniform(0.0, 0.3)
+
+    def sdf(p):
+        u, v = p[..., 0] * ca + p[..., 1] * sa, -p[..., 0] * sa + p[..., 1] * ca
+        d = np.hypot(0.8 * u, v) - 1.12 * r                     # (four sides alone may run out into a spike)
+        for a, b, at in sides:
+            d = np.maximum(d, 0.8 * u * a + v * b - at + 0.25 * p[..., 2])
+        top = p[..., 2] - tx * u - ty * v - tall
+        k = 0.12 * r
+        m = np.clip(0.5 + 0.5 * (top - d) / k, 0, 1)
+        return 0.75 * (d * (1 - m) + top * m + k * m * (1 - m) + 0.10 * r * vnoise(p, 1.6 / r, seed))
+
+    def colour(p, n_, up):
+        g = vnoise(p, 5.0, seed + 1)
+        c = G.mix(SST, SST_L, np.clip(0.45 + 0.35 * g, 0, 1))
+        c = G.mix(c, SST_RED, np.full(up.shape, red))
+        c = G.mix(c, SST_D, 0.35 * G.sstep(0.7, 0.3, n_[..., 2]))
+        c = _sunk(c, p, up, seed + 2, 0.16 * tall)
+        return c * (tone * _daylight(n_, up))[..., None]
+    trace(cv, x, y, 1.9 * r + 0.1, 1.5 * tall, sdf, colour)
+
+
+def pebble(cv, rng, x, y, r):
+    """A stone too small to trace: a lit top, a dark side and a speck of shadow."""
+    f = cv.light(x, y) * rng.uniform(0.9, 1.08)
+    px, py = cv.at(x, y)
+    w, h = r * 2.6, r * 2.0
+    a = rng.uniform(-0.25, 0.25)
+    cv.poly([(px - 0.2 * w, py), (px + 0.9 * w, py - 0.35 * h), (px + 0.4 * w, py + 0.15 * h)], rgb("#8d7a5a"), f)
+    top = [(px - 0.5 * w, py - 0.35 * h), (px - 0.1 * w, py - (0.8 + a) * h), (px + 0.45 * w, py - (0.6 - a) * h), (px + 0.5 * w, py - 0.2 * h), (px, py)]
+    cv.poly([(q, v + 0.3 * h) for q, v in top], rgb("#7a6548"), f)
+    cv.poly(top, rgb("#b19a74") if rng.random() < 0.6 else rgb("#a08763"), f)
+
+
+# ------------------------------------------------------------------ where the stones of a rocky tile lie
+
+_scat = {}
+
+
+def scatter(seed, sizes, squat=(0.70, 0.86), wide=1.25, others=(), join=0.0, clear=0.0, tries=240):
+    """Places (x, y, r, high) for stones of the given radii, largest first. The game repeats one or two pictures over a whole
+    rocky field, so the stones have to join into a field: no gap along the tile edges, no middle, and nothing that is
+    much larger than the rest. Of many random tiles this takes the one whose slow waves (up to 3 per tile, what the eye
+    joins into rows) are the faintest. others: the tile next door, whose large stones it keeps away from.
+    join: how often a larger stone leans on another one instead of standing for itself.
+    clear: extra room to the tile edges."""
+    key = (seed, tuple(sizes), squat, wide, tuple(others), join, clear)
+    if key in _scat:
+        return _scat[key]
+    def away(x, y, Q):                                      # (tries, stones): distances over the tile edges
+        dx, dy = np.abs(x[:, None] - Q[:, 0]), np.abs(y[:, None] - Q[:, 1])
+        return np.hypot(np.minimum(dx, T - dx), np.minimum(dy, T - dy))
+    gx, gy = (g.ravel() for g in np.meshgrid(np.arange(0.5, T), np.arange(0.5, T)))
+    waves = [(i, j) for i in range(-3, 4) for j in range(0, 4) if 0 < i * i + j * j < 10 and (j or i > 0)]
+    rng = np.random.default_rng(seed)
+    big = np.array([o[:3] for o in others if o[2] > 0.7]).reshape(-1, 3)
+    best, low = None, 1e9
+    for _ in range(tries):
+        out = np.zeros((0, 4))
+        for n, r in enumerate(sizes):
+            h = r * rng.uniform(*squat)
+            m = 26
+            x, y = rng.uniform(0.3, T - 0.3, (2, m))
+            lean = len(out) > 0 and r > 0.7 and rng.random() < join
+            if len(out) and (lean or n > 3):                     # leaning on a stone, or scree round the larger ones
+                q = out[rng.integers(0, len(out) if lean else min(len(out), 5), m)]
+                a = rng.uniform(0, 2 * math.pi, m)
+                d = (q[:, 2] + r) * (rng.uniform(0.8, 1.0, m) if lean else wide * rng.uniform(0.95, 1.3, m))
+                near = np.full(m, lean) | (rng.random(m) < 0.5)
+                x = np.where(near, (q[:, 0] + d * np.cos(a)) % T, x)
+                y = np.where(near, (q[:, 1] + d * np.sin(a)) % T, y)
+            far, side = max(h * UP / 2, wide * r * 0.75) + 0.2 + clear * r, wide * r * 0.75 + 0.2 + clear * r         # as fits()
+            ok = (np.minimum(x, y) > far) & (np.maximum(x, y) < T - side)
+            if len(out):
+                ok &= (away(x, y, out) >= (0.75 if lean else 0.95 * wide) * (r + out[:, 2])).all(1)
+            if not ok.any():
+                continue
+            score = rng.random(m)
+            if r > 0.7 and not lean:                              # large ones as far from each other as they can be
+                Q = np.vstack([out[:, :3], big])
+                if len(Q):
+                    score = (away(x, y, Q) / (r + Q[:, 2])).min(1)
+            i = int(np.where(ok, score, -1).argmax())
+            out = np.vstack([out, (x[i], y[i], r, h)])
+        P = out
+        m = P[:, 2] ** 1.5
+        f = [abs((m * np.exp(2j * math.pi * (i * P[:, 0] + j * P[:, 1]) / T)).sum()) / m.sum() / (i * i + j * j) ** 0.35 for i, j in waves]
+        cost = float(np.mean(np.square(f)) ** 0.5 + 0.35 * max(f)) + 0.05 * (len(sizes) - len(out))
+        dx, dy = np.abs(gx[:, None] - P[None, :, 0]), np.abs(gy[:, None] - P[None, :, 1])
+        gap = (np.hypot(np.minimum(dx, T - dx), np.minimum(dy, T - dy)) - 1.5 * P[None, :, 2]).min(1).max()
+        cost += 0.09 * float(gap)                                       # the widest bare patch
+        if cost < low:
+            best, low = [tuple(map(float, q)) for q in out], cost
+    _scat[key] = best
+    return best
 
 
 def _spots(rng, n, half, high, gap, taken=(), where=None):
@@ -375,35 +571,25 @@ def scene(name, k):
 
 
 SEEDS = {"rough0": 0, "rough1": 1, "rough2": 2, "rough3": 3, "rough4": 4, "rocks": 5, "rocksb": 6}
-# flat rocky tiles, made by hand: (x, y, radius, height). The two sets alternate like a chess board, so each has its
-# stones where the other has grass, and neither has them in the middle, where they would line up in rows.
-FLAT_STONES = {
-    "rocks": [(4.9, 11.2, 2.1, 1.75), (11.6, 10.4, 1.3, 1.0), (8.2, 4.7, 1.55, 1.2), (2.3, 13.6, 0.55, 0.4), (12.8, 3.4, 0.6, 0.45),
-              (13.6, 12.8, 0.4, 0.3), (3.0, 6.4, 0.5, 0.35), (10.7, 7.4, 0.45, 0.3), (7.8, 9.0, 0.35, 0.25)],
-    "rocksb": [(11.7, 5.4, 2.25, 1.9), (4.4, 4.6, 1.2, 0.95), (8.8, 12.3, 1.5, 1.1), (13.5, 9.6, 0.65, 0.5), (9.0, 3.0, 0.5, 0.35),
-               (3.6, 9.2, 0.6, 0.45), (12.8, 13.4, 0.45, 0.3), (6.6, 7.8, 0.4, 0.3), (6.2, 13.5, 0.4, 0.3)],
-}
+
+
+def steep(k):
+    """Extra room to the edges on the steep slopes, which are seen nearly from the side."""
+    return 0.45 if k > 14 else 0.0
+
+
+# radii of the stones on a rocky tile: many of middling size and no single large one, which would show the repeat
+SIZES = {"rocks": (1.7, 1.4, 1.2, 1.0, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25),
+         "rocksb": (1.6, 1.5, 1.05, 0.95, 0.85, 0.7, 0.6, 0.5, 0.45, 0.45, 0.35, 0.35, 0.35, 0.3, 0.3, 0.25)}
 
 
 def stones(name, k):
-    if not k:
-        return FLAT_STONES[name]
-    rng = np.random.default_rng(1500 + 100 * SEEDS[name] + k)
-    others = stones("rocks", k) if name == "rocksb" else ()     # the tiles next door: keep out of line with them, too
-    away = lambda a, b: math.hypot(*(abs((u - v + T / 2) % T - T / 2) for u, v in zip(a[:2], b[:2])))
-    out = []
-    for n, lo, hi in ((1, 1.6, 2.1), (int(rng.integers(1, 3)), 1.0, 1.4), (5, 0.35, 0.65)):
-        for _ in range(n):
-            for _try in range(400):
-                r = rng.uniform(lo, hi)
-                h = r * rng.uniform(0.7, 0.86)
-                x, y = rng.uniform(1, 15, 2)
-                gap = 4.6 - _try / 150 if lo > 0.5 else 0
-                if fits(x, y, 1.25 * r, h) and all(away((x, y), q) > max(1.15 * (r + q[2]), gap * (q[2] > 0.7)) for q in out) \
-                        and all(away((x, y), q) > 0.7 * gap for q in others if q[2] > 0.7):
-                    out.append((x, y, r, h))
-                    break
-    return out
+    pick = 0 if k else 50000                                # the flat tile: the best of a dozen, chosen by eye (so in draw())
+    if name == "rocksb":
+        pick = {3: 40, 7: 120, 16: 80}.get(k, pick)         # on these slopes a stone hung over the tile's outline
+    if name == "rocks":
+        return scatter(1500 + k + pick, SIZES[name], clear=steep(k))
+    return scatter(1600 + k + pick, SIZES[name], others=stones("rocks", k), clear=steep(k))      # the tiles next door: keep out of line with them
 
 
 # ------------------------------------------------------------------ the ground under them
@@ -473,7 +659,7 @@ def draw(name, k, rgb4, xo, yo):
     """Lay the scene of `name` on the painted ground rgb4 (sRGB floats, 4x) of slope k."""
     h4, w4 = rgb4.shape[:2]
     cv = Canvas(k, w4 // G.SS, h4 // G.SS, xo, yo)
-    rng = np.random.default_rng(7000 + 40 * SEEDS[name] + k)
+    rng = np.random.default_rng(7000 + 40 * SEEDS[name] + k + (9324 if name in SIZES and not k else 0))
     for kind, x, y, a in sorted(scene(name, k), key=lambda i: i[1] + i[2]):
         if kind == "tuft":
             tuft(cv, rng, x, y, *a)

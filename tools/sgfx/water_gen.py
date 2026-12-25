@@ -421,7 +421,7 @@ def write_8bpp(name, outdir, rgb4, water4, cover4, xo, yo, foam4=None, still=Non
         rgb = np.where(sm[..., None], sc, rgb)
     jj, ii = np.mgrid[0:h, 0:w]
     idx = F.quantise(rgb.round().clip(0, 255).astype(np.uint8).reshape(-1, 3), (ii + xo).reshape(-1), (jj + yo).reshape(-1),
-                     "snowground" if LAND.startswith("snow") else "ground").reshape(h, w)
+                     "snowground" if LAND.startswith("snow") else "sandground" if LAND.startswith("desert") else "ground").reshape(h, w)
     widx = water_index(h, w, xo, yo, 1)
     widx = np.where(fz, np.where(widx % 2 == 0, 222, 223), widx)
     idx = np.where(wat & ~sm, widx, idx)

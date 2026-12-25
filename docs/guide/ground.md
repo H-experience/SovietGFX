@@ -24,9 +24,9 @@ python3 tools/sgfx/reground.py a_grass                      # 5. does it, and ch
 | `rough0`–`rough4`; `rocks`, `rocksb` | 4000–4022; 4023–4041, 4042–4060 | `terrain_gen.py` (looks: `terrain_rough.py`) |
 | `concrete` | 1420 and the paved plots | `terrain_gen.py` |
 | `field0`–`field8` | 4126–4296, 19 each | `climate_terrain.py` (looks: `terrain_fields.py`) |
-| `a_grass` tundra, `a_bare1`, `a_bare2`, `a_rough0`–`4`, `a_rocks` | 100000 + the temperate id | `climate_terrain.py` |
+| `a_grass` tundra, `a_bare1`, `a_bare2`, `a_rough0`–`4`, `a_rocks`, `a_rocksb` | 100000 + the temperate id | `climate_terrain.py` |
 | `snow0`–`snow3` (quarter, half, three quarters, full) | 4493, 4512, 4531, 4550, 19 each | `climate_terrain.py` |
-| `t_grass` steppe, `t_bare1`, `t_bare2`, `t_rough0`–`4`, `t_rocks` | 200000 + the temperate id | `climate_terrain.py` |
+| `t_grass` steppe, `t_bare1`, `t_bare2`, `t_rough0`–`4`, `t_rocks`, `t_rocksb` | 200000 + the temperate id | `climate_terrain.py` |
 | `desert0`–`desert3` (`desert3` is all sand) | 204493, 204512, 204531, 204550, 19 each | `climate_terrain.py` |
 
 A set has 19 sprites: slopes 0 to 14, then the steep N, S, W and E slopes. The first id is the flat tile.
@@ -102,8 +102,18 @@ landscape grounds: bare land, concrete, desert), and the render with its shadow.
   row runs on through the whole map as a line. `climate_terrain.even_light` takes out those rows and all waves longer than a quarter tile.
 - **Rough and rocky land** (`terrain_rough.py`) is `grass()` plus single plants, stones and a log drawn at their height; each keeps clear of the tile edge by its
   own size (`fits`). After changing `grass()`, repaint them (`terrain_gen.py rough0 rough1 rough2 rough3 rough4 rocks rocksb`). OpenTTD draws 4000, 4019 and 4020 twice
-  as often as 4021 and 4022. Rocky land alternates with a second set (4042-4060), switched on in `extra-rocks.pnml` for the temperate climate only. A landscape NewGRF
-  that replaces 4023-4041 but not 4042-4060 would get half of our rocks between its own: add its id to the list in `sprites/extra/extra-rocks.pnml`.
+  as often as 4021 and 4022.
+- **Rocky land** has two sets on a chessboard of tiles, 4023-4041 and 4042-4060, switched on in `extra-rocks.pnml` for all three climates. The
+  climate copies of the second set (`a_rocksb`, `t_rocksb`) come through the extra grf (`climate_extra.pnml`), because the base set's climate files
+  can't hold those ids. A landscape NewGRF that replaces 4023-4041 but not 4042-4060 would get half of our rocks between its own: add its id to the
+  list in `extra-rocks.pnml`. Rocks in the desert and under snow are one overlay per slope: the engine has no second picture there.
+- **Laying out stones** (`terrain_rough.scatter`): what shows the repeat is one large or oddly shaped stone, a gap in the same place, or a row
+  running on over the tiles. So: many stones of middling size, gaps measured over the tile edges, the second set kept off the lines of the first.
+  The flat tile's seed is picked by eye from a dozen, in a field at 1x. No stone may hang over the tile's outline: it would be cut there.
+- **Desert rocks** (`ledge`, `shard`): tilted, eroded beds of sandstone with a soft skirt of sand and a shadow. Straight, even beds read as sandwiches.
+  The same function paints the overlays (`climate_water.py desertrocks`) and the rocky steppe.
+- **Desert sand** (`climate_terrain.sand`): fine warped ripples and grain, and hardly any slow drift (`DRIFT_SAND`). Broad ripples made wallpaper.
+  `loose_sand` is the older, coarser sand, still used between the steppe's plants.
 - **Slope light:** lit slopes are capped per material (terrain_gen.LIT_CAP; for pavement and asphalt infra_post.LIT_CAP_*), and the shade has a
   soft floor (`shade_floor`): the steepest slope keeps about 0.68 of the flat tile's screen brightness, the others lie in order above it
   (0.75, 0.80, 0.90), so hills read without black wedges. `infra_tunnel._light` repeats the formula, because Blender's Python can't import it.
@@ -116,7 +126,8 @@ Soft edges, too: crisp little snow patches looked like gravel. Industries have o
 ## Ground in 8bpp, and outlines at 4x
 
 - **8bpp of ground** (`finish._solve_ground`): the hue is fixed first (only palette entries near the colour's own hue, no blue-greys), then a regular
-  4 x 4 dither of two entries, usually one tinted and one grey of the same lightness, meets lightness and chroma. Nearest colour alone turned tundra
+  4 x 4 dither of two entries, usually one tinted and one grey of the same lightness, meets lightness and chroma. Desert sand (`sandground`) takes
+  two sand colours and no grey: the greys drew a grid of dots over large deserts. Nearest colour alone turned tundra
   mustard, ploughed soil slate and green fields teal. Water edges use it too, and the untouched ground round roads and track gets exactly the
   tile's own indices (`on_ground`).
 - **Ground outlines at 4x:** ground tiles copy OpenGFX's 1x outline, which blown up is an 8 x 4 px staircase

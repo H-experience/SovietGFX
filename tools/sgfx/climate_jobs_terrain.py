@@ -14,7 +14,8 @@ def ground_set(add, first, mat, test, count=19):
 
 
 def climate_ground(add, off, p):
-    """The ground a climate grf replaces: 3943..4041 (grass growth, grass, rough, rocks)."""
+    """The ground a climate grf replaces: 3943..4041 (grass growth, grass, rough, rocks), and the second set of rocky land,
+    4042..4060, which it doesn't: climate_pnml.py puts that into the extra grf."""
     ground_set(add, off + 3943, p + "bare1", True)
     ground_set(add, off + 3962, p + "bare2", True)
     ground_set(add, off + 3981, p + "grass", True)
@@ -22,6 +23,7 @@ def climate_ground(add, off, p):
     for i in range(4):
         add(off + 4019 + i, "climate_ground", test=True, args=dict(mat=p + "rough%d" % (i + 1), slope=0), alpha=128)
     ground_set(add, off + 4023, p + "rocks", True)
+    ground_set(add, off + 4042, p + "rocksb", True)
 
 
 def add_jobs(add):

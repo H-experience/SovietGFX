@@ -10,7 +10,7 @@ jobs with model "climate_ground" (listed in climate_jobs_terrain.py):
   field of granite, and the four snow densities: drifts of one shared field that grow with the height, so
   the stages run into each other on every slope.
 * sub-tropical (Uzbek / Turkmen SSR): feather-grass and wormwood steppe, its regrowth stages, rough
-  steppe (camel thorn, saxaul on blown sand, a takyr), limestone rubble, and the desert: rippled Karakum
+  steppe (camel thorn, saxaul on blown sand, a takyr), sandstone outcrops, and the desert: Karakum
   sand, with the steppe's own plants thinning out over the edge tiles (cover_field, cover).
 
     .venv/bin/python tools/sgfx/climate_terrain.py [ID|MATERIAL ...]     (then it runs climate_pnml.py)
@@ -176,44 +176,46 @@ def rough_tundra(variant=0):
     return a, h
 
 
-# Glacial boulders (terrain_rough.boulder), darker than the temperate ones and with snow on their backs: few and large, in
-# one loose group per tile. Many small blocks with white tops read at 1x as litter.
-# flat tile: x, y, radius, height; slopes scatter their own
-BOULDERS = [(5.2, 10.9, 2.5, 1.9), (11.9, 10.7, 1.55, 1.15), (8.3, 4.6, 1.8, 1.4), (8.9, 8.3, 0.8, 0.55), (2.9, 6.6, 0.7, 0.5)]
+# Glacial boulders (terrain_rough.boulder), darker than the temperate ones and with snow on their backs. Fewer and larger than
+# there: many small blocks with white tops read at 1x as litter. No single large one, it would show how the tile repeats.
+BOULDER_SIZES = {"a_rocks": (2.0, 1.6, 1.35, 1.0, 0.8, 0.6, 0.5, 0.45, 0.4), "a_rocksb": (1.8, 1.7, 1.15, 0.95, 0.7, 0.6, 0.5, 0.4, 0.4)}
 
 
-def boulders(k):
+def boulders(k, name="a_rocks"):
     import terrain_rough as R
-    return R.stones("rocks", k)[:5] if k else BOULDERS          # the two or three big ones and a few small
+    pick = 0 if k else 30000                                       # the flat tile: the best of a dozen, chosen by eye
+    if name == "a_rocks":
+        return R.scatter(1700 + k + pick, BOULDER_SIZES[name], clear=R.steep(k))
+    return R.scatter(1800 + k + (40 if k == 16 else pick), BOULDER_SIZES[name], others=boulders(k), clear=R.steep(k))
 
 
-def rocks_tundra(k=0):
+def rocks_tundra(k=0, name="a_rocks"):
     """The ground of rocky tundra: thin gravel and contact shade under the boulders, which paint() draws on it."""
     a, h = tundra()
     X, Y = grid()
     n1, n2 = noise(351, 4.0, 11.0), noise(352, 14.0, 40.0)
     bare = np.zeros((N, N))
-    for x, y, r, _ in boulders(k):
+    for x, y, r, _ in boulders(k, name):
         bare = np.maximum(bare, sstep(r + 1.0, r * 0.9, np.hypot(X - x, Y - y) + 0.3 * n1))
     a = mix(a, col("#6f6a5a") * (1 + 0.12 * n2)[..., None], bare * TG._interior(X, Y, 1.5) * 0.55)
-    return a * (1 - contact_shade(k))[..., None], h
+    return a * (1 - contact_shade(boulders(k, name)))[..., None], h
 
 
-def contact_shade(k):
+def contact_shade(stones):
     """The dark at the foot of the boulders, longer on the side away from the sun. 0..1 per texel."""
     X, Y = grid()
     out = np.zeros((N, N))
-    for x, y, r, high in boulders(k):
+    for x, y, r, high in stones:
         d = np.hypot(X - x + 0.45 * high, Y - y + 0.16 * high) / (1.18 * r)
         out = np.maximum(out, 0.55 * sstep(1.25, 0.45, d))
     return out
 
 
-def boulder_layer(k, w1, h1, xo, yo, amount):
+def boulder_layer(k, w1, h1, xo, yo, amount, name="a_rocks"):
     """The boulders of slope k as a 4x layer: straight linear colour and coverage. amount 0..1: snow on them."""
     import terrain_rough as R
     cv = R.Canvas(k, w1, h1, xo, yo)
-    rng = np.random.default_rng(3541 + k)
+    rng = np.random.default_rng((3541 if name == "a_rocks" else 3641) + (k or 4662))
     plain = R.trace
     foot = 0.95 - 0.65 * amount                                    # share of the stone's height that stays bare
 
@@ -223,27 +225,36 @@ def boulder_layer(k, w1, h1, xo, yo, amount):
             nz = 0.6 * R.vnoise(p, 1.4, 281) + 0.4 * R.vnoise(p, 4.0, 282)
             lim = 1.0 - 0.36 * amount + (0.05 if reach < 1.0 else 0)      # how steep a face still holds snow
             t = sstep(lim - 0.05, lim + 0.03, n[..., 2] + 0.05 * nz) * sstep(foot, foot + 0.12, up / tall + 0.14 * nz)
+            if amount < 0.4:                                       # below the snow line: a rest on the larger ones only
+                t = t * (0.9 if reach >= 1.0 else 0.0) * sstep(-0.35, 0.05, R.vnoise(p, 2.2, 283))
             cap = SNOW * ((0.7 + 0.25 * amount) * np.clip(R.sunlight(n, up), 0.45, 1.05))[..., None]
             return mix(c, cap, t * (amount > 0))
         plain(cv, x, y, reach, tall, sdf, shade)
     R.trace = snowed
     try:
-        for x, y, r, high in sorted(boulders(k), key=lambda i: i[0] + i[1]):
+        for x, y, r, high in sorted(boulders(k, name), key=lambda i: i[0] + i[1]):
             R.boulder(cv, rng, x, y, r, high)
     finally:
         R.trace = plain
+    return _layer(cv)
+
+
+def _layer(cv):
+    """A terrain_rough canvas as a 4x layer: straight linear colour and coverage."""
+    import terrain_rough as R
     A = R.AA
-    q = np.array(cv.im).astype(float).reshape(h1 * TG.SS, A, w1 * TG.SS, A, 4)
+    q = np.array(cv.im).astype(float).reshape(cv.im.height // A, A, cv.im.width // A, A, 4)
     al = q[..., 3:] / 255.0
     cov = al.mean((1, 3))
     return (TG.srgb2lin(q[..., :3]) * al).mean((1, 3)) / np.maximum(cov, 1e-6), cov[..., 0]
 
 
 def paint(name, k):
-    """terrain_gen.paint, and the boulders on rocky tundra."""
+    """terrain_gen.paint, and the stones on rocky tundra and rocky steppe."""
     rgba, xo, yo = TG.paint(name, k)
-    if name == "a_rocks":
-        c, cov = boulder_layer(k, rgba.shape[1] // TG.SS, rgba.shape[0] // TG.SS, xo, yo, 0.25)
+    if name in ("a_rocks", "a_rocksb", "t_rocks", "t_rocksb"):
+        size = k, rgba.shape[1] // TG.SS, rgba.shape[0] // TG.SS, xo, yo
+        c, cov = boulder_layer(*size, 0.15, name) if name[0] == "a" else sandstone_layer(*size, name)
         under = TG.srgb2lin(rgba[..., :3].astype(float))
         rgba[..., :3] = TG.lin2srgb(mix(under, c, cov)).round().clip(0, 255).astype(np.uint8)
     return rgba, xo, yo
@@ -427,7 +438,8 @@ def waves(seed, lo, hi):
 
 # Quiet life at 1x: how much OKLab lightness drifts (rms) in long waves (2..4 per tile) and in low dune backs (4..8).
 # The same two fields lie under steppe, edge and sand, so a drift runs on across the borders.
-DRIFT_SAND, DRIFT_STEPPE = (0.0072, 0.0100), (0.0052, 0.0055)
+# On open sand nothing hides them, so they are fainter there (1.4).
+DRIFT_SAND, DRIFT_LOOSE, DRIFT_STEPPE = (0.0022, 0.0034), (0.0072, 0.0100), (0.0052, 0.0055)
 DRIFT_SEED = 901
 
 
@@ -573,26 +585,46 @@ def ripples(seed, kx, ky, spread):
     return (np.cos(p) + 0.35 * np.sin(2 * p)) / 1.2 * np.clip(np.abs(z) / np.abs(z).mean() * 2.0, 0, 1)
 
 
-def sand():
-    """Karakum sand: pale warm grey-yellow, long soft ripples with finer ones on them."""
+def loose_sand():
+    """Blown sand between the plants of the steppe: long soft ripples with finer ones on them. (Over a whole desert they
+    drew a wallpaper of streaks: that is sand().)"""
     r1 = ripples(233, 6, 4, 1.6)
     r2 = ripples(234, 14, 9, 2.2)
     tone = TG.even_field(232, ((4.0, 9.0, 0.7), (9.0, 18.0, 0.5)), 1.8, 2.5)
     grit = noise(235, 120.0, 250.0)
     a = mix(SAND, SAND_L, 0.45 + 0.27 * r1 + 0.13 * r2)
     a = mix(a, SAND_D, sstep(0.0, 2.2, -tone) * 0.35)
-    coarse = sstep(0.0, 1.6, -drift(DRIFT_SAND) / 0.0123)                  # coarser, darker grains in the hollows
+    coarse = sstep(0.0, 1.6, -drift(DRIFT_LOOSE) / 0.0123)                  # coarser, darker grains in the hollows
     a = a * (1.0 + (0.03 + 0.05 * coarse) * grit + (0.015 + 0.035 * coarse) * noise(236, 40.0, 100.0))[..., None]
     h = 0.04 * r1 + 0.02 * r2 + 0.004 * grit
+    a = level(a, h, life=DRIFT_LOOSE)
+    return press(a, h, 64.0, 1.7, 1.15), h
+
+
+def sand():
+    """Karakum sand: calm and pale. Fine wind ripples in soft patches that are finer than a pixel at 1x, coarser
+    grains here and there, and no wave that is long or bold enough to be found again on the next tile."""
+    fade = TG.even_field(237, ((3.0, 6.0, 0.7), (6.0, 12.0, 0.6)), 1.5, 2.0)
+    r = 0.7 * warp(ripples(233, 17, 11, 2.4), 238, 0.30) + 0.3 * warp(ripples(234, 25, 9, 3.0), 240, 0.25)
+    r = r * (0.65 + 0.35 * sstep(-1.0, 1.2, fade))
+    tone = TG.even_field(232, ((4.0, 9.0, 0.6), (9.0, 20.0, 0.6)), 1.4, 2.5)
+    grit = noise(235, 120.0, 250.0)
+    grain = noise(241, 12.0, 34.0)                                          # about a 1x pixel: keeps the flat alive there
+    a = mix(SAND, SAND_L, 0.42 + 0.21 * r + 0.15 * grain)
+    a = mix(a, SAND_D, sstep(0.4, 2.6, -tone) * 0.10)
+    coarse = sstep(0.0, 1.6, -fade)                                        # coarser, darker grains between the ripples
+    a = a * (1.0 + (0.025 + 0.035 * coarse) * grit + (0.012 + 0.018 * coarse) * noise(236, 40.0, 100.0))[..., None]
+    h = 0.018 * r + 0.004 * grit
     a = level(a, h, life=DRIFT_SAND)
     return press(a, h, 64.0, 1.7, 1.15), h
 
 
 def cover(share):
     """Ground with this share of it under plants, the rest sand: 0.94 steppe, less for the desert's edge, 0 desert."""
-    sa, sh = sand()
     if share <= 0:
-        return sa, sh
+        return sand()
+    closed = share > 0.9                                # the steppe; below that the edge of the desert
+    sa, sh = loose_sand() if closed else sand()
     ga, gh = steppe_grass()
     f = cover_field()
     q = np.quantile(f, 1 - share)
@@ -604,7 +636,7 @@ def cover(share):
     a = feather_grass(a, lambda x, y: float(np.clip((at(TG.smooth(f, 24.0), x, y) - q) * 0.8 + 0.6, 0, 1)))
     k = sstep(0.0, 1.0, share)
     a = press(a, h, 26.0, 1.4)
-    return level(a, h, life=[(1 - k) * p + k * q for p, q in zip(DRIFT_SAND, DRIFT_STEPPE)]), h
+    return level(a, h, life=[(1 - k) * p + k * q for p, q in zip(DRIFT_LOOSE if closed else DRIFT_SAND, DRIFT_STEPPE)]), h
 
 
 def _in(rng, m=2.2):
@@ -655,7 +687,7 @@ def rough_steppe(variant=0):
     rng = np.random.default_rng(400 + variant)
     nsax, nthorn, ntuft, bare = ROUGH_STEPPE[variant]
     inside = TG._interior(X, Y, 1.4)
-    sa, sh = sand()
+    sa, sh = loose_sand()
     b = sstep(0.0, 1.5, noise(401 + variant, 3.0, 8.0)) * inside * bare
     a, h = mix(a, sa, b), h * (1 - b) + sh * b
     pan = np.zeros((N, N))
@@ -698,19 +730,59 @@ def rough_steppe(variant=0):
     return st.lay(a, 0.95)[0], h
 
 
-SANDSTONE, SANDSTONE_DK = "#a8906a", "#6f5c42"
+# Rocky land of the south: low ledges of layered sandstone, half sunk in blown sand, with their scree (terrain_rough.ledge, shard).
+# The desert has one picture per slope (the overlay on the sand), the steppe two; so no ledge is much larger than the others.
+# All beds of the land rise the same way, as they do in nature: that ties the outcrops of a field together.
+RISE = 0.45
+LEDGE = 0.85                                                       # stones from this radius on are outcrops, below it scree
+SANDSTONE = {"desert": (1.65, 1.6, 1.5, 1.4, 1.25, 1.1, 0.95, 0.65, 0.55, 0.5, 0.45, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.25, 0.22, 0.22, 0.2, 0.2),
+             "t_rocks": (2.0, 1.7, 1.3, 1.0, 0.65, 0.55, 0.5, 0.4, 0.4, 0.35, 0.3, 0.3, 0.25, 0.22, 0.2),
+             "t_rocksb": (1.8, 1.6, 1.4, 0.9, 0.7, 0.5, 0.45, 0.45, 0.35, 0.35, 0.3, 0.25, 0.25, 0.22, 0.2)}
 
 
-def rocks_steppe(k=0):
-    """Ochre limestone and sandstone blocks on bare loess, sparse steppe in between."""
+FLAT_PICK = {"desert": (60000, 13986), "t_rocks": (100000, 15540), "t_rocksb": (100000, 15540)}     # seeds of the flat tiles, chosen by eye
+
+
+def outcrops(k, name):
+    import terrain_rough as R
+    seed = {"desert": 1900, "t_rocks": 2000, "t_rocksb": 2100}[name] + (k or FLAT_PICK[name][0])
+    return R.scatter(seed, SANDSTONE[name], (0.55, 0.80), 1.3, outcrops(k, "t_rocks") if name == "t_rocksb" else (), 0.3, R.steep(k))
+
+
+def sandstone_layer(k, w1, h1, xo, yo, name):
+    """The outcrops and scree of slope k as a 4x layer: straight linear colour and coverage."""
+    import terrain_rough as R
+    cv = R.Canvas(k, w1, h1, xo, yo)
+    rng = np.random.default_rng(3741 + 100 * len(name) + (k or FLAT_PICK[name][1]))
+    near = R._near([(x, y) for x, y, r, _ in outcrops(k, name) if r > 0.5], 2.4)
+    for x, y in R._spots(rng, 70, 0.15, 0.15, 0.4, where=lambda x, y: 0.25 + 0.75 * near(x, y)):
+        R.pebble(cv, rng, x, y, rng.uniform(0.08, 0.20))
+    for x, y, r, high in sorted(outcrops(k, name), key=lambda i: i[0] + i[1]):
+        if r >= LEDGE:
+            R.ledge(cv, rng, x, y, r, high, RISE)
+        else:
+            R.shard(cv, rng, x, y, r, high)
+    return _layer(cv)
+
+
+def sand_skirt(k, name):
+    """The sand the wind heaps against the outcrops: a soft apron, widest in front. 0..1 per texel."""
+    X, Y = grid()
+    rag = 0.20 * noise(455, 5.0, 14.0) + 0.06 * noise(456, 20.0, 50.0)
+    out = np.zeros((N, N))
+    for x, y, r, high in outcrops(k, name):
+        d = np.hypot((X - x - 0.25 * r) + 0.25 * (Y - y), Y - y - 0.35 * r) / (1.15 * r + 0.55)
+        out = np.maximum(out, sstep(1.25, 0.6, d + rag) * min(1.0, 0.45 + 0.5 * r))
+    return out * TG._interior(X, Y, 1.0)
+
+
+def rocks_steppe(k=0, name="t_rocks"):
+    """The ground of rocky steppe: blown sand and thin loess round the outcrops, which paint() draws on it."""
     a, h = steppe()
     la, _ = loess()
-    X, Y = grid()
-    bare = sstep(0.0, 1.2, noise(451, 4.0, 9.0)) * TG._interior(X, Y, 2.5)
-    a = mix(a, mix(la, sand()[0], np.full((N, N), 0.6)), bare * 0.6)
-    rng = np.random.default_rng(4520 + k)
-    st = TG._scatter_stones(rng, 3 + k % 2, 7, 34)
-    return TG.granite(a, h, st, rng, "#a69a76", "#6f654b", ("#7c7a50",), 0.6, seed=453)
+    t = sand_skirt(k, name)
+    a = mix(a, mix(la, sand()[0], np.full((N, N), 0.75)), t * 0.8)
+    return a * (1 - 0.8 * contact_shade(outcrops(k, name)))[..., None], h * (1 - t)
 
 
 def _voronoi_cracks(seed, n=70):
@@ -742,11 +814,11 @@ TG.MATERIALS.update({
     "a_grass": tundra,
     "a_bare1": lambda: TG.regrowth(1 / 3, tundra, lambda: TG.soil(calm=0.35)),
     "a_bare2": lambda: TG.regrowth(2 / 3, tundra, lambda: TG.soil(calm=0.35)),
-    "a_rocks": rocks_tundra,
+    "a_rocks": rocks_tundra, "a_rocksb": lambda k=0: rocks_tundra(k, "a_rocksb"),
     "t_grass": steppe,
     "t_bare1": lambda: TG.regrowth(1 / 3, steppe, loess),
     "t_bare2": lambda: TG.regrowth(2 / 3, steppe, loess),
-    "t_rocks": rocks_steppe,
+    "t_rocks": rocks_steppe, "t_rocksb": lambda k=0: rocks_steppe(k, "t_rocksb"),
 })
 for _i in range(5):
     TG.MATERIALS["a_rough%d" % _i] = (lambda v: lambda: rough_tundra(v))(_i)
@@ -759,7 +831,7 @@ for _d in range(4):
 TG.LIT_CAP.update({"snow0": 0.75, "snow1": 0.38, "snow2": 0.28, "snow3": 0.17})
 # sunlit sand would burn out to white, and sunlit steppe came out as pale as sand, which means desert
 TG.LIT_CAP.update({m: 0.66 for m in ["t_grass", "t_bare1", "t_bare2"] + ["t_rough%d" % _i for _i in range(5)]
-                   + ["t_rocks@%d" % _i for _i in range(19)]})
+                   + ["%s@%d" % (_m, _i) for _m in ("t_rocks", "t_rocksb") for _i in range(19)]})
 TG.LIT_CAP.update({"desert0": 0.6, "desert1": 0.52, "desert2": 0.46, "desert3": 0.42})
 TG.CAP_CREASE.update({0.38: 0.75, 0.28: 0.5, 0.17: 0.42})
 _BLUE = (0.70, 0.77, 0.86)
@@ -767,8 +839,7 @@ TG.SLOPE_STREAKS.update({"snow1": (0.2, _BLUE), "snow2": (0.4, _BLUE), "snow3": 
 # the snow stages in the order of height: on a slope each height level brings the next one (terrain_gen.HEIGHT_LEVELS)
 _LEVELS = ["snow0", "snow1", "snow2", "snow3"]
 TG.HEIGHT_LEVELS.update({m: _LEVELS[i:] for i, m in enumerate(_LEVELS[:3])})
-TG.ROCKY.update(("a_rocks", "t_rocks"))
-TG.AMB.update({"a_rocks": 0.25, "t_rocks": 0.25})
+TG.ROCKY.update(("a_rocks", "a_rocksb", "t_rocks", "t_rocksb"))
 
 
 # --------------------------------------------------------------------------- 8bpp: pattern dither

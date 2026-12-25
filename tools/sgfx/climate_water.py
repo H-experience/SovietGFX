@@ -86,44 +86,47 @@ def edges(prefix, variant, style):
     return out
 
 
-ROCK_KINDS = {
-    # first seed, light and dark stone, moss / lichen
-    "tropic": (4520, "#a89068", "#5e4c36", ("#8c7a56",)),
-}
-
-
 def land_rocks(d, kind="arctic"):
     """Rock overlay for rocky ground under snow or in the desert (SPR_OVERLAY_ROCKS_BASE + 19 * d, d = snow
     density 0..4), another scatter on every slope sprite.
     Arctic: the boulders of the rocky tundra (climate_terrain.boulder_layer), more snow on them the deeper it lies around.
-    Tropic: bare sandstone (terrain_gen.granite), one set for every density (d = 0)."""
-    out = []
-    for k in range(19):
-        if kind == "arctic":
-            out.append(W.write_named("landrocks%d_%d" % (d, k), arctic_rocks(k, (0, 0.45, 0.65, 0.8, 0.95)[d])))
-            continue
-        seed, light, dark, moss = ROCK_KINDS[kind]
-        rng = np.random.default_rng(seed + k)
-        st = TG._scatter_stones(rng, 4 + k % 2, 11, 50)
-        a, h = TG.granite(np.zeros((TG.N, TG.N, 3)), np.zeros((TG.N, TG.N)), st, rng, light, dark, moss, 0.8, seed=seed)
-        W._lit["boulders"] = (a * TG.micro_light(h, 0.3)[..., None], h)
-        out.append(W.write_named("desertrocks%d_%d" % (d, k), W.paint_rocks(k)))
-    W._lit.pop("boulders", None)
-    return out
+    Tropic: outcrops of sandstone (climate_terrain.sandstone_layer), one set for every density (d = 0): the game
+    draws only the first, on every rocky desert tile."""
+    if kind == "arctic":
+        return [W.write_named("landrocks%d_%d" % (d, k), arctic_rocks(k, (0, 0.45, 0.65, 0.8, 0.95)[d])) for k in range(19)]
+    return [W.write_named("desertrocks%d_%d" % (d, k), desert_rocks(k)) for k in range(19)]
+
+
+def _overlay(k, stone, under):
+    """stone (linear colour, coverage) over under, a list of (colour, strength per texel) laid on the ground, later ones on top."""
+    m, xo, yo = TG.mask1x(k)
+    h1, w1 = m.shape
+    c, cov = stone
+    jj, ii = np.mgrid[0:h1 * TG.SS, 0:w1 * TG.SS].astype(float)
+    x, y = TG.screen_to_world(k, (ii + 0.5) / TG.SS + xo - 1.0, (jj + 0.5) / TG.SS + yo)
+    rgb, al = np.zeros(c.shape), np.zeros(cov.shape)               # premultiplied
+    for colour, t in under + [(c, None)]:
+        t = cov if t is None else TG.sample(t, x, y)
+        rgb = rgb * (1 - t)[..., None] + (colour if colour.ndim == 3 else np.broadcast_to(colour, c.shape)) * t[..., None]
+        al = al * (1 - t) + t
+    zero = np.zeros(cov.shape, bool)
+    return (TG.lin2srgb(rgb / np.maximum(al, 1e-6)[..., None]), zero, np.zeros(cov.shape),
+            al * np.kron(m, np.ones((TG.SS, TG.SS))), xo, yo)
 
 
 def arctic_rocks(k, amount):
     """The boulders and their contact shade (half transparent) as an overlay for write_named."""
     m, xo, yo = TG.mask1x(k)
-    h1, w1 = m.shape
-    c, cov = CT.boulder_layer(k, w1, h1, xo, yo, amount)
-    jj, ii = np.mgrid[0:h1 * TG.SS, 0:w1 * TG.SS].astype(float)
-    x, y = TG.screen_to_world(k, (ii + 0.5) / TG.SS + xo - 1.0, (jj + 0.5) / TG.SS + yo)
-    shade = 0.75 * TG.sample(CT.contact_shade(k), x, y)
-    al = cov + shade * (1 - cov)
-    rgb = CT.mix(np.broadcast_to(col("#2c323a"), c.shape), c, cov / np.maximum(al, 1e-6))
-    zero = np.zeros(cov.shape, bool)
-    return TG.lin2srgb(rgb), zero, np.zeros(cov.shape), al * np.kron(m, np.ones((TG.SS, TG.SS))), xo, yo
+    return _overlay(k, CT.boulder_layer(k, m.shape[1], m.shape[0], xo, yo, amount),
+                    [(col("#2c323a"), 0.75 * CT.contact_shade(CT.boulders(k)))])
+
+
+def desert_rocks(k):
+    """The sandstone outcrops, an apron of blown sand round them and their soft shadow."""
+    m, xo, yo = TG.mask1x(k)
+    return _overlay(k, CT.sandstone_layer(k, m.shape[1], m.shape[0], xo, yo, "desert"),
+                    [(col("#c0af8a"), 0.42 * CT.sand_skirt(k, "desert")),
+                     (col("#5d4a33"), 0.80 * CT.contact_shade(CT.outcrops(k, "desert")))])
 
 
 def spriteset(L, name, sprites):

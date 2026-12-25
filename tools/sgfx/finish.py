@@ -34,7 +34,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOV = os.path.join(ROOT, "sprites", "soviet")
-VERSION = "finish-17"         # bump when the output changes: nmlc_override clears NML's cache on a new version
+VERSION = "finish-18"         # bump when the output changes: nmlc_override clears NML's cache on a new version
 
 PAL = np.array(Image.open(os.path.join(ROOT, "sprites", "png", "houses", "temprtbuilds.png")).getpalette()[:768],
                float).reshape(256, 3)
@@ -93,7 +93,7 @@ CLASSES = {"foliage": (0.7, 0.0), "flat": (0.0, 0.5)}
 # than GROUND_LOUD and no blue-grey, and its chroma comes from a regular dither of such an entry with a true grey of
 # about the same lightness. The mean of the pattern (hue, chroma, lightness) has to match, so a tile's 8bpp
 # colour is its 32bpp colour, on every slope. Stones and concrete (chroma below GROUND_GREY) stay plain grey.
-GROUND_CLASSES = ("ground", "snowground")
+GROUND_CLASSES = ("ground", "snowground", "sandground")
 GROUND_HUE = ((0, 82, 16, 35), (82, 117, 16, 16), (117, 180, 21, 16))    # hue from, to: degrees below, above. Dark earth
                               # and shaded grass have no entry of their own hue: they mix from either side (brown + olive, olive + green)
 GROUND_LIT = 0.54
@@ -117,7 +117,17 @@ def _ground_mask(L, C, cls):
     if cls == "snowground":                      # the bluish greys only where the snow is blue (shade, ripples)
         blue = (C > 0.006) & (hue > 200) & (hue < 300)
         ok = np.where(blue[:, None], PC < NEUTRAL_P, ok)
+    if cls == "sandground":                      # sand has entries of its own colour, light and shaded: no grey dots in it
+        ok = np.where((sandy(L, C, hue) & (near & (PC < GROUND_LOUD)).any(1))[:, None], ok & ~grey[None, :], ok)
     return ok
+
+
+SAND_NEAR = 0.022             # OKLab distance up to which open sand takes the nearest entry alone
+SAND_DL = 0.10                # the steps of the palette's sand ramp (0x22-0x26) are this wide
+
+
+def sandy(L, C, hue):
+    return (L[:, 0] > 0.44) & (C > 0.03) & (hue > 72) & (hue < 114)
 
 
 def _solve_ground(keys, cls):
@@ -133,7 +143,7 @@ def _solve_ground(keys, cls):
     use = np.nonzero(may.any(0))[0]
     for i in use:
         for j in use:
-            if i == j or PC[i] < PC[j] or (PC[i] == PC[j] and i > j) or abs(PLAB[i, 0] - PLAB[j, 0]) > GROUND_DL:
+            if i == j or PC[i] < PC[j] or (PC[i] == PC[j] and i > j) or abs(PLAB[i, 0] - PLAB[j, 0]) > (GROUND_DL if cls != "sandground" else SAND_DL):
                 continue
             k = np.nonzero(may[:, i] & may[:, j])[0]
             if not len(k):
@@ -146,6 +156,11 @@ def _solve_ground(keys, cls):
             better = e < best[k]
             k, q = k[better], q[better]
             best[k], ba[k], bb[k], bn[k] = e[better], i, j, q
+    if cls == "sandground":                      # the regular dots of a mix showed as a grid over a whole desert (1.4)
+        T = oklab(keys * (255.0 / 63.0))
+        d = np.sqrt(((T[:, None] - PLAB[None]) ** 2).sum(-1))
+        one = sandy(T, C, np.degrees(np.arctan2(T[:, 2], T[:, 1])) % 360) & (d.min(1) < SAND_NEAR) | np.isinf(best)
+        ba[one], bn[one] = d.argmin(1)[one], 0
     return ALLOWED[ba], ALLOWED[bb], bn
 
 
@@ -260,9 +275,9 @@ def quantise_flat(lab):
 
 
 def _ground_class(job):
-    """Snow has its own class; every other ground is "ground"."""
+    """Snow and sand have their own classes; every other ground is "ground"."""
     mat = job.get("args", {}).get("mat", "") if job["model"] == "climate_ground" else ""
-    return "snowground" if mat.startswith("snow") else None
+    return "snowground" if mat.startswith("snow") else "sandground" if mat.startswith("desert") else None
 
 
 _models = None
@@ -296,7 +311,7 @@ def tunnel_earth(sid):
                 a = j.get("args", {})
                 if "infra_tunnel" in (j["model"], a.get("model")):
                     cover = a.get("cover")
-                    _tunnels[str(j["id"])] = "snowground" if cover == "snow" else "ground"
+                    _tunnels[str(j["id"])] = {"snow": "snowground", "desert": "sandground"}.get(cover, "ground")
         except ImportError:
             pass
     return _tunnels.get(str(sid))
@@ -369,7 +384,7 @@ def is_bridge(sid):
 
 def sprite_class(sid):
     model = model_of(sid)
-    if model == "snowground":
+    if model in ("snowground", "sandground"):
         return model
     return "ground" if model in DITHER_MODELS else "foliage" if model in FOLIAGE_MODELS else "flat"
 

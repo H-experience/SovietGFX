@@ -1,11 +1,12 @@
 // The second set of rocky land (4042-4060, base sprites: jobs_terrain.py "rocksb"): the original game's own second set,
 // which OpenTTD leaves off by default. With it on, rocky tiles take the two sets by position in turn. Only looks change:
 // OpenTTD lets even static NewGRFs set this bit. This runs before the player's NewGRFs, and any of them may clear it again.
-// Temperate only: the arctic, tropical and toyland files don't replace 4042-4060.
+// In the arctic and the tropics the climate files don't bring 4042-4060; climate_extra.pnml replaces them there by their id.
+// Not in toyland, where they would be temperate grass. Snowy and desert rocks have one set only (OpenTTD's overlay).
 // Landscape NewGRFs that bring their own rocks for 4023-4041 but none for 4042-4060 would show half of ours between
 // theirs, so the bit stays off beside the ones we know (every one on BaNaNaS named landscape, climate or ground, Dec 2026).
 second_rocky_tileset = 0;
-if (climate == CLIMATE_TEMPERATE
+if (climate != CLIMATE_TOYLAND
 	&& !grf_future_status("\4F\47\2B\34")     // OpenGFX+ Landscape
 	&& !grf_future_status("\50\4F\54\4D")     // PotA: Ghat Landscape
 	&& !grf_future_status("\4F\47\4D\00")     // OpenGFX Mars Landscape
