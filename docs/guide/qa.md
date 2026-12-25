@@ -121,7 +121,7 @@ A base set on BaNaNaS shows up in the game's own **base graphics menu**, next to
 - Maglev: faint lane stubs on beams where another piece could cross but isn't built ([MONO_DESIGN.md](../design/MONO_DESIGN.md), section 2).
 - Faint sleeper bits on some junction tiles where neither of the overlapping tracks is built. Monorail and maglev have none, but
   a hair-thin gap in the beam instead (same file).
-- Airport fences flicker at 4x: single pixels at tile corners. A bridge pylon against a house roof does the same.
+- A bridge pylon against a house roof flickers at 4x: single pixels. The bushes of field hedges are cut off at the tile's edge there in partial redraws.
 - The foot of a catenary pylon on a sloped bridge head flickers at 4x while a train passes (OpenGFX's does too: the engine sorts it either way).
 - River rapids lose their foam at 4x zoomed out; at 8x out the sea shows a faint repeating pattern (old water and OpenGFX do too).
 - 8bpp blitter only: thin poles vanish at the alpha cut.

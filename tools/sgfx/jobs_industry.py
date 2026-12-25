@@ -6,7 +6,13 @@ spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 dia
 """
 
 
-def add_jobs(add):
+CC_CLEAN = {2633, 2657} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012))      # airports: stripes without a purple rim
+
+
+def add_jobs(add_job):
+    def add(sid, *a, **kw):
+        return add_job(sid, *a, **(dict(kw, cc_clean=True) if sid in CC_CLEAN and kw.get("cc") else kw))
+
     import os
     if os.environ.get("SGFX_INDPREVIEW"):     # machine previews for models/industry_vehicles.py (not in the set)
         for k, (w, h) in enumerate((("belaz", 0), ("ekg", 0), ("mtz", 0), ("niva", 0), ("picker", 0), ("trailer", 0),

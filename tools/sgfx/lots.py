@@ -21,7 +21,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from lots_spec import LOTS, PAVED
+from lots_spec import LOTS, PAVED, SLABS_ON
 S = os.path.join(ROOT, "sprites", "soviet")
 STORE = os.path.join(S, "lots")
 SS = 4
@@ -210,6 +210,13 @@ def compose(sid, z):
     tile = g[..., 3] > 0
     if sp.flat and sp.foot:                         # under the house (another sprite) it is pitch dark: a sliver that shows must not be black
         o[..., 3] = np.where(o[..., :3].max(-1) < 24, np.minimum(o[..., 3], 150), o[..., 3])
+    if sid % 100000 in SLABS_ON:                    # concrete runs on into the next tile: the outermost pixels take what lies just inside
+        i = np.arange(o.shape[0])[:, None]
+        top, end = np.where(tile.any(0), tile.argmax(0), 0), o.shape[0] - 1 - tile[::-1].argmax(0)
+        k = np.clip(i, np.minimum(top + z, (top + end) // 2), np.maximum(end - z, (top + end + 1) // 2))
+        inside = np.take_along_axis(o, np.broadcast_to(k[..., None], o.shape), 0)
+        thin = tile & (o[..., 3] < 250) & (inside[..., 3] >= 250)
+        o[thin] = inside[thin]
     if sp.flat:                                     # only what stands up may cross the tile's upper edges (a fence, a roof)
         op = (o[..., 3] > 127) & ((o[..., :3].max(-1) >= 24) | (o[..., 3] > 250))         # no shadow out there
         top = np.where(tile.any(0), tile.argmax(0), -1)[None]

@@ -313,7 +313,7 @@ def baked_ground(sid):
         try:
             import jobs, grass_half
             _baked = {str(j["id"]): j["ground"] for j in jobs.JOBS if "ground" in j}
-            _baked.update({str(s): grass_half.GRASS for s in (94013, 94014)})
+            _baked.update({str(s): g for s, g in grass_half.HALVES.items()})
         except ImportError:
             pass
     return _baked.get(str(sid))

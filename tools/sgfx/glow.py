@@ -30,11 +30,15 @@ DIM_8BPP = 72                                      # 8bpp has no brightness: wha
 STATIC = {
     693: (693, "toolbar icon of the buoy"),
     1553: (1553, "OpenGFX's theatre has a lit marquee; ours is a palace of culture with columns"),
+    2645: (2649, "runway edge lights: OpenTTD's running lamps are pure black three quarters of the time, pepper on concrete; ours are steady"),
+    94001: (94005, "the same, runway along y"),
+    2633: (2633, "helipad edge lights: steady, for the same reason"),
+    94015: (94015, "helipad edge lights: steady"),
     2160: (2160, "two stray pixels on OpenGFX's crane hook, no lamp"),
     3709: (3736, "explosions: ours are 16 and 12 different frames of rolling fire already"),
 }
 # OpenGFX's are static, ours glow: checked as well
-OURS = (1457, 2092, 2119, 2121, 2124, 2346, 94012)   # eternal flame, furnace peep doors, steel shop, water tower, helistation pad
+OURS = (1457, 2092, 2119, 2121, 2124, 2346)          # eternal flame, furnace peep doors, steel shop, water tower
 
 
 def index_of(code, phase):
