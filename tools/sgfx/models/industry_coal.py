@@ -2,10 +2,9 @@
 import math
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball
 from models.industry import (kind, gkind, beam, pipe, lattice, wheel, ribbon_windows, windows_on, gate, flat_roof,
-                             panel_wall, stack, slogan, fence, _speckle, _rand, TILE,
+                             panel_wall, stack, sign, fence, _speckle, _rand, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER, COAL,
                              RED, WHITE, DIRT)
-from models.monuments import star
 
 GALLERY_X = 12.0          # where the coal gallery crosses from the headframe tile into the plant tile
 
@@ -69,8 +68,11 @@ def coal_headframe(frame=0, ore=False):
     # winding ropes going down to the +X (to the winding house beyond the tile)
     for y in (ty0 + 1.0, ty1 - 1.0):
         rod(tx0 + (tx1 - tx0) / 2 + 1.9, y, top + 2.0, 16.0, y, 7.0, 0.03, mat("#202020", tex="flat"))
-    # red star on the platform front
-    star(tx1 + 0.35, (ty0 + ty1) / 2, top - 1.0, 0.9, mat(RED, tex="flat"), face="x")
+    # under the platform the hoist beam with its chain block for changing the ropes, a floodlight over the yard
+    box(tx1 + 0.1, 4.45, top - 0.45, tx1 + 1.7, 4.75, top - 0.1, mat(STEEL_D, metal=0.4, tex="metal"))
+    rod(tx1 + 1.4, 4.6, top - 2.0, tx1 + 1.4, 4.6, top - 0.45, 0.03, mat("#202020", tex="flat"))
+    box(tx1 + 1.2, 4.42, top - 2.4, tx1 + 1.6, 4.78, top - 1.9, mat("#c8a030", tex="flat"))
+    sign("НЕ КУРИТЬ!", "x", x1, y1, 5.6, 8.4, 4.0, h=0.75, bg="#d8d4c8", fg="#9c2c24")
     # gallery to the plant on the next tile (+Y)
     gy, gz = y1, 6.0
     gallery(gy - 0.5, gz, TILE + 0.3, 9.0)
@@ -120,7 +122,7 @@ def coal_plant(ore=False):
     cat_ladder("y", y1, 10.4, 9.6, 15.0, cage=True)
     downpipe("y", y1, 2.0, 0.0, 9.5)
     downpipe("x", x1, y0 + 0.4, 0.0, 15.0)
-    slogan("СЛАВА ШАХТЁРАМ!", "y", 0, y1, 2.2, 9.4, 8.0, h=1.2)
+    sign("ЦЕХ ОБОГАЩЕНИЯ", "x", x1, y1, 3.3, 10.1, 8.4, h=1.05, bg=None, fg="#4a4640")
     # loading bunker on braced columns over the loading road at the +Y end, fed by a short belt
     # gallery from the plant: lorries drive under the chute
     zt = hopper_bunker(3.6, 12.0, 8.4, 15.4, 5.4, 2.4, colour="#6e6a62")
@@ -441,6 +443,6 @@ def coal_yard(v=0):
         loose_heap([(5.3, 7.6, 3.0), (5.0, 10.6, 2.5), (7.6, 9.4, 1.9)], seed=4, yard=True,
                    tracks=[((6.5, 4.8), (15.5, 4.8), 1.9, 0.6), ((9.0, 12.6), (15.5, 11.0), 1.9, 0.6)])
         put(dozer, 12.0, 4.8, 0.0, 0.0)
-    # flagpole with a red flag
-    box(14.5, 3.0, 0, 14.6, 3.1, 8.0, mat(STEEL, metal=0.5))
-    box(14.5, 3.1, 6.6, 14.56, 5.0, 7.9, mat(RED, tex="flat"))
+    if v == 0:          # sprite 2023 (gfx 5) stands at most once in a mine: its only flag. 2025 (v=2) repeats up to three times
+        box(14.5, 3.0, 0, 14.6, 3.1, 8.0, mat(STEEL, metal=0.5))
+        box(14.5, 3.1, 6.6, 14.56, 5.0, 7.9, mat(RED, tex="flat"))

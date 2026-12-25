@@ -620,6 +620,18 @@ def slogan(s, face, x1, y1, u0, u1, z, h=1.4, bg=RED, fg=WHITE, depth=0.06):
         text(s, u1 - 0.25, y1 + depth, z + h * 0.2, h * 0.68, mat(fg, tex="flat"), face="y", depth=0.04, width=u1 - u0 - 0.5)
 
 
+def sign(s, face, x1, y1, u0, u1, z, h=0.9, bg="#2f4a66", fg="#e4e0d4"):
+    """A working sign on a visible face, from u0 to u1 along it: a department's name, a safety notice. bg=None: letters
+    painted straight on the wall. For every tile that an industry repeats; slogans and flags only on tiles that occur
+    once (docs/guide/design.md)."""
+    if bg:
+        slogan(s, face, x1, y1, u0, u1, z, h=h, bg=bg, fg=fg)
+    elif face == "x":
+        text(s, x1, u0, z, h, mat(fg, tex="flat"), face="x", depth=0.04, width=u1 - u0)
+    else:
+        text(s, u1, y1, z, h, mat(fg, tex="flat"), face="y", depth=0.04, width=u1 - u0)
+
+
 def roof_letters(s, x, y0, y1, z, h=2.0, m=None):
     """Big separate letters on a frame on a roof, facing +X (as on Soviet factory roofs)."""
     m = m or mat(RED, emit=0.0, tex="flat")

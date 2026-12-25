@@ -209,10 +209,15 @@ def gosbank():
     roof_hatch(x0 + 3.0, y0 + 2.5, 11.0)
     for xx in (x0 + 6.0, x1 - 6.0):
         mushroom_vent(xx, y0 + 2.5, 11.0, r=0.35)
-    # flagpoles at the corners
-    for xx in (x0 + 1.0, x1 - 1.0):
-        box(xx, y1 + 2.0, 0, xx + 0.1, y1 + 2.1, 8.0, mat(STEEL, metal=0.5))
-        box(xx + 0.1, y1 + 2.0, 6.6, xx + 1.8, y1 + 2.06, 7.9, mat(RED, tex="flat"))
+    # the flag at one corner, a cast-iron lantern at the other
+    fx, lx = x1 - 1.0, x0 + 1.0
+    box(fx, y1 + 2.0, 0, fx + 0.1, y1 + 2.1, 8.0, mat(STEEL, metal=0.5))
+    box(fx + 0.1, y1 + 2.0, 6.6, fx + 1.8, y1 + 2.06, 7.9, mat(RED, tex="flat"))
+    iron = mat("#2e302e", rough=0.6, metal=0.4, tex="metal")
+    cyl(lx, y1 + 2.05, 0, 0.7, 0.28, iron, n=8, r1=0.16)
+    cyl(lx, y1 + 2.05, 0.7, 4.6, 0.09, iron, n=8)
+    cyl(lx, y1 + 2.05, 4.6, 5.3, 0.2, mat("#d8d0b8", tex="flat"), n=8, r1=0.32)
+    cone(lx, y1 + 2.05, 5.3, 5.65, 0.4, iron, n=8)
 
 
 @gkind

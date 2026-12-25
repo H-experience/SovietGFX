@@ -1,7 +1,7 @@
 #!/bin/bash
 # yard.sh BUNDLE_DIR OUTDIR AI_DIR|YARD.sav [SPOT ...] - a test AI builds a yard on flat land; every spot it names is photographed.
 # Env: CLIMATE=temperate|arctic|tropic, YEAR=2030, BLITTER=32bpp-anim, SIZE=1920x1080 (picture size in pixels at 4x), Z=big
-# (big = 4x, normal = 1x), JOBS=8 (games at a time). About two minutes to build and one per 8 spots.
+# (big = 4x, normal = 1x), JOBS=8 (games at a time), LAND=generated (a map with sea and rivers, seed SEED=4242, not flat land). About two minutes to build and one per 8 spots.
 # The AI logs "YARD SPOT name x y" for every place worth a picture (tile coordinates), "FAIL ..." for what it could not build,
 # and "YARD DONE". Failures are printed and make the exit code 1. The finished yard is kept as OUTDIR/yard.sav with yard.spots:
 # give that .sav instead of the AI to photograph the same yard with another bundle (a save doesn't store its graphics).
@@ -31,6 +31,8 @@ starting_year = ${YEAR:-2030}
 map_x = 8
 map_y = 8
 heightmap_height = 20
+amount_of_rivers = 3
+land_generator = 1
 landscape = ${CLIMATE:-temperate}
 tree_placer = 0
 snow_coverage = ${SNOWCOV:-100}
@@ -39,6 +41,8 @@ desert_coverage = ${DESERT:-100}
 number_towns = 0
 industry_density = 0
 max_no_competitors = 1
+terrain_type = 1
+quantity_sea_lakes = 2
 infinite_money = true
 max_loan = 2000000000
 [construction]
@@ -51,7 +55,7 @@ screenshot_format = png
 CFG
     printf 'unpause\nstart_ai %s\nschedule on-next-calendar-month scripts/wait.scr\n' "$AI" > "$h/scripts/game_start.scr"
     printf 'schedule on-next-calendar-month scripts/wait.scr\n' > "$h/scripts/wait.scr"
-    game "$h" -G 4242 -g "$h/flat.png" -d script=5
+    if [ "${LAND:-flat}" = generated ]; then game "$h" -G "${SEED:-4242}" -g -d script=5; else game "$h" -G "${SEED:-4242}" -g "$h/flat.png" -d script=5; fi
     for _ in $(seq 1200); do grep -q "YARD DONE" "$h/log.txt" && break; alive "$h" || break; sleep 0.5; done
     ! grep -q "FAIL " "$h/log.txt" || { grep -o "FAIL .*" "$h/log.txt" | sort | uniq -c; rc=1; }
     grep -q "YARD DONE" "$h/log.txt" || { echo "the AI did not finish" >&2; tail -8 "$h/log.txt" >&2; exit 1; }

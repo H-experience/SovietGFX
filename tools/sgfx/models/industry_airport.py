@@ -1095,98 +1095,228 @@ def dock_slope(slope="ne"):
 # ---------------------------------------------------------------- ship depot (2 tiles along its axis)
 
 @kind
-def ship_depot(axis="x", piece="north"):
-    """A ship repair shed over the water: corrugated walls, a gable roof with skylights and a band in
-    company colour, closed at the north end, open at the south end. Built in a 32 x 16 m area along
-    x (axis y: 16 x 32 along y). piece: north (all of tile 0), back (tile 1's rear wall), front (the
-    rest of tile 1); use with part=(1, 0) / (0, 1) for tile 1."""
-    L, W, h, ridge = 32.0, 16.0, 6.5, 2.6
+def ship_depot(axis="x", piece="north", part=(0, 0)):
+    """A small ship repair yard standing in the water: quay walls on both sides of a basin, over the north tile a
+    brick repair hall that the ships pass under, over the south tile the open basin with a gantry crane on both quays.
+    Everything is built once, 32 x 16 m along x (axis y: mirrored), and each sprite shows its share:
+        north  the hall's outside with its strip of quay (all of tile 0)
+        back   tile 1's rear quay with what stands on it, and the hall's dark inside as seen through the gateway
+        front  tile 1's front quay and the crane bridge
+    Ships are drawn between back and front, and under north. The game has no fixed order for north and back: no pixel
+    may belong to both. So each is cut out by the other (holdout), and the gateway itself stays transparent."""
+    import bpy
+    from models import industry_detail as D
+    F = _AB("x")                                              # mirrored for axis y below
+    start = set(bpy.data.objects)
+    group = {}
 
-    def bx(a0, b0, z0, a1, b1, z1, m):          # a along the axis, b across
-        if axis == "x":
-            box(a0, b0, z0, a1, b1, z1, m)
-        else:
-            box(b0, a0, z0, b1, a1, z1, m)
-    wall = mat("#9c9c94", rough=0.6, metal=0.3, tex="metal")
-    rib = mat("#7c7c74", tex="flat")
-    back = piece in ("north", "back")
-    front = piece in ("north", "front")
-    if back:
-        bx(0.0, 0.3, 0.0, L, 1.0, h, wall)                      # rear long wall
-    if front:
-        bx(0.0, 15.0, 0.0, L, 15.7, h, wall)                    # front long wall (visible)
-        for k in range(16):
-            a = 1.0 + k * 2.0
-            bx(a, 15.7, 0.0, a + 0.12, 15.75, h, rib)
-        bx(1.0, 15.7, 3.8, L - 1.0, 15.76, 4.6, mat("#3c5068", rough=0.12, metal=0.35, tex="flat"))   # window band
-        bx(0.0, 15.7, h - 0.6, L, 15.78, h - 0.2, mat(CC, tex="flat"))
-        dk = mat("#3e3e3c", rough=0.6, metal=0.5, tex="metal")
-        for a in (0.2, 8.0, 16.0, 24.0, L - 0.3):                 # steel frame columns and a plinth
-            bx(a - 0.15, 15.7, 0.0, a + 0.15, 15.95, h, dk)
-        bx(0.0, 15.7, 0.0, L, 15.85, 0.7, mat(CONC_D, tex="panel"))
-        bx(0.0, 15.75, h - 0.2, L, 16.1, h, dk)                     # gutter
-        for a in (4.0, 20.0):                                       # personnel doors with lamps
-            bx(a - 0.5, 15.78, 0.7, a + 0.5, 15.84, 2.8, mat("#5a6470", rough=0.6, metal=0.3, tex="metal"))
-            bx(a - 0.12, 15.8, 3.0, a + 0.12, 16.0, 3.15, mat("#e8dcb0", emit=0.6, tex="flat"))
-        for a in (12.0, 28.0):                                      # downpipes
-            bx(a - 0.07, 15.8, 0.7, a + 0.07, 15.94, h - 0.2, mat("#5c5c58", metal=0.4, tex="flat"))
-        bx(0.0, 0.3, 0.0, 0.6, 15.7, h, wall)                   # closed north end
-        # gable roof along the axis
-        rm = mat("#6c6c64", rough=0.6, metal=0.3, tex="roof")
-        for (b0, b1) in ((0.0, 8.0), (8.0, 16.3)):
-            zb0 = h + ridge * (b0 / 8.0 if b0 < 8 else (16.0 - b0) / 8.0)
-            zb1 = h + ridge * (b1 / 8.0 if b1 <= 8 else (16.0 - b1) / 8.0)
-            if axis == "x":
-                mesh([(-0.3, b0, zb0), (L + 0.3, b0, zb0), (L + 0.3, b1, zb1), (-0.3, b1, zb1)], [(0, 1, 2, 3)], rm, "roof")
-            else:
-                mesh([(b0, -0.3, zb0), (b1, -0.3, zb1), (b1, L + 0.3, zb1), (b0, L + 0.3, zb0)], [(0, 3, 2, 1)], rm, "roof")
-        def zr(b):                                                # roof height across the shed
-            return h + ridge * (b / 8.0 if b <= 8 else (16.0 - b) / 8.0)
+    def take(name, before):
+        group.setdefault(name, []).extend(o for o in bpy.data.objects if o not in before)
+    zq, a1, b0, b1, bi0, bi1 = 1.5, 31.6, 0.4, 15.9, 4.4, 13.3       # quay height, ends; the basin is bi0..bi1
+    foot = -0.9                   # ships lie off the lane's middle towards +b (jobs_rail.SHIP_SHIFT): the front quay hides that side of the hull
+    hx, hb0, hb1, eave, ridge = 15.4, 1.0, 14.6, 8.6, 10.6            # hall
+    bm = (hb0 + hb1) / 2
+    conc, dark = mat(CONC, tex="panel"), mat(CONC_D, tex="panel")
+    wet, foam = mat("#2c3a30", rough=0.4, tex="flat"), mat("#8fa3ac", rough=0.4, tex="flat")
+    edge = mat("#50605e", rough=0.4, tex="flat")                     # the outer face: on a canal it stands against the bank
+    dk = mat("#2c2c2a", rough=0.6, metal=0.5)
+    timber, rail = mat("#5c4a38", tex="wood"), mat("#8c8c88", metal=0.7, tex="flat")
+    brick, sheet = mat("#94604c", tex="brick"), mat("#a8a89e", rough=0.6, metal=0.3, tex="metal")
+    crane = mat(CRANE, rough=0.55, metal=0.35, tex="metal")
+    cc = mat("#a800a8", tex="flat")                                 # dimmed: a bright company must not glow
+    yl, bk = mat("#d8b030", tex="flat"), mat("#1c1c1c", tex="flat")
 
-        def strip(a0, a1, ba, bb, up, m, name):                   # a sheet lying on one roof slope, `up` above it
-            if axis == "x":
-                mesh([(a0, ba, zr(ba) + up), (a1, ba, zr(ba) + up), (a1, bb, zr(bb) + up), (a0, bb, zr(bb) + up)],
-                     [(0, 1, 2, 3)], m, name)
-            else:
-                mesh([(ba, a0, zr(ba) + up), (bb, a0, zr(bb) + up), (bb, a1, zr(bb) + up), (ba, a1, zr(ba) + up)],
-                     [(0, 1, 2, 3)], m, name)
-        ribm = mat("#565652", tex="flat")
-        gl, fr_ = mat("#4c5c6c", rough=0.12, metal=0.35, tex="flat"), mat("#8c8c86", metal=0.4, tex="flat")
-        slopes = ((0.0, 7.9), (8.0, 16.3))                        # both slopes alike: the rear one is in full view too
-        for (ba, bb) in slopes:
-            k = 0.5
-            while k < L:                                          # standing seams of the roof sheets
-                strip(k - 0.05, k + 0.05, ba, bb, 0.03, ribm, "rib")
-                k += 1.0
-            for q, a in enumerate((2.5, 6.5, 12.5, 19.5, 25.5, 28.5)):          # rusted and renewed sheets
-                b0 = ba + (0.4, 3.6, 5.0, 1.2, 4.4, 2.0)[q]
-                strip(a - 0.45, a + 0.45, b0, b0 + 2.4, 0.012, mat("#7a5a46" if q % 2 else "#7e7e78", tex="roof"), "sheet")
-        bx(-0.3, 7.85, h + ridge - 0.05, L + 0.3, 8.15, h + ridge + 0.12, mat("#4e4e4a", metal=0.4, tex="metal"))  # ridge cap
-        for (ba, bb) in ((2.8, 6.3), (9.7, 13.2)):                # skylights, four to a slope: frame, panes, bars
-            for k in range(4):
-                a = 2.7 + k * 7.6
-                strip(a - 0.12, a + 3.12, ba - 0.12, bb + 0.12, 0.14, fr_, "sky")
-                strip(a, a + 3.0, ba, bb, 0.2, gl, "sky")
-                for u in (0.0, 1.0, 2.0, 3.0):
-                    strip(a + u - 0.04, a + u + 0.04, ba, bb, 0.24, fr_, "sky")
-                bm_ = (ba + bb) / 2
-                strip(a, a + 3.0, bm_ - 0.04, bm_ + 0.04, 0.24, fr_, "sky")
-        for a in (6.6, 14.2, 21.8, 29.4):                         # ridge ventilators
-            bx(a - 0.6, 7.55, h + ridge - 0.1, a + 0.6, 8.45, h + ridge + 0.55, mat("#6a6c68", metal=0.4, tex="metal"))
-            bx(a - 0.75, 7.4, h + ridge + 0.55, a + 0.75, 8.6, h + ridge + 0.65, mat("#4e4e4a", metal=0.4, tex="metal"))
-        bx(-0.3, -0.12, h - 0.3, L + 0.3, 0.06, h - 0.02, mat("#3e3e3c", rough=0.6, metal=0.5, tex="metal"))       # rear gutter
-        # gable over the open south end
-        n = 8
-        pts = [(b, h + ridge * (b / 8.0 if b <= 8 else (16.0 - b) / 8.0)) for b in [16.0 * k / n for k in range(n + 1)]]
-        if axis == "x":
-            mesh([(L, b, z) for (b, z) in pts], [tuple(range(n + 1))], wall, "gable")
-        else:
-            mesh([(b, L, z) for (b, z) in pts], [tuple(range(n + 1))], wall, "gable")
-        bx(L - 0.3, 0.3, h - 1.2, L, 15.7, h, wall)
-        # a red flag on the ridge at the open end
-        if axis == "x":
-            box(L - 1.0, 8.0, h + ridge, L - 0.9, 8.1, h + ridge + 2.2, mat(STEEL_D))
-            box(L - 1.0, 8.1, h + ridge + 1.3, L - 0.94, 9.4, h + ridge + 2.1, mat(RED, tex="flat"))
-        else:
-            box(8.0, L - 1.0, h + ridge, 8.1, L - 0.9, h + ridge + 2.2, mat(STEEL_D))
-            box(8.1, L - 1.0, h + ridge + 1.3, 9.4, L - 0.94, h + ridge + 2.1, mat(RED, tex="flat"))
+    def quay(u0, u1, v0, v1, faces, z0=0.0):
+        """A length of quay wall; faces: "b" the side towards +b, "a" the end towards +a."""
+        F.box(u0, v0, z0, u1, v1, zq, conc)
+        F.box(u0, v0, zq, u1, v0 + 0.35, zq + 0.16, dark)
+        F.box(u0, v1 - 0.35, zq, u1, v1, zq + 0.16, dark)
+        if "b" in faces:                                       # waterline, weed, joints of the wall
+            F.box(u0, v1, z0, u1, v1 + 0.05, z0 + 0.55, wet)
+            F.box(u0, v1 + 0.05, z0, u1, v1 + 0.08, z0 + 0.13, foam if z0 == 0.0 else edge)
+            k = u0 + 2.0
+            while k < u1 - 0.5:
+                F.box(k - 0.04, v1, z0 + 0.5, k + 0.04, v1 + 0.02, zq, dk)
+                k += 4.0
+        if "a" in faces:
+            F.box(u1, v0, z0, u1 + 0.05, v1 + 0.05, z0 + 0.55, wet)
+            F.box(u1 + 0.05, v0, z0, u1 + 0.08, v1 + 0.08, z0 + 0.13, foam)
+
+    def ladder(a, b, z0=0.0):
+        for s in (-0.22, 0.22):
+            F.rod((a + s, b + 0.14, z0 + 0.1), (a + s, b + 0.14, zq + 0.7), 0.045, yl)
+        z = z0 + 0.3
+        while z < zq + 0.3:
+            F.rod((a - 0.22, b + 0.14, z), (a + 0.22, b + 0.14, z), 0.035, yl)
+            z += 0.32
+
+    def head(b, z0=0.0):                                               # pile cluster at the mouth of the basin, striped
+        for (da, db) in ((-0.35, 0.0), (0.05, -0.3), (0.05, 0.3)):
+            F.cyl(a1 + da, b + db, z0, 2.7, 0.26, timber, n=8)
+        F.cyl(a1 - 0.08, b, 2.0, 2.45, 0.68, yl, n=12)
+        F.cyl(a1 - 0.08, b, 2.45, 2.9, 0.68, bk, n=12)
+        F.cyl(a1 - 0.08, b, 2.9, 3.0, 0.6, mat("#b8b4a8", tex="flat"), n=12)
+
+    # ---- the hall over the north tile
+    t = set(bpy.data.objects)
+    quay(0.0, 16.0, bi1, b1, "b", foot)
+    F.box(0.0, hb1 - 0.4, zq, hx, hb1, 3.4, brick)
+    F.box(0.0, hb1 - 0.4, 3.4, hx, hb1, eave, brick)
+    D.glazing("y", 0.0, 0.0, hx, hb1, 4.0, 2.6, 1.0, 7.2, pitch=1.05, rows=3)
+    D.glazing("y", 0.0, 0.0, hx, hb1, 4.0, 2.6, 8.4, 14.6, pitch=1.05, rows=3)
+    for a in (0.3, 7.8, hx - 0.35):                                  # piers
+        F.box(a - 0.35, hb1, zq, a + 0.35, hb1 + 0.22, eave, mat("#85543f", tex="brick"))
+    F.box(0.0, hb1, 7.45, hx, hb1 + 0.12, 7.9, cc)                    # the company's band under the eaves
+    D.door("y", hb1, 4.2, z=zq, w=1.0, h=2.1, colour="#4c5a54", canopy=False, lamp=True)
+    D.downpipe("y", hb1 + 0.2, 7.8, zq, eave)
+    # gable wall: front jamb, tympanum with the name; the opening is bi0..bi1, 7.6 m high
+    F.box(hx - 0.4, bi1, zq, hx, hb1, eave, brick)
+    F.mesh([(hx, hb0, 7.6), (hx, hb1, 7.6), (hx, hb1, eave), (hx, bm, ridge), (hx, hb0, eave),
+            (hx - 0.4, hb0, 7.6), (hx - 0.4, hb1, 7.6), (hx - 0.4, hb1, eave), (hx - 0.4, bm, ridge), (hx - 0.4, hb0, eave)],
+           [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5), (0, 5, 6, 1)], sheet, "gable")
+    F.box(hx, hb0, 7.45, hx + 0.12, hb1, 7.85, cc)
+    F.box(hx, 3.5, 8.0, hx + 0.12, 12.2, 9.1, mat("#2c3a44", tex="flat"))
+    for k in range(5):                                          # warning stripes on the jamb
+        F.box(hx, bi1, zq + k * 0.45, hx + 0.03, bi1 + 0.45, zq + (k + 1) * 0.45, yl if k % 2 else bk)
+    # roof: two slopes of sheets with seams, a glazed lantern along the ridge, extractors
+    rm, seam = mat("#6a6a62", rough=0.7, metal=0.2, tex="roof"), mat("#52524e", tex="flat")
+    slope = (ridge - eave) / (hb1 - bm)
+    zr = lambda b: ridge - slope * abs(b - bm)
+    for (u, v) in ((hb0 - 0.4, bm), (bm, hb1 + 0.4)):
+        F.mesh([(-0.1, u, zr(u)), (hx + 0.35, u, zr(u)), (hx + 0.35, v, zr(v)), (-0.1, v, zr(v)),
+                (-0.1, u, zr(u) + 0.18), (hx + 0.35, u, zr(u) + 0.18), (hx + 0.35, v, zr(v) + 0.18), (-0.1, v, zr(v) + 0.18)],
+               [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], rm, "roof")
+        k = 0.6
+        while k < hx:
+            F.mesh([(k - 0.05, u, zr(u) + 0.2), (k + 0.05, u, zr(u) + 0.2), (k + 0.05, v, zr(v) + 0.2), (k - 0.05, v, zr(v) + 0.2)],
+                   [(0, 1, 2, 3)], seam, "seam")
+            k += 1.25
+    for (k, u, v) in ((2.4, 10.4, 13.0), (12.4, 11.2, 14.0), (9.9, 1.4, 3.4)):                # renewed and rusty sheets
+        F.mesh([(k - 0.6, u, zr(u) + 0.19), (k + 0.6, u, zr(u) + 0.19), (k + 0.6, v, zr(v) + 0.19), (k - 0.6, v, zr(v) + 0.19)],
+               [(0, 1, 2, 3)], mat("#7a5a46" if k < 12 else "#84847c", tex="roof"), "sheet")
+    F.box(1.6, bm - 1.5, ridge - 0.7, 13.4, bm + 1.5, ridge + 0.9, mat("#77776f", rough=0.6, metal=0.3, tex="metal"))
+    D.glazing("y", 1.6, bm - 1.5, 13.4, bm + 1.5, ridge - 0.1, 0.8, 1.9, 13.1, pitch=1.1, rows=1)
+    F.box(1.4, bm - 1.8, ridge + 0.9, 13.6, bm + 1.8, ridge + 1.08, mat("#5a5a55", tex="roof"))
+    for a in (4.0, 10.6):
+        D.mushroom_vent(a, bm, ridge + 1.08, r=0.4)
+    # quay strip in front of the hall
+    for a in (2.4, 13.2):
+        _bollard(F, a, b1 - 0.6, zq + 0.02)
+    for a in (1.3, 6.6, 11.9):
+        _fender(F, a, b1 - 0.2, 0.5)
+    ladder(9.4, b1, foot)
+    D.cat_ladder("y", hb1, 1.6, zq, eave, cage=False, w=0.45)
+    take("hall", t)
+
+    # ---- inside of the hall, only seen through its gateway
+    t = set(bpy.data.objects)
+    inw = mat("#4c5450", tex="plaster")
+    F.box(0.1, hb0, 0.0, hx - 0.1, hb0 + 0.3, eave - 0.2, inw)
+    F.box(0.0, hb0 + 0.3, 0.0, hx - 0.1, bi0, zq, mat("#565a56", tex="panel"))
+    F.box(0.0, bi0, 0.0, hx - 0.02, bi1, 0.02, mat("#0c1826", rough=0.5, tex="flat"))              # dark water
+    F.box(0.0, hb0 + 0.3, 0.0, 0.1, hb1 - 0.4, 7.4, mat("#1c2224", tex="flat"))
+    for a in (3.0, 7.0, 11.0):
+        F.box(a - 0.2, hb0 + 0.3, zq, a + 0.2, hb0 + 0.6, eave, mat("#343836", tex="flat"))
+    for a in (5.0, 9.0, 13.2):                                   # lamps over the inner quay, their light on the wall
+        for q in range(5):
+            w = 1.5 - 0.22 * q
+            F.mesh([(a - w, hb0 + 0.32 + q * 0.01, zq + 0.45 * q), (a + w, hb0 + 0.32 + q * 0.01, zq + 0.45 * q),
+                    (a + 0.4, hb0 + 0.32 + q * 0.01, 5.2), (a - 0.4, hb0 + 0.32 + q * 0.01, 5.2)],
+                   [(0, 3, 2, 1)], mat("#8c7852", emit=0.2 + 0.2 * q, tex="flat"), "shine")
+        F.box(a - 0.35, hb0 + 0.3, 5.2, a + 0.35, hb0 + 0.75, 5.5, mat("#ffe0a0", emit=1.6, tex="flat"))
+    take("inside", t)
+
+    ca, r0, r1, zb = 26.4, 2.0, 14.6, 10.4
+
+    # ---- the rear quay of the south tile
+    t = set(bpy.data.objects)
+    quay(16.0, a1, b0, bi0, "ab")
+    F.box(hx - 0.4, hb0, zq, hx, bi0, 7.6, brick)                     # the gateway's rear jamb: behind every ship
+    F.box(hx - 0.6, b0, 0.0, 16.0, bi0, zq, conc)
+    for k in range(5):
+        F.box(hx, bi0 - 0.45, zq + k * 0.45, hx + 0.03, bi0, zq + (k + 1) * 0.45, yl if k % 2 else bk)
+    F.box(16.0, r0 - 0.06, zq, a1 - 0.6, r0 + 0.06, zq + 0.1, rail)
+    for a in (18.6, 23.8, 29.0):
+        _fender(F, a, bi0, 0.95)
+    ladder(21.0, bi0)
+    _bollard(F, 22.6, bi0 - 0.55, zq + 0.02)
+    _bollard(F, 30.2, bi0 - 0.55, zq + 0.02)
+    head(bi0 - 0.8)
+    # a bronze propeller waiting on its timbers
+    pa, pb, pz = 19.0, 1.9, zq + 1.35
+    bronze = mat("#b48a3c", rough=0.4, metal=0.5, tex="flat")
+    for q in range(4):
+        an = math.pi / 4 + q * math.pi / 2
+        c, s = math.cos(an), math.sin(an)
+        tip = 1.3
+        F.mesh([(pa + c * 0.2, pb + 0.1, pz + s * 0.2), (pa + (c * 0.75 - s * 0.5) * tip, pb + 0.22, pz + (s * 0.75 + c * 0.5) * tip),
+                (pa + c * tip, pb + 0.1, pz + s * tip), (pa + (c * 0.75 + s * 0.42) * tip, pb - 0.08, pz + (s * 0.75 - c * 0.42) * tip)],
+               [(0, 3, 2, 1), (0, 1, 2, 3)], bronze, "blade")
+    F.limb((pa, pb - 0.25, pz), (pa, pb + 0.4, pz), 0.34, 0.26, bronze, n=12)
+    F.box(pa - 1.3, pb - 0.5, zq, pa + 1.3, pb + 0.3, zq + 0.22, timber)
+    # hull plates and gas bottles
+    for k in range(4):
+        F.box(28.0, 0.8, zq + k * 0.14, 30.0 - 0.15 * k, 2.0, zq + 0.1 + k * 0.14, mat("#7a5444" if k % 2 else "#6c6c68", metal=0.3, tex="metal"))
+    for k, c in enumerate(("#3c64a0", "#3c64a0", "#c8c4b8")):
+        F.cyl(21.0 + k * 0.5, 0.9, zq, zq + 1.5, 0.2, mat(c, tex="flat"), n=8)
+    _lamp(F, 31.0, 0.9, zq, h=7.6)
+
+    # ---- the gantry crane: rear legs here, the front ones and the bridge with the front quay
+
+    def legs(b):
+        F.box(ca - 2.6, b - 0.35, zq + 0.12, ca + 2.6, b + 0.35, zq + 0.75, crane)
+        for s in (-1, 1):
+            F.box(ca + s * 2.0 - 0.55, b - 0.4, zq + 0.1, ca + s * 2.0 + 0.55, b + 0.4, zq + 0.5, dk)
+            F.limb((ca + s * 2.1, b, zq + 0.7), (ca + s * 0.75, b, zb), 0.3, 0.26, crane, n=4)
+        F.box(ca - 1.35, b - 0.14, 5.9, ca + 1.35, b + 0.14, 6.2, crane)
+    legs(r0)
+    take("rear", t)
+
+    # ---- the front quay of the south tile
+    t = set(bpy.data.objects)
+    quay(16.0, a1, bi1, b1, "ab", foot)
+    F.box(16.0, r1 - 0.06, zq, a1 - 0.6, r1 + 0.06, zq + 0.1, rail)
+    for a in (17.6, 22.8, 28.0):
+        _fender(F, a, b1 - 0.2, 0.5)
+    ladder(24.4, b1, foot)
+    for a in (18.0, 30.0):
+        _bollard(F, a, bi1 + 0.6, zq + 0.02)
+    head(bi1 + 0.9, foot)
+    legs(r1)
+    for s in (-1, 1):                                            # two girders with a trolley between them
+        F.box(ca + s * 0.75 - 0.24, r0 - 0.6, zb, ca + s * 0.75 + 0.24, r1 + 0.6, zb + 0.95, crane)
+    for b in (r0 - 0.6, r1 + 0.35):
+        F.box(ca - 1.0, b, zb + 0.1, ca + 1.0, b + 0.25, zb + 0.85, crane)
+    D.railing((ca + 0.98, r0 - 0.5), (ca + 0.98, r1 + 0.5), zb + 0.95, h=0.9, m=dk, posts=2.0)
+    tb = 7.6
+    F.box(ca - 0.95, tb - 0.9, zb + 0.95, ca + 0.95, tb + 0.9, zb + 1.2, dk)
+    F.box(ca - 0.6, tb - 0.65, zb + 1.2, ca + 0.6, tb + 0.65, zb + 2.0, mat("#8a8c86", rough=0.6, metal=0.3, tex="metal"))
+    for s in (-0.12, 0.12):
+        F.rod((ca + s, tb, zb), (ca + s, tb, 8.9), 0.04, bk)
+    F.box(ca - 0.3, tb - 0.25, 8.4, ca + 0.3, tb + 0.25, 8.95, yl)
+    F.box(ca - 0.7, r0 + 0.8, zb - 2.0, ca + 0.7, r0 + 2.3, zb, mat("#d0ccc0", tex="panel"))             # driver's cab
+    F.box(ca + 0.7, r0 + 0.9, zb - 1.3, ca + 0.73, r0 + 2.2, zb - 0.4, mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))
+    F.box(ca - 0.6, r0 + 2.3, zb - 1.3, ca + 0.6, r0 + 2.33, zb - 0.4, mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))
+    _crate(F, 19.6, 13.8, zq, w=1.3, d=0.9, h=0.8)
+    F.cyl(30.0, 14.9, zq, zq + 0.35, 0.55, mat("#9a8a68", tex="flat"), n=14)                    # coiled hawser
+    F.cyl(30.0, 14.9, zq + 0.35, zq + 0.36, 0.25, bk, n=10)
+    take("front", t)
+
+    if axis == "y":
+        D.swap_xy(start)
+    t = set(bpy.data.objects)
+    if axis == "x":
+        text("СУДОРЕМОНТ", hx + 0.12, 3.8, 8.2, 0.85, mat(WHITE, tex="flat"), face="x", depth=0.05, width=8.1)
+    else:
+        text("СУДОРЕМОНТ", 11.9, hx + 0.12, 8.2, 0.85, mat(WHITE, tex="flat"), face="y", depth=0.05, width=8.1)
+    take("hall", t)
+    own, cut = {"north": (("hall",), ("rear",)), "back": (("rear", "inside"), ("hall",)), "front": (("front",), ())}[piece]
+    for name, objs in group.items():
+        for o in objs:
+            if name in cut:
+                o.is_holdout = True                              # hides what is behind it and stays transparent
+            elif name not in own:
+                o.visible_camera = False                         # only its shadow
+
+
+NOCLIP.add("ship_depot")

@@ -171,7 +171,7 @@ def fp_yard(stage=3):
 @ckind()
 def bank2_square(stage=3):
     """Forecourt of the savings bank (tile (0, 0)): granite paving, a clock stele with the state emblem,
-    two flags and benches."""
+    a flag, a lantern and benches."""
     box(6.5, 6.5, 0, 9.5, 8.0, 0.6, mat("#6c6460", tex="panel"))
     box(7.2, 6.9, 0.6, 8.8, 7.6, 7.5, mat("#b8b0a4", tex="plaster"))
     cyl(8.0, 7.65, 6.2, 6.25, 0.55, mat("#e8e4d8", tex="flat"), n=16)
@@ -179,7 +179,11 @@ def bank2_square(stage=3):
         rod(8.0, 7.7, 6.2, 8.0 + 0.4 * math.cos(a), 7.7, 6.2 + 0.4 * math.sin(a), 0.03, mat("#202020", tex="flat"))
     star(8.0, 7.62, 4.4, 0.45, mat(RED, tex="flat"), face="y")
     flag(3.5, 12.0, 0, h=8.0)
-    flag(12.0, 3.5, 0, h=8.0, face="x")
+    iron = mat("#2e302e", rough=0.6, metal=0.4, tex="metal")
+    cyl(12.0, 3.5, 0, 0.7, 0.28, iron, n=8, r1=0.16)
+    cyl(12.0, 3.5, 0.7, 4.6, 0.09, iron, n=8)
+    cyl(12.0, 3.5, 4.6, 5.3, 0.2, mat("#d8d0b8", tex="flat"), n=8, r1=0.32)
+    cone(12.0, 3.5, 5.3, 5.65, 0.4, iron, n=8)
     for (bx, by) in ((11.0, 11.0), (4.0, 4.0)):
         box(bx, by, 0.4, bx + 2.0, by + 0.5, 0.5, mat("#7c6448", tex="wood"))
         for xx in (bx + 0.2, bx + 1.7):

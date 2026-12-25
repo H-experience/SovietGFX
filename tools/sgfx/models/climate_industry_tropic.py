@@ -9,7 +9,7 @@ import math
 import kit
 from kit import box, cyl, cone, gable, hip, mat, text, rod, limb, ball, mesh
 from models.industry import (beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall, stack,
-                             slogan, fence, tank, roof_letters, wheel, _rand, _speckle, TILE,
+                             slogan, sign, fence, tank, roof_letters, wheel, _rand, _speckle, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              GLASS, RED, WHITE, YELLOW, CC)
 from models.climate_industry_common import (ckind, staged, truck, flag, ganch_screen, tile_band, dome, poplar,
@@ -153,7 +153,7 @@ def dm_plant(stage=3):
         beam((16.4, 8.0, 2.0), (9.0, 8.0, 14.0), 1.8, 1.8, mat("#b8b0a0", rough=0.6, metal=0.3, tex="metal"))
         lattice(13.6, 7.3, 14.6, 8.7, 0, 5.0, mat(RUST_D, metal=0.3, tex="metal"), t=0.07, step=2.5)
         stack(11.0, 12.0, 6.0, 0.4, 0.35, bands=False, z0=12.0, m=mat(STEEL, metal=0.4))
-        slogan("АЛМАЗЫ — РОДИНЕ!", "y", 1.5, 14.5, 3.0, 12.0, 9.2, h=1.0)
+        sign("ФАБРИКА № 3", "y", 1.5, 14.5, 5.9, 12.9, 8.9, h=1.2, bg=None, fg="#5a3c28")
     staged(stage, structure, yard=lambda: yard_dust(32), site=lambda: site_dust(32))
 
 

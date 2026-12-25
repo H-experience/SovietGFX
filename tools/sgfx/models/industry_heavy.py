@@ -2,11 +2,10 @@
 import math
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, NOCLIP, G0, G1, beam, pipe, lattice, wheel, ribbon_windows, windows_on, gate, flat_roof,
-                             panel_wall, stack, slogan, roof_letters, fence, construct, _rand, _speckle, TILE,
+                             panel_wall, stack, sign, roof_letters, fence, construct, _rand, _speckle, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              RED, WHITE, YELLOW, CC, GLASS)
 from models.industry_coal import heap, gallery, stockpile
-from models.monuments import star
 
 RUSTWALL = "#ac5430"       # rust-streaked corrugated sheet (warm enough to stay brown in 8bpp)
 SOOT = "#4c4844"
@@ -183,7 +182,7 @@ def ore_tower(frame=0):
     box(x0, y1, 0, x1, 14.5, 6.0, mat(BRICK, tex="brick"))
     flat_roof(x0, y1, x1, 14.5, 6.0)
     gate("x", x1, 14.5, 12.0, 0, 3.0, 3.6)
-    star(x1 + 0.62, 4.0, 24.6, 1.0, mat(RED, tex="flat"), face="x")
+    sign("КЛЕТЕВОЙ СТВОЛ", "x", x1, 14.5, 10.0, 14.2, 4.4, h=0.85)
 
 
 @kind
