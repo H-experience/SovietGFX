@@ -14,30 +14,40 @@ import random
 import bpy
 from kit import box, mat, windows, text, rod
 from models import bld, roofs, site
-from models.bld import FH, PLINTH, CONCRETE, GLASS, GLASS2, glz, _on, yard
+from models.bld import FH, PLINTH, CONCRETE, GLASS, GLASS2, glz, yard
 
 T, WING, BAYS = 16.0, 8.0, 6
-EDGE = 0.15                                       # walls run this far over the two hidden borders: no light gap beside a neighbour
+# Where the +Y front starts, metres from the border: at the tile's right corner OpenTTD redraws one pixel less than the tile is wide, and the
+# full wall left a strip of the old picture standing there when a house was finished. Beside a neighbour no gap shows: its +X wall stands behind.
+EX = 0.4
 BAY = T / BAYS                                    # three bays per wing end, so building sites have the same windows
 IN = T - WING                                     # the yard is IN x IN metres
 SLAB, WHITE, IRON = "#b4b0a6", "#dcd6c6", "#3c3c3a"
 FACES = "xy"
 
 
+def _on(face, wall, a0, a1, z0, z1, d0, d1, m):
+    """bld._on, kept clear of the +Y front's start."""
+    if face == "y":
+        a0 = max(a0, EX + max(d1, 0.0) + 0.05)
+        if a0 > a1 - 0.02:
+            return
+    bld._on(face, wall, a0, a1, z0, z1, d0, d1, m)
+
+
 def bay(i):
     return (i + 0.5) * BAY
 
 
-def body(z0, z1, m, e=EDGE):
-    box(-e, IN, z0, T, T, z1, m)
-    box(IN, -e, z0, T, IN, z1, m)
+def body(z0, z1, m):
+    box(EX, IN, z0, T, T, z1, m)
+    box(IN, 0.0, z0, T, IN, z1, m)
 
 
 def strip(z0, z1, out, m):
     """A band along both fronts, border to border; what stands out far starts a little later, inside the area the game redraws."""
-    a = max(-EDGE, out - 0.25)
-    box(T, a, z0, T + out, T + out, z1, m)
-    box(a, T, z0, T, T + out, z1, m)
+    box(T, max(0.0, out - 0.25), z0, T + out, T + out, z1, m)
+    box(EX + out + 0.05, T, z0, T, T + out, z1, m)
 
 
 # ---------------------------------------------------------------- roofs
@@ -45,12 +55,12 @@ def strip(z0, z1, out, m):
 def tin_roof(z, h, paint, seed, over=0.2):
     """A gable roof over both wings: hip over the street corner, valley over the yard's corner, so every slope drains to its own eave.
     The gable ends lie on the hidden borders. Returns (roofs.Roof, height of the roof at x, y)."""
-    X, xi, y0 = T + over, IN - over, -EDGE
+    X, xi, y0, x0 = T + over, IN - over, 0.0, EX + over
     R = (X - xi) / 2
     s = h / R
     F = roofs.Face
-    faces = [F((X, X, z), (0, -1, 0), (-1, 0, 0), X - y0, R, s, 1, 0), F((y0, X, z), (1, 0, 0), (0, -1, 0), X - y0, R, s, 0, 1),
-             F((xi, y0, z), (0, 1, 0), (1, 0, 0), xi - y0, R, s, 0, -1), F((xi, xi, z), (-1, 0, 0), (0, 1, 0), xi - y0, R, s, -1, 0)]
+    faces = [F((X, X, z), (0, -1, 0), (-1, 0, 0), X - y0, R, s, 1, 0), F((x0, X, z), (1, 0, 0), (0, -1, 0), X - x0, R, s, 0, 1),
+             F((xi, y0, z), (0, 1, 0), (1, 0, 0), xi - y0, R, s, 0, -1), F((xi, xi, z), (-1, 0, 0), (0, 1, 0), xi - x0, R, s, -1, 0)]
     c = xi + R
     top = (c, c, z + h)
     rnd = random.Random(seed)
@@ -61,12 +71,12 @@ def tin_roof(z, h, paint, seed, over=0.2):
         back = f.w[0] + f.w[1] > 0                       # seen at a flat angle: fewer and lower seams, or they close up into stripes
         roofs._cover_tin(acc, f, rnd, paint=paint, pitch=1.3 if back else 0.8, seam_h=0.06 if back else 0.11)
     m = mat(roofs.TIN[paint][0][1], rough=0.6, metal=0.2, tex="metal")
-    for a, b, i, j in (((c, y0, z + h), top, 0, 2), ((y0, c, z + h), top, 1, 3), ((X, X, z), top, 0, 1)):
+    for a, b, i, j in (((c, y0, z + h), top, 0, 2), ((x0, c, z + h), top, 1, 3), ((X, X, z), top, 0, 1)):
         roofs._cap(acc, a, b, faces[i], faces[j], m, w=0.18, hgt=0.08)
     acc.build("tinroof")
     g = mat(roofs.GUTTER, rough=0.5, metal=0.4, tex="metal")
     box(X, 0.5, z - 0.16, X + 0.14, X + 0.14, z + 0.0, g)
-    box(0.5, X, z - 0.16, X, X + 0.14, z + 0.0, g)
+    box(0.8, X, z - 0.16, X, X + 0.14, z + 0.0, g)
 
     def at(x, y):
         d = max(min(X - x, x - xi, X - y), min(X - y, y - xi, X - x))
@@ -74,7 +84,7 @@ def tin_roof(z, h, paint, seed, over=0.2):
     return roofs.Roof(faces, [], z, h, "gable", None), at
 
 
-def downpipes(z0, z1, us=(0.55, T - 0.35)):
+def downpipes(z0, z1, us=(0.75, T - 0.35)):
     g = mat(roofs.GUTTER, rough=0.5, metal=0.4, tex="metal")
     for face in FACES:
         for u in us:
@@ -91,8 +101,8 @@ def felt_roof(top, wall, roof="aluminium", seed=61):
     rnd = random.Random(seed)
     z = top + 0.16
     q = T - 0.2
-    box(-EDGE, IN, z, q, q, z + 0.12, field)
-    box(IN, -EDGE, z, q, IN, z + 0.12, field)
+    box(EX, IN, z, q, q, z + 0.12, field)
+    box(IN, 0.0, z, q, IN, z + 0.12, field)
     z += 0.12
     for wing in FACES:                                                   # the joints of the strips, across the wing, and mended places
         for i in range(1, 11):
@@ -104,8 +114,8 @@ def felt_roof(top, wall, roof="aluminium", seed=61):
             (box(IN + 0.1, u, z, q - 0.1, u + w, z + 0.012 + 0.002 * i, m) if wing == "x" else
              box(u, IN + 0.1, z, u + w, q - 0.1, z + 0.013 + 0.002 * i, m))
     strip2 = mat(SLAB, tex="panel")
-    box(q, -EDGE, z - 0.12, T + 0.02, T + 0.02, z + 0.1, strip2)          # the low edge along both streets
-    box(-EDGE, q, z - 0.12, q, T + 0.02, z + 0.1, strip2)
+    box(q, 0.0, z - 0.12, T + 0.02, T + 0.02, z + 0.1, strip2)          # the low edge along both streets
+    box(EX, q, z - 0.12, q, T + 0.02, z + 0.1, strip2)
     for x, y in ((2.6, 10.6), (6.6, 13.6), (13.4, 6.4), (10.6, 2.4), (13.2, 13.6)):
         roofs.vent_stack(x, y, z, h=0.75 + rnd.random() * 0.35)
     roofs.roof_hatch(10.6, 10.8, z)
@@ -209,7 +219,7 @@ def shop_front(sign, goods):
     for face in FACES:
         for i in range(BAYS + 1):
             c = i * BAY
-            _on(face, T, max(c - 0.3, -EDGE), min(c + 0.3, T), 0.5, 2.6, 0, 0.14, pier)
+            _on(face, T, max(c - 0.3, 0.0), min(c + 0.3, T), 0.5, 2.6, 0, 0.14, pier)
         for i in range(BAYS):
             c = bay(i)
             door = i == 2
@@ -244,8 +254,8 @@ def shop_front(sign, goods):
 
 def shells(z0, floors, fh=FH, seed=3, **kw):
     """site.shell for both wings; the wing on +X stands in front of the other's end."""
-    site.shell(0.0, IN, IN, T, z0, floors, fh, seed=seed + 1, pitch=BAY - 0.01, **kw)
-    return site.shell(IN, 0.0, T, T, z0, floors, fh, seed=seed, pitch=BAY - 0.01, **kw)
+    site.shell(EX, IN, IN, T, z0, floors, fh, seed=seed + 1, pitch=2.5, **kw)
+    return site.shell(IN, 0.0, T, T, z0, floors, fh, seed=seed, pitch=2.5, **kw)
 
 
 def visor(z, u0=1.6, u1=T - 0.4):
@@ -276,7 +286,7 @@ def the_site(stage, floors, wall, tex, seed, ground=None):
     low = 2 if floors < 5 else 3
     n = floors if stage == 2 else low
     z = PLINTH
-    body(0, PLINTH, mat(site.RAW1, tex="panel"), e=0.0)
+    body(0, PLINTH, mat(site.RAW1, tex="panel"))
     if ground:
         z = shells(PLINTH, 1, ground - PLINTH, seed=seed, wall=site.RAW1, tex="panel", win_w=1.9, win_h=2.0, sill=0.1, n_open=0)
         n -= 1
@@ -304,7 +314,7 @@ def panel(stage=3):
     mid = (2, 3)
     for face in FACES:
         for i in range(BAYS + 1):
-            c = min(max(i * BAY, 0.07), T - 0.07)
+            c = min(max(i * BAY, 0.07 if face == "x" else EX + 0.16), T - 0.07)
             _on(face, T, c - 0.07, c + 0.07, PLINTH, top - 0.06, 0, 0.045, j)
         for i in set(range(BAYS)) - set(mid):
             for f in range(1, floors):
@@ -365,7 +375,7 @@ def cornice(top, trim, dentils=False):
     if dentils:
         for face in FACES:
             for i in range(24):
-                u = (i + 0.5) * T / 24
+                u = max((i + 0.5) * T / 24, 0.75)
                 _on(face, T, u - 0.16, u + 0.16, top - 0.12, top + 0.12, 0, 0.14, trim)
         body(top - 0.02, top + 0.4, trim)
     else:
