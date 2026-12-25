@@ -13,6 +13,8 @@ This page is updated with every version, newest first.
   and the girl with an oar
 - Stations: the row of station palaces is gone. Open tracks where you can see your trains, canopies over the platforms
   and small pavilions; railway, monorail and maglev each have their own style
+- Trees: grown with real branches instead of round crowns, in all three climates; autumn is ochre and brown, no longer
+  bright orange
 - Ship depot: a brick repair hall between two quays with a gantry crane, instead of an empty shed
 - Industries: far fewer slogans, stars and flags; most buildings now carry ordinary signs with what they are
 
@@ -27,6 +29,10 @@ This page is updated with every version, newest first.
 **Ship depot: old on the left, new on the right**
 
 ![Ship depot: old on the left, new on the right](docs/changelog/1.4-03-ship-depot.jpg)
+
+**Woods: old on the left, new on the right**
+
+![Woods: old on the left, new on the right](docs/changelog/1.4-04-trees.jpg)
 
 ## 1.3 (24 Dec 2026)
 
