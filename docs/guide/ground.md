@@ -73,7 +73,7 @@ landscape grounds: bare land, concrete, desert), and the render with its shadow.
 - Changing a trace needs `python3 tools/sgfx/lots.py ID`; changing a prop, a house or its shadow needs `tools/sgfx/render.sh ID`.
 - `flat=True`: a ground sprite of its own under the house. Such a house sprite draws no lawn, and at stages 1-2 the game shows bare land there.
   `flat=False`: the house sprite brings its whole plot, because the game puts the house on concrete, on bare land, or (snowy houses) on the summer ground.
-- One sprite, one ground: houses that several climates build (1442, 1545, 1565, 4442) stand on concrete with trodden earth and beds, the large HQs
+- One sprite, one ground: houses that several climates build (1565, 4442) stand on concrete with trodden earth and beds, the large HQs
   (2618-2631) have planted beds. The tiny to medium HQ grounds, the farm grounds and the airport lawns have climate copies (`src=` shares the
   render; the airport's go through the extra grf, see [build.md](build.md)). The game never draws snow on an airport.
 - In a model, `kit.LOT` is true while a lot renders: draw no lawn and no soil then. render.py adds a shadow catcher instead.

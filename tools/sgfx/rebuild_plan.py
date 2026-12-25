@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jobs
 
 AREAS = {
-    "town": {"bld", "town", "lots", "monuments", "empty"},
+    "town": {"bld", "cityblock", "town", "lots", "monuments", "empty"},
     "vehicles": {"veh", "rail", "ships", "planes", "climate_vehicles", "disaster"},
     "terrain": {"terrain_ground", "terrain_trees", "terrain_fences"},
     "water": {"water_painted"},

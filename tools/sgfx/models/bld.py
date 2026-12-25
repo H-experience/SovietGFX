@@ -35,7 +35,7 @@ ROOF_PAL = {
 ROOF_OF = dict(
     khrushchyovka="ruberoid", panel9="ruberoid", brick_khrushchyovka="gravel", modern_office="gravel",
     house_of_soviets="ruberoid", palace="gravel", tile_tower="bitumen",
-    cityblock="ruberoid", smallflats="gravel", tower="gravel", univermag="gravel", hotel="ruberoid", dom_byta="ruberoid", stalin_arch="ruberoid",
+    smallflats="gravel", tower="gravel", univermag="gravel", hotel="ruberoid", dom_byta="ruberoid", stalin_arch="ruberoid",
     admin85="aluminium", cinema="aluminium", stalinka="ruberoid",
     north_flats="ruberoid", admin9="gravel", polar_tower="aluminium", hotel_tower="ruberoid", trading_house="aluminium",
     dk="ruberoid", hotel_north="gravel", modern_store="ruberoid", color_tower="ruberoid", long_slab="gravel",

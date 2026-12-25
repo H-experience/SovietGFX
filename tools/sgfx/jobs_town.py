@@ -23,16 +23,15 @@ def add_town(house, add):
     # flats 1935 (house 27): var 0 brick Stalinka, var 2 plaster Stalinka with a Gastronom
     F = (2.0, 2.0, 13.2, 13.2)
     one(1521, "stalinka", stage=2, v="brick")
-    add(1523, "cityblock", args=dict(kind="redbrick"), flags="")
+    one(1523, "stalinka", v="brick")
     one(1525, "stalinka", stage=1, v="shop")
     one(1527, "stalinka", stage=2, v="shop")
-    add(1529, "cityblock", args=dict(kind="yellow"), flags="")
+    one(1529, "stalinka", v="shop")
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
-    # small block of flats 1968 (house 2, 12 x 12 box)
-    one(1430, "smallflats", stage=1)
-    one(1431, "smallflats", stage=2)
-    add(1432, "cityblock", args=dict(kind="panel"), flags="")
+    # small block of flats 1968 (house 2, 12 x 12 box), also in small towns: low corner house of yellow plaster
+    for stage, sid in enumerate((1430, 1431, 1432), 1):
+        add(sid, "cityblock", args=dict(kind="plaster", stage=stage), flags="")
 
     # office block 1957 (house 1, box 14 x 16): polyclinic
     house((1426, 1427, 1428), "polyclinic")

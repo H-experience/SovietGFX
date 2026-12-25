@@ -11,7 +11,7 @@ JOBS = []
 # composites renders, e.g. infra_post.py) keeps the standard 160 x 320.
 CANVAS = (160, 320)
 TALL = (160, 480)
-TALL_MODELS = {"bld", "lots", "town", "monuments", "climate_town", "climate_south"}
+TALL_MODELS = {"bld", "cityblock", "lots", "town", "monuments", "climate_town", "climate_south"}
 
 
 def canvas(job):
@@ -33,16 +33,12 @@ def house(ids, kind, flags="", model="bld", **kw):
 
 add(99001, "test", test=True)
 
-for _st, _id in ((1, 1440), (2, 1441)):
-    add(_id, "bld", args=dict(kind="khrushchyovka", stage=_st), flags="")
-add(1442, "cityblock", args=dict(kind="turquoise"), flags="")
+house((1440, 1441, 1442), "panel", model="cityblock")      # corner house of panels with turquoise balconies
 add(1443, "empty")                                    # the old office's lift: nothing to show now
 # the mix (OpenTTD's house table can't change): the frequent 1963/1973 slots get the 9-storey panel block
 # and a brick Khrushchyovka with a Gastronom, so towns read as five- and nine-storey towns, not as towers
 house((1531, 1533, 1535), "panel9")                  # tall office block 1963, variant A
-for _st, _id in ((1, 1541), (2, 1543)):                # shops and offices 1973
-    add(_id, "bld", args=dict(kind="brick_khrushchyovka", stage=_st), flags="")
-add(1545, "cityblock", args=dict(kind="brick"), flags="")
+house((1541, 1543, 1545), "brick", model="cityblock")      # shops and offices 1973: corner house of red brick over shops
 house((1547, 1549, 1551), "tile_tower")
 house((1470, 1471, 1472), "modern_office")
 house((1434, 1435, 1436), "house_of_soviets")  # the church slot: once per town, also in villages
