@@ -12,8 +12,11 @@ different brightness, and no texture finer than a pixel.
   Not one colour for all ([ROOF_RESEARCH.md](../design/ROOF_RESEARCH.md)).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
-- **Station roofs must show the train.** The next platform's roof hides everything below a line that rises with its height, so keep roofs low, edge beams
-  slim, and the side towards the viewer glazed. Judge it with a train under the roof, on both axes.
+- **Station roofs must show the train.** Roof the platform, never the track: a glazed shed over every track (up to 1.3) turned big stations into one
+  dark carpet with the trains lost under it. A thing z metres up covers what lies 1.22 z further back, so canopies are low and end short of the platform edge.
+- **A station tile is wallpaper.** The game has [four of them](sprite-map.md#stations). Nothing on them may be a landmark: the Stalinist vokzal with its
+  spire stood eight times in a row. A ticket hut beside the stairs to the underpass may. One lamp and one bench per tile are enough, no signs, patches or
+  odd roof panes: at 1x they become a grid of dots. Check with `station_sheet.py` (12 platforms, 1x, no build needed).
 - **One street tree per climate.** The game has a single roadside tree sprite, with and without snow around it: no snow on the arctic one.
 - **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
   the connection patch and a blind test ([qa.md](qa.md)).

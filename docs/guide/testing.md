@@ -48,6 +48,15 @@ SIZE=7400x3700 tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai
 
 It prints what it could not build and then returns 1. For a new test copy `ends_ai` and change the name and short name in `info.nut`.
 
+## Stations
+
+`station_ai` builds stations with 1, 2, 3, 4 and 8 platforms, 1 to 7 tiles long, on both axes, 8 platforms built one at a time, and some of each other rail type,
+with trains waiting in them. Spots: `rx_4` (rail, X axis, 4 platforms, long ones), `rxs_4` (short ones), `rx_one`, `ex`, `mx`, `gx`; the same with `y`.
+
+```bash
+YEAR=2030 SIZE=3840x2160 JOBS=4 tools/sgfx/yard.sh BUNDLE qa/stations tools/sgfx/station_ai       # add spots to photograph only those
+```
+
 ## All checks at once
 
 ```bash
@@ -95,7 +104,7 @@ More tools to run by hand:
 | `infrasheet.py`, `extrasheet.py`, `climate_sheet.py`, `climate_z4sheet.py`, `detail_montage.py` | area sheets, our sprites in a grid or a row |
 | `indsheet.py`, `climate_indsheet.py` | whole industries. They need `qa/ref/build_industry.h` and `qa/ref/tiles.txt`, made from OpenTTD's tables, which are **not in the repo**: use `ingame_ind.sh` instead |
 | `vehsheet.py`, `vehz4.py`, `railsheet.py`, `climveh_sheet.py`, `ind_shipz4.py` | vehicles in all 8 directions, at 1x and 4x |
-| `track_sheet.py`, `bridge_sheet.py`, `signal_sheet.py`, `mono_layout.py` | track tiles as the game stacks them, bridge heads with the track before them, signals in all slots, a small monorail map |
+| `track_sheet.py`, `bridge_sheet.py`, `signal_sheet.py`, `mono_layout.py`, `station_sheet.py` | track tiles as the game stacks them, bridge heads with the track before them, signals in all slots, a small monorail map, whole stations |
 | `terrain_preview.py`, `climate_tilepreview.py`, `tree_preview.py`, `water_preview.py` | a ground on hills, a ground on a flat field, a patch of forest, an island |
 
 ## Test games by subject
