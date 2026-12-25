@@ -19,7 +19,7 @@ from models.bld import FH_VILLAGE
 
 CLAY = ("#dca858", "#d29e50", "#e2b062")          # sun-dried pakhsa, three courses
 COPING = "#e6be78"
-ROOFCLAY = "#a88444"                              # clay and straw, darker than the wall and greyer than the sand
+ROOFCLAY = "#a68149"                              # clay and straw, darker than the wall and greyer than the sand
 TIMBER = "#805c3c"
 DOORBLUE = "#3c7c9c"
 SHADE = "#3a3028"
