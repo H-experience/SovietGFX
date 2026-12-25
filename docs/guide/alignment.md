@@ -42,6 +42,16 @@ correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every di
 0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
 the result back with `--write`.
 
+## Ship depot
+
+Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): *back* (box along the rear edge of the south tile), *north* and *front*
+(boxes along the front edges of the two tiles). Ships are drawn after back and before north and front, on both tiles.
+- The north tile has no back sprite: whatever north shows covers the ship. So the hall there is cut open at its gateway, and its dark inside belongs to
+  *back*, which reaches over into the north tile.
+- The game has no fixed order for *north* and *back* (one is behind along x, the other along y). No pixel may be in both, or it flickers when a ship
+  passes: each is rendered with the other as a holdout. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
+- Ships appear and vanish at the middle of the north tile, but their sprites lie half a tile further south and 4 units towards the front quay.
+
 ## Track, crossings, junctions
 
 **Level crossings.** Build the crossing's rails from the plain track's own geometry, not a copy. A copy drifts

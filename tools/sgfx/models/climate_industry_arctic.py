@@ -574,7 +574,7 @@ def pm_digester(stage=3, chimney=False):
             box(9.0, 9.0, 18.0, 14.0, 13.0, 21.0, mat(PM_WALL, tex="panel"))
             flat_roof(9.0, 9.0, 14.0, 13.0, 21.0, parapet=0.3)
         else:
-            _pm_block(0.0, 1.5, 14.5, 14.5, 22.0, slogan_="БУМАГА — ПЯТИЛЕТКЕ!")
+            _pm_block(0.0, 1.5, 14.5, 14.5, 22.0, slogan_="БОЛЬШЕ БУМАГИ СТРАНЕ!")
             hot_stack(4.0, 5.0, 46.0, 2.0, 1.3, bands=True, z0=0.0)
             for k in range(3):
                 box(8.0 + k * 2.0, 4.0, 22.0, 9.2 + k * 2.0, 6.0, 25.0, mat(STEEL, metal=0.4))

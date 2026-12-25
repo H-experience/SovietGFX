@@ -4,10 +4,9 @@ import bpy
 import kit
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
-                             stack, slogan, fence, tank, construct, _rand, _speckle, TILE,
+                             stack, slogan, sign, fence, tank, construct, _rand, _speckle, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              RED, WHITE, YELLOW, CC, GLASS)
-from models.monuments import star
 from models.bld import crane
 
 SILVER = "#b4b4ac"         # aluminium-painted tanks and columns
@@ -320,7 +319,7 @@ def ref_furnace():
 
 @kind
 def ref_office():
-    """Plant management: a two-storey block of white silicate brick, with a slogan and a flag."""
+    """Plant management: a two-storey block of white silicate brick, with its sign on the roof."""
     x0, y0, x1, y1 = 3.5, 1.5, 12.8, 13.8
     box(x0, y0, 0, x1, y1, 0.5, mat(CONC_D, tex="panel"))
     box(x0, y0, 0.5, x1, y1, 6.8, mat(SILICATE, tex="brick"))
@@ -331,7 +330,7 @@ def ref_office():
     windows_on("y", x0, y0, x1, y1, 1.4, 2, 3.1, w=1.4, h=1.5, pitch=2.0, frame=WHITE)
     flat_roof(x0, y0, x1, y1, 6.8)
     # the airports' offices are this same sprite (OpenTTD shares it), so the sign must fit both
-    slogan("СЛАВА ТРУДУ!", "x", x1, y1, y0 + 1.2, y1 - 1.2, 7.35, h=1.35)
+    sign("ДИСПЕТЧЕРСКАЯ", "x", x1, y1, y0 + 1.2, y1 - 1.2, 7.35, h=1.35)
     for u in (y0 + 2.0, (y0 + y1) / 2, y1 - 2.0):                      # the sign's frame on the roof
         rod(x1 - 1.0, u, 6.95, x1 - 0.05, u, 8.5, 0.05, mat(STEEL_D))
         rod(x1 - 0.05, u, 6.8, x1 - 0.05, u, 8.6, 0.05, mat(STEEL_D))
@@ -343,9 +342,10 @@ def ref_office():
     downpipe("y", y1, x0 + 0.4, 0.5, 6.8)
     box(x1, 6.6, 0.5, x1 + 0.06, 8.2, 2.8, mat("#5c3c20"))
     box(x1, 6.2, 2.9, x1 + 1.5, 8.6, 3.1, mat(CONC, tex="panel"))
-    # flagpole with a red flag
-    box(14.5, 3.0, 0, 14.6, 3.1, 8.0, mat(STEEL, metal=0.5))
-    box(14.5, 3.1, 6.6, 14.56, 5.0, 7.9, mat(RED, tex="flat"))
+    # a lamp post at the door (two of these offices stand in every refinery: no flag)
+    box(14.5, 3.0, 0, 14.62, 3.12, 6.4, mat(STEEL, metal=0.5))
+    box(14.2, 3.0, 6.3, 15.3, 3.12, 6.42, mat(STEEL_D, metal=0.4))
+    box(14.9, 2.9, 6.16, 15.4, 3.22, 6.34, mat("#d8d0b8", tex="flat"))
 
 
 # ---------------------------------------------------------------- oil wells

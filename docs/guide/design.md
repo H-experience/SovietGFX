@@ -23,6 +23,9 @@ different brightness, and no texture finer than a pixel.
   woodpile, a bench. Few things, different for each house type, soft edges ([lots](ground.md#lots-lawns-and-yards-that-belong-to-the-landscape)).
 - **Slopes must read.** The player has to see hills at 1x, as in OpenGFX, but as soft shading, without hard bands or burnt-out white.
 - **Signs say something real,** in correct Russian, and rarely the same thing twice in view. Empty boards and random mosaics look cheap at once.
+- **At most one slogan and one flag per industry.** OpenTTD repeats tiles: a slogan on a tile that a layout uses twice hangs there twice. So a slogan, flag
+  or star only goes on a tile that occurs once in every layout (count them in OpenTTD's `build_industry.h`); repeated tiles get a working sign
+  (`industry.sign()`): the department, a safety notice. No number either, or both shafts are "No. 1".
 - **Signal boards belong on one side.** A one-way path signal's no-entry board faces only the trains coming from behind; from the front one sees its bare
   back plate, square on the mast. Compare every direction with OpenGFX.
 - **Tall industry needs structure up to the top.** The steel mill was sent back for plain one-coloured shapes, mostly on the roofs. Platforms, railings, pipes,

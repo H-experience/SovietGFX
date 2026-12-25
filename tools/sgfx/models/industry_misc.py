@@ -2,10 +2,9 @@
 import math
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball, mesh
 from models.industry import (kind, gkind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
-                             stack, slogan, fence, _rand, _speckle, TILE,
+                             stack, sign, fence, _rand, _speckle, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              RED, WHITE, YELLOW)
-from models.monuments import star
 
 WOOD = "#7c6448"          # weathered boards
 WOOD_D = "#5c4834"
@@ -146,7 +145,7 @@ def drying_kilns():
             xx = 10.8 + k * 1.1
             box(xx - 0.06, 9.1, z, xx + 0.06, 11.9, z + 0.08, sm)
         z += 0.08
-    slogan("ЛЕС — СТРАНЕ!", "y", 0, y1, x0 + 0.6, x1 - 0.6, 3.6, h=1.1)
+    sign("СУШИЛЬНЫЙ ЦЕХ", "y", 0, y1, x0 + 1.2, x1 - 0.6, 3.6, h=1.0, bg=None)
 
 
 @kind

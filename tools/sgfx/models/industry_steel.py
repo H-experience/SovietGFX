@@ -14,7 +14,7 @@ Everything stays inside its tiles; multi-tile parts are cut at the tile edges by
 import math
 from kit import box, cyl, cone, gable, mat, rod, limb, ball, mesh, glow
 from models.industry import (kind, gkind, beam, lattice, ribbon_windows, windows_on, gate, flat_roof, stack,
-                             slogan, _speckle, _rand, TILE, CONC, CONC_D, BRICK, RUST, RUST_D, STEEL, STEEL_D,
+                             sign, _speckle, _rand, TILE, CONC, CONC_D, BRICK, RUST, RUST_D, STEEL, STEEL_D,
                              SHIFER, RED, WHITE, CC)
 from models.industry_heavy import SOOT
 from models import industry_detail as D
@@ -453,8 +453,8 @@ def steel_works():
                  axis=(0, 0.2, 1), wave=7.0, noise=0.1, grain=2.0)
     gate("y", 15.2, 31.35, TRK_X, 0, 3.4, 5.6)                                         # hot-metal track in
     gate("x", 15.55, 31.0, 24.0, 0, 4.0, 6.0)
-    slogan("СЛАВА ТРУДУ!", "x", 11.2, 31.0, 18.0, 29.8, 20.9, h=1.9)
-    slogan("МЕТАЛЛ — РОДИНЕ!", "x", 15.6, 31.0, 16.0, 29.5, 8.4, h=1.8)
+    sign("КОНВЕРТЕРНЫЙ ЦЕХ", "x", 11.2, 31.0, 17.6, 29.8, 20.95, h=1.75)
+    sign("НЕ СТОЙ ПОД ГРУЗОМ!", "x", 15.6, 31.0, 18.6, 29.4, 8.6, h=1.3, bg="#c8a030", fg="#1c1c1c")
     # charging bay roof: extract fans, the slab-crane machine room, a cable tray
     for yy in (4.0, 9.0, 19.0, 24.0):
         D.mushroom_vent(13.0, yy, 17.25, r=0.65)

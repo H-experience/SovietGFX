@@ -40,7 +40,7 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Tunnels, bridges | 2365–2372, 2389–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
 | Monorail, maglev: track, stations, depots, crossings, tunnels, bridges | 1087–1250, 1382–1405, 2373–2388, 2405–2420, 2581–2592, 4324–4403, extra 95000–95007 (all listed in [MONO_IDS.md](../design/MONO_IDS.md)) | jobs_mono.py | models/infra_mono.py |
 | Industries (temperate) | 2011–2183, 2293–2340 | jobs_industry.py | models/industry_*.py |
-| HQ, transmitter, lighthouse, airports, docks, ship depot | 2601–2691, 2727–2732, 4070–4075, extra 94000–94015 | jobs_industry.py | models/industry_objects.py, industry_airport.py |
+| HQ, transmitter, lighthouse, airports, docks, ship depot | 2601–2691, 2727–2732, 4070–4075, extra 94000–94015 | jobs_industry.py | models/industry_objects.py, industry_airport.py (also docks and `ship_depot`: three pieces cut from one model) |
 | Road vehicles | 3092–3611 (8 directions each) | jobs_vehicles.py | models/veh.py, trucks.py, vparts.py |
 | Trains, wagons | 2733–3016 | jobs_rail.py | models/rail.py, rail_loco.py, rail_future.py |
 | Arctic / tropic lorries, wagons, locomotives | inside 2757–2904, 3017–3072, 3140–3667 (base grf, not climate copies) | climate_jobs_vehicles.py | models/climate_vehicles.py |

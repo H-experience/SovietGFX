@@ -30,8 +30,8 @@ Before that: an independent review of the last rebuilds of 1.2 ([qa.md](guide/qa
 - Airport lawns have a hard, straight edge against the landscape.
 
 **Industries, airports, docks**
-- Red flags: two or three on one coal mine.
-- "... - РОДИНЕ!" slogans are still on the steel mill and the diamond mine; vary them, and give the mine a plain name.
+- Cargo ship and tanker sailing north-west (3684, 3676) are drawn 2 to 3 units further to the side than in the other three axis views
+  (`SHIP_SHIFT` in jobs_rail.py): a strip of hull shows below the front quay of the ship depot. Seen in the depot compositions of 1.4.
 - Airport fences flicker at 4x (single pixels at tile corners): cut fences and pads to the exact tile diamond.
 - Flicker test with traffic right beside the steel mill, which is much taller than its bounding box.
 - Runway and helipad lights are static; OpenGFX's blink.

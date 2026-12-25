@@ -3,10 +3,9 @@ control block and the open switchyard."""
 import math
 from kit import box, cyl, cone, gable, mat, text, rod, limb, ball
 from models.industry import (kind, beam, pipe, lattice, ribbon_windows, windows_on, gate, flat_roof, panel_wall,
-                             stack, slogan, fence, hyperboloid, TILE,
+                             stack, sign, fence, hyperboloid, TILE,
                              CONC, CONC_D, RAW, SILICATE, BRICK, RUST, RUST_D, STEEL, STEEL_D, ROOF, SHIFER,
                              RED, WHITE)
-from models.monuments import star
 
 
 @kind
@@ -136,7 +135,7 @@ def main_building():
 
 @kind
 def control_block():
-    """Main control room block (BShchU): two storeys of panels with a glass band, a slogan,
+    """Main control room block (BShchU): two storeys of panels with a glass band, its sign,
     a coal bunker with a conveyor gallery behind."""
     x0, y0, x1, y1 = 1.5, 1.0, 14.5, 14.5
     # conveyor bunker at the back (-X side, raised)
@@ -166,8 +165,8 @@ def control_block():
     flat_roof(cx0, y0, x1, y1, 7.6)
     box(x1, 10.4, 0, x1 + 0.06, 12.4, 2.6, mat("#5c3c20"))
     box(x1, 10.0, 2.8, x1 + 1.6, 12.8, 3.05, mat(CONC, tex="panel"))
-    slogan("ЭЛЕКТРИФИКАЦИЯ ВСЕЙ СТРАНЫ", "y", 0, y1, 6.4, 14.2, 8.0, h=1.2)
-    star(x1 + 0.07, 6.0, 2.6, 0.8, mat(RED, tex="flat"), face="x")
+    sign("БЛОЧНЫЙ ЩИТ УПРАВЛЕНИЯ", "y", 0, y1, 6.6, 14.0, 3.0, h=0.95)
+    sign("СТОЙ! НАПРЯЖЕНИЕ", "x", x1, y1, 2.6, 7.2, 3.55, h=0.7, bg="#d8d4c8", fg="#9c2c24")
     vent_unit(8.0, 3.0, 10.6, 5.6, 7.72, h=1.2)
     mushroom_vent(12.4, 8.6, 7.72, r=0.45)
     roof_hatch(9.0, 11.6, 7.72)
