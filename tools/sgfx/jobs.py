@@ -33,7 +33,9 @@ def house(ids, kind, flags="", model="bld", **kw):
 
 add(99001, "test", test=True)
 
-house((1440, 1441, 1442), "khrushchyovka")
+for _st, _id in ((1, 1440), (2, 1441)):
+    add(_id, "bld", args=dict(kind="khrushchyovka", stage=_st), flags="")
+add(1442, "cityblock", args=dict(kind="turquoise"), flags="")
 add(1443, "empty")                                    # the old office's lift: nothing to show now
 # the mix (OpenTTD's house table can't change): the frequent 1963/1973 slots get the 9-storey panel block
 # and a brick Khrushchyovka with a Gastronom, so towns read as five- and nine-storey towns, not as towers

@@ -113,3 +113,7 @@ Step 1 done 2026-12-25 (branch v15-blocks, `models/cityblock.py`, sprites 1432 a
 joint works in the game in both directions, in rows, corners, groups and on slopes. L plan with the courtyard at the back, both
 fronts on the tile's edge. With only two similar designs a city at 1x turns into a grey carpet, and replacing the towers
 costs the skyline: the family needs different wall and roof colours, and towers, landmarks and offices stay.
+
+Second test 2026-12-25: five blocks in different colours (red brick, yellow plaster, turquoise and ochre panels, sand-lime brick), house types
+1, 2, 4, 27, 28 and 30 replaced in the save, towers and landmarks kept. No longer grey, but different walls and roofs next to each other
+read as neighbours rather than one building, and long rows are rare. The owner decides on the picture.

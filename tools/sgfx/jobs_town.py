@@ -23,10 +23,10 @@ def add_town(house, add):
     # flats 1935 (house 27): var 0 brick Stalinka, var 2 plaster Stalinka with a Gastronom
     F = (2.0, 2.0, 13.2, 13.2)
     one(1521, "stalinka", stage=2, v="brick")
-    one(1523, "stalinka", v="brick")
+    add(1523, "cityblock", args=dict(kind="redbrick"), flags="")
     one(1525, "stalinka", stage=1, v="shop")
     one(1527, "stalinka", stage=2, v="shop")
-    one(1529, "stalinka", v="shop")
+    add(1529, "cityblock", args=dict(kind="yellow"), flags="")
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
     # small block of flats 1968 (house 2, 12 x 12 box)
