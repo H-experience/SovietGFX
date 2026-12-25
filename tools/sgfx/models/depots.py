@@ -10,6 +10,7 @@ Everything stays inside the tile, also the open gate leaves: the neighbour's tra
 Company colour is on the gate leaves, the small door behind and one more small thing per depot, never on a band round the house.
 """
 import math
+import os
 import random
 import bpy
 from kit import TILE, box, cyl, limb, mat, mesh, rod, text
@@ -20,6 +21,7 @@ from models.infra import ASPHALT, gmat, new_objs, poly
 from models.infra_bld import Frame
 from models.town import _shift
 
+CORNER = 22                                        # screen px (1x) from the tile's middle: from here on outwards see after()
 CC = "#a800a8"                                     # dimmed: a bright company must not glow
 GLASS = dict(rough=0.12, metal=0.35, tex="flat")
 DARK = "#24282a"
@@ -584,9 +586,56 @@ def build(kind="rail", d="SE", part=None, origin=(0, 0), **kw):
     before = set(bpy.data.objects)
     F = DFrame(d)
     parts = {"road": road, "rail": rail}[kind](F, **kw) if kind in ("road", "rail") else modern(F, kind)
+    _front[:] = parts["front"] if part == "back" else []
     if part:
         for name, objs in parts.items():
             if name != part:
                 for o in objs:
                     o.visible_camera = False                       # it only casts its shadow
     _shift(new_objs(before), -origin[0], -origin[1])
+
+
+_front = []                                    # the front part's objects while a back part is rendered
+
+
+def after(job, path):
+    """Electric track puts a mast at the gate, right where the far end of the eaves is on the screen. The game can't tell
+    whether that mast or the front part is nearer (one is ahead along x, the other along y), so the corner flickered. The back
+    part is behind the mast for certain: it gets everything in the outermost columns. Nothing of the depot in them is nearer
+    than v = 3.5, so it never covers a train."""
+    import numpy as np
+    a = job["args"]
+    if a["kind"] == "road" or not a.get("part"):
+        return
+    right = a["d"] == "SE"
+    ox, oy = a["origin"]
+    sc = bpy.context.scene
+
+    def pixels(p, new=None, name=None):
+        im = bpy.data.images.load(p, check_existing=False)
+        im.colorspace_settings.name, im.alpha_mode = "Non-Color", "CHANNEL_PACKED"
+        w, h = im.size
+        if new is None:
+            out = np.array(im.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        else:
+            im.pixels[:] = new.ravel()
+            im.file_format = "PNG"
+            im.save()
+            out = None
+        bpy.data.images.remove(im)
+        return out
+    pic = pixels(path)
+    ss = sc.render.resolution_x // 160
+    x = pic.shape[1] // 2 + ss * ((CORNER if right else -CORNER) - 2 * (oy - ox))
+    cols = slice(x, None) if right else slice(None, x)
+    if a["part"] == "front":
+        pic[:, cols] = 0
+    else:
+        for o in _front:
+            o.visible_camera = True
+        whole = path[:-4] + "_whole.png"
+        sc.render.filepath = whole
+        bpy.ops.render.render(write_still=True)
+        pic[:, cols] = pixels(whole)[:, cols]
+        os.remove(whole)
+    pixels(path, pic)
