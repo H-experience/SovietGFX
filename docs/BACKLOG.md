@@ -71,3 +71,21 @@ path as SovietGFX (obs file, BaNaNaS "Base Sounds").
 Package the town houses (and maybe monuments) as a separate static NewGRF that only replaces the house sprites
 (Action A replacing the base house sprite ranges), so it combines with any base set (OpenGFX, OpenGFX2, ...).
 Note for players: as a NewGRF it works in single player and on servers that load it, unlike the base set.
+
+## 1.5: town blocks that merge
+
+Decided by the owner on 2026-12-25: the main feature of 1.5, started only after 1.4 is out. It has to be nailed.
+
+Idea: 1x1 houses drawn so that neighbours look like one long building. A base set can only replace sprites, so the
+picture cannot react to its neighbours. The effect must come from the drawing alone.
+
+- Fill the tile to its edges: flat roof, no parapet, corner pillars or lawn strip at the joints. Windows and floor lines
+  continue across the tile border; the joint reads as the seam between two panel sections.
+- Every house must also look right alone, and on a slope (a step in the roof).
+- One house first: look at it in the game alone, as a pair and as a row of three, in both directions, at 4x and 1x.
+- If that works, a family of 3 or 4 mid-height houses with the same height, floor lines and edges, so that any two join.
+  Not the tallest towers: joined they become a grey wall.
+- Measure in a real save how often the chosen houses stand next to each other, and choose the house slots by that.
+- Check: fixed sprite offsets per house, drawing order at the tile border, construction stages, snow versions.
+
+Separate idea, not 1.5: a houses NewGRF ("Soviet Towns") with real 2x2 buildings and pictures that do react to neighbours.
