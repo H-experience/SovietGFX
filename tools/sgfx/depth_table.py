@@ -27,7 +27,7 @@ def cielab(rgb):
 
 
 GROUPS = {"houses": {"bld", "cityblock", "town", "monuments", "climate_town", "climate_south"},
-          "industry": {"industry", "climate_industry", "industry_objects", "industry_airport"},
+          "industry": {"industry", "climate_industry", "industry_objects", "hq", "industry_airport"},
           "vehicles": {"veh", "rail", "ships", "planes", "climate_veh", "climate_rail"},
           "terrain": {"terrain_ground", "climate_ground", "terrain_trees", "climate_trees"}}
 

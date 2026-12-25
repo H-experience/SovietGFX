@@ -89,11 +89,6 @@ def lighthouse():
 
 # ---------------------------------------------------------------- company headquarters
 
-def hq_size(size):
-    """(floors, footprint of the main block in the 32 x 32 m area) per HQ size 0..4."""
-    return size
-
-
 @gkind
 def hq_ground(size=0):
     """The HQ's plaza over its 2 x 2 tiles: granite paving, lawns with clipped bushes, a fountain on the
@@ -105,6 +100,8 @@ def hq_ground(size=0):
         lawns += [(1.0, 1.0, 6.4, 27.0), (6.4, 21.6, 20.6, 28.0)]
     elif size == 1:
         lawns += [(1.0, 1.0, 7.4, 27.0)]
+    elif size > 2:                        # these are one sprite in every climate: paved, with hedges in kerbed beds (models/hq.py)
+        lawns = []
     xs = sorted({-1.0, 33.0} | {v for l in lawns for v in (l[0], l[2])})
     ys = sorted({-1.0, 33.0} | {v for l in lawns for v in (l[1], l[3])})
     pm, jm = mat("#9c9890", tex="panel"), mat("#7c7a74", tex="flat")
@@ -119,24 +116,17 @@ def hq_ground(size=0):
                     box(c - 0.03, b0, z, c + 0.03, b1, z + 0.0005, jm)
                 if b0 < c < b1:
                     box(a0, c - 0.03, z, a1, c + 0.03, z + 0.0005, jm)
-    if not kit.LOT:                       # the big HQs are one sprite in every climate: planted beds, no lawn (lots_spec.HQ)
-        for l in lawns:
-            box(l[0], l[1], 0, l[2], l[3], z, mat("#6a5a44", tex="roof"))
     from models.treeplace import shrub
     for k, u in enumerate((3.0, 7.0, 11.0, 20.0, 24.0, 28.0)):
+        if size > 2 or size == 2 and u > 16:                # the court (models/hq.py) has its own
+            continue
         shrub(30.2, u, r=0.8, seed=11 + k)
         shrub(u, 30.2, r=0.8, seed=31 + k)
     if size < 2:
         _small_plaza(size)
         return
-    # forecourt: fountain and flagpoles on the south tile
-    cyl(24.0, 24.0, 0, 0.6, 2.6, mat(STONE, tex="plaster"), n=20)
-    cyl(24.0, 24.0, 0.55, 0.62, 2.3, mat("#4c5c64", rough=0.1, tex="flat"), n=20)
-    cyl(24.0, 24.0, 0.6, 1.6, 0.3, mat(STONE, tex="plaster"), n=10)
-    for k in range(3):                    # their tops too must stay inside the south tile on screen: the wings are drawn over it
-        fx, fy = 20.4 + k * 2.6, 28.0
-        box(fx, fy, 0, fx + 0.1, fy + 0.1, 5.0, mat(STEEL, metal=0.5))
-        box(fx + 0.1, fy, 4.0, fx + 1.4, fy + 0.06, 4.9, mat(CC if k != 1 else RED, tex="flat"))
+    from models.hq import court
+    court(size)
 
 
 def _small_plaza(size):
@@ -338,69 +328,3 @@ def _small_office(x0, y0, x1, y1, floors):
     while k < x1 - 0.8:
         shrub(k, y1 + 1.5, r=0.5, seed=50 + q)
         k, q = k + 1.35, q + 1
-
-
-def _ministry(size):
-    """The building of the medium, large and huge HQ: an L of office blocks over the N, W and E tiles,
-    open to the forecourt on the S tile."""
-    floors, fh = {2: 4, 3: 9, 4: 11}[size], 3.2
-    top = 0.8 + floors * fh
-    stone = mat("#c8bcac" if size == 4 else "#b8b4aa", tex="plaster" if size == 4 else "panel")
-    # wing along y over the N and E tiles, wing along x over the N and W tiles
-    wings = ((2.0, 2.0, 14.0, 30.0), (14.0, 2.0, 30.0, 14.0))
-    for (x0, y0, x1, y1) in wings:
-        box(x0, y0, 0, x1, y1, 0.8, mat("#8c8478", tex="panel"))
-        box(x0, y0, 0.8, x1, y1, top, stone)
-        for k in range(floors):
-            z = 0.8 + k * fh
-            windows_on("x", x0, y0, x1, y1, z + 0.9, 1, fh, w=1.3, h=1.6, pitch=2.0, glass="#3c4050")
-            windows_on("y", x0, y0, x1, y1, z + 0.9, 1, fh, w=1.3, h=1.6, pitch=2.0, glass="#3c4050")
-        if size == 4:
-            for u in range(4, 30, 4):                                       # pilasters
-                if x1 > 20:
-                    box(u - 0.25, y1, 0.8, u + 0.25, y1 + 0.2, top - 1.0, mat(TRIM, tex="plaster"))
-                if y1 > 20:
-                    box(x1, u - 0.25, 0.8, x1 + 0.2, u + 0.25, top - 1.0, mat(TRIM, tex="plaster"))
-        box(x0 - 0.3, y0 - 0.3, top, x1 + 0.3, y1 + 0.3, top + 0.6, mat(CC, tex="flat"))   # cornice in company colour
-        box(x0, y0, top + 0.6, x1, y1, top + 0.8, mat(ROOF, tex="roof"))
-    # entrance: a portico in the inner corner, facing the forecourt
-    box(14.0, 14.0, 0, 17.0, 17.0, 0.8, mat("#8c8478", tex="panel"))
-    for (cx, cy) in ((16.4, 9.0), (16.4, 11.5), (9.0, 16.4), (11.5, 16.4)):
-        cyl(cx, cy, 0.8, 7.0, 0.35, mat(TRIM, tex="plaster"), n=10)
-    box(14.0, 7.5, 7.0, 17.0, 13.0, 7.6, mat(TRIM, tex="plaster"))
-    box(7.5, 14.0, 7.0, 13.0, 17.0, 7.6, mat(TRIM, tex="plaster"))
-    if size >= 3:
-        # roof sign in company colour letters
-        text("ПРАВЛЕНИЕ", 13.0, 29.0, top + 1.0, 1.6, mat(CC, tex="flat"), face="y", depth=0.15, width=9.0)
-    if size == 4:
-        # the Stalinist tower with a spire over the N tile
-        tx0, ty0, tx1, ty1 = 3.0, 3.0, 12.0, 12.0
-        t2 = top + 9.0
-        box(tx0, ty0, top, tx1, ty1, t2, stone)
-        windows_on("x", tx0, ty0, tx1, ty1, top + 1.2, 3, 2.8, w=1.2, h=1.6, pitch=1.8, glass="#3c4050")
-        windows_on("y", tx0, ty0, tx1, ty1, top + 1.2, 3, 2.8, w=1.2, h=1.6, pitch=1.8, glass="#3c4050")
-        box(tx0 - 0.3, ty0 - 0.3, t2, tx1 + 0.3, ty1 + 0.3, t2 + 0.6, mat(TRIM, tex="plaster"))
-        box(tx0 + 1.5, ty0 + 1.5, t2 + 0.6, tx1 - 1.5, ty1 - 1.5, t2 + 5.0, stone)
-        cone((tx0 + tx1) / 2, (ty0 + ty1) / 2, t2 + 5.0, t2 + 13.0, 2.0, mat("#a08030", rough=0.3, metal=0.7, tex="flat"), n=8)
-        star((tx0 + tx1) / 2, (ty0 + ty1) / 2, t2 + 13.8, 0.9, mat(RED, emit=0.6, tex="flat"))
-    from models.industry_detail import lift_room, vent_unit, mushroom_vent, roof_hatch, door as sdoor
-    if size == 3:
-        lift_room(5.0, 5.0, 10.0, 10.0, top + 0.8, h=2.6, wall="#b8b4aa")       # lift machine room
-    # roof plant on the wings: air handling units, extractors, hatches
-    vent_unit(4.0, 18.0, 8.0, 21.0, top + 0.8, h=1.2)
-    vent_unit(18.0, 4.0, 21.0, 8.0, top + 0.8, h=1.2)
-    for (vx, vy) in ((10.0, 24.0), (24.0, 10.5), (11.0, 13.0)):
-        mushroom_vent(vx, vy, top + 0.8, r=0.4)
-    roof_hatch(5.5, 26.0, top + 0.8)
-    roof_hatch(26.0, 5.5, top + 0.8)
-    # entrance doors in the inner corner under the portico
-    for u in (9.4, 11.6):
-        sdoor("x", 14.0, u, z=0.8, w=1.2, h=3.0, colour="#4c3c2c", canopy=False, lamp=False)
-        sdoor("y", 14.0, u, z=0.8, w=1.2, h=3.0, colour="#4c3c2c", canopy=False, lamp=False)
-    for (ax, ay) in ((8.0, 24.0), (24.0, 8.0)):
-        box(ax - 0.05, ay - 0.05, top + 0.8, ax + 0.05, ay + 0.05, top + 3.5, mat(STEEL, metal=0.5))
-
-
-@kind
-def hq_building(size=2):
-    _ministry(size)

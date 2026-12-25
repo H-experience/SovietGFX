@@ -348,12 +348,15 @@ for sid, t in AIRFIELD.items():
         lot(off + sid, base, t, props, src=sid if off else None)
 HQ = {2603: (0, 0), 2604: (0, 1), 2605: (1, 0), 2606: (1, 1), 2607: (0, 0), 2608: (0, 1), 2609: (1, 0), 2610: (1, 1), 2613: (0, 1), 2615: (1, 0), 2617: (1, 1)}
 for sid, p in HQ.items():
-    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(worn(0.25))
+    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(
+        worn(0.25), slab(15.5, 10.0, 16.5, 28.6), slab(10.0, 15.5, 28.6, 16.5))          # paving under the joints of the tiles: the lawn showed through as dashes
     for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):             # the larger HQs have no climate copies: planted beds there
         lot(off + sid, base, t, part=p, tiles=(2, 2), seed=603, src=sid if off else None)
 
 # ground sprites that a model of their own renders, with paving (the others have nothing flat in their render)
-SLABS_ON = set(range(2636, 2645))                                          # taxiways: the concrete goes on over the tile's edge
+PITCH = set(range(1479, 1483)) | set(range(1554, 1558))                     # the stadiums' ground: lots.pitch joins the four tiles
+# taxiways, courts of the large HQs: the paving goes on over the tile's edge
+SLABS_ON = set(range(2636, 2645)) | set(range(2611, 2632)) - {2617, 2624, 2631}      # (not the tile with the cars)
 PAVED = set(HQ) | {o + i for o in (100000, 200000) for i in HQ} | set(range(1479, 1483)) | set(range(1554, 1558)) | set(range(2636, 2676))
 
 
