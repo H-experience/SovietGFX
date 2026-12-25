@@ -57,6 +57,9 @@ with trains waiting in them. Spots: `rx_4` (rail, X axis, 4 platforms, long ones
 YEAR=2030 SIZE=3840x2160 JOBS=4 tools/sgfx/yard.sh BUNDLE qa/stations tools/sgfx/station_ai       # add spots to photograph only those
 ```
 
+Airports: `YEAR=2010 tools/sgfx/yard.sh BUNDLE qa/airports tools/sgfx/airport_ai` builds all nine types with aircraft, and road depots, which stand on the same
+concrete (2634). `CLIMATE=arctic SNOWCOV=100` puts them in the snow. The flicker test there: `AI=tools/sgfx/airport_ai tools/sgfx/saveflicker.sh BUNDLE qa/airports/yard.sav ...`.
+
 Trees: `YEAR=1980 TREES=2 tools/sgfx/yard.sh BUNDLE qa/woods tools/sgfx/woods_ai` runs a double track, signals and a road through woods of all ages, with a few
 hills. `CLIMATE=arctic SNOWCOV=100` is deep snow, `CLIMATE=tropic DESERT=100` desert.
 
