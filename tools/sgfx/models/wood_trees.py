@@ -27,12 +27,12 @@ SUN = Vector((1.0, 0.35, 1.25)).normalized()          # render.py's sun
 # fork: how far up the trunk stays one stem. feat: size of the leaf masses in crown radii. hang: hanging sprays.
 D = dict(z0=0.3, prof=((0, 0.3), (0.3, 1), (0.7, 0.85), (1, 0.2)), feat=0.62, squash=1.3, gap=0.1, edge=0.8, card=0.36,
          hang=0.0, fork=0.7, rise=0.2, stems=1, lean=0.0, tr=1.0, asym=0.18, cover=2.3, mute=0.35, bark=("#5a5048",),
-         thin=1.0, stretch=1.0, white=False, goals=230, near=1.15, trim=True, shell=False)
+         thin=1.0, stretch=1.0, goals=230, near=1.15, trim=True, shell=False, tidy=False, skin="")
 TREES = {
-    "birch": dict(H=17.0, R=4.0, z0=0.27, prof=((0, 0.5), (0.22, 1), (0.5, 0.84), (0.8, 0.5), (1, 0.12)), squash=0.8, gap=0.24, edge=0.65,
+    "birch": dict(tidy=True, skin="birch", H=17.0, R=4.0, z0=0.27, prof=((0, 0.5), (0.22, 1), (0.5, 0.84), (0.8, 0.5), (1, 0.12)), squash=0.8, gap=0.24, edge=0.65,
                   feat=0.6, card=0.3, hang=0.5, fork=0.93, tr=0.8, rise=0.45,
-                  cols=("#84942a", "#768824", "#8c9a34"), bark=("#d4d0c8", "#c4c0b8", "#3a3632")),
-    "aspen": dict(H=17.0, R=3.4, z0=0.38, prof=((0, 0.45), (0.3, 0.95), (0.6, 1), (0.85, 0.62), (1, 0.15)), gap=0.24, edge=0.65, feat=0.72,
+                  cols=("#84942a", "#768824", "#8c9a34"), bark=("#d4d0c8", "#c4c0b8", "#3a3632", "#78716a")),
+    "aspen": dict(tidy=True, H=17.0, R=3.4, z0=0.38, prof=((0, 0.45), (0.3, 0.95), (0.6, 1), (0.85, 0.62), (1, 0.15)), gap=0.24, edge=0.65, feat=0.72,
                   card=0.3, fork=0.76, tr=0.8, rise=0.4, cols=("#6e8046", "#788a4e", "#647440"), bark=("#8c9284", "#80867a", "#5c5e56")),
     "oak": dict(H=15.0, R=5.7, z0=0.27, prof=((0, 0.75), (0.22, 1), (0.5, 0.97), (0.8, 0.74), (1, 0.35)), squash=1.9, gap=0.24, edge=0.6,
                 feat=0.5, fork=0.36, tr=1.3, rise=0.05, cols=("#4a5e1e", "#546624", "#42521a"), bark=("#4a4238", "#3c362e")),
@@ -47,16 +47,16 @@ TREES = {
                  cols=("#3a5430", "#425c34", "#32482a"), bark=("#8a5a3a", "#74503a")),
     "larch": dict(H=15.0, R=3.0, bark=("#6a4a34", "#5a4030"), mute=0.3, cols=("#7e8e2e", "#8a9a34", "#74842c")),
     # sub-tropical
-    "chinar": dict(H=17.0, R=5.0, z0=0.27, prof=((0, 0.5), (0.3, 1), (0.6, 1), (0.85, 0.72), (1, 0.3)), squash=1.7, gap=0.22, edge=0.62, feat=0.52,
-                   fork=0.4, tr=1.2, cols=("#527e1a", "#5e8a20", "#466e16"), bark=("#b4ac94", "#a49c84", "#8c846c")),
-    "walnut": dict(H=14.0, R=5.6, z0=0.22, prof=((0, 0.5), (0.3, 1), (0.6, 0.95), (0.85, 0.7), (1, 0.25)), squash=1.8, gap=0.2, edge=0.62, feat=0.5,
-                   fork=0.35, tr=1.15, cols=("#4a7a20", "#548422", "#406c1a"), bark=("#9a948a", "#7e786e")),
+    "chinar": dict(skin="blotch", H=17.0, R=5.0, z0=0.27, prof=((0, 0.5), (0.3, 1), (0.6, 1), (0.85, 0.72), (1, 0.3)), squash=1.7, gap=0.22, edge=0.62, feat=0.52,
+                   fork=0.4, tr=1.2, cols=("#527e1a", "#5e8a20", "#466e16"), bark=("#8c8256", "#746840", "#684c2c", "#4a3820")),
+    "walnut": dict(tidy=True, skin="blotch", H=14.0, R=5.6, z0=0.22, prof=((0, 0.5), (0.3, 1), (0.6, 0.95), (0.85, 0.7), (1, 0.25)), squash=1.8, gap=0.2, edge=0.62, feat=0.5,
+                   fork=0.35, tr=1.15, cols=("#4a7a20", "#548422", "#406c1a"), bark=("#7c6c48", "#6a5a38", "#5c462a", "#44341e")),
     "karagach": dict(H=12.0, R=4.4, z0=0.27, prof=((0, 0.3), (0.35, 0.72), (0.7, 1), (0.9, 0.85), (1, 0.45)), squash=1.5, gap=0.18, edge=0.65, feat=0.52,
                      fork=0.32, rise=0.4, cols=("#446c16", "#4e781a", "#3a6012"), bark=("#5a5048", "#4a423c")),
     "mulberry": dict(H=8.0, R=4.0, z0=0.27, prof=((0, 0.55), (0.35, 1), (0.7, 0.85), (1, 0.35)), squash=0.8, gap=0.1, feat=0.45,
                      fork=0.3, rise=0.3, tr=1.3, cols=("#467818", "#52841c", "#3c6a14"), bark=("#6a5a48", "#584a3c")),
     "apricot": dict(H=6.0, R=3.0, z0=0.26, prof=((0, 0.6), (0.3, 1), (0.65, 0.85), (1, 0.3)), squash=1.6, gap=0.24, edge=0.6, asym=0.28, feat=0.5, fork=0.28, tr=1.2,
-                    white=True, cols=("#628e1e", "#6e9824", "#567e18"), bark=("#5a4a3c", "#4a3e34")),
+                    cols=("#628e1e", "#6e9824", "#567e18"), bark=("#5a4a3c", "#4a3e34")),
     "pistachio": dict(H=5.0, R=3.0, z0=0.2, prof=((0, 0.55), (0.35, 1), (0.7, 0.85), (1, 0.35)), squash=1.9, gap=0.26, edge=0.55, asym=0.3, feat=0.5, stems=3,
                       fork=0.35, lean=0.5, cols=("#628c1c", "#6e9824", "#567e18"), bark=("#6a5c4c", "#584c40")),
     "turanga": dict(H=11.0, R=4.2, z0=0.26, prof=((0, 0.45), (0.35, 0.9), (0.7, 1), (1, 0.35)), squash=1.4, gap=0.2, feat=0.52, stems=2,
@@ -64,9 +64,9 @@ TREES = {
     "willow": dict(H=10.0, R=4.4, z0=0.2, prof=((0, 0.85), (0.3, 1), (0.65, 0.88), (0.88, 0.55), (1, 0.25)), squash=0.55, gap=0.12, feat=0.5,
                    hang=1.0, stems=2, fork=0.45, lean=0.25, card=0.3, stretch=1.7, thin=0.65,
                    cols=("#5e9424", "#6c9e34", "#52861e"), bark=("#5e5444", "#4c4438")),
-    "poplar_pyr": dict(H=22.0, R=1.8, z0=0.09, prof=((0, 0.6), (0.18, 1), (0.45, 0.9), (0.75, 0.6), (1, 0.12)), squash=0.4, gap=-0.02,
+    "poplar_pyr": dict(skin="blotch", H=22.0, R=1.8, z0=0.09, prof=((0, 0.6), (0.18, 1), (0.45, 0.9), (0.75, 0.6), (1, 0.12)), squash=0.4, gap=-0.02,
                        feat=1.0, edge=1.1, trim=False, shell=True, fork=0.9, rise=1.6, card=0.32, asym=0.03, tr=0.85,
-                       cols=("#5a8c1c", "#6a9230", "#789848"), bark=("#c4c0b4", "#aeaa9e")),
+                       cols=("#5a8c1c", "#6a9230", "#789848"), bark=("#847448", "#705e38", "#62482a", "#48361e")),
     "oleaster": dict(H=5.5, R=3.0, z0=0.1, prof=((0, 0.6), (0.3, 1), (0.65, 0.85), (1, 0.35)), gap=0.22, edge=0.6, asym=0.3, feat=0.5, stems=4, fork=0.4,
                      lean=0.6, card=0.3, stretch=1.5, thin=0.7, cols=("#7c9c48", "#88a456", "#70903e"), bark=("#5c5044",)),
     "tamarisk": dict(H=4.0, R=2.4, z0=0.12, prof=((0, 0.4), (0.4, 0.85), (0.75, 1), (1, 0.6)), squash=0.6, gap=0.2, feat=0.5, stems=6,
@@ -212,6 +212,7 @@ def skeleton(t, H, R, s, rnd, goals):
     return pos, par, stem
 
 
+LOOSE = 1.0          # cards further apart than this many card sizes do not touch
 TIP = 0.6            # share of the crown's height above which a bare leader is cut back
 
 
@@ -246,9 +247,10 @@ def subset(pos, par, keep):
     return [pos[i] for i in keep], [-1 if par[i] < 0 else new[par[i]] for i in keep]
 
 
-def tubes(L, pos, par, tr, bark, rnd, H, r_min, white=0.0, snow=None, bough=None, power=2.2):
-    """Sweeps the skeleton into tapered tubes. bark: materials, the last of three or more is the dark one of birch
-    and plane; bough: material of the thin branches."""
+def tubes(L, pos, par, tr, bark, rnd, H, r_min, snow=None, bough=None, power=2.2, skin=""):
+    """Sweeps the skeleton into tapered tubes. bark: materials, the last of three is the dark one of birch and aspen;
+    skin "birch": white with a black, cracked foot; "blotch": plane, poplar, walnut: patches of four tones, darker towards
+    the foot; bough: material of the thin branches."""
     n = len(pos)
     kids = [[] for _ in range(n)]
     w = [0.0] * n
@@ -302,17 +304,24 @@ def tubes(L, pos, par, tr, bark, rnd, H, r_min, white=0.0, snow=None, bough=None
         for i in range(len(rings) - 1):
             for j in range(seg):
                 c = (rings[i][j] + rings[i + 1][(j + 1) % seg]) * 0.5
-                if white and a == 0 and c.z < white:
-                    m = mat("#d8d6ce", tex="plaster")
-                elif bough and rs[i] < tr * 0.45:
+                an = 2 * math.pi * j / seg
+                foot = 0
+                if skin == "birch" and a == 0:           # the foot's ragged upper edge; no single dark mark close above it
+                    foot = c.z / (H * (0.05 + 0.04 * noise.noise(Vector((math.cos(an) * 2.4, math.sin(an) * 2.4, 0)) + off)))
+                if bough and rs[i] < tr * 0.45:
                     m = bough
+                elif skin == "blotch":
+                    q = Vector((math.cos(an) * 1.3, math.sin(an) * 1.3, c.z * 0.9)) + off
+                    k = noise.noise(q) + 0.6 * noise.noise(q * 2.7) + (0.75 * math.exp(-c.z / (0.05 * H)) if a == 0 else 0)
+                    m = bark[3 if k > 0.55 else 2 if k > 0.2 else 1 if k > -0.12 else 0]
+                elif 0 < foot < 1.7:
+                    k = noise.noise(Vector((math.cos(an) * 3.5, math.sin(an) * 3.5, c.z * 1.1)) + off)
+                    m = bark[0 if foot > 1.25 else 1 if foot > 1 else 2 if k > 0.12 else 3]
                 elif len(bark) > 2:                      # birch, plane: bands and scars of all sizes, a rough dark foot
-                    an = 2 * math.pi * j / seg
                     q = Vector((math.cos(an) * 1.1, math.sin(an) * 1.1, c.z * 2.6)) + off
                     k = noise.noise(q) + 0.5 * noise.noise(q * 2.1) + 0.4 * math.exp(-c.z / (0.035 * H))
                     m = bark[2] if k > 0.5 else bark[1] if k > 0.1 else bark[0]
-                else:
-                    an = 2 * math.pi * j / seg                 # furrows running up the trunk
+                else:                                    # furrows running up the trunk
                     k = noise.noise(Vector((math.cos(an) * 2.6, math.sin(an) * 2.6, c.z * 0.5)) + off)
                     m = bark[0 if k > -0.08 else -1]
                 L.add(m, [rings[i][j], rings[i][(j + 1) % seg], rings[i + 1][(j + 1) % seg], rings[i + 1][j]], [(0, 1, 2, 3)])
@@ -400,6 +409,51 @@ def foliage(L, f, t, s, rnd, tones, pos, bloom=None):
                     break
                 L.card(tones(q, tone - 0.03 * i, rnd, f.R * 0.7), q, (Vector((nrm.x, nrm.y, 0.15)) + _rdir(rnd) * 0.4).normalized(),
                        card * 0.85, rnd, stretch=1.4, thin=0.75, along=(sway.x, sway.y, -1))
+
+
+def tidy(G, f, t, pos, par):
+    """Takes loose tufts off the top of a crown: small groups of cards in its upper half that touch nothing else, and
+    the bare wood that carried them. Returns the skeleton, or None if there was nothing to take off."""
+    cards = [(m, fc, sum((v[i] for i in fc), Vector()) / 4) for m, (v, fs) in G.buf.items() for fc in fs]
+    n = len(cards)
+    tree = kdtree.KDTree(n)
+    for i, c in enumerate(cards):
+        tree.insert(c[2], i)
+    tree.balance()
+    group, groups = [-1] * n, []
+    for i in range(n):
+        if group[i] >= 0:
+            continue
+        group[i], todo, got = len(groups), [i], []
+        while todo:
+            k = todo.pop()
+            got.append(k)
+            for _, j, _ in tree.find_range(cards[k][2], t["card"] * LOOSE):
+                if group[j] < 0:
+                    group[j] = group[i]
+                    todo.append(j)
+        groups.append(got)
+    lost = {i for g in groups if len(g) < 0.06 * n and sum(cards[i][2].z for i in g) / len(g) > f.zb + 0.55 * (f.H - f.zb) for i in g}
+    if not lost:
+        return None
+    keep, gone = kdtree.KDTree(n - len(lost)), kdtree.KDTree(len(lost))
+    for i, c in enumerate(cards):
+        (gone if i in lost else keep).insert(c[2], i)
+    keep.balance()
+    gone.balance()
+    drop = {}
+    for i in lost:
+        drop.setdefault(cards[i][0], set()).add(cards[i][1])
+    for m, fs in drop.items():
+        G.buf[m] = (G.buf[m][0], [fc for fc in G.buf[m][1] if fc not in fs])
+    kids, cut = [[] for _ in pos], set()
+    for i in range(len(pos) - 1, 0, -1):
+        k = keep.find(pos[i])[2]
+        if all(j in cut for j in kids[i]) and (gone.find(pos[i])[2] < k or kids[i] and k > 0.5):
+            cut.add(i)
+        kids[par[i]].append(i)
+    print("tidy: %d of %d cards, %d wood nodes" % (len(lost), n, len(cut)))
+    return subset(pos, par, [i for i in range(len(pos)) if i not in cut])
 
 
 def haze(L, pos, par, s, rnd, cols, n=6, length=1.0, droop=0.0, z0=0.0, thin=0.1):
@@ -529,11 +583,21 @@ def build(species, stage=3, seed=1, autumn=False, winter=False):
     tr = (0.12 + 0.0185 * H) * t["tr"] / t["stems"] ** 0.4
     bough = {"birch": "#6a5650", "poplar_pyr": "#66705a"}.get(species)       # only the trunk and the thick limbs are white
     bough = TT.barkmat(bough) if bough and stage != 6 else None
-    tubes(L, pos, par, tr, bark, rnd, H, 0.05 if bare else 0.045, white=1.1 * min(1, s * 1.4) if t["white"] and stage != 6 else 0.0,
-                 snow=snow, bough=bough)
+    dice = rnd.getstate()
+
+    def wood(rnd):
+        tubes(L, pos, par, tr, bark, rnd, H, 0.05 if bare else 0.045, snow=snow, bough=bough, skin=t["skin"] if stage != 6 else "")
+    wood(rnd)
     if winter and stage != 6:
         haze(L, pos, par, s, rnd, TWIG[species], n=11, length=1.6, droop=1.3, z0=f.zb, thin=0.055)
     elif not bare:
         bloom = TT.leafmat(t["bloom"], mute=0.45) if t.get("bloom") and stage in (2, 3) else None
-        foliage(L, f, t, s, rnd, tones, pos, bloom)
+        G = TT.Leaves()
+        foliage(G, f, t, s, rnd, tones, pos, bloom)
+        less = tidy(G, f, t, pos, par) if t["tidy"] else None
+        if less:                                         # the same trunk again without the wood of the loose tufts
+            (pos, par), L.buf = less, {}
+            rnd.setstate(dice)
+            wood(rnd)
+        G.flush()
     L.flush()
