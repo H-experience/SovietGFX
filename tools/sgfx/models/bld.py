@@ -606,12 +606,13 @@ TIMBER = {
     "blue": ("#5487ac", "#345a78", "#42708f", "#ece8da"), "bare": ("#a39e92", "#6e6a62", "#8a857a", "#6688a4"),
     "brown": ("#8c5a30", "#4c2c14", "#6c4424", "#ece4d0"),
 }
+RAW_TIMBER = ("#9c7c50", "#6c5030", "#8c6c40", "#ece4d0")      # the first logs of a building site: not painted yet
 IZBA = {"a": "ochre", "b": "blue", "c": "green", "d": "bare", "e": "brown"}
 
 
 def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True, fence=True, stage=3, green=False,
          mezz=False, timber=None):
-    wall, line, post, trim = TIMBER[timber or IZBA[v]]
+    wall, line, post, trim = TIMBER[timber or IZBA[v]] if stage > 1 else RAW_TIMBER
     if green and stage == 3:                       # lilacs along the street fence, a birch at the back
         yard(seed=ord(v), bushes=((14.4, 2.2, 0.8), (14.4, 13.8, 0.9), (13.0, 15.0, 0.6)),
              trees=((1.8, 14.6, "birch", 9.5),) if v in "ace" else ((14.6, 15.0, "lime", 8.0),))
@@ -748,7 +749,7 @@ def village(k="long", stage=3):
     if kind == "long":            # long log house (pyatistenok) with carved window frames and a tin roof
         x0, y0, x1, y1 = 5.0, 2.0, 12.0, 14.0
         h = FH_VILLAGE if stage >= 2 else 1.0
-        wall, line, post, trim = TIMBER["blue"]
+        wall, line, post, trim = TIMBER["blue"] if stage > 1 else RAW_TIMBER
         logs = mat(wall, tex="wood")
         box(x0, y0, 0, x1, y1, 0.5, mat("#686868"))
         box(x0, y0, 0.5, x1, y1, 0.5 + h, logs)

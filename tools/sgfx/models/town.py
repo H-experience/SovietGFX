@@ -623,7 +623,7 @@ def townhouse(stage=3):
     fh, z0 = FH, 0.6
     wall, trim, roofc = "#4a7a50", "#ece8da", TIN_GREY
     if stage == 1:
-        top = block(x0, y0, x1, y1, 1, fh, wall, 1, tex="wood", plinth_h=z0)
+        top = block(x0, y0, x1, y1, 1, fh, "#a08454", 1, tex="wood", plinth_h=z0)
         raw_top(x0, y0, x1, y1, top)
         return
     box(x0, y0, 0, x1, y1, z0, mat("#7c5c48", tex="brick") if stage == 3 else mat(RAW))
