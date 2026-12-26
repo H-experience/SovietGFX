@@ -8,20 +8,20 @@ versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork 
 [OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
 to match.
 
-![Sub-tropical river town at full zoom](docs/screenshots/01-tropic-coast.jpg)
+![Sub-tropical town with yurts and clay houses at full zoom](docs/screenshots/01-tropic-coast.jpg)
 
 **Towns in every climate**
 
 | Temperate | Sub-arctic | Sub-tropical |
 |---|---|---|
-| ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with stadium at the snow line](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
-| ![Village with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | ![Desert city, whole view](docs/screenshots/14-desert-city-1x.jpg) |
+| ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with a stadium](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
+| ![Small town with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | ![Desert city by the sea, whole view](docs/screenshots/14-desert-city-1x.jpg) |
 
 **At normal zoom**
 
 | | |
 |---|---|
-| ![Big city with its station](docs/screenshots/07-big-city-1x.jpg) | ![Kolkhoz fields and industries by a lake](docs/screenshots/08-farmland-1x.jpg) |
+| ![Big city with its station](docs/screenshots/07-big-city-1x.jpg) | ![City with airports, fields and industries](docs/screenshots/08-farmland-1x.jpg) |
 
 **Industry and transport**
 

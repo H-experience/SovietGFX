@@ -82,6 +82,7 @@ fi
 shot() {
     local name=$1 x=$2 y=$3 Z=${4:-${Z:-big}} SIZE=${5:-${SIZE:-1920x1080}} h=$T/$1; mkdir -p "$h/baseset" "$h/scripts" "$h/ai"; ln -s "$SET" "$h/baseset/set"
     printf '[misc]\nscreenshot_format = png\n[gui]\nerrmsg_duration = 0\n' > "$h/openttd.cfg"
+    [ "${NAMES:-1}" = 1 ] || sed -i 's/^\[misc\]$/[misc]\ndisplay_opt = FULL_ANIMATION|FULL_DETAIL/' "$h/openttd.cfg"
     # the picture starts at the window's top left corner, so the window must show the same area to be centred on the tile
     local w=${SIZE:-1920x1080} zoom=0; local r=$w
     if [ "${Z:-big}" != big ]; then zoom=2; elif [ "${w%x*}" -gt 2000 ]; then zoom=2; r=$((${w%x*} / 4))x$((${w#*x} / 4)); fi
