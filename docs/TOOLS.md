@@ -64,7 +64,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `mono_check.py` `[RENDERDIR=qa/r] [COMPDIR=qa/rc] [--blk=4\|2\|1] [--sheet=OUT.png]` | Every flat junction combination of the monorail and the maglev, stacked from the composites (mono_post.py) as rail_cmd.cpp DrawTrackBits() draws them |
 | `mono_flicker.sh` `SAVE OUT_PREFIX X Y [ZOOM] [SHOTS]   (env SET_DIR = bundle) flicker_ingame.sh on a saved game` | Loads SAVE with the bundle, scrolls to tile X,Y at ZOOM (0 = 4x, 2 = 1x) and, once a month, takes the viewport / full render pair; flicker_diff.py compares |
 | `overhang_audit.py` `[--min N] [--ids A-B,C ...] [--extra]` | Where do our sprites paint outside OpenGFX's? |
-| `redraw_scan.py` `[--strict] [--ogfx] [--all] [ID ...]` | House, construction, industry and object sprites wider than the area the game redraws |
+| `redraw_scan.py` `[--strict] [--ogfx] [--all] [ID ...]` | House, construction, industry, object and roadside tree sprites wider than the area the game redraws |
 | `saveflicker.sh` `BUNDLE_DIR SAVE.sav OUT_PREFIX NAME:X:Y[:ZOOM] ...` | Flicker test at places in a savegame, without any window |
 | `set_check.py` `NAME` | One of the quick checks of the sprite files that check_all.sh runs |
 | `signal_compare.py` `OUT.png SHOT_A.png SHOT_B.png [AREA=block] [--side right\|left]` | Side by side crops of every signal of signal_ingame.sh's 4x shots (OUT_PREFIX-<area>-big.png) of two base sets |
@@ -106,7 +106,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `tree_preview.py` `OUT.png CLIMATE [--z 1\|4] [--bpp 8\|32] [--n N] [--seed S]` | A quick forest patch |
 | `tree_species_sheet.py` `INDIR OUT.png [--z 1\|4] [--cols N]` | Contact sheet of tree_species_render.py output |
 | `vehsheet.py` `OUT.png FIRSTID [FIRSTID ...]` | Per vehicle a row of the 8 OpenGFX sprites and a row of ours below, enlarged, red dot = origin |
-| `water_look.py` `OUT.png ZOOM [DIR] [--frame N] [--edges river\|canal]` | Water_preview.py with OUR sea tile |
+| `water_look.py` `OUT.png ZOOM [DIR] [--frame N] [--edges river\|canal] [--32bpp]` | Water_preview.py with OUR sea tile |
 | `water_preview.py` `OUT.png [ZOOM]` | A small hilly island in the sea drawn with our shore sprites |
 
 ## Build steps (called by render.sh and rebuild_all.sh)
@@ -190,6 +190,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 
 | Script | What it does |
 |---|---|
+| `bridge_view.py` `OUT.png [--types 0,1,4] [--lengths 3,4,5] [--height 1] [--kind rail\|road\|mono\|maglev] [--axis x\|y\|xy] [--z 1\|2\|4] [--old REV] [--train ID]` | Whole bridges without a build |
 | `changelog_page.py` | Write CHANGELOG.md (the page players get linked to) from changelog.txt and the pictures in docs/changelog |
 | `climate_z4.py` `OUT.png ITEM ... [--z 4\|2]` | Our 32bpp sprites (GND+BLD stacks) side by side, origins aligned |
 | `climveh_shift.py` `[--write]` | Roadshift.py for the sub-arctic / sub-tropical lorries (climate_jobs_vehicles.ROAD) |

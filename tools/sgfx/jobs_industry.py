@@ -6,7 +6,7 @@ spread over several tiles. Ground sprites: alpha=200 (they cover the 64 x 31 dia
 """
 
 
-CC_CLEAN = {2633, 2657} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012))      # airports: stripes without a purple rim
+CC_CLEAN = {2633, 2657, 2668} | set(range(2650, 2656)) | set(range(2659, 2663)) | set(range(94006, 94012)) | set(range(2611, 2632))      # airports, large HQs: stripes, cloths and letters without a purple rim
 
 
 def add_jobs(add_job):
@@ -101,17 +101,17 @@ def add_jobs(add_job):
             for y in range(4):
                 g(base + 4 * x + y, kind="iron_pit", stage=st, part=(x, y))
 
-    # ---- sub-tropical copper ore mine (gfx 47-51; 48 is 47 animated): shaft tower mine
-    b(2026, "ore_tower", 0, 3, 2)
-    b(2027, "ore_tower", 1, 3, 2)
+    # ---- sub-tropical copper ore mine (gfx 47-51; 48 is 47 animated): models/industry_copper.py
+    b(2026, "copper_shaft", 0, 3, 2)
+    b(2027, "copper_shaft", 1, 3, 2)
     for sid, f in ((2028, 0), (2029, 1), (2030, 2)):
-        b(sid, "ore_tower", 3, 3, 2, frame=f)
+        b(sid, "copper_shaft", 3, 3, 2, frame=f)
     for sid, st in ((2031, 0), (2032, 1), (2033, 3)):
-        b(sid, "ore_crusher", st, 3, 2)
+        b(sid, "copper_crusher", st, 3, 2)
     for sid, st in ((2034, 0), (2035, 1), (2036, 3)):
-        b(sid, "ore_fan", st, 4, 4)
+        b(sid, "copper_main", st, 4, 4)
     for sid, st in ((2037, 0), (2038, 1), (2039, 3)):
-        b(sid, "ore_bins", st, 2, 1)
+        b(sid, "copper_yard", st, 2, 1)
 
     # ---- steel mill (models/industry_steel.py): steel shop 2 x 2 (gfx 52-55: converter shop, rolling
     # mill, slab yard), blast furnace unit 2 x 1 (gfx 56-57: furnace, stoves).
@@ -130,24 +130,20 @@ def add_jobs(add_job):
             b(b1, kind_, 1, 0, 0, part=part, cc=True)
             b(b3, kind_, 3, 0, 0, part=part, cc=True)
 
-    # ---- factory 2 x 2 (gfx 39-42): stage-0 plates, stage 1-2 shells (2160: crane over the yard pit)
+    # ---- factory 2 x 2 (gfx 39-42; models/industry_factory.py): stage-0 footings, stage 1-2 frames (2160: crane over the yard pit)
     for part, s0, s1, g3, b3 in (((0, 0), 2153, 2157, 2146, 2150), ((0, 1), 2154, 2158, 2147, 2151),
                                  ((1, 0), 2155, 2159, 2148, 2152)):
-        b(s0, "foundation_plate", 3, 0, 0)
-        b(s1, "factory", 1, 0, 0, part=part, cc=True)
+        b(s0, "factory", 0, 0, 0, part=part)
+        b(s1, "factory", 1, 0, 0, part=part)
         g(g3, kind="factory_ground", v="hall", seed=g3)
-        b(b3, "factory", 3, 0, 0, part=part, cc=True)
-    b(2156, "foundation_plate", 3, 0, 0)
+        b(b3, "factory", 3, 0, 0, part=part)
+    b(2156, "factory", 0, 0, 0, part=(1, 1))
     b(2160, "site_crane", 3, 0, 0)
     g(2149, kind="factory_ground", v="yard", seed=7, cc=True)
 
-    # ---- kolkhoz (gfx 33-38): office over two tiles, cowshed, machine yard, silage towers, grain dryer
-    b(2108, "kolkhoz_office", 3, 0, 0, part=(0, 0), cc=True)
-    b(2109, "kolkhoz_office", 3, 0, 0, part=(0, 1), cc=True)
-    b(2111, "cow_shed", 3, 0, 0, cc=True)
-    b(2113, "machine_yard", 3, 0, 0)
-    b(2115, "silage_towers", 3, 0, 0)
-    b(2117, "grain_dryer", 3, 0, 0)
+    # ---- kolkhoz (gfx 33-38): models/industry_kolkhoz.py
+    for sid, kk in ((2108, "kolkhoz_house"), (2109, "grain_point"), (2111, "cow_shed"), (2113, "machine_shed"), (2115, "plank_barn"), (2117, "hay_yard")):
+        b(sid, kk)
 
     # ---- Gosbank (gfx 58-59, two tiles along x)
     b(2180, "gosbank", 3, 0, 0, part=(0, 0))
@@ -228,7 +224,7 @@ def add_jobs(add_job):
     for k in range(4):
         b(2676 + k, "windsock", 3, 4, 11, cc=True, frame=k)
     for k in range(12):
-        b(2680 + k, "radar", 3, 7, 7, frame=k)
+        add(2680 + k, "industry", args=dict(kind="radar", stage=3, dx=7, dy=7, frame=k), **(dict(steady=2680) if k else {}))      # render all 12 together
 
     # ---- new airports (extra grf, extra-openttd-airport.pnml, OpenTTD's SPR_AIRPORTX_BASE + n): tarmac,
     # NS runway (four pieces, end), hangars facing S / W / N / E (+ the S / W rear-wall children, empty: our

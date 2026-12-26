@@ -328,7 +328,7 @@ def bridge(pieces, top=None):
 
 
 def ship_depot():
-    return Scene().put(4075, 16, 0).put(4072, 0, 15).put(4070, 16, 15)
+    return Scene().put(4074, 16, 0).put(4072, 0, 15).put(4070, 16, 15)
 
 
 def hq():

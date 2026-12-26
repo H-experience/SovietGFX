@@ -11,7 +11,7 @@ different brightness, and no texture finer than a pixel.
 - **Roofs by real material.** Flat roofs: a mix of weathered grey felt, gravel, dull aluminium paint and only some fresh black bitumen (`ROOF_OF`). Pitched roofs: grey slate, or iron painted red-brown or green.
   Not one colour for all ([ROOF_RESEARCH.md](../design/ROOF_RESEARCH.md)).
 - **No sphere trees or bushes,** anywhere. Use leaf cards from `treeplace.py`, uneven shapes, and a colour per species.
-  Landscape trees (`wood_trees.py`): the outline of the species, sky between the leaf masses, boughs that show, light tops and dark undersides.
+  Landscape and town trees (`wood_trees.py`, tables TREES and TOWN): the outline of the species, sky between the leaf masses, boughs that show, light tops and dark undersides.
   The tone of a leaf follows the form of the crown. Random light and dark leaves turn a wood into confetti at 1x.
 - **Ground that repeats on every tile** (snow, grass, dirt, fields) needs low contrast and no recognisable motif. Any shape the eye can pick out becomes wallpaper.
 - **Station roofs must show the train.** Roof the platform, never the track: a glazed shed over every track (up to 1.3) turned big stations into one
@@ -20,6 +20,7 @@ different brightness, and no texture finer than a pixel.
   spire stood eight times in a row. A ticket hut beside the stairs to the underpass may. One lamp and one bench per tile are enough, no signs, patches or
   odd roof panes: at 1x they become a grid of dots. Check with `station_sheet.py` (12 platforms, 1x, no build needed).
 - **One street tree per climate.** The game has a single roadside tree sprite, with and without snow around it: no snow on the arctic one.
+  Eight of them stand on one road tile: keep the crown narrow (under 8 m), or the row hides houses and vehicles.
 - **It must be obvious which track is connected.** No ballast, shadow or beam where no track is built, and clean ends. Test with
   the connection patch and a blind test ([qa.md](qa.md)).
 - **Future transport looks as if the Soviet Union had built it:** precast concrete beams on piers, brutalist stations, steel, tiles and mosaics, not glossy
@@ -75,3 +76,31 @@ CC = company colour. T = temperate, A = sub-arctic and sub-tropical, all = every
 | 3013 | Lev2 | all | CC, walkway | white domes with one lamp | barrel |
 | 2993 | Lev3 | all | CC | white flank and nose | wedge with tail fins |
 | 3001 | Lev4 | all | white, CC spine | white back, black belly | the Buran orbiter |
+
+## How the aircraft differ
+
+At 1x a fuselage is 4 to 9 pixels thick: only the outline and the large areas of white, bare metal and company colour (CC) count. No two types share both.
+
+| First id | Type | Paint | Outline |
+|---|---|---|---|
+| 3773 | Li-2 | bare metal, CC line and rudder | straight wing, two radials |
+| 3805 | Il-14 | white / CC / metal, CC cowls, white fin with a CC band | the same, larger |
+| 3765 | An-24 | CC tail and outer wings (polar air service) | high wing |
+| 3741 | Yak-40 | CC lower half | stubby, straight wing, three tail jets |
+| 3853 | Il-114 | CC keel and cowls, white wing | low wing, turboprops |
+| 3885 | An-38 | CC body, white wing | tiny, twin fins |
+| 3845 | An-180 | CC fin | propfans at the tail |
+| 3781 | Tu-134 | thin CC line, CC fin, grey tailplane | slim, glass nose, wheel pods |
+| 3861 | Tu-334 | whole tail and engines CC | short and fat |
+| 3797 | Tu-154 | CC fin and middle engine in one block | three tail jets, wheel pods |
+| 3749 | Il-62 | white fin with a CC band, CC engine rings, bare lower half | four tail jets, long |
+| 3789 | Il-86 | CC line and fin, bare engines | four wing jets |
+| 3829 | Il-96 | CC lower half | four white wing jets, winglets |
+| 3877 | Tu-304 | whole tail CC, no line | two huge engines |
+| 3757 | Tu-144 | all white, thin CC line, fin band | double delta, canards |
+| 3837 | Tu-244 | bare metal delta, CC fin | the longest |
+| 3821 | Tu-444 | CC back, dark delta | small, T-tail |
+| 3869 | Tu-2000 | black nose and edges, CC twin fins | wedge |
+| 3813 / 3893 | Mi-8 / Mi-38 | CC below / CC above | round pod / long, T-stabiliser |
+
+Both helicopters are centred on their mast (`MAST_X`), not on their outline: the game draws the one rotor sprite (3901-3904) over the vehicle's centre in all eight directions.

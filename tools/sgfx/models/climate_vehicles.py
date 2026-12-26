@@ -595,6 +595,7 @@ def lsteam():
     RL.footplate(-0.7, 3.88, 1.5)
     RL.boiler(-0.5, 3.05, cz, br, blk)
     RL.smokebox(3.05, 3.72, cz, br)
+    RL.underboiler(-0.45, 3.65, 1.5, cz, br)
     RL.chimney(3.4, cz + br - 0.1, cz + br + 0.5, r=0.22)
     # long dome casing (sand box + steam dome in one housing)
     prism("y", [(0.4, cz + br - 0.15), (2.6, cz + br - 0.15), (2.45, cz + br + 0.22), (0.55, cz + br + 0.22)],

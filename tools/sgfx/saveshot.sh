@@ -4,6 +4,7 @@
 # people play. WxH: size in pixels (default 1920x1080). Eight games at a time, about a minute per eight pictures.
 # BUNDLE_DIR: a built set (folder with the .obg file) - the release, a test build or OpenGFX: same save, same places,
 # another OUTDIR gives the before/after pair. A savegame doesn't contain its graphics.
+# NAMES=0 leaves out the name labels of towns and stations (for pictures on a page).
 # Example: saveshot.sh sovietgfx-1.2.1 town.sav qa/new centre:128:128 mine:96:121:normal:1280x720
 . "$(dirname "$(realpath "$0")")/env.sh"
 set -euo pipefail

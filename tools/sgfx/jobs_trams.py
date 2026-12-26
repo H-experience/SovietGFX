@@ -9,7 +9,7 @@ extra-tram-tracks.pnml (= OpenTTD's TRAMWAY set, sprite n = SPR_TRAMWAY_BASE + n
   93040-93050  catenary front (wires, near poles) per road-bit layout, 93060-93070 back poles
   93080-93087  catenary on slopes (back 68-71, front 72-75), 93090-93093 tunnel mouths (80-83)
   93100-93111  catenary on bridges (back 95, 96, 99-102; front 97, 98, 103-106)
-  93120-93125  tram depots (113-118 without track, 49-54 with track): our road depot
+  93120-93127  tram depots (113-118 without track, 49-54 with track): our road depot; 93126, 93127 its floor with rails
 """
 
 T = "extra-tram-tracks.pnml"
@@ -50,8 +50,11 @@ def add_jobs(add):
     # depots: road depot parts 1408-1413 relocated (road_cmd.cpp): SE back, SE front, SW back, SW front, NE, NW
     for i, (d, part, o) in enumerate((("SE", "back", (0, 0)), ("SE", "front", (15, 0)), ("SW", "back", (0, 0)),
                                       ("SW", "front", (0, 15)), ("NE", None, (0, 15)), ("NW", None, (15, 0)))):
-        add(93120 + i, "infra_bld", args=dict(kind="depot", d=d, part=part, origin=o, rail=False), cc=True,
-            extra=[(T, 113 + i), (T, 49 + i)])
+        tracked = part == "back"                             # the floor with tram rails in it is a sprite of its own
+        add(93120 + i, "depots", args=dict(kind="road", d=d, part=part, origin=o), cc=True,
+            extra=[(T, 113 + i)] if tracked else [(T, 113 + i), (T, 49 + i)])
+        if tracked:
+            add(93126 + i // 2, "depots", args=dict(kind="road", d=d, part=part, origin=o, tram=True), cc=True, extra=(T, 49 + i))
 
     # sloped track pieces (extra-sloped-tracks.pnml, SPR_TRACKS_FOR_SLOPES_RAIL_BASE): rails only, drawn in the
     # crash palette as path reservations on slopes 12, 6, 3, 9 (rail_cmd.cpp _track_sloped_sprites)

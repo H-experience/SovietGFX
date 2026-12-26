@@ -14,8 +14,8 @@ turning into a scribble.
 Leaf colours are given as the final albedo (leafmat() skips kit.grade), so each species keeps its
 own hue: birch yellow-green, oak dark olive, aspen grey-green, lime mid green, spruce and pine dark
 blue-green; leaf materials have almost no specular, which made the crowns look frosted under the sky.
-The landscape's own broadleaves and pine come from wood_trees.py (build(wood=True)); the crowns here are the trees
-inside houses, parks and industries (treeplace.py), the roadside lime, and the landscape's spruce.
+Broadleaves and pine come from wood_trees.py: the landscape's (build(wood=True)), the roadside lime (street=True) and
+those inside houses, parks and industries (treeplace.py). Only the spruce here is still in use everywhere; the lobe crowns below are not.
 The helpers (Leaves, lobe, crown, frond, conifer_body, bare_crown) are shared with climate_trees.py.
 """
 import math, random
@@ -336,11 +336,12 @@ def _leafcols(species, stage, autumn):
 # --------------------------------------------------------------------------- the trees
 
 def build(species="birch", stage=3, seed=1, autumn=False, street=False, wood=False):
-    """wood=True: the landscape's sprites, whose broadleaves and pine come from wood_trees.py; trees inside buildings
-    (treeplace.py) keep the crowns below. street=True: the avenue lime along town roads (sprite 4626): a taller, closed oval crown whose
-    side lobes merge into the mass (free-standing side lobes read as a row of balls along a street)."""
-    if wood:
+    """wood=True: the landscape's sprites, whose broadleaves and pine come from wood_trees.py. street=True: the avenue lime along
+    town roads (sprite 4626). Trees inside buildings come through treeplace.py."""
+    if street or wood:
         from models import wood_trees
+        if street:
+            return wood_trees.street("street_" + species, seed, 10.5)
         if species in wood_trees.TREES:
             return wood_trees.build(species, stage, seed, autumn=autumn)
     rnd = random.Random(seed * 31 + stage)
@@ -402,10 +403,6 @@ def build(species="birch", stage=3, seed=1, autumn=False, street=False, wood=Fal
         if species == "poplar":
             tips = branches(rnd, (0, 0, 0), H * 0.95, R * 0.6, 7, 1.6, tr * 0.3, bark, 0.15, r_min=0.1)
             args = ((0, 0, H * 0.6), R * 0.85, H * 0.4, 7, 0.45, 1.5)
-        elif species == "lime" and street:
-            tips = branches(rnd, (0, 0, 0), H * 0.74, R * 0.7, 8, 0.9, tr * 0.4, bark, 0.35, r_min=0.1)
-            tips = [(t[0] * 0.62, t[1] * 0.62, t[2] + 0.4) for t in tips]      # tip lobes inside the crown
-            args = ((0, 0, H * 0.64), R * 0.88, H * 0.4, 10, 0.55, 1.05)
         elif species == "lime":
             tips = branches(rnd, (0, 0, 0), H * 0.7, R * 0.8, 7, 0.7, tr * 0.4, bark, 0.3, r_min=0.1)
             args = ((0, 0, H * 0.62), R, H * 0.36, 7, 0.55, 1.0)
@@ -417,7 +414,7 @@ def build(species="birch", stage=3, seed=1, autumn=False, street=False, wood=Fal
             args = ((0, 0, H * 0.62), R, H * 0.32, 8, 0.6, 0.9)
         if mats:
             c, rr, rz, nl, card, sz = args
-            crown(L, rnd, c, rr, rz, nl, mats, core, card * sm, keep, tips, tip_r=0.4 if street else 0.32, sz=sz)
+            crown(L, rnd, c, rr, rz, nl, mats, core, card * sm, keep, tips, tip_r=0.32, sz=sz)
         else:
             twigs(rnd, tips, bark, 2, 0.7 * s ** 0.5, 0.05)
     L.flush()

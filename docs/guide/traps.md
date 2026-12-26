@@ -63,6 +63,10 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   sprites stand on keep OpenGFX's full rect: job flags `NOCROP` and `rect=`.
 - A sprite must not draw outside its bounding box where OpenTTD doesn't sort it against neighbours
   (station roofs, bridge decks, trusses and pylons that overhang the tile). Keep every part inside its tile.
+  **Field hedges** have half of that room: a growing field redraws its own 64 columns, and the hedge of its NE or NW side is a piece that starts half a tile over.
+  Each piece stays in its own 32 columns (`terrain_fences.SIDE`, cut exactly by `palettize.EDGE_CUT`).
+  What the flicker test still counts in growing fields at 4x (up to about 130 pixels a view) is the right tip of the ground tile itself, 3 columns wide: the original
+  tile outline lies one pixel to the right of the area the game redraws. OpenGFX has it too, 1x shows 0.
   Ground sprites aren't sorted at all: a bulldozer on a waste heap that stuck out 8 px above its diamond flickered.
 - Children placed relative to the parent's top-left corner (station glass, switchyard sparks, the house lift)
   move when the parent is cropped differently: palettize `unify=True` / `child_of=`.
@@ -70,6 +74,8 @@ only a small rectangle and draws the sprites that touch it. Two rules keep parti
   (at 1x, `MarkTileDirtyByTile`). Trees, crane jibs and fences must not stick out sideways: `render.py` slides plants inwards
   (`treeplace.keep_in_tile`), `palettize.py` cuts the soft edge and warns above 1 px, and `redraw_scan.py` checks every such sprite.
 - A ground sprite is drawn before all buildings: whatever stands on it must stay inside its own diamond on screen (an HQ flag was cut off by the wing).
+- An animated building (the airport radar, 2680-2691): the part that turns changes the light on the walls by a shade, and in 8bpp a wall then jumps between two
+  palette colours. The job flag `steady=FIRST_ID` takes everything that stands still from the first frame. Render all frames together.
 - Audits: `overhang_audit.py`, `bbox_audit.py` and `alpha_audit.py` compare every sprite with OpenGFX's.
 - Engine quirks such as vehicles clipping through a bridge deck happen with OpenGFX too. Only fix what is
   worse than OpenGFX in the same scene.
@@ -79,8 +85,8 @@ The test for it: [testing.md](testing.md#flicker-test).
 ### Things that look cheap at 4x
 
 - Ball-and-stick trees inside building models: use `models/treeplace.py`, not `kit.ball`.
-- Changing the crowns in `terrain_trees.py` changes every house, park and industry with a tree in it (`tree_embed_scan.py` lists them).
-  The landscape's own broadleaves are in `wood_trees.py` (`wood=True` in the jobs) and touch nothing else.
+- Changing the skeleton or the TOWN table in `wood_trees.py`, or the spruce in `terrain_trees.py`, changes every house, park and industry with a tree in it (`tree_embed_scan.py` lists them).
+  An entry of its TREES table alone touches only the landscape (`wood=True` in the jobs).
 - Toy-box vehicles on industry tiles: build them from `trucks.py` / `vparts.py` parts (`models/industry_vehicles.py`).
 - Deep pits cut into tiles: OpenTTD crops a ground sprite 16 px below its diamond, so model a pit as one
   continuous terrain mesh and show each tile only through its own diamond (`models/industry_pit.py`).

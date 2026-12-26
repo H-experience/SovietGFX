@@ -1,4 +1,4 @@
-"""Soviet transport buildings: locomotive depot (rail), ATP garage (road depot), bus and lorry stops.
+"""Soviet road buildings: bus and lorry stops, road works, the old depot yard ground (the depots are in depots.py).
 
 Every building is laid out in a local frame and mapped onto the tile for its direction:
   u runs from the closed end (0) to the open end / entrance (16),
@@ -47,113 +47,7 @@ class Frame:
         return self.f(u, v)
 
 
-def keep_only(objs, region):
-    """Clip the objects to an x/y region (x0, y0, x1, y1) of the tile (drops the rest)."""
-    _clip(objs, *region)
-
-
-# ---------------------------------------------------------------- locomotive depot
-
-WALL, WALL2, ROOF = "#a8a49a", "#8c887e", "#4c4c4a"
-GATE = "#56604e"
-
-
-def depot_building(F, rail=True):
-    """The whole shed in local coordinates: side walls at v 1.6..2.4 and 13.6..14.4."""
-    H = 6.2 if rail else 4.6
-    u0, u1 = (1.4, 15.6) if rail else (0.6, 15.6)
-    vb, vf = (1.6, 14.4) if rail else (0.6, 15.4)
-    t = 0.8
-    mw = mat("#9c5a48", tex="brick") if rail else mat("#cec6ae", tex="brick")
-    # plinth and walls (panel concrete)
-    F.box(u0, vb, 0, u1, vb + t, H, mw)                           # back side wall
-    F.box(u0, vf - t, 0, u1, vf, H, mw)                           # front side wall
-    F.box(u0, vb, 0, u0 + t, vf, H, mw)                           # closed end wall
-    F.box(u0 - 0.05, vb - 0.05, 0, u1 + 0.05, vf + 0.05, 0.6, mat("#6c6a64", tex="panel"))
-    # ribbon windows high on the side walls, panel joints
-    glass = mat("#5c6470", rough=0.2, tex="glass")
-    for v0, v1 in ((vf, vf + 0.06), (vb - 0.06, vb)):
-        for k in range(5 if rail else 4):
-            a = u0 + 1.2 + k * ((u1 - u0 - 2.4) / (5 if rail else 4))
-            F.box(a, v0, H - 2.6, a + 2.0, v1, H - 1.0, glass)
-            F.box(a, v0 - 0.02, H - 1.85, a + 2.0, v1 + 0.02, H - 1.75, mat("#d8d4c8", tex="flat"))
-        n = 5 if rail else 4
-        step = (u1 - u0 - 2.4) / n
-        for k in range(n + 1):
-            a = u0 + 1.2 + k * step - (step - 2.0) / 2
-            F.box(a - 0.25, v0, 0.6, a + 0.25, v1 + 0.04, H - 0.5, mw)              # pilasters
-    # company colour band under the eaves, flat-ish roof
-    F.box(u0 - 0.06, vb - 0.06, H - 0.5, u1 + 0.06, vf + 0.06, H - 0.2, mat(CC, tex="flat"))
-    if rail:
-        F.gable(u0, vb, u1, vf, H, 1.6, mat(ROOF, tex="roof"))
-        # skylight lantern along the ridge
-        c = (vb + vf) / 2
-        F.box(u0 + 1.0, c - 1.4, H + 1.2, u1 - 1.0, c + 1.4, H + 2.3, mat("#6c7480", rough=0.2, tex="glass"))
-        F.gable(u0 + 1.0, c - 1.4, u1 - 1.0, c + 1.4, H + 2.3, 0.5, mat(ROOF, tex="roof"), over=0.2)
-    else:
-        F.box(u0, vb, H, u1, vf, H + 0.15, mat(ROOF, tex="roof"))
-        F.box(u0 - 0.05, vb - 0.05, H, u1 + 0.05, vb + 0.25, H + 0.6, mw)          # parapet
-        F.box(u0 - 0.05, vf - 0.25, H, u1 + 0.05, vf + 0.05, H + 0.6, mw)
-        F.box(u0 - 0.05, vb, H, u0 + 0.25, vf, H + 0.6, mw)
-        F.box(u1 - 0.25, vb, H, u1 + 0.05, vf, H + 0.6, mw)
-        F.box(u0 + 3, vb + 3, H, u0 + 4.5, vb + 4.5, H + 1.2, mat("#7c7c78", tex="metal"))   # vent
-        # which way the gate faces, readable from every side (also in the depot orientation window):
-        # a sign board above the gate that stands up over the roof edge
-        white = mat("#ecece4", tex="flat")
-        c = (vb + vf) / 2
-        gw0s, gw1s = vb + 2.0, vf - 2.0
-        F.box(u1 - 0.45, gw0s, H + 0.6, u1 - 0.2, gw1s, H + 2.1, mat("#b82418", tex="flat"))     # sign board
-        F.box(u1 - 0.47, gw0s, H + 0.6, u1 - 0.18, gw1s, H + 0.75, white)
-        F.box(u1 - 0.47, gw0s, H + 1.95, u1 - 0.18, gw1s, H + 2.1, white)
-        for v in (gw0s + 0.6, gw1s - 0.6):                                                   # its legs
-            F.box(u1 - 0.4, v - 0.08, H + 0.15, u1 - 0.25, v + 0.08, H + 0.6, mat("#5c5c58", tex="metal"))
-        o0, o1 = F.pt(u1, c), F.pt(u1 + 1.0, c)                                        # outward normal
-        nx, ny = o1[0] - o0[0], o1[1] - o0[1]
-        if nx > 0.5 or ny > 0.5:                                                       # lettering faces the camera
-            face = "x" if nx > 0.5 else "y"
-            pa, pb = F.pt(u1 - 0.18, gw0s + 0.4), F.pt(u1 - 0.18, gw1s - 0.4)
-            if face == "x":
-                text("ГАРАЖ", pa[0], min(pa[1], pb[1]), H + 0.95, 0.9, white, face="x", width=abs(pb[1] - pa[1]), depth=0.04)
-            else:
-                text("ГАРАЖ", max(pa[0], pb[0]), pa[1], H + 0.95, 0.9, white, face="y", width=abs(pb[0] - pa[0]), depth=0.04)
-
-    # open end: gate frame, open steel gate leaves folded back against the walls
-    mg = mat(GATE, rough=0.6, metal=0.3, tex="metal")
-    gw0, gw1 = (vb + 1.6, vf - 1.6) if rail else (vb + 1.2, vf - 1.2)
-    F.box(u1 - 0.5, vb, 0, u1, gw0, H, mw)
-    F.box(u1 - 0.5, gw1, 0, u1, vf, H, mw)
-    F.box(u1 - 0.5, gw0, H - 1.3, u1, gw1, H, mw)
-    F.box(u1, gw0 - 0.25, 0, u1 + 0.3, gw0, H - 1.3, mat("#3c3c3c", tex="flat"))
-    F.box(u1, gw1, 0, u1 + 0.3, gw1 + 0.25, H - 1.3, mat("#3c3c3c", tex="flat"))
-    leaf = (gw1 - gw0) / 2
-    for v in (gw0 - 0.3, gw1 + 0.05):
-        F.box(u1 + 0.3, v, 0.1, u1 + 0.3 + leaf * 0.35, v + 0.25, H - 1.5, mg)
-    # lamp over the gate, little red star on the gable
-    F.box(u1 + 0.05, (gw0 + gw1) / 2 - 0.3, H - 1.2, u1 + 0.5, (gw0 + gw1) / 2 + 0.3, H - 1.0, mat("#f0d088", emit=1.5, tex="flat"))
-    if rail:
-        F.box(u1, (vb + vf) / 2 - 0.4, H + 0.2, u1 + 0.12, (vb + vf) / 2 + 0.4, H + 1.0, mat("#c02818", tex="flat"))
-    # drainpipes and a ladder on the front wall
-    for a in (u0 + 0.4, u1 - 0.9):
-        F.box(a, vf, 0, a + 0.18, vf + 0.18, H - 0.2, mat("#5c5c58", tex="metal"))
-    return H
-
-
-@kind
-def depot(d="SE", part=None, origin=(0, 0), rail=True):
-    """part: None (all), 'back' (back side wall only), 'front' (all but the back side wall)."""
-    before = set(bpy.data.objects)
-    F = Frame(d)
-    depot_building(F, rail)
-    objs = new_objs(before)
-    if part:
-        vcut = 2.45 if rail else 1.25
-        if F.d in ("SE", "NW"):
-            region = (-5, -5, vcut, TILE + 5) if part == "back" else (vcut, -5, TILE + 5, TILE + 5)
-        else:
-            region = (-5, -5, TILE + 5, vcut) if part == "back" else (-5, vcut, TILE + 5, TILE + 5)
-        _clip(objs, *region)
-    objs = new_objs(before)
-    _shift(objs, -origin[0], -origin[1])
+ROOF = "#4c4c4a"
 
 
 @kind
@@ -266,7 +160,7 @@ def loading_shed(F, u0, u1, v0, v1, seed=0):
     F.box(u0, v0, 0, u1, v1 - 1.2, H, mb)
     F.box(u0, v0, H, u1, v1 - 1.2, H + 0.3, mat(ROOF, tex="roof"))
     F.box(u0 - 0.2, v0, H + 0.3, u1 + 0.2, v1 + 0.2, H + 0.5, mat("#9c9a92", tex="panel"))  # canopy over the dock
-    F.box(u0 - 0.2, v1 + 0.0, H + 0.3, u1 + 0.2, v1 + 0.2, H + 0.5, mat(CC, tex="flat"))
+    F.box(u0 - 0.22, v1 + 0.0, H + 0.28, u1 + 0.22, v1 + 0.23, H + 0.48, mat(CC, tex="flat"))
     F.box(u0, v1 - 1.2, 0, u1, v1, 1.1, mat("#8c887e", tex="panel"))                  # loading platform
     F.box(u0 + 0.8, v1 - 1.25, 1.1, u1 - 0.8, v1 - 1.2, 3.1, mat("#6c7464", rough=0.6, metal=0.3, tex="metal"))
     for k in range(int((u1 - u0 - 1.6) / 0.25)):

@@ -7,6 +7,59 @@ This page is updated with every version, newest first.
 [releases page](https://github.com/H-experience/SovietGFX/releases).
 **Something looks wrong?** [Open an issue](https://github.com/H-experience/SovietGFX/issues), a screenshot helps most.
 
+## 1.5 (26 Dec 2026)
+
+- Towns: prefab cities. Panel blocks, towers and public buildings in pale concrete with flat roofs replace the plaster and
+  brick houses in the centre; wooden cottages in quiet colours at the edge; building sites go up from panels
+- Town trees: real branches in every climate, and slim street trees that no longer hide streets, houses and monuments
+- Company headquarters: grows from a brick office to a main administration and a stone ministry with a tower
+- Stadiums: real roofs, benches, goals, floodlight masts and a scoreboard
+- Countryside: all field stages redrawn, dense hedges, birch and poplar rows; sunlit slopes no longer glow; softer thin
+  snow; desert rocks that no longer look like craters
+- Farm: a kolkhoz with a cowshed and cows, plank barns, hay yard, machine shed and grain bins
+- Factory: glazed sawtooth roofs, office with a garden, new tractors in the yard; cooling towers are open at the top;
+  the forest is one closed wood with clearings where it is felled
+- Bridges: open timber trestle, steel plate girder, lattice arches; piers run down to the ground
+- Aircraft: every type has its own outline and paint; helicopter rotors sit on the mast
+- Depots: motor pool garage, brick engine shed, own halls for monorail and maglev
+- Ships and harbour: redrawn ships, lighter shallow water along the coast, new buoy, dock shed and lighthouse with a
+  keeper's house; the ship depot no longer flickers
+- Airports: new control towers and radar, worn concrete with taxi lines
+- Sub-tropical climate: villages of clay houses with a felt yurt and a teahouse, a new office tower, and a copper mine
+  with a real headframe, crushers and ore heaps
+
+**Big city: old on the left, new on the right**
+
+![Big city: old on the left, new on the right](docs/changelog/1.5-01-city.jpg)
+
+**City centre: old on the left, new on the right**
+
+![City centre: old on the left, new on the right](docs/changelog/1.5-02-city-close.jpg)
+
+**Company headquarters: old on the left, new on the right**
+
+![Company headquarters: old on the left, new on the right](docs/changelog/1.5-03-headquarters.jpg)
+
+**Fields and industries: old on the left, new on the right**
+
+![Fields and industries: old on the left, new on the right](docs/changelog/1.5-04-countryside.jpg)
+
+**Farm: old on the left, new on the right**
+
+![Farm: old on the left, new on the right](docs/changelog/1.5-05-farm.jpg)
+
+**Factory: old on the left, new on the right**
+
+![Factory: old on the left, new on the right](docs/changelog/1.5-06-factory.jpg)
+
+**Stadium: old on the left, new on the right**
+
+![Stadium: old on the left, new on the right](docs/changelog/1.5-07-stadium.jpg)
+
+**Aircraft: old above, new below**
+
+![Aircraft: old above, new below](docs/changelog/1.5-08-planes.jpg)
+
 ## 1.4 (25 Dec 2026)
 
 - Monuments: all five made again as real sculptures, among them the company statue, the war memorial, the fountain

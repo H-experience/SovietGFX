@@ -67,6 +67,7 @@ MIRROR = {"arctic": _SHARED,
 # grass_half.HALVES). The extra grf is a NewGRF: there Action A (NML "replace") can swap a base sprite in one climate only,
 # and Action 5 ("replacenew") one of its own. base id -> None, or (NML's name of the Action 5 set, position in it).
 BY_ACTION_A = {i: None for i in list(range(2636, 2645)) + [2665, 2666, 2667] + list(range(2669, 2676))}
+BY_ACTION_A.update({i: None for i in range(4102, 4108)})          # the wire fence round fields (climate_jobs_terrain.py)
 BY_ACTION_A.update({94013: ("AIRPORTS", 13), 94014: ("AIRPORTS", 14)})
 
 

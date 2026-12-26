@@ -111,7 +111,7 @@ Mock and test sheets (built sprites, `tools/sgfx/mono_check.py --sheet`, `tools/
 | Top | rails | two dark rubber-tyre wear lanes, joints | dark linear-motor reaction rail along the middle, white edge lines, joints |
 | Flanks | - | steel power rails, formwork panel joints every 4 m, rain streaks | dark steel levitation rails under the wings, panel joints, rain streaks |
 | Stations (part by part: [sprite map](../guide/sprite-map.md#stations)) | half gable canopies of red-lead sheet iron on steel columns, a plastered ticket pavilion with a hipped roof | high platforms (1.6 m, the cars' floor) with a yellow tactile strip, a flat concrete slab canopy under grey felt on mushroom columns, a concrete pavilion with fins and a mosaic | own form: folded-plate concrete canopy (four folds per tile) on V columns with blue tiled plinths, a low blue platform screen with door gaps; the pavilion has the same folds |
-| Depots | brick shed | the same shed in light ribbed panels (no brick) | the same |
+| Depots | brick engine shed, slate roof, lantern | concrete hall, flat felt roof between beams, ochre panels, mosaic | concrete hall, folded plates on V columns, blue tiles |
 
 The vehicles (rail_future.py) keep their alignment: they are drawn with the railway's rail-head height;
 the guideway tops lie inside their skirts (straddle look), so on screen the beam shows only ahead of and

@@ -48,6 +48,18 @@ SIZE=7400x3700 tools/sgfx/yard.sh BUNDLE qa/ends tools/sgfx/ends_ai
 
 It prints what it could not build and then returns 1. For a new test copy `ends_ai` and change the name and short name in `info.nut`.
 
+## Bridges
+
+`bridge_view.py OUT.png --types 0,9 --lengths 4,5 --height 3 --kind road` puts whole bridges together from the sprites in a second, in the game's colours. In the game: `bridge_ai` builds
+all 13 types on both axes for rail, road, monorail and maglev, with 3 to 9 tiles, over a dip and a deep valley, a vehicle on each. The AI needs a quarter of an hour, so keep the `yard.sav`.
+
+```bash
+WAIT=3000 SIZE=11600x6000 JOBS=1 tools/sgfx/yard.sh BUNDLE qa/bridges tools/sgfx/bridge_ai ry        # spots rx ox mx gx, ry oy my gy
+AI=tools/sgfx/bridge_ai tools/sgfx/saveflicker.sh BUNDLE qa/bridges/yard.sav qa/flicker/br ry:80:35:0
+```
+
+Aircraft: `YEAR=2030 tools/sgfx/yard.sh BUNDLE qa/planes tools/sgfx/plane_ai` flies every type between two airports.
+
 ## Stations
 
 `station_ai` builds stations with 1, 2, 3, 4 and 8 platforms, 1 to 7 tiles long, on both axes, 8 platforms built one at a time, and some of each other rail type,
@@ -56,6 +68,12 @@ with trains waiting in them. Spots: `rx_4` (rail, X axis, 4 platforms, long ones
 ```bash
 YEAR=2030 SIZE=3840x2160 JOBS=4 tools/sgfx/yard.sh BUNDLE qa/stations tools/sgfx/station_ai       # add spots to photograph only those
 ```
+
+Airports: `YEAR=2010 tools/sgfx/yard.sh BUNDLE qa/airports tools/sgfx/airport_ai` builds all nine types with aircraft, and road depots, which stand on the same
+concrete (2634). `CLIMATE=arctic SNOWCOV=100` puts them in the snow. The flicker test there: `AI=tools/sgfx/airport_ai tools/sgfx/saveflicker.sh BUNDLE qa/airports/yard.sav ...`.
+
+Fields: `FAST=1 YEAR=1980 tools/sgfx/yard.sh BUNDLE qa/fields tools/sgfx/fields_ai` builds farms on flat land and hills and waits three years for all stages and
+fences; `CLIMATE=arctic SNOWCOV=0` or `CLIMATE=tropic DESERT=0` for the others. `FAST=1` runs without a picture, years in seconds (for AIs that only wait).
 
 Trees: `YEAR=1980 TREES=2 tools/sgfx/yard.sh BUNDLE qa/woods tools/sgfx/woods_ai` runs a double track, signals and a road through woods of all ages, with a few
 hills. `CLIMATE=arctic SNOWCOV=100` is deep snow, `CLIMATE=tropic DESERT=100` desert.
@@ -96,7 +114,7 @@ More tools to run by hand:
 | `overhang_audit.py`, `bbox_audit.py`, `alpha_audit.py` | pixels outside OpenGFX's sprite or the bounding box, or opaque where OpenGFX is transparent |
 | `depth_table.py`, `depth_compare.py` | how far 8bpp is from 32bpp, per sprite group or for two shots of one view |
 | `roadshift.py`, `climveh_shift.py`, `shipshift.py` | vehicles against OpenGFX's position ([alignment.md](alignment.md#vehicles)) |
-| `tools/sgfx/blend.sh tools/sgfx/tree_embed_scan.py qa/trees.json` | which sprites contain trees from `treeplace.py` and must be re-rendered when `terrain_trees.py` or `climate_trees.py` change (not `wood_trees.py`). **Needs Blender** |
+| `tools/sgfx/blend.sh tools/sgfx/tree_embed_scan.py qa/trees.json` | which sprites contain trees from `treeplace.py` and must be re-rendered when `wood_trees.py`, `terrain_trees.py` or `climate_trees.py` change. **Needs Blender** |
 
 ## Contact sheets
 
@@ -124,6 +142,8 @@ More tools to run by hand:
 | `monogame.sh`, `mono_shot.sh`, `mono_portals.sh` | monorail and maglev: a test yard, shots from a savegame, tunnel portals per climate |
 | `water_ingame.sh`, `water_hills_ingame.sh`, `water_canal_ingame.sh` + `water_diff.py` | water at every zoom level, in two animation steps |
 | `glow_film.sh` + `glow_diff.py`, test AI `glow_ai` | flames and lamps as a film, what changes in it, GIFs ([glow.md](glow.md)) |
+| `LAND=generated YEAR=1990 yard.sh`, test AI `ship_ai` | ships in all eight headings on a ring at sea, waiting at docks on all four sides, in locks and on aqueducts of both axes |
+| `yard.sh BUNDLE OUT tools/sgfx/garage_ai` | road and rail depots of every type in all four directions, vehicles going in and out. No trams: the original vehicles have none |
 | `LAND=generated YEAR=1990 yard.sh`, test AI `depot_ai` | ship depots on both axes, on sea, canal and river, with four sizes of ships going through; film them with `glow_film.sh` |
 | `fx_ingame.sh` | smoke and sparks: several shots of one tile |
 | `flicker_ingame.sh`, `ind_flicker.sh`, `mono_flicker.sh` + `flicker_diff.py` | flicker, below |

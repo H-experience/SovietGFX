@@ -30,11 +30,11 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Monuments, parks, company statue | 1454–1457, 2632 (tropic copies 201454, 201455) | jobs.py, climate_jobs_houses.py | models/monuments.py (list), mon_square.py, mon_memorial.py, sculpt_a.py |
 | Ground: grass, clear, rough, rocky (second set 4042–4060), concrete | 3924–4060, 1420; the same concrete as paved plots: 1536–1544, 1562, 1564, 4404, 4434, 4458, 4462 | jobs_terrain.py, jobs_town.py, climate_jobs_houses.py | terrain_gen.py (painted), terrain_grass.py, terrain_meadow.py, terrain_rough.py |
 | Fields | 4126–4296 | jobs_terrain.py | climate_terrain.py (painted; `rebuild_all.sh --only climates`, not `terrain`), terrain_fields.py |
-| Field fences and hedges | 4090–4125 | jobs_terrain.py | models/terrain_fences.py |
+| Field fences and hedges | 4090–4125, 104102–104107, 204102–204107 (Action A in the extra grf) | jobs_terrain.py | models/terrain_fences.py |
 | Snow and desert ground | 4493–4568 (snow), 204493–204568 (desert) | climate_jobs_terrain.py | climate_terrain.py (painted) |
-| Trees (all sets), roadside tree | 1576–1946, 4626 | jobs_terrain.py, climates | models/wood_trees.py (broadleaves, pine, larch), terrain_trees.py and climate_trees.py (spruce, Siberian pine, juniper, roadside tree) |
+| Trees (all sets), roadside tree | 1576–1946, 4626 | jobs_terrain.py, climates | models/wood_trees.py (broadleaves, pine, larch, roadside lime and poplar), terrain_trees.py and climate_trees.py (spruce, Siberian pine, juniper, arctic roadside spruce) |
 | Roads, lights, road works | 1313–1350, 1406–1407, 1414–1419 | jobs_infra.py | models/infra.py, infra_bld.py |
-| Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 (road depot) | jobs_infra.py | models/infra_rail.py, infra_bld.py |
+| Track, fences, crossings, depots | 1005–1036, 1301–1308, 1370–1377, 1063–1068, 1408–1413 (road depot) | jobs_infra.py | models/infra_rail.py, depots.py, infra_bld.py |
 | Signals (base), stations, bay stops | 1275–1290, 1069–1086, 2692–2723 | jobs_infra.py | models/infra*.py, infra_station.py |
 | Snow and desert track, roads, crossings, tunnel portals | 1037–1062, 1351–1369, 1378–1381, 2397–2404, 2421–2428 + climate copies | climate_jobs_infra.py | models/climate_infra.py |
 | Tunnels, bridges | 2365–2372, 2389–2396, 2437–2580 | jobs_infra.py | models/infra_tunnel.py, infra_bridge.py |
@@ -46,12 +46,12 @@ Many jobs come from loops, so searching the job files for an id often finds noth
 | Arctic / tropic lorries, wagons, locomotives | inside 2757–2904, 3017–3072, 3140–3667 (base grf, not climate copies) | climate_jobs_vehicles.py | models/climate_vehicles.py |
 | Ships, aircraft (+ rotors) | 3669–3700, 3741–3904 | jobs_rail.py | models/ships.py, planes.py |
 | Sea, shores, rivers, canals, sea rocks | 4061–4069 + extra 90000–90411 | jobs_water.py | water_gen.py (painted) |
-| Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003, buoy 693 | jobs_extra.py | models/extra_*.py, extra_found.py |
+| Catenary, extra signals, drive-through stops, one-way, waypoints, foundations | extra 91000–92089, base 990–1003, buoy 693 | jobs_extra.py | models/extra_*.py, extra_found.py; buoy: models/industry_objects.py |
 | Trams, sloped track, locks, aqueducts | extra 93000–93407 | jobs_trams.py | models/trams*.py |
 | Rail waypoint, snowy locks, disaster vehicles | extra 97000–97105, base 3905–3923 | jobs_small.py | models/extra_waypoint.py, trams_locks.py (snow=), disaster.py |
 | Smoke, sparks, explosions | 3073–3089, 3701–3740 | jobs_industry.py | models/effects.py |
 | Toolbar icons and cursors of buildings, bridge list, airport previews | about 60 base ids, extra 97120–97138 (list: `icons.py`) | – | icons.py: puts the current 4x sprites together and scales them. **Run it again after changing a depot, station, stop, bridge, tunnel, airport, dock, HQ, lighthouse or transmitter** (12 s, no Blender) |
-| Shared helpers | | | roofs.py (slate, iron, felt, chimneys), site.py (building sites), industry_detail.py (fans, hoppers, cranes, railings), treeplace.py (trees and shrubs inside other sprites: the crowns of terrain_trees.py, not the landscape's wood_trees.py), infra_shade.py (side shading) |
+| Shared helpers | | | roofs.py (slate, iron, felt, chimneys), site.py (building sites), industry_detail.py (fans, hoppers, cranes, railings), treeplace.py (trees and shrubs inside other sprites: the TOWN shapes of wood_trees.py, the spruce of terrain_trees.py, the conifers of climate_trees.py), infra_shade.py (side shading) |
 | Sub-arctic / sub-tropical (houses, industries, terrain, climate copies) | 100000+ / 200000+, 4418–4625, 2161–2172, 2184–2292, 2341–2364 | jobs_climates.py, climate_jobs_*.py | models/climate_*.py, climate_terrain.py |
 
 ## Stations

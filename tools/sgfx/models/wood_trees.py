@@ -1,8 +1,8 @@
-"""The landscape's broadleaves, Scots pine and larch (sprites 1576..1946), one grown skeleton per tree.
+"""The landscape's broadleaves, Scots pine and larch (sprites 1576..1946, 4626) and the trees in towns, one grown skeleton per tree.
 
-Reached through terrain_trees.build(wood=True) and climate_trees.build(wood=True), which only the landscape jobs
-pass: trees planted inside houses, parks and monuments (treeplace.py) keep the older lobe crowns of
-terrain_trees.crown(). Spruce, Siberian pine and juniper have no entry in TREES and stay with conifer_body().
+Reached through terrain_trees.build(wood=True) and climate_trees.build(wood=True) for the landscape, through their street=True
+for the roadside trees, and through treeplace.py (town=True, the planted shapes of TOWN) for the trees in house plots, parks,
+monuments and industries. Spruce, Siberian pine and juniper have no entry in TREES and stay with conifer_body().
 
 How a tree is made (no lobes, so nothing can read as a ball):
 1. A field f(p) says where foliage is: the outline of the species (prof: radius over height, bent and uneven round
@@ -17,7 +17,7 @@ How a tree is made (no lobes, so nothing can read as a ball):
 stage as in terrain_trees.py: 0..2 growing, 3 grown, 4 thinning, 5 dying, 6 dead."""
 import math, random
 import numpy as np
-from mathutils import Vector, kdtree, noise
+from mathutils import Matrix, Vector, kdtree, noise
 from kit import mat
 
 SCALE = {0: 0.36, 1: 0.56, 2: 0.82, 3: 1.12, 4: 1.12, 5: 1.12, 6: 1.12}
@@ -77,7 +77,31 @@ TREES = {
     "camelthorn": dict(H=1.8, R=1.8, z0=0.02, prof=((0, 0.8), (0.4, 1), (0.75, 0.8), (1, 0.35)), gap=0.2, feat=0.45, stems=5, fork=0.4, lean=1.0,
                        card=0.2, stretch=1.7, thin=0.6, cols=("#7a9428", "#86a032", "#6c8622"), bark=("#7a6448",)),
 }
-SOUTH = {"chinar", "walnut", "karagach", "mulberry", "apricot", "pistachio", "turanga", "willow", "poplar_pyr", "oleaster",
+# The trees people plant: in house plots, parks and along streets (build(town=True), through treeplace.py). The same skeletons and leaves,
+# but nursery shapes: a clear trunk pruned up above people's heads, an even crown, and masses large enough to read on a tree only 20
+# pixels tall at 1x (feat, card). What is not here stands in a town as it does in the forest.
+TOWN = {
+    "lime": dict(R=4.5, z0=0.27, prof=((0, 0.55), (0.25, 1), (0.55, 0.9), (0.82, 0.58), (1, 0.15)), feat=0.7, gap=0.2, edge=0.7, fork=0.6),
+    "maple": dict(R=4.4, z0=0.3, prof=((0, 0.6), (0.3, 1), (0.65, 0.92), (0.88, 0.6), (1, 0.2)), feat=0.66, gap=0.22),
+    "chestnut": dict(H=14.0, R=4.7, z0=0.26, prof=((0, 0.7), (0.25, 1), (0.6, 0.94), (0.85, 0.66), (1, 0.25)), squash=1.9, feat=0.7, gap=0.2, edge=0.66,
+                     fork=0.45, tr=1.2, card=0.42, cols=("#4c6a1e", "#587624", "#44601a"), bark=("#54483e", "#443a32")),
+    "poplar": dict(H=20.0, R=3.0, z0=0.16, prof=((0, 0.5), (0.2, 0.95), (0.5, 1), (0.8, 0.7), (1, 0.15)), squash=0.55, feat=0.9, gap=0.14, edge=0.8,
+                   fork=0.85, rise=1.2, asym=0.08, tr=0.85, cols=("#56722c", "#607c32", "#4c6826"), bark=("#6c665c", "#565048")),
+    "rowan": dict(H=9.0, R=2.9, z0=0.28, prof=((0, 0.45), (0.3, 0.95), (0.65, 1), (0.88, 0.65), (1, 0.25)), squash=1.1, feat=0.7, gap=0.24, edge=0.66,
+                  fork=0.5, rise=0.5, bloom="#8e4a24", bloomed=0.12, cols=("#66802c", "#728a34", "#5a7226"), bark=("#7a746a", "#645e56")),
+    "birch": dict(R=3.7, feat=0.72, gap=0.2),
+    "oak": dict(feat=0.62, gap=0.2),
+    # the avenue lime (sprite 4626): one sprite, a tree every 8 m on both sides, so slim enough for sky and house between
+    # two crowns, clear of the pavement, and without a lean or a bough that the eye finds again in every tree of the row
+    "street_lime": dict(H=15.5, R=3.7, z0=0.3, prof=((0, 0.5), (0.25, 0.95), (0.5, 1), (0.8, 0.66), (1, 0.15)), squash=1.4, feat=0.56, gap=0.27, edge=0.75, tr=0.75,
+                        asym=0.05, fork=0.75, rise=0.5, cols=("#5c7a24", "#68862c", "#52701e"), bark=("#4c443c", "#3e3832")),
+    "chinar": dict(R=4.8, feat=0.66),
+    # a yard's low fruit bush on several stems, wider than high, with a broken outline (its smooth forerunner read as a green ball)
+    "pomegranate": dict(H=3.8, R=2.0, z0=0.1, prof=((0, 0.5), (0.35, 0.95), (0.7, 1), (1, 0.45)), gap=0.26, edge=0.55, asym=0.3, feat=0.6, stems=4, fork=0.4,
+                        lean=0.6, card=0.3, cols=("#567c28", "#64882e", "#4c6e20"), bark=("#6a5a48", "#584a3c")),
+    "karagach": dict(feat=0.66),
+}
+SOUTH = {"pomegranate", "chinar", "walnut", "karagach", "mulberry", "apricot", "pistachio", "turanga", "willow", "poplar_pyr", "oleaster",
          "tamarisk", "saxaul", "camelthorn"}
 # autumn: straw, ochre, tan and a rest of green. The light of the scene turns a pure yellow albedo peach, so these lean green.
 AUTUMN = {"birch": ("#a8a034", "#988f2e", "#8e9430"),
@@ -398,7 +422,7 @@ def foliage(L, f, t, s, rnd, tones, pos, bloom=None):
         along = None
         if t["hang"] and rnd.random() < 0.7:
             along = Vector((rnd.gauss(0, 0.25), rnd.gauss(0, 0.25), -1))
-        m = bloom if bloom is not None and tone > 0.6 and rnd.random() < 0.28 else tones(p, tone, rnd, f.R * 0.7)
+        m = bloom if bloom is not None and tone > 0.6 and rnd.random() < t.get("bloomed", 0.28) else tones(p, tone, rnd, f.R * 0.7)
         L.card(m, p, nrm, size, rnd, stretch=t["stretch"], thin=t["thin"], along=along)
         got += 1
         if t["hang"] and v < 0.16 and nrm.z < 0.62 and rnd.random() < 0.09 * t["hang"]:
@@ -537,11 +561,34 @@ def larch(L, t, H, R, s, stage, rnd, tones, bark, snow, winter):
                 L.card(tones(p, tone, rnd, R), p, nrm, card * rnd.uniform(0.7, 1.2), rnd, stretch=1.3, thin=0.8)
 
 
-def build(species, stage=3, seed=1, autumn=False, winter=False):
+KERB = 1.7           # metres along x and y
+
+
+def to_kerb(before):
+    """Moves the objects that are not in before, a roadside tree, onto the pavement: OpenTTD puts the trees of a road at 0 and 12 m
+    across it (road_land.h), on the back edge of one pavement and on the asphalt beside the other; ours are 0..3 and 12.5..16 m."""
+    import bpy
+    for o in bpy.data.objects:
+        if o not in before:
+            o.matrix_world = Matrix.Translation((KERB, KERB, 0)) @ o.matrix_world
+
+
+def street(species, seed, h):
+    """A roadside tree (sprites 4626, 204626): one sprite, two on each side of every road tile."""
+    import bpy
+    before = set(bpy.data.objects)
+    build(species, 3, seed, town=True, h=h)
+    to_kerb(before)
+
+
+def build(species, stage=3, seed=1, autumn=False, winter=False, town=False, h=None):
+    """town: the planted shapes of TOWN. h: the height wanted in metres; the leaves keep their size, so a small tree does not turn to dust."""
     from models import terrain_trees as TT
-    t = dict(D, **TREES[species])
+    t = dict(D, **TREES.get(species, {}))
+    if town:
+        t.update(TOWN.get(species, {}))
     rnd = random.Random(seed * 31 + stage)
-    s = SCALE[stage]
+    s = h / t["H"] if h else SCALE[stage]
     H, R = t["H"] * s * rnd.uniform(0.93, 1.05), t["R"] * s * rnd.uniform(0.92, 1.05)
     L = TT.Leaves()
     mute = 0.45 if species in SOUTH else t["mute"]
@@ -549,7 +596,7 @@ def build(species, stage=3, seed=1, autumn=False, winter=False):
     snow = mat(SNOW, rough=0.6, tex="flat") if winter and stage != 6 else None
     cols = AUTUMN.get(species, AUTUMN_ANY) if autumn else t["cols"]
     turn = None if stage != 5 or autumn else NEEDLES_DYING if species == "pine" else AUTUMN.get(species, AUTUMN_ANY)
-    tones = Tones(cols, mute, rnd, turn, 0.4, DARK if species in ("oak", "pine", "chinar", "walnut", "karagach", "mulberry") else LEVELS)
+    tones = Tones(cols, mute, rnd, turn, 0.4, DARK if species in ("oak", "pine", "chestnut", "chinar", "walnut", "karagach", "mulberry") else LEVELS)
     if species == "larch":
         larch(L, t, H, R, s, stage, rnd, tones, bark, snow, winter)
         L.flush()
@@ -580,7 +627,7 @@ def build(species, stage=3, seed=1, autumn=False, winter=False):
                 lost.add(i)
         keep = [i for i in range(len(pos)) if i not in lost]
         pos, par = subset(pos, par, keep)
-    tr = (0.12 + 0.0185 * H) * t["tr"] / t["stems"] ** 0.4
+    tr = (0.12 * (min(1.0, h / 9.0) if h else 1.0) + 0.0185 * H) * t["tr"] / t["stems"] ** 0.4
     bough = {"birch": "#6a5650", "poplar_pyr": "#66705a"}.get(species)       # only the trunk and the thick limbs are white
     bough = TT.barkmat(bough) if bough and stage != 6 else None
     dice = rnd.getstate()
@@ -589,7 +636,7 @@ def build(species, stage=3, seed=1, autumn=False, winter=False):
         tubes(L, pos, par, tr, bark, rnd, H, 0.05 if bare else 0.045, snow=snow, bough=bough, skin=t["skin"] if stage != 6 else "")
     wood(rnd)
     if winter and stage != 6:
-        haze(L, pos, par, s, rnd, TWIG[species], n=11, length=1.6, droop=1.3, z0=f.zb, thin=0.055)
+        haze(L, pos, par, s, rnd, TWIG.get(species, TWIG["birch"]), n=11, length=1.6, droop=1.3, z0=f.zb, thin=0.055)
     elif not bare:
         bloom = TT.leafmat(t["bloom"], mute=0.45) if t.get("bloom") and stage in (2, 3) else None
         G = TT.Leaves()

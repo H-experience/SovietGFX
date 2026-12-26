@@ -31,9 +31,13 @@ SLATE_OLD = ((5, "#70726a"), (3, "#6a6c62"), (2, "#787a72"), (2, "#666e5c"), (1,
 LICHEN = ("#a08c58", "#8c8c60", "#5c6648")             # orange-yellow lichen, grey-green lichen, moss
 TIN = {
     "green": ((10, "#4a6236"), (4, "#4d653a"), (3, "#475e33"), (1, "#546a40"), (0.6, "#5e5040")),
+    "brown": ((10, "#7e4a3a"), (4, "#7a4738"), (3, "#764434"), (1, "#86503e"), (0.6, "#6c4a3c")),      # iron minium, years later
     # red-brown (сурик): picked so the rendered 1x colour sits on the DOS palette's dull brick reds (124/125)
     # in 8bpp, with little tonal spread (a wider spread dithered into orange / olive speckle and stripes)
     "red": ((10, "#9c3830"), (4, "#9a3a31"), (3, "#96362e"), (1, "#a03c32"), (0.6, "#8a3c30")),
+    # the suburbs of the prefab city (1.5): grey-green paint gone dull, and one rusty roof among them
+    "mossy": ((10, "#5a6656"), (4, "#5e6a59"), (3, "#566252"), (1, "#667060"), (0.6, "#6a6250")),
+    "rust": ((10, "#745146"), (4, "#785548"), (3, "#6e4e44"), (1, "#80604f"), (0.6, "#666058")),
     "grey": ((10, "#6a6c6a"), (4, "#676967"), (3, "#6e706e"), (1, "#747674"), (0.6, "#6a5a4c")),
     "zinc": ((10, "#7a7e7e"), (4, "#767a7a"), (3, "#808484"), (1, "#6e706e"), (0.6, "#76645a")),
 }
@@ -119,7 +123,7 @@ class Acc:
 class Face:
     """One slope: eave start E (at z0), eave direction t, inward direction w (both horizontal unit vectors),
     eave length L, horizontal run R to the ridge, slope s = rise / run; at inward distance v the slope spans
-    u = a0 * v .. L - a1 * v (a = 1 at a hip, 0 at a gable)."""
+    u = a0 * v .. L - a1 * v (a = 1 at a hip, 0 at a gable, -1 at a valley)."""
 
     def __init__(self, E, t, w, L, R, s, a0, a1):
         self.E, self.t, self.w, self.L, self.R, self.s, self.a0, self.a1 = E, t, w, L, R, s, a0, a1
@@ -137,6 +141,10 @@ class Face:
 
     def hi(self, v):
         return self.L - self.a1 * v
+
+    def ends(self):
+        """The ends of the slope along the eave; past 0 .. L where it widens upwards, at a valley (a = -1)."""
+        return min(0.0, self.lo(self.R)), max(self.L, self.hi(self.R))
 
     def clamp(self, u, v):
         return min(max(u, self.lo(v)), self.hi(v))
@@ -273,9 +281,9 @@ def _rib(acc, f, u, va, vb, w, hgt, m, lift0=0.0):
 def _rib_span(f, u, w):
     """How far up the slope a rib at u reaches before it meets a hip line."""
     vb = f.R
-    if f.a0:
+    if f.a0 > 0:
         vb = min(vb, (u - w) / f.a0)
-    if f.a1:
+    if f.a1 > 0:
         vb = min(vb, (f.L - u - w) / f.a1)
     return vb
 
@@ -285,15 +293,16 @@ def _cover_tin(acc, f, rnd, paint="green", pitch=0.7, sheet=1.4, seam_h=0.11, se
     (staggered), per-sheet tone: faded, repainted and the odd rusty sheet."""
     pal = TIN[paint]
     metal = 0.35 if paint in ("grey", "zinc") else 0.15
-    n = max(1, int(round(f.L / pitch)))
-    p = f.L / n
+    u0, u1 = f.ends()
+    n = max(1, int(round((u1 - u0) / pitch)))
+    p = (u1 - u0) / n
     nrow = max(1, int(math.ceil(f.R * f.k / sheet)))
     dv = f.R / nrow
     b = kit.hexrgb(pal[0][1])
     seam_k = 1.06 if paint == "red" else 1.2      # red seams: soft, or 8bpp picks orange for every seam
     seam = mat(tuple(min(1.0, c * seam_k) for c in b), rough=0.45, metal=metal, tex="metal")   # the seams catch the light
     for i in range(n):
-        ua, ub = i * p, (i + 1) * p
+        ua, ub = u0 + i * p, u0 + (i + 1) * p
         cuts = [r * dv for r in range(nrow)] + [f.R]
         if i % 2 and nrow > 1:                           # the cross seams of neighbouring panes are staggered
             cuts = [0.0] + [r * dv + dv / 2 for r in range(nrow - 1)] + [f.R]
@@ -308,10 +317,11 @@ def _cover_tin(acc, f, rnd, paint="green", pitch=0.7, sheet=1.4, seam_h=0.11, se
             lift = 0.012 + 0.006 * (r % 2)                   # the cross seam: a tiny step
             acc.poly([f.p(c0, va, lift), f.p(c1, va, lift), f.p(d1, vb, lift), f.p(d0, vb, lift)], m, out=f.n)
         if i > 0:
-            u = i * p
+            u = u0 + i * p
+            va = max(0.0, -u, u - f.L)                       # beside a valley the seam starts up the slope
             vb = _rib_span(f, u, seam_w)
-            if vb > 0.05:
-                _rib(acc, f, u, 0.0, vb, seam_w, seam_h, seam, lift0=0.012)
+            if vb > va + 0.05:
+                _rib(acc, f, u, va, vb, seam_w, seam_h, seam, lift0=0.012)
     # the folded drip edge along the eave
     acc.poly([f.p(f.lo(0), 0, 0.0), f.p(f.hi(0), 0, 0.0), f.p(f.hi(0), 0, 0.03), f.p(f.lo(0), 0, 0.03)],
              seam, out=_add((0, 0, 0), f.w, -1))

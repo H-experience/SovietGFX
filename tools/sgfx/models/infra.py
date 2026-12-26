@@ -229,6 +229,15 @@ def arc(cx, cy, r, a0, a1, n=24):
     return [(cx + r * math.cos(a0 + (a1 - a0) * i / n), cy + r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
 
 
+def past_edges(pts, by=1.0):
+    """An arc across the tile, running straight on past both tile edges, as the arms of straight roads do. An arc that ends
+    exactly on the edge leaves the outermost pixels of the tile's stepped outline to the grass: a dotted green line between two bends."""
+    def on(p, q):
+        d = math.hypot(p[0] - q[0], p[1] - q[1])
+        return (p[0] + (p[0] - q[0]) / d * by, p[1] + (p[1] - q[1]) / d * by)
+    return [on(pts[0], pts[1])] + pts + [on(pts[-1], pts[-2])]
+
+
 # ---------------------------------------------------------------- road layout
 
 A, B = 3.2, 12.8           # asphalt edges across the road (lanes centred near 5.5 and 10.5)
@@ -293,8 +302,8 @@ def annulus(cx, cy, r0, r1, n=24):
     a0, a1 = corner_angles(cx, cy)
     if a1 < a0:                          # always counter-clockwise: a face pointing down is shaded as an
         a0, a1 = a1, a0                  # underside (infra_shade), which made two of the four bends dark
-    outer = arc(cx, cy, r1, a0, a1, n)
-    inner = arc(cx, cy, r0, a1, a0, n)
+    outer = past_edges(arc(cx, cy, r1, a0, a1, n))
+    inner = past_edges(arc(cx, cy, r0, a1, a0, n))
     return outer + inner
 
 
@@ -315,7 +324,7 @@ def kerb_lines(bits, a=A, b=B):
     if is_curve(bits):
         cx, cy = CURVES[bits]
         a0, a1 = corner_angles(cx, cy)
-        return [arc(cx, cy, a, a0, a1), arc(cx, cy, b, a0, a1)]
+        return [past_edges(arc(cx, cy, r, a0, a1)) for r in (a, b)]
     lines = []
     have = set(arms(bits))
     # arm sides: from the tile edge to the centre square

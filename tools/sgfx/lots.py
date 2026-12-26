@@ -21,7 +21,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from lots_spec import LOTS, PAVED, SLABS_ON
+from lots_spec import LOTS, PAVED, PITCH, SLABS_ON
 S = os.path.join(ROOT, "sprites", "soviet")
 STORE = os.path.join(S, "lots")
 SS = 4
@@ -194,10 +194,10 @@ def _put(w, h, x0, y0, a, ax, ay):
 def layers(sid, z):
     """(ground rgba, render rgba, x, y) at zoom z on one canvas, x / y = its offset from the sprite origin."""
     sp = spec(sid)
-    g, gx, gy = painted(sp, sid, z, not sp.flat)
+    g, gx, gy = painted(sp, sid, z, not sp.flat or sid in PITCH)
     ox, oy = origin(sid)
     gx, gy = gx + ox * z, gy + oy * z
-    ov = overlay(sid)
+    ov = pitch(sid) if sid in PITCH else overlay(sid)
     if ov is None:
         return g, np.zeros(g.shape), gx, gy
     im, x, y = ov
@@ -210,6 +210,23 @@ def layers(sid, z):
     if k > 1:
         big = big.convert("RGBa").resize((w, h), Image.BOX).convert("RGBA")
     return _put(w, h, X, Y, g, gx, gy), np.asarray(big).astype(float), X, Y
+
+
+def pitch(sid):
+    """overlay() of a stadium tile with what its three neighbours show: one scene, so the white lines and the goals run
+    through the joints, where finish.py would otherwise have to guess the pixels of the straightened edge."""
+    first = min(i for i in PITCH if sid - i < 4 and i <= sid)
+    u, v = divmod(sid - first, 2)
+    parts = []
+    for n in range(4):
+        im, x, y = overlay(first + n)
+        a, b = n // 2 - u, n % 2 - v
+        parts.append((im.convert("RGBA"), x + (b - a) * 32 * SS, y + (a + b) * 16 * SS))
+    X, Y = min(p[1] for p in parts), min(p[2] for p in parts)
+    all_ = Image.new("RGBA", (max(p[1] + p[0].width for p in parts) - X, max(p[2] + p[0].height for p in parts) - Y), (0, 0, 0, 0))
+    for im, x, y in parts:
+        all_.alpha_composite(im, (x - X, y - Y))
+    return all_, X, Y
 
 
 def compose(sid, z):
@@ -231,7 +248,9 @@ def compose(sid, z):
             if z > 1:
                 thin = tile[:, tip] & (o[:, tip, 3] < 250) & (o[:, c:c + 1, 3] >= 250)
                 o[:, tip] = np.where(thin[..., None], o[:, c:c + 1], o[:, tip])
-    if sp.flat:                                     # only what stands up may cross the tile's upper edges (a fence, a roof)
+    if sid in PITCH:
+        o[~tile] = 0
+    elif sp.flat:                                   # only what stands up may cross the tile's upper edges (a fence, a roof)
         op = (o[..., 3] > 127) & ((o[..., :3].max(-1) >= 24) | (o[..., 3] > 250))         # no shadow out there
         top = np.where(tile.any(0), tile.argmax(0), -1)[None]
         i = np.arange(o.shape[0])[:, None]
@@ -296,7 +315,8 @@ def make(sid, job):
         for z in (1, 2, 4):
             k = SS // z
             share = mag.reshape(H * z, k, W * z, k).mean((1, 3))
-            masks[z] = share, -z * (W // 2 - 1), -z * H // 2
+            rest = (n[..., :3] * ~mag[..., None]).reshape(H * z, k, W * z, k, 3).sum((1, 3)) / np.maximum((~mag).reshape(H * z, k, W * z, k).sum((1, 3)), 1)[..., None]
+            masks[z] = share, rest, -z * (W // 2 - 1), -z * H // 2
         votes = P.magenta_votes(can)
     for z in (4, 2, 1):
         a, x, y, _ = compose(sid, z)
@@ -304,8 +324,12 @@ def make(sid, job):
         a = a.copy()
         has = False
         if z in masks:
-            sh, mx, my = masks[z]
-            sel = (sh[y - my:y - my + a.shape[0], x - mx:x - mx + a.shape[1]] >= 0.4) & (a[..., 3] > 0)
+            sh, rest, mx, my = masks[z]
+            cut = np.s_[y - my:y - my + a.shape[0], x - mx:x - mx + a.shape[1]]
+            sel = (sh[cut] >= 0.4) & (a[..., 3] > 0)
+            if job.get("cc_clean") and z < 4:   # a little paint in a pixel: only its surroundings
+                few = (sh[cut] > 0) & ~sel & (a[..., 3] == 255)
+                a[few, :3] = rest[cut][few]
             if sel.any():
                 has = True
                 v = np.minimum(255, a[..., :3].max(-1).astype(int) * 128 // P.CC_REF)
@@ -370,6 +394,8 @@ def store(job, renderdir):
     """Keep a fresh render as layer 3 (cropped, clean of the soft edge outside the redrawn area)."""
     import palettize as P
     im = P.render_of(job, renderdir).convert("RGBA")
+    if job.get("cc_clean"):                     # no purple rim round cloths and letters (palettize.settle_cc)
+        im = P.settle_cc(im, 1)
     a = np.asarray(im).copy()
     a[a[..., 3] < 6] = 0
     os.makedirs(STORE, exist_ok=True)

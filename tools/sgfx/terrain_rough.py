@@ -578,13 +578,14 @@ def steep(k):
     return 0.45 if k > 14 else 0.0
 
 
-# radii of the stones on a rocky tile: many of middling size and no single large one, which would show the repeat
-SIZES = {"rocks": (1.7, 1.4, 1.2, 1.0, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25),
-         "rocksb": (1.6, 1.5, 1.05, 0.95, 0.85, 0.7, 0.6, 0.5, 0.45, 0.45, 0.35, 0.35, 0.35, 0.3, 0.3, 0.25)}
+# radii of the stones on a rocky tile: many of middling size, the largest hardly larger than the next five. Up to 1.4 one or
+# two led (1.7), and from far away a rocky field was a grid of those two
+SIZES = {"rocks": (1.3, 1.25, 1.2, 1.1, 1.05, 0.95, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.45, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25),
+         "rocksb": (1.35, 1.25, 1.15, 1.1, 1.0, 0.9, 0.8, 0.7, 0.6, 0.55, 0.45, 0.45, 0.4, 0.35, 0.35, 0.3, 0.3, 0.25, 0.25)}
 
 
 def stones(name, k):
-    pick = 0 if k else 50000                                # the flat tile: the best of a dozen, chosen by eye (so in draw())
+    pick = 0 if k else {"rocks": 50300, "rocksb": 50800}[name]      # the flat tile: of 18 the one where no spot stands out at 1x
     if name == "rocksb":
         pick = {3: 40, 7: 120, 16: 80}.get(k, pick)         # on these slopes a stone hung over the tile's outline
     if name == "rocks":

@@ -21,19 +21,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jobs
 
 AREAS = {
-    "town": {"bld", "town", "lots", "monuments", "empty"},
+    "town": {"bld", "cityblock", "town", "lots", "monuments", "empty"},
     "vehicles": {"veh", "rail", "ships", "planes", "climate_vehicles", "disaster"},
     "terrain": {"terrain_ground", "terrain_trees", "terrain_fences"},
     "water": {"water_painted"},
-    "infra": {"infra", "infra_rail", "infra_bld", "infra_station", "infra_tunnel", "infra_bridge",
+    "infra": {"infra", "infra_rail", "infra_bld", "depots", "infra_station", "infra_tunnel", "infra_bridge",
               "infra_mono", "extra_waypoint", "extra_rail", "extra_road", "extra_found", "trams", "trams_locks", "trams_aqueduct"},
     "industry": {"industry", "effects"},
     "climates": {"climate_ground", "climate_infra", "climate_trees", "climate_industry", "climate_town",
                  "climate_south"},
 }
 # vehicle models whose company colour gets veh_defringe.py (the climate vehicles of models/climate_vehicles.py
-# use base ids inside the same 2733-3904 range; ships and effects are left alone)
-DEFRINGE = {"veh", "rail", "planes", "climate_vehicles"}
+# use base ids inside the same 2733-3904 range; effects are left alone)
+DEFRINGE = {"veh", "rail", "ships", "planes", "climate_vehicles"}
 PAINTED = {"terrain_ground": "painted-terrain", "water_painted": "painted-water",
            "climate_ground": "painted-climate", "extra_found": "painted-found"}
 

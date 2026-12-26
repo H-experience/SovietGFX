@@ -5,3 +5,11 @@
 1.4-05-airports.jpg: City airport: old on the left, new on the right
 1.4-06-rocks-and-sand.jpg: Desert and tundra rocks: old on the left, new on the right
 1.4-07-vehicles.jpg: Engines, buses and lorries: old above, new below
+1.5-01-city.jpg: Big city: old on the left, new on the right
+1.5-02-city-close.jpg: City centre: old on the left, new on the right
+1.5-03-headquarters.jpg: Company headquarters: old on the left, new on the right
+1.5-04-countryside.jpg: Fields and industries: old on the left, new on the right
+1.5-05-farm.jpg: Farm: old on the left, new on the right
+1.5-06-factory.jpg: Factory: old on the left, new on the right
+1.5-07-stadium.jpg: Stadium: old on the left, new on the right
+1.5-08-planes.jpg: Aircraft: old above, new below

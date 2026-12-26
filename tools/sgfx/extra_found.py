@@ -17,6 +17,7 @@ import jobs, extra_sprites, infra_sprites
 
 SS, W, H = 4, 160, 320
 CONCRETE = (168, 166, 158)
+RIM = 0.72        # brightness of the thin line along a foundation's back edges. Up to 1.4 it was 1.12: a white wire along every road and track on a slope
 
 
 def source(job, allx, base):
@@ -115,54 +116,11 @@ def make(src, seed):
                 v *= 0.9 + 0.06 * streak[(xx * 7) % big.width]
             if (xx + 3 * seed) % (16 * SS) < 2:                          # vertical panel joints
                 v *= 0.78
-            if run[xx, yy] <= 2 * SS + 1 and back_rim(xx, yy):      # thin top edges: a lit concrete rim
-                v = max(v, 1.12)
+            if run[xx, yy] <= 2 * SS + 1 and back_rim(xx, yy):
+                v = RIM * (0.94 + 0.12 * rnd.random())                   # the far edge: only its weathered top shows
             op[xx, yy] = tuple(max(0, min(255, int(c * v))) for c in CONCRETE) + (255,)
     canvas = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     canvas.alpha_composite(out, (SS * (W // 2 - 1 + xo), SS * (H // 2 + yo)))
-    return canvas
-
-
-def buoy():
-    """SPR_IMG_BUOY (693, also the waterways toolbar icon): a Soviet red channel buoy (a steel cone
-    float with a white band, a lattice mast and a red cone top mark) in a ring of disturbed water, in
-    the steel-grey water of the set instead of OpenGFX's navy. 20 x 20 at the origin, painted at 4x."""
-    import numpy as np
-    n = 20 * SS
-    yy, xx = np.mgrid[0:n, 0:n].astype(float) + 0.5
-    rgb = np.zeros((n, n, 3)); a = np.zeros((n, n))
-    def put(mask, col, alpha=1.0):
-        m = mask.astype(float) * alpha
-        rgb[:] = rgb * (1 - m[..., None]) + np.array(col, float) * m[..., None]
-        a[:] = np.maximum(a, m)
-    cx = n / 2
-    # ripple ring: an ellipse of lighter, broken water round the float
-    e = ((xx - cx) / (8.6 * SS)) ** 2 + ((yy - 16.4 * SS) / (3.2 * SS)) ** 2
-    put(e <= 1.0, (74, 86, 100))
-    put((e > 0.55) & (e <= 0.8), (132, 142, 150), 0.8)
-    # float: a cone frustum, lit from the left
-    top, base = 7.5 * SS, 15.8 * SS
-    t = np.clip((yy - top) / (base - top), 0, 1)
-    half = (2.2 + 4.0 * t) * SS
-    body = (yy >= top) & (yy <= base) & (np.abs(xx - cx) <= half)
-    lx = (xx - cx) / np.maximum(half, 1)
-    light = 1.05 - 0.45 * (lx + 1) / 2
-    red = np.stack([196 * light, 40 * light, 34 * light], -1)
-    band = (yy > 10.8 * SS) & (yy < 12.4 * SS)
-    white = np.stack([222 * light, 222 * light, 214 * light], -1)
-    col = np.where(band[..., None], white, red)
-    m = body.astype(float)
-    rgb[:] = rgb * (1 - m[..., None]) + col * m[..., None]; a[:] = np.maximum(a, m)
-    # base rim (the float's elliptic bottom, dark wet steel)
-    rim = (((xx - cx) / (6.2 * SS)) ** 2 + ((yy - base) / (1.3 * SS)) ** 2 <= 1) & (yy >= base - 0.2 * SS)
-    put(rim, (70, 32, 30))
-    # mast and top mark
-    put((np.abs(xx - cx) <= 0.45 * SS) & (yy >= 2.6 * SS) & (yy < top), (58, 58, 60))
-    tm = (yy >= 1.0 * SS) & (yy <= 3.2 * SS) & (np.abs(xx - cx) <= (yy - 0.6 * SS) / (2.6 * SS) * 1.3 * SS)
-    put(tm, (204, 44, 36))
-    img = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype("uint8"), "RGBA")
-    canvas = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
-    canvas.alpha_composite(img, (SS * (W // 2 - 1), SS * (H // 2)))
     return canvas
 
 
@@ -175,10 +133,6 @@ def main():
     allx, base = extra_sprites.extra_sprites(), infra_sprites.sprites()
     for job in jobs.JOBS:
         if job["model"] != "extra_found" or (only and str(job["id"]) not in only):
-            continue
-        if job.get("args", {}).get("kind") == "buoy":
-            buoy().save(os.path.join(outdir, "%d.png" % job["id"]))
-            print("made", job["id"])
             continue
         make(source(job, allx, base), job["id"] % 97).save(os.path.join(outdir, "%d.png" % job["id"]))
         print("made", job["id"])

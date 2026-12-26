@@ -6,6 +6,8 @@ their boxes don't settle which is in front, so the order depends on what else is
 pixel, it flickers while a vehicle passes. The overlap that closes the seams makes a few such pixels at every joint; this
 gives each of them to one sprite, at every zoom level, without opening a hole. Can run any number of times;
 infra_build.sh and mono_build.sh run it last. --check only counts and exits 1 if any are left.
+The gateway of the ship depot has the same trouble (docs/guide/alignment.md, "Ship depot"): its hall and its rear quay are cut
+out of each other, but the soft edges of the cut met in the same pixels. The sprite that covers more of such a pixel gets all of it.
 """
 import json, os, sys
 import numpy as np
@@ -66,6 +68,40 @@ def cut_out(sid, z, cut):
             Image.fromarray(d).save(p)
 
 
+SHIP = ((4072, 4074, -62, 1), (4073, 4075, 62, 1))              # hall, rear quay; where the quay's origin lies from the hall's (1x)
+
+
+def gateway(check):
+    """Give every pixel that hall and rear quay share to one of them, blended as the game would (hall over quay)."""
+    total = 0
+    for hall, quay, dx, dy in SHIP:
+        for z, k in LEVELS:
+            a, m = load(hall, z)
+            b, n = load(quay, z)
+            in_hall = overlap(a, m, quay, z, dx * k, dy * k)
+            in_quay = overlap(b, n, hall, z, -dx * k, -dy * k)       # the same pixels, in the same order
+            total += int(in_hall.sum())
+            if check or not in_hall.any():
+                continue
+            if z == "png":
+                cut_out(quay, z, in_quay)
+                continue
+            fa, fb = f"{SOV}/{z}/{hall}.png", f"{SOV}/{z}/{quay}.png"
+            pa, pb = (np.array(Image.open(f).convert("RGBA")).astype(float) for f in (fa, fb))
+            p, q = pa[in_hall], pb[in_quay]
+            ap, aq = p[:, 3:] / 255, q[:, 3:] / 255 * (1 - p[:, 3:] / 255)
+            mix = np.hstack([(p[:, :3] * ap + q[:, :3] * aq) / (ap + aq), 255 * (ap + aq)])
+            own = p[:, 3] >= q[:, 3]
+            pa[in_hall], pb[in_quay] = mix, mix
+            Image.fromarray(pa.round().astype(np.uint8)).save(fa)
+            Image.fromarray(pb.round().astype(np.uint8)).save(fb)
+            for sid, where, lost in ((hall, in_hall, ~own), (quay, in_quay, own)):
+                cut = np.zeros_like(where)
+                cut[where] = lost
+                cut_out(sid, z, cut)
+    return total
+
+
 def main():
     check = "--check" in sys.argv
     heads, fronts, rears = pieces()
@@ -103,6 +139,7 @@ def main():
                 if (sid, f) in mates(h):
                     cut |= overlap(a, m, i, z, s, 9 * k)
             clear(sid, z, cut)
+    total += gateway(check)
     print(f"bridge joints: {total} px {'shared by two sprites' if check else 'cleared'}")
     return 1 if check and total else 0
 

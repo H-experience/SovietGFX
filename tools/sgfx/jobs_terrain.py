@@ -43,8 +43,8 @@ def add_jobs(add):
             if autumn:
                 args["autumn"] = True
             add(first + stage, "terrain_trees", args=args)
-    # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a grown avenue lime
-    add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=77, street=True))
+    # the trees along town roads (road_land.h roadside trees, sprite 0x1212): a pruned avenue lime
+    add(4626, "terrain_trees", args=dict(species="lime", stage=3, seed=25, street=True))
 
 
 SEEDS = {7: 44, 11: 43, 12: 47, 14: 46, 18: 47}        # sets whose first seed grew a shape that the eye finds again and again

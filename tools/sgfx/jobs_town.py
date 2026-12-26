@@ -20,32 +20,32 @@ def add_town(house, add):
     def one(sid, kind, stage=3, **kw):
         add(sid, "town", args=dict(kind=kind, stage=stage, **kw))
 
-    # flats 1935 (house 27): var 0 brick Stalinka, var 2 plaster Stalinka with a Gastronom
-    F = (2.0, 2.0, 13.2, 13.2)
-    one(1521, "stalinka", stage=2, v="brick")
-    one(1523, "stalinka", v="brick")
-    one(1525, "stalinka", stage=1, v="shop")
-    one(1527, "stalinka", stage=2, v="shop")
-    one(1529, "stalinka", v="shop")
+    # the prefab houses (models/cityblock.py)
+    def prefab(kind, ids, stages=(1, 2, 3)):
+        for stage, sid in zip(stages, ids):
+            add(sid, "cityblock", args=dict(kind=kind, stage=stage), flags="")
+
+    # flats 1935 (house 27): var 0 a five-storey slab, var 2 a slab behind a Gastronom
+    prefab("slab5", (1521, 1523), (2, 3))
+    prefab("shopslab", (1525, 1527, 1529))
+    # small block of flats 1968 (house 2, 12 x 12 box), also in small towns: low corner house of sand-coloured panels
+    prefab("low", (1430, 1431, 1432))
+    # office block 1951 (house 13): nine-storey corner house with loggia columns
+    prefab("loggia9", (1458, 1459, 1460))
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
-    # small block of flats 1968 (house 2, 12 x 12 box)
-    house((1430, 1431, 1432), "smallflats")
-
     # office block 1957 (house 1, box 14 x 16): polyclinic
-    house((1426, 1427, 1428), "polyclinic")
+    house((1426, 1427, 1428), "clinic")
     # tall office block 1963 (house 0, box 14 x 14): administration block, var 1 research institute
     house((1421, 1422, 1423), "ministry", v="admin")
-    one(1425, "ministry", v="nii")
-    # office block 1951 (house 13): Stalinist corner house with a spire
-    house((1458, 1459, 1460), "stalin_corner")
+    one(1425, "institute")
     # shops and offices 1930-1960 (houses 14-16, offset boxes)
     house((1461, 1462, 1463), "constructivist", v="grey", dx=1, dy=3)
-    house((1464, 1465, 1466), "merchant", dx=3, dy=1)
-    house((1467, 1468, 1469), "stalin_arch", dx=2, dy=0)
+    house((1464, 1465, 1466), "bakery", dx=3, dy=1)
+    house((1467, 1468, 1469), "bureau", dx=2, dy=0)
     # shops and offices up to 1955 (house 29): finished only, the ground is the paved lot
     ground(1536, style="paved")
-    one(1537, "gastronom_corner")
+    one(1537, "corner")
     one(1539, "constructivist", v="pink")
     # hotel 1959 (houses 7 + 8, 1 x 2 tiles)
     for part, ids in (((0, 0), (1448, 1449, 1450)), ((0, 1), (1451, 1452, 1453))):

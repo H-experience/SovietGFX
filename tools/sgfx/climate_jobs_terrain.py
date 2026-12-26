@@ -34,6 +34,11 @@ def add_jobs(add):
         ground_set(add, 4493 + 19 * d, "snow%d" % d, False)
         ground_set(add, TROPIC + 4493 + 19 * d, "desert%d" % d, True)
 
+    # the only field fence of these two climates (terrain_fences.py). It is not in the climate grfs: climate_pnml.BY_ACTION_A
+    for off, kind in ((ARCTIC, "wire_north"), (TROPIC, "wire_south")):
+        for piece in range(6):
+            add(off + 4102 + piece, "terrain_fences", test=True, args=dict(kind=kind, piece=piece, seed=3))
+
     # trees (tree_land.h): sub-arctic types use sets 1709..1758, on snow (density >= 2) the
     # snowy sets 56 sprites further on; sub-tropical rainforest / cactus / normal types use 1821..1946.
     for n, (species, seed) in enumerate(ARCTIC_TREES):
@@ -49,7 +54,7 @@ def add_jobs(add):
     # town roadside trees (one sprite each, the grown tree): a narrow young spruce with a pale bloom, no snow
     # in the north (the one sprite stands in every street, snowy or not), a poplar in the south
     add(ARCTIC + 4626, "climate_trees", test=True, args=dict(species="sib_spruce", stage=3, seed=71, snow=True, street=True))
-    add(TROPIC + 4626, "climate_trees", test=True, args=dict(species="poplar_pyr", stage=3, seed=72))
+    add(TROPIC + 4626, "climate_trees", test=True, args=dict(species="poplar_pyr", stage=3, seed=2, street=True))
 
 
 ARCTIC_TREES = (("sib_spruce", 1), ("birch", 2), ("larch", 3), ("sib_spruce", 4), ("larch", 5),

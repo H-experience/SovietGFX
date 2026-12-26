@@ -778,7 +778,7 @@ CLARITY = {1: 0.45, 2: 0.25}         # sharpening of lightness per zoom (4x stay
 if os.environ.get("SGFX_CLARITY"):   # comparison builds: SGFX_CLARITY=0 switches it off
     CLARITY = {1: float(os.environ["SGFX_CLARITY"]), 2: float(os.environ["SGFX_CLARITY"]) * 0.55}
 CLARITY_CORE = (0.02, 0.07)          # local contrast below the first is texture (left alone), above the second an edge
-BUILD_MODELS = {"bld", "town", "monuments", "climate_town", "climate_south", "industry", "climate_industry"}
+BUILD_MODELS = {"bld", "cityblock", "town", "monuments", "climate_town", "climate_south", "industry", "climate_industry"}
 TREE_MODELS = {"terrain_trees", "climate_trees"}
 VEHICLE_MODELS = {"veh", "rail", "planes", "ships", "trams", "climate_vehicles"}
 # kinds of the building modules that are ground: they must keep matching the tiles round them

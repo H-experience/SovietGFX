@@ -9,11 +9,14 @@ from models.industry import (kind, beam, pipe, lattice, ribbon_windows, windows_
 
 
 @kind
-def cooling_tower():
-    """A hyperbolic concrete cooling tower on its ring of raking legs, rain-streaked, with a dark rim."""
+def cooling_tower(stage=3):
+    """A hyperbolic concrete cooling tower on its ring of raking legs, rain-streaked, open at the top: one looks down the far
+    inner wall. Building it: 0 the basin with the first legs, 1 the shell rising ring by ring under its climbing formwork."""
     cx, cy = 8.0, 8.0
     shell = mat("#a6a49c", tex="panel")
     h = 25.0
+    if stage < 3:
+        return _tower_site(cx, cy, h, stage)
     # basin rim and the ring of slanted legs that carries the shell
     cyl(cx, cy, 0, 0.8, 7.2, mat(CONC_D, tex="panel"), n=32)
     cyl(cx, cy, 0.8, 0.82, 6.9, mat("#3c4448", rough=0.2, tex="flat"), n=32)        # water in the basin
@@ -48,6 +51,57 @@ def cooling_tower():
     # aviation lights on the rim
     for a in (0.6, 2.2):
         ball(cx + 5.0 * math.cos(a), cy + 5.0 * math.sin(a), h + 0.2, 0.2, mat(RED, emit=1.0, tex="flat"), n=6)
+
+
+def _tower_site(cx, cy, h, stage):
+    raw, rust = mat(RAW, tex="panel"), mat(RUST, rough=0.6, tex="flat")
+    ring = lambda r, k, n: (cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n))
+    cyl(cx, cy, 0, 0.8 if stage else 0.5, 7.2, raw, n=32)
+    cyl(cx, cy, 0.5, 0.82 if stage else 0.52, 6.6, mat("#6c6250", tex="roof"), n=32)
+    legs = 20
+    for k in range(legs if stage else 11):                         # the raking legs, first on the far side
+        a, b = ring(6.55, k + 8, legs), ring(6.55, k + 8.9, legs)
+        limb((*a, 0.5), (*b, 2.6), 0.16, 0.16, raw, n=4, smooth=False)
+        limb((*b, 0.5), (*a, 2.6), 0.16, 0.16, raw, n=4, smooth=False)
+    if stage == 0:
+        for k in range(legs):
+            x, y = ring(6.9, k, legs)
+            rod(x, y, 0.5, x, y, 1.7, 0.05, rust)
+        for k in range(3):                                         # bundles of reinforcement on the slab
+            for j in range(4):
+                rod(5.0 + 0.16 * j, 5.6 + 1.6 * k, 0.6, 9.4 + 0.16 * j, 5.6 + 1.6 * k, 0.6, 0.06, rust)
+        return
+    H1 = 12.0
+    # the lower part of the finished shell
+    f0 = lambda z: 4.5 + (6.6 - 4.5) * (1 - z / ((h - 2.6) * 0.74)) ** 1.7
+    from models.industry import mesh
+    n, m = 40, 10
+    for s, c in ((1.0, "#a6a49c"), (0.95, "#6a6862")):
+        vs = [(cx + f0(H1 * i / m) * s * math.cos(2 * math.pi * j / n), cy + f0(H1 * i / m) * s * math.sin(2 * math.pi * j / n), 2.6 + H1 * i / m)
+              for i in range(m + 1) for j in range(n)]
+        o = mesh(vs, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(m) for j in range(n)], mat(c, tex="panel"), "shell")
+        for p in o.data.polygons:
+            p.use_smooth = True
+    top, r = 2.6 + H1, f0(H1)
+    for k in range(n):                                             # starter bars, then the climbing formwork with its platforms
+        x, y = ring(r * 0.975, k, n)
+        rod(x, y, top - 0.2, x, y, top + 1.3, 0.045, rust)
+    st, wd = mat("#c09a3c", rough=0.6, metal=0.2, tex="metal"), mat("#9a7a50", tex="wood")
+    for k in range(20):
+        a, b = 2 * math.pi * k / 20, 2 * math.pi * (k + 1) / 20
+        P = lambda q, a_, z: (cx + q * math.cos(a_), cy + q * math.sin(a_), z)
+        for z in (top - 1.7, top - 0.1):
+            mesh([P(r + 0.05, a, z), P(r + 1.0, a, z), P(r + 1.0, b, z), P(r + 0.05, b, z)], [(0, 1, 2, 3)], wd, "deck")
+            rod(*P(r + 1.0, a, z + 0.95), *P(r + 1.0, b, z + 0.95), 0.05, st)
+        rod(*P(r + 1.0, a, top - 1.7), *P(r + 1.0, a, top + 0.85), 0.06, st)
+        rod(*P(r + 1.0, a, top - 1.7), *P(f0(H1 - 3.2), a, top - 3.2), 0.05, st)
+    lattice(cx - 0.6, cy - 0.6, cx + 0.6, cy + 0.6, 0.8, 21.0, st, t=0.09, step=1.8)      # the hoist mast in the middle, two booms over the wall
+    for a in (0.35, 0.35 + math.pi):
+        e = (cx + 6.0 * math.cos(a), cy + 6.0 * math.sin(a), 20.0)
+        limb((cx, cy, 20.0), e, 0.13, 0.1, st, n=4, smooth=False)
+        rod(cx, cy, 22.6, *e, 0.05, st)
+        rod(*e, e[0], e[1], 16.2, 0.03, mat("#222222", tex="flat"))
+    rod(cx, cy, 21.0, cx, cy, 22.7, 0.09, st)
 
 
 CHIMNEY_H = 54.0           # GRES stacks tower over the cooling towers (25 m); effects.py starts the plume here

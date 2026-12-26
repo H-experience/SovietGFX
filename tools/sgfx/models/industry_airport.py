@@ -9,7 +9,7 @@ from models.industry import (kind, gkind, NOCLIP, beam, pipe, lattice, ribbon_wi
 from models.monuments import star
 
 SLAB = "#a4a49c"           # airfield concrete
-SLAB_J = "#7c7c74"
+SLAB_J = "#74746d"
 GRASS = "#1e560a"
 AEROFLOT = "#2c4c8c"       # Aeroflot blue
 YLW = "#c8a84c"
@@ -43,7 +43,8 @@ def _prism(poly, z, m, name="slab"):
     _mesh(verts, faces, m, name)
 
 
-SLAB_TONES = ("#96968e", "#93938b", "#989790", "#92928a", "#979690")       # each cast plate weathers a little differently
+SLAB_TONES = ("#95958d", "#90908a", "#999991", "#8e8e87", "#97978f")       # each cast plate weathers a little differently
+PLATE_TONES = ((0, 3, 2, 4, 1, 0, 2, 3), (2, 0, 1, 2, 0, 3, 4, 1), (4, 1, 0, 3, 4, 2, 0, 4))         # set by hand: no groups of dark plates, they turn into wallpaper
 PLATE = 16.0 / 3                                                          # plates 2 x 5.33 m: whole plates on every tile
 
 
@@ -85,7 +86,7 @@ def slabs(region=None, seed=1, hps=None, tones=SLAB_TONES, joint=SLAB_J):
     ok = lambda x, y: region is None or region(x, y)
     for i in range(-1, 9):                                                # the plates' own shades, the same pattern on every tile
         for j in range(-1, 4):
-            c = tones[((i % 8) * 5 + (j % 3) * 7 + (i % 8) * (j % 3)) % len(tones)]
+            c = tones[PLATE_TONES[j % 3][i % 8]]
             x0, x1, y0, y1 = max(A, i * 2.0), min(B, i * 2.0 + 2), max(A, j * PLATE), min(B, (j + 1) * PLATE)
             if c == tones[0] or x1 <= x0 or y1 <= y0:
                 continue
@@ -100,7 +101,40 @@ def slabs(region=None, seed=1, hps=None, tones=SLAB_TONES, joint=SLAB_J):
         c = k * PLATE
         _line(lambda t: (t, c), jm, inner, Z + 0.0008, w=0.07)
     if region is None:                               # a few drips and one tarred repair, faint: this tile repeats
-        _speckle(1.0, 1.0, 15.0, 15.0, 3, ("#96968e", "#9a9a93"), seed, z=Z + 0.0011, s=(0.4, 0.9))
+        _speckle(1.0, 1.0, 15.0, 15.0, 3, ("#96968e", "#9a9a93"), seed, z=Z + 0.00106, s=(0.4, 0.9))
+        wear()
+
+
+def wear():
+    """What years of frost and fuel do to the plates, spread evenly over the tile because it repeats: grey seams of dust and tar
+    along the joints, crumbled corners, moss in some joints, two hairline cracks. Nothing here may catch the eye at 1x.
+    Heights: 0.0001 m apart where things overlap, or decoplanar() lifts one over the joints; nothing overlaps on its own level."""
+    rnd = _rand(77)
+    dust, moss, crumb = mat("#8b8b84", tex="flat"), mat("#7b7e68", tex="flat"), mat("#a2a199", tex="flat")
+    def blot(x, y, rx, ry, m, z):
+        n = 9
+        mesh([(min(B, max(A, x + rx * (0.65 + 0.5 * rnd()) * math.cos(2 * math.pi * i / n))),
+               min(B, max(A, y + ry * (0.65 + 0.5 * rnd()) * math.sin(2 * math.pi * i / n))), z) for i in range(n)], [tuple(range(n))], m, "wear")
+    for k in range(8):                                                      # along the long joints, then along the short ones
+        for i in range(3):
+            blot(k * 2.0, (i + 0.35 + 0.3 * rnd()) * PLATE, 0.16 + 0.1 * rnd(), 0.8 + 0.7 * rnd(), dust, Z + 0.00042)
+    for k in range(3):
+        for i in range(5):
+            blot((i + 0.35 + 0.3 * rnd()) * 3.2, k * PLATE, 0.5 + 0.4 * rnd(), 0.17, dust, Z + 0.00054)
+    for k in range(11):                                                     # moss
+        if k % 3:
+            blot(2.0 * ((k * 3) % 8), 1.0 + 1.35 * k + 0.6 * rnd(), 0.07, 0.35 + 0.3 * rnd(), moss, Z + 0.00092)
+        else:
+            blot(1.2 + 1.3 * k, PLATE * (1 + k % 2), 0.4, 0.07, moss, Z + 0.00092)
+    for k in range(7):                                                      # broken corners, filled with lighter mortar
+        blot(2.0 * ((k * 5) % 8) + 0.16, PLATE * (k % 3) + 0.2, 0.22, 0.26, crumb, Z + 0.00066)
+    cm = mat("#7d7d76", tex="flat")
+    for pts in (((4.1, 7.2), (4.7, 7.5), (5.1, 7.3), (5.9, 7.7)), ((12.1, 12.9), (12.6, 12.5), (13.3, 12.6), (13.9, 12.2))):
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+            L = math.hypot(xb - xa, yb - ya)
+            nx, ny = -(yb - ya) / L * 0.03, (xb - xa) / L * 0.03
+            mesh([(xa - nx, ya - ny, Z + 0.00092), (xb - nx, yb - ny, Z + 0.00092), (xb + nx, yb + ny, Z + 0.00092), (xa + nx, ya + ny, Z + 0.00092)],
+                 [(0, 1, 2, 3)], cm, "crack")
 
 
 def _cells(cells, m, z):
@@ -155,7 +189,8 @@ def grass(region=None, seed=2, full=False):
 
 
 def yline(f, region=None, dashed=False):
-    m = mat(YLW, tex="flat")
+    """A painted taxi line, worn: every half metre another shade, here and there rubbed off."""
+    paint = [mat(c, tex="flat") for c in (YLW, "#bda45a", "#b39d62", "#bfa355", "#aa9a6c")]
     n = 34
     pts = [f(-1.0 + 18.0 * k / n) for k in range(n + 1)]
     for k, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
@@ -163,7 +198,7 @@ def yline(f, region=None, dashed=False):
             continue
         if region and not region((x0 + x1) / 2, (y0 + y1) / 2):
             continue
-        rod(x0, y0, Z + 0.001, x1, y1, Z + 0.001, 0.09, m)
+        rod(x0, y0, Z + 0.001, x1, y1, Z + 0.001, 0.11, paint[(k * 7 + k // 5) % 5])
 
 
 TAXI_HP = {    # the same edges as half-planes a x + b y >= c. All pieces share two strips: 4 < x + y < 20 and |x - y| < 8.5
@@ -182,8 +217,8 @@ TAXI_LAMPS = {   # blue taxiway lights on the lawn, a step off the concrete
 TAXI = {      # sprite -> (tarmac region, centre lines)
     "apron": (None, ()),
     "ns_west": (lambda x, y: x - y > 7.5, ()),
-    "ew_south": (lambda x, y: x + y > 20, ()),
-    "xing_south": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
+    "ew_south": (lambda x, y: x + y > 20, ("ew2",)),         # ew2: the corner of the line that runs past below
+    "xing_south": (lambda x, y: abs(x - y) < 8.5, ("ns", "ew2")),
     "xing_west": (lambda x, y: 4 < x + y < 20, ("ew",)),
     "ns_ctr": (lambda x, y: abs(x - y) < 8.5, ("ns",)),
     "xing_east": (lambda x, y: 4 < x + y < 20, ("ew",)),
@@ -201,7 +236,7 @@ def stain(x, y, rx, ry, seed, colour="#8f8f87"):
         n, pts = 18, []
         for i in range(n):
             a, r = 2 * math.pi * i / n, f * (0.8 + 0.35 * rnd())
-            pts.append((x + rx * r * math.cos(a), y + ry * r * math.sin(a), Z + 0.0010 + k * 0.0001))
+            pts.append((x + rx * r * math.cos(a), y + ry * r * math.sin(a), Z + 0.00135 + k * 0.00012))
         mesh(pts, [tuple(range(n))], mat(c, tex="flat"), "stain")
 
 
@@ -225,26 +260,26 @@ def runway(end, seed):
     slabs(seed=seed, tones=("#96968f", "#93938c", "#99988f", "#90908a", "#97978f"))                    # shoulders
     y0, y1 = 3.0, 13.0
     for k in range(5):                                                      # lanes of the strip, each its own shade
-        box(A, y0 + k * 2.0, 0, B, y0 + 2.0 + k * 2.0, Z + 0.0012, mat(RUNWAY[k], tex="plaster"))
+        box(A, y0 + k * 2.0, 0, B, y0 + 2.0 + k * 2.0, Z + 0.0016, mat(RUNWAY[k], tex="plaster"))
         if k:
-            box(A, y0 + k * 2.0 - 0.03, 0, B, y0 + k * 2.0 + 0.03, Z + 0.0016, mat("#62625d", tex="flat"))
+            box(A, y0 + k * 2.0 - 0.03, 0, B, y0 + k * 2.0 + 0.03, Z + 0.0020, mat("#62625d", tex="flat"))
     for k in range(3):
-        box(k * PLATE - 0.03, y0, 0, k * PLATE + 0.03, y1, Z + 0.0016, mat("#666661", tex="flat"))
+        box(k * PLATE - 0.03, y0, 0, k * PLATE + 0.03, y1, Z + 0.0020, mat("#666661", tex="flat"))
     # rubber: streaks along the whole tile, so that they join on every piece
     for yy, w, c in ((6.0, 0.9, "#6a6a65"), (5.8, 0.3, "#60605b"), (6.7, 0.25, "#64645f"), (9.8, 0.9, "#6a6a65"), (10.0, 0.3, "#60605b"),
                      (9.3, 0.25, "#64645f"), (7.5, 0.35, "#696964")):
-        box(A, yy - w / 2, 0, B, yy + w / 2, Z + 0.0018 + w * 1e-4, mat(c, tex="flat"))
+        box(A, yy - w / 2, 0, B, yy + w / 2, Z + 0.0022 + w * 1e-4, mat(c, tex="flat"))
     wm = mat("#d4d2c8", tex="flat")
     for yy in (y0 + 0.35, y1 - 0.35):
-        box(A, yy - 0.14, 0, B, yy + 0.14, Z + 0.0026, wm)
+        box(A, yy - 0.14, 0, B, yy + 0.14, Z + 0.0030, wm)
     if not end:
         for k in range(2):                                                  # centre line
-            box(1.0 + k * 8.0, 7.78, 0, 6.0 + k * 8.0, 8.22, Z + 0.0026, wm)
+            box(1.0 + k * 8.0, 7.78, 0, 6.0 + k * 8.0, 8.22, Z + 0.0030, wm)
     else:
         for k in range(6):                                                  # threshold: piano keys, worn in the middle
             yy = 4.0 + k * 1.3 + (0.7 if k >= 3 else 0)
-            box(2.5, yy, 0, 12.5, yy + 0.75, Z + 0.0026, wm)
-            box(6.0 + (k % 3) * 0.6, yy, 0, 7.6 + (k % 2) * 1.2, yy + 0.75, Z + 0.0028, mat("#b4b2a9", tex="flat"))
+            box(2.5, yy, 0, 12.5, yy + 0.75, Z + 0.0030, wm)
+            box(6.0 + (k % 3) * 0.6, yy, 0, 7.6 + (k % 2) * 1.2, yy + 0.75, Z + 0.0032, mat("#b4b2a9", tex="flat"))
     for yy in (2.7, 13.25):                                                 # the near row just clears the fence in front of it
         for k, xx in enumerate((4.0, 12.0)):
             if end:                                                         # red at the runway's ends
@@ -277,6 +312,8 @@ def _apt_ground(v="apron", seed=1):
         for l in lines:
             if l == "ns":
                 yline(lambda t: (t, t), reg)
+            elif l == "ew2":
+                yline(lambda t: (t, 27.5 - t), lambda x, y: x < 17 and y < 17)
             else:
                 yline(lambda t: (t, 11.5 - t), reg)
         for (x, y) in TAXI_LAMPS.get(v, ()):
@@ -284,18 +321,23 @@ def _apt_ground(v="apron", seed=1):
         return
     if v == "stand":
         slabs(seed=seed)
-        z1 = Z + 0.0016
+        z1 = Z + 0.0018
         m = mat("#c8a84c", tex="flat")
-        stain(8.2, 7.4, 2.2, 1.0, seed)                                       # engines drip and scorch here
-        stain(5.0, 8.4, 1.3, 0.6, seed + 1)
-        for (x, y) in ((3.2, 2.6), (3.2, 13.4)):                             # hydrant pits
-            cyl(x, y, Z, z1, 0.45, mat("#6c6c66", tex="flat"), n=12)
-        box(2.0, 7.9, Z, 15.0, 8.1, z1, m)                                    # lead-in line, stop bar
-        box(2.0, 6.7, Z, 2.25, 9.3, z1, m)
-        for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                   # corners of the stand only: a box would draw a grid
-            x, y = 8 - sx * 6.6, 8 - sy * 6.6
-            box(min(x, x + sx * 1.8), y - 0.1, Z, max(x, x + sx * 1.8), y + 0.1, z1, m)
-            box(x - 0.1, min(y, y + sy * 1.8), Z, x + 0.1, max(y, y + sy * 1.8), z1, m)
+        tm = mat("#8e8e87", tex="flat")
+        for y in (6.3, 9.1):                                                  # tyre tracks beside the line, right through
+            box(A, y - 0.3, Z, B, y + 0.3, Z + 0.00122, tm)
+        stain(8.6, 6.6, 2.4, 0.55, seed)                                      # under the engines
+        stain(8.0, 9.2, 1.9, 0.5, seed + 1)
+        stain(4.4, 7.8, 0.8, 0.45, seed + 2)
+        box(12.4, 3.2, Z, 13.2, 4.0, z1, mat("#7a7b75", tex="flat"))             # the lid of the fuel hydrant
+        box(12.5, 3.3, Z, 13.1, 3.9, z1 + 0.0003, mat("#8a8b84", tex="flat"))
+        paint = [mat(c, tex="flat") for c in (YLW, "#bda45a", "#b39d62", "#bfa355", "#aa9a6c")]
+        for k in range(18):                                                  # lead-in line: it goes on over the next stand or to the taxi lane
+            box(k - 1.0, 7.59, Z, k + 0.0, 7.81, z1, paint[(k % 16 * 7) % 5])
+        box(7.7, 6.2, Z, 7.98, 9.2, z1, m)                                    # stop bar
+        for y in (0.45, 15.55):                                              # edge of the stand, dashed and faded
+            for k in range(4):
+                box(k * 4.0 + 0.8, y - 0.09, Z, k * 4.0 + 3.0, y + 0.09, z1, mat(("#b3b1a6", "#aba99f")[k % 2], tex="flat"))
         return
     if v in ("runway", "runway_end"):
         return runway(v == "runway_end", seed)
@@ -461,48 +503,172 @@ def terminal_a():
     air_stairs(13.5, 9.6)
 
 
+def _octa(cx, cy, r0, z0, r1, z1, m, top=True):
+    """An eight-sided frustum with flats facing +X, +Y and the camera; r = the corner radius."""
+    P = lambda r, z: [(cx + r * math.cos(math.pi * (k + 0.5) / 4), cy + r * math.sin(math.pi * (k + 0.5) / 4), z) for k in range(8)]
+    f = [tuple(range(7, -1, -1))] + [(k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k) for k in range(8)] + ([tuple(range(8, 16))] if top else [])
+    return mesh(P(r0, z0) + P(r1, z1), f, m, "octa")
+
+
+def _octa_rail(cx, cy, r, z, h, m):
+    """The railing round an eight-sided gallery: two rails, posts at the corners and between them."""
+    P = [(cx + r * math.cos(math.pi * (k + 0.5) / 4), cy + r * math.sin(math.pi * (k + 0.5) / 4)) for k in range(8)]
+    for k in range(8):
+        (xa, ya), (xb, yb) = P[k], P[(k + 1) % 8]
+        for zz, t in ((z + h, 0.05), (z + h * 0.5, 0.03)):
+            rod(xa, ya, zz, xb, yb, zz, t, m)
+        for t in (0.0, 0.34, 0.67):
+            x, y = xa + (xb - xa) * t, ya + (yb - ya) * t
+            rod(x, y, z, x, y, z + h, 0.04, m)
+
+
+def _cab(cx, cy, r0, z0, r1, z1, blinds=(), panes=2):
+    """The controllers' cab: eight glass walls leaning outwards, white posts, some blinds let down against the sun.
+    blinds: (wall 0..7, pane, how far down 0..1); wall 7 faces +X, 0 the camera's left half, 1 +Y (see _octa)."""
+    post, bar = mat("#dedace", tex="flat"), mat("#a9aaa4", tex="flat")
+    tones = ("#40545f", "#2d3b45", "#25313a", "#25313a", "#25313a", "#25313a", "#25313a", "#364853")       # the sky in the glass, wall by wall
+    A = lambda r, z, k: (cx + r * math.cos(math.pi * (k + 0.5) / 4), cy + r * math.sin(math.pi * (k + 0.5) / 4), z)
+    for k in range(8):
+        a, b, c, d = A(r0, z0, k), A(r0, z0, k + 1), A(r1, z1, k + 1), A(r1, z1, k)
+        def P(u, v, out=0.0):
+            n = math.pi * (k + 1) / 4
+            q = [(a[i] * (1 - u) + b[i] * u) * (1 - v) + (d[i] * (1 - u) + c[i] * u) * v for i in range(3)]
+            return (q[0] + out * math.cos(n), q[1] + out * math.sin(n), q[2])
+        mesh([P(0, 0), P(1, 0), P(1, 1), P(0, 1)], [(0, 1, 2, 3)], mat(tones[k], rough=0.15, metal=0.3, tex="flat"), "pane")
+        for w, i, t in blinds:
+            if w == k:
+                u0, u1 = i / panes + 0.03, (i + 1) / panes - 0.03
+                mesh([P(u0, 1 - t, 0.02), P(u1, 1 - t, 0.02), P(u1, 1, 0.02), P(u0, 1, 0.02)], [(0, 1, 2, 3)], mat("#b9b193", tex="flat"), "blind")
+        for i in range(1, panes):
+            rod(*P(i / panes, 0, 0.04), *P(i / panes, 1, 0.04), 0.05, bar)
+        rod(*P(0, 0, 0.0), *P(0, 1, 0.0), 0.1, post)
+
+
+def _whip(x, y, z, h, m=None):
+    cyl(x, y, z, z + 0.35, 0.12, mat("#8a8a84", tex="flat"), n=8)
+    cyl(x, y, z + 0.35, z + h, 0.05, m or mat("#d0ccc0", tex="flat"), n=6)
+
+
+def raf(x, y, heading=90, col="#bd8c1e"):
+    """The airfield's yellow RAF minibus with the board on its roof that leads aircraft to their stand."""
+    import models.trucks as trucks
+    from models.industry_vehicles import put
+
+    def van():
+        trucks.raf_van(armoured=False)
+        box(-1.6, -0.62, 2.42, -1.45, 0.62, 2.5, mat("#4a4a46", tex="flat"))
+        box(-1.75, -0.75, 2.5, -0.1, 0.75, 2.62, mat("#4a4a46", tex="flat"))
+        box(-1.62, -0.8, 2.62, -1.5, 0.8, 3.2, mat("#26282a", tex="flat"))
+        limb((-0.4, 0.0, 2.62), (-0.4, 0.0, 2.85), 0.16, 0.12, mat("#c86a1c", tex="flat"), n=10)
+    old = trucks.m_cc
+    trucks.m_cc = lambda: mat(col, 0.5, tex="flat")
+    try:
+        put(van, x, y, 0.0, heading)
+    finally:
+        trucks.m_cc = old
+
+
 @kind
 def control_tower():
-    """KDP control tower: a square concrete shaft with a window strip, the glazed cab with an overhang,
-    a red-and-white antenna mast. Origin at (3, 3)."""
-    cx, cy = 8.0, 8.0
-    box(cx - 2.2, cy - 2.2, 0, cx + 2.2, cy + 2.2, 20.0, mat("#c0bcb4", tex="panel"))
-    box(cx + 2.2, cy - 0.5, 1.5, cx + 2.26, cy + 0.5, 19.0, mat("#4c5060", rough=0.12, metal=0.35, tex="flat"))
-    for z in range(3, 20, 3):
-        box(cx + 2.2, cy - 0.6, z, cx + 2.3, cy + 0.6, z + 0.15, mat("#8c8a84", tex="flat"))
-    box(cx - 2.0, cy - 2.0, 0, cx + 5.5, cy + 5.0, 3.5, mat(SILICATE, tex="brick"))          # base block
-    flat_roof(cx - 2.0, cy - 2.0, cx + 5.5, cy + 5.0, 3.5, parapet=0.3)
-    windows_on("x", cx - 2.0, cy - 2.0, cx + 5.5, cy + 5.0, 1.2, 1, 3, w=1.2, h=1.4, pitch=2.0)
-    # cab: wider, glazed all round, sloped glass
-    box(cx - 3.2, cy - 3.2, 20.0, cx + 3.2, cy + 3.2, 20.6, mat(WHITE, tex="panel"))
-    g = mat("#3c5068", rough=0.12, metal=0.35, tex="flat")
-    mesh([(cx - 3.0, cy - 3.0, 20.6), (cx + 3.0, cy - 3.0, 20.6), (cx + 3.0, cy + 3.0, 20.6), (cx - 3.0, cy + 3.0, 20.6),
-          (cx - 3.4, cy - 3.4, 23.2), (cx + 3.4, cy - 3.4, 23.2), (cx + 3.4, cy + 3.4, 23.2), (cx - 3.4, cy + 3.4, 23.2)],
-         [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], g, "cab")
-    for (px, py) in ((cx + 3.2, cy - 3.2), (cx + 3.2, cy + 3.2), (cx - 3.2, cy + 3.2), (cx + 3.2, cy)):
-        box(px - 0.08, py - 0.08, 20.6, px + 0.08, py + 0.08, 23.2, mat(WHITE, tex="flat"))
-    box(cx - 3.6, cy - 3.6, 23.2, cx + 3.6, cy + 3.6, 23.7, mat(WHITE, tex="panel"))
-    box(cx - 3.62, cy - 3.62, 23.3, cx + 3.62, cy + 3.62, 23.5, mat(CC, tex="flat"))
-    for k in range(4):
-        z0 = 23.7 + k * 1.2
-        box(cx - 0.12, cy - 0.12, z0, cx + 0.12, cy + 0.12, z0 + 1.2, mat(RED if k % 2 == 0 else WHITE))
-    ball(cx, cy, 28.6, 0.2, mat("#ff2010", emit=3.0, tex="flat"), n=6)
-    kit.blinker(cx, cy, 28.7, 0.32, "red_b")
-    from models.industry_detail import railing, cat_ladder, m_dark
-    # shaft: panel joints, a cable riser, a balcony under the cab, antennas and a radio dish on the roof
-    for z in range(2, 20, 2):
-        box(cx + 2.2, cy - 2.2, z - 0.03, cx + 2.23, cy + 2.2, z + 0.03, mat("#8c8a84", tex="flat"))
-        box(cx - 2.2, cy + 2.2, z - 0.03, cx + 2.2, cy + 2.23, z + 0.03, mat("#8c8a84", tex="flat"))
-    box(cx + 1.0, cy + 2.2, 3.5, cx + 1.4, cy + 2.45, 20.0, m_dark())
-    box(cx - 2.6, cy - 2.6, 19.2, cx + 2.6, cy + 2.6, 19.35, m_dark())
-    railing((cx + 2.55, cy - 2.55), (cx + 2.55, cy + 2.55), 19.35, h=0.9, m=m_dark())
-    railing((cx - 2.55, cy + 2.55), (cx + 2.55, cy + 2.55), 19.35, h=0.9, m=m_dark())
-    for (ax, ay, hh) in ((cx - 2.6, cy - 2.6, 3.5), (cx + 2.4, cy + 2.4, 2.4)):
-        cyl(ax, ay, 23.7, 23.7 + hh, 0.05, mat(STEEL_D), n=6)
-        kit.blinker(ax, ay, 23.8 + hh, 0.28, "red_a")
-    limb((cx - 1.6, cy + 1.6, 24.6), (cx - 1.2, cy + 2.2, 24.4), 0.7, 0.05, mat("#c8c4bc", metal=0.3), n=14)  # dish
-    box(cx - 1.75, cy + 1.45, 23.7, cx - 1.45, cy + 1.75, 24.4, m_dark())
-    box(cx + 1.2, cy - 1.2, 23.7, cx + 1.3, cy - 1.1, 25.5, mat(STEEL_D))
+    """KDP, the control tower: a panelled stair shaft with corner ribs and a glazed stair, an eight-sided flared head with the
+    technical floor, a gallery with railing, the canted glass cab with blinds under a wide roof, aerials and the obstruction
+    lamp; at its foot the two-storey technical block of white brick, the entrance, the yellow RAF. Origin at (3, 3)."""
+    from models.industry_detail import door as sdoor, window_row, downpipe, louvre, vent_unit, mushroom_vent, railing, m_dark
+    cx, cy, w = 6.6, 6.6, 2.15
+    wall, rib = mat("#bfbbb0", tex="panel"), mat("#d6d2c6", tex="panel")
+    glass, bar, dk = mat("#3a464f", rough=0.12, metal=0.3, tex="flat"), mat("#9c9d97", tex="flat"), m_dark()
+    brick, joint = mat("#c6c0b0", tex="brick"), mat("#8f8c83", tex="flat")
+    # the shaft
+    x1, y1, zt = cx + w, cy + w, 16.4
+    box(cx - w, cy - w, 0, x1, y1, zt, wall)
+    for sx, sy in ((1, -1), (1, 1), (-1, 1)):                                # ribs at the corners
+        x, y = cx + sx * w, cy + sy * w
+        box(x - 0.34, y - 0.34, 0, x + 0.16, y + 0.16, zt, rib) if (sx, sy) == (1, 1) else \
+            box(x - 0.34, y - 0.16, 0, x + 0.16, y + 0.34, zt, rib) if sx == 1 else box(x - 0.16, y - 0.34, 0, x + 0.34, y + 0.16, zt, rib)
+    fh = 2.8
+    for k in range(1, 6):                                                     # panel joints, storey by storey
+        box(x1, cy - w + 0.34, k * fh - 0.03, x1 + 0.02, y1 - 0.34, k * fh + 0.03, joint)
+        box(cx - w + 0.34, y1, k * fh - 0.03, x1 - 0.34, y1 + 0.02, k * fh + 0.03, joint)
+    box(x1, cy - 0.85, 4.3, x1 + 0.05, cy + 0.85, 15.7, glass)                    # the stair behind glass, landings showing
+    for y in (cy - 0.85, cy, cy + 0.85):
+        box(x1 + 0.05, y - 0.06, 4.3, x1 + 0.12, y + 0.06, 15.7, bar)
+    k = 4.3
+    while k < 15.8:
+        box(x1 + 0.05, cy - 0.85, k - 0.05, x1 + 0.12, cy + 0.85, k + 0.05, bar)
+        k += 1.425
+    for k in (2, 3, 4):
+        box(x1 + 0.03, cy - 0.85, k * fh + 0.95, x1 + 0.08, cy + 0.85, k * fh + 1.3, mat("#a7a49a", tex="flat"))
+    for k in range(2, 6):                                                     # duty rooms on the other side
+        window_row("y", x1, y1, k * fh + 0.75, cx - 1.25, cx + 0.15, 1, w=1.0, h=1.25)
+    box(cx + 0.85, y1, 6.6, cx + 1.25, y1 + 0.16, zt, dk)                         # cable riser
+    # the head: flared underside, technical floor, gallery
+    _octa(cx, cy, 2.9, 15.6, 4.15, 17.1, rib)
+    _octa(cx, cy, 4.15, 17.1, 4.15, 19.5, mat("#cbc7bb", tex="panel"))
+    ap = 4.15 * math.cos(math.pi / 8)
+    for n in range(8):                                                       # a window or a louvre in each of its walls
+        a = math.pi * n / 4
+        ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+        def quad(u0, u1, z0, z1, o, m):
+            mesh([(cx + ux * (ap + o) + vx * u, cy + uy * (ap + o) + vy * u, z) for u, z in ((u0, z0), (u1, z0), (u1, z1), (u0, z1))],
+                 [(0, 1, 2, 3)], m, "tech")
+        if n % 2:
+            quad(-1.05, 1.05, 17.7, 18.95, 0.03, mat("#33332f", tex="flat"))
+            for j in range(5):
+                quad(-1.05, 1.05, 17.78 + j * 0.25, 17.9 + j * 0.25, 0.07, mat("#8d8e88", tex="flat"))
+        else:
+            quad(-1.1, 1.1, 17.7, 18.95, 0.03, glass)
+            for u in (-1.1, -0.36, 0.36, 1.1):
+                quad(u - 0.05, u + 0.05, 17.7, 18.95, 0.06, bar)
+    _octa(cx, cy, 4.95, 19.5, 4.95, 19.75, rib)
+    _octa_rail(cx, cy, 4.85, 19.75, 1.05, mat("#c9c6bb", tex="flat"))
+    # the cab
+    _octa(cx, cy, 3.45, 19.75, 3.45, 20.55, mat("#d6d2c6", tex="panel"))
+    _cab(cx, cy, 3.4, 20.55, 4.15, 23.3, panes=2, blinds=((0, 1, 0.42), (1, 0, 0.42), (7, 0, 0.3)))
+    _octa(cx, cy, 4.15, 23.2, 4.85, 23.4, mat("#a8a59b", tex="flat"))
+    _octa(cx, cy, 4.85, 23.4, 4.85, 23.95, mat("#dedacf", tex="panel"))
+    _octa(cx, cy, 4.9, 23.42, 4.9, 23.86, mat(CC, tex="flat"), top=False)
+    _octa(cx, cy, 4.6, 23.95, 1.5, 24.5, mat("#8e8d85", tex="roof"))
+    # on the roof: the mast with its lamp, whips, the radio relay dish, a floodlight
+    for k in range(5):
+        cyl(cx, cy, 24.4 + k * 0.9, 25.3 + k * 0.9, 0.2, mat("#a8382e" if k % 2 == 0 else "#dcd8cc", tex="flat"), n=8)
+    rod(cx, cy - 1.0, 27.4, cx, cy + 1.0, 27.4, 0.05, bar)
+    for y in (cy - 1.0, cy - 0.5, cy + 0.5, cy + 1.0):
+        rod(cx - 0.5, y, 27.4, cx + 0.5, y, 27.4, 0.035, bar)
+    kit.glow(ball(cx, cy, 29.1, 0.32, mat("#7a1a14", tex="flat"), n=8), "red_b")
+    for x, y, h in ((cx - 2.6, cy + 2.4, 3.6), (cx + 2.7, cy - 2.2, 3.0), (cx + 2.5, cy + 2.5, 2.4)):
+        _whip(x, y, 24.05, h)
+    cyl(cx + 0.6, cy - 2.4, 24.2, 25.1, 0.08, dk, n=6)
+    limb((cx + 0.6, cy - 2.4, 25.1), (cx + 0.95, cy - 2.4, 25.15), 0.2, 0.6, mat("#d2cec2", tex="flat"), n=16)
+    # technical block along the back and the right side
+    bx0, by0, bx1, by1, bz = 2.4, y1 + 0.16, 12.6, 13.6, 6.2
+    box(bx0 - 0.1, by0, 0, bx1 + 0.1, by1 + 0.1, 0.5, mat(CONC_D, tex="panel"))
+    box(bx0, by0, 0.5, bx1, by1, bz, brick)
+    box(bx0, by1, 3.15, bx1, by1 + 0.06, 3.4, rib)
+    box(bx1, by0, 3.15, bx1 + 0.06, by1, 3.4, rib)
+    window_row("y", bx1, by1, 1.2, bx0 + 0.4, bx1 - 2.6, 4, w=1.15, h=1.4)
+    window_row("y", bx1, by1, 4.0, bx0 + 0.4, bx1 - 0.4, 5, w=1.15, h=1.4)
+    window_row("x", bx1, by1, 4.0, by0 + 0.3, by1 - 0.3, 2, w=1.15, h=1.4)
+    louvre("x", bx1, by0 + 0.6, by0 + 2.2, 1.0, 2.6)
+    sdoor("y", by1, bx1 - 1.4, z=0.4, w=1.1, h=2.2, colour="#4c5c50")
+    flat_roof(bx0, by0, bx1, by1, bz, parapet=0.4, m_par=rib, roof="#6f6e68")
+    box(bx1 + 0.02, by0, bz - 0.35, bx1 + 0.06, by1, bz - 0.12, mat(CC, tex="flat"))
+    vent_unit(9.4, by0 + 1.0, 11.6, by0 + 2.8, bz + 0.1, h=1.0)
+    mushroom_vent(4.0, by0 + 3.2, bz + 0.1, r=0.35)
+    mushroom_vent(7.0, by0 + 3.2, bz + 0.1, r=0.35)
+    downpipe("y", by1, bx0 + 0.3, 0.4, bz)
+    # entrance hall in front of the stair, KDP over the door
+    ex, ey0 = 11.6, 4.6
+    box(x1, ey0, 0, ex + 0.1, by0, 0.4, mat(CONC_D, tex="panel"))
+    box(x1, ey0, 0.4, ex, by0, 3.5, wall)
+    flat_roof(x1, ey0, ex, by0, 3.5, parapet=0.3, m_par=rib, roof="#6f6e68")
+    box(ex, 6.2, 0.4, ex + 0.05, by0 - 0.25, 2.8, glass)
+    for y in (6.2, 7.0, 7.8, by0 - 0.25):
+        box(ex + 0.05, y - 0.05, 0.4, ex + 0.1, y + 0.05, 2.8, bar)
+    box(ex + 0.05, 7.05, 0.4, ex + 0.12, 7.75, 2.5, mat("#6a4a30", tex="wood"))
+    box(ex, 5.9, 2.85, ex + 1.2, by0, 3.05, rib)
+    text("КДП", ex + 0.05, 4.9, 1.7, 0.7, mat("#2f5da8", tex="flat"), face="x", depth=0.05)
+    box(ex, 2.6, 0, 15.0, by0 - 0.3, 0.05, mat("#8f8f88", tex="plaster"))          # hard standing: in some airports the tower is on grass
+    raf(13.6, 5.7)
 
 
 @kind
@@ -842,26 +1008,86 @@ def helipad(cx=8.0, cy=8.0, d=12.4, z=0.0):
 
 @kind
 def radar(frame=0):
-    """Surveillance radar: a lattice pedestal with a rotating parabolic-mesh antenna. frame 0..11."""
-    cx, cy = 8.0, 8.0
-    st = mat("#8c8c84", rough=0.5, metal=0.5, tex="metal")
-    lattice(cx - 0.8, cy - 0.8, cx + 0.8, cy + 0.8, 0, 4.0, st, t=0.07, step=2.0)
-    cyl(cx, cy, 4.0, 4.6, 0.6, mat(STEEL_D, metal=0.5), n=10)
-    a = 2 * math.pi * frame / 12
-    ux, uy = math.cos(a), math.sin(a)                                  # antenna faces (ux, uy)
-    vx, vy = -uy, ux
-    am = mat("#d8d4cc", rough=0.5, metal=0.4, tex="metal")
-    # curved reflector: a strip of panels bent round
-    pts = []
-    for k in range(7):
-        t = -1 + 2 * k / 6
-        off = -0.6 * (1 - t * t)
-        pts.append((cx + vx * t * 2.6 + ux * off, cy + vy * t * 2.6 + uy * off))
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        mesh([(x0, y0, 4.8), (x1, y1, 4.8), (x1, y1, 6.6), (x0, y0, 6.6)], [(0, 1, 2, 3)], am, "dish")
-        mesh([(x0, y0, 6.6), (x1, y1, 6.6), (x1, y1, 4.8), (x0, y0, 4.8)], [(0, 1, 2, 3)], am, "dish")
-    limb((cx, cy, 5.0), (cx + ux * 1.6, cy + uy * 1.6, 5.7), 0.08, 0.08, st, n=4, smooth=False)
-    box(cx + ux * 1.6 - 0.2, cy + uy * 1.6 - 0.2, 5.5, cx + ux * 1.6 + 0.2, cy + uy * 1.6 + 0.2, 5.9, st)
+    """The surveillance radar: a red brick equipment house with a railed roof, on it the turntable with a truncated parabolic
+    reflector of slats on a red steel truss, the feed horn on its boom and the counterweight. frame 0..11, 30 degrees each,
+    about the axis (8, 8): everything that turns is built once, straight, and turned as one piece."""
+    from models.industry_detail import door as sdoor, window_row, louvre, railing, m_dark
+    import bpy
+    from mathutils import Matrix, Vector
+    cx, cy, a, h = 8.0, 8.0, 2.75, 3.1
+    conc, dk = mat("#c6c2b6", tex="panel"), m_dark()
+    box(cx - a - 0.12, cy - a - 0.12, 0, cx + a + 0.12, cy + a + 0.12, 0.35, mat(CONC_D, tex="panel"))
+    box(cx - a, cy - a, 0.35, cx + a, cy + a, h, mat("#8e5a46", tex="brick"))
+    box(cx - a - 0.25, cy - a - 0.25, h, cx + a + 0.25, cy + a + 0.25, h + 0.3, conc)
+    box(cx - a - 0.1, cy - a - 0.1, h + 0.3, cx + a + 0.1, cy + a + 0.1, h + 0.34, mat("#6f6e68", tex="roof"))
+    sdoor("x", cx + a, cy + 1.4, z=0.35, w=1.1, h=2.1, colour="#55655a", canopy=False)
+    louvre("x", cx + a, cy - 2.0, cy - 0.4, 1.2, 2.4)
+    window_row("y", cx + a, cy + a, 1.2, cx - 2.3, cx + 0.3, 1, w=1.4, h=1.2)
+    box(cx + 0.9, cy + a, 0.4, cx + 2.0, cy + a + 0.45, 2.0, mat("#7c8478", tex="metal"))                      # switch cabinet, cable
+    box(cx + 0.95, cy + a + 0.45, 0.5, cx + 1.43, cy + a + 0.49, 1.9, mat("#6c7468", tex="metal"))
+    box(cx + 1.47, cy + a + 0.45, 0.5, cx + 1.95, cy + a + 0.49, 1.9, mat("#6c7468", tex="metal"))
+    rod(cx + 1.4, cy + a + 0.1, 2.0, cx + 1.4, cy + a + 0.1, h, 0.08, dk)
+    z = h + 0.34
+    rl = mat("#c9c6bb", tex="flat")
+    e = a + 0.1
+    for p, q in (((cx - e, cy - e), (cx + e, cy - e)), ((cx - e, cy - e), (cx - e, cy + e)), ((cx + e, cy - e), (cx + e, cy + e)), ((cx - e, cy + e), (cx + e, cy + e))):
+        railing(p, q, z, h=0.9, m=rl)
+    # the pedestal
+    cyl(cx, cy, z, z + 0.25, 1.15, mat("#8a8a84", tex="metal"), n=20)
+    cyl(cx, cy, z + 0.25, z + 1.5, 0.75, mat("#a3a49e", tex="metal"), n=20, r1=0.55)
+    before = set(bpy.data.objects)
+    # the part that turns, looking along +x from the axis at the origin; its heights are absolute
+    red, pale, z0 = mat("#a04a34", tex="flat"), mat("#d9d5c8", tex="flat"), z + 1.5
+    zc, W, H = z0 + 1.75, 3.35, 1.45
+    cyl(0, 0, z0, z0 + 0.3, 0.8, mat("#6e706c", tex="metal"), n=20)
+    box(-0.75, -0.6, z0 + 0.3, 0.45, 0.6, z0 + 0.95, mat("#8f948c", tex="metal"))                          # drive
+    dep = lambda t, v: -0.55 + 1.05 * (t / W) ** 2 + 0.35 * (v / H) ** 2                                # the reflector's bowl
+    lim = lambda t: H * (1.0 - 0.38 * abs(t / W) ** 3)
+    n, rows = 14, 11
+    vs, fs = [], []
+    for r in range(rows):                                                                            # slats, light between them
+        for i in range(n):
+            ta, tb = -W + 2 * W * i / n, -W + 2 * W * (i + 1) / n
+            v = lambda t, d: (-1 + 2 * (r + 0.5) / rows + d / rows) * lim(t)
+            b = len(vs)
+            vs += [(dep(ta, v(ta, -0.62)), ta, zc + v(ta, -0.62)), (dep(tb, v(tb, -0.62)), tb, zc + v(tb, -0.62)),
+                   (dep(tb, v(tb, 0.62)), tb, zc + v(tb, 0.62)), (dep(ta, v(ta, 0.62)), ta, zc + v(ta, 0.62))]
+            fs.append((b, b + 1, b + 2, b + 3))
+    mesh(vs, fs, pale, "slats")
+    P = lambda t, u, back=0.0: (dep(t, u * lim(t)) - back, t, zc + u * lim(t))
+    for u in (-1.0, 1.0):                                                                            # rim
+        for i in range(n):
+            ta, tb = -W + 2 * W * i / n, -W + 2 * W * (i + 1) / n
+            rod(*P(ta, u), *P(tb, u), 0.08, pale)
+    for t in (-W, W):
+        rod(*P(t, -1), *P(t, 1), 0.08, pale)
+    ts = [-W * 0.96, -W * 0.64, -W * 0.32, 0.0, W * 0.32, W * 0.64, W * 0.96]
+    for t in ts:                                                                                     # ribs behind the slats
+        for j in range(4):
+            rod(*P(t, -1 + j * 0.5, 0.08), *P(t, -0.5 + j * 0.5, 0.08), 0.06, red)
+    B = lambda t, v: (-1.15 + 0.7 * abs(t / W), t, zc + v)                                              # back truss
+    for v in (-0.62, 0.62):
+        for ta, tb in zip(ts, ts[1:]):
+            rod(*B(ta, v), *B(tb, v), 0.075, red)
+        for t in ts:
+            rod(*B(t, v), *P(t, v * 0.9 / H, 0.05), 0.06, red)
+    for k, (ta, tb) in enumerate(zip(ts, ts[1:])):
+        s_ = 0.62 if k % 2 else -0.62
+        rod(*B(ta, s_), *B(tb, -s_), 0.055, red)
+    for y in (-0.5, 0.5):                                                                            # arms to the drive
+        rod(-0.5, y, z0 + 0.9, -1.0, y, zc - 0.55, 0.11, red)
+        rod(-0.5, y, z0 + 0.9, -1.0, y, zc + 0.55, 0.08, red)
+    box(-2.0, -0.7, zc - 0.55, -1.45, 0.7, zc + 0.05, mat("#5e625c", tex="metal"))                         # counterweight
+    for y in (-0.55, 0.55):
+        rod(-1.1, y, zc - 0.3, -1.6, y, zc - 0.3, 0.07, red)
+    rod(0.4, 0.0, z0 + 0.6, 2.5, 0.0, zc - 0.55, 0.1, red)                                              # boom and feed horn
+    rod(-0.2, 0.0, zc - 1.35, 2.4, 0.0, zc - 0.55, 0.05, red)
+    box(2.3, -0.32, zc - 0.62, 2.75, 0.32, zc - 0.1, pale)
+    M = Matrix.Translation((cx, cy, 0)) @ Matrix.Rotation(2 * math.pi * frame / 12, 4, "Z")
+    for o in bpy.data.objects:
+        if o not in before and o.type == "MESH":
+            o.data.transform(M @ o.matrix_world)
+            o.matrix_world = Matrix.Identity(4)
 
 
 @kind
@@ -941,15 +1167,87 @@ def airfield_building(v="a"):
 
 @kind
 def small_tower():
-    """The small airfield's tower: a two-storey silicate brick house with a glazed cab on top."""
-    box(3.0, 3.0, 0, 11.0, 11.0, 6.0, mat(SILICATE, tex="brick"))
-    windows_on("x", 3.0, 3.0, 11.0, 11.0, 1.0, 2, 3.0, w=1.2, h=1.4, pitch=2.0)
-    windows_on("y", 3.0, 3.0, 11.0, 11.0, 1.0, 2, 3.0, w=1.2, h=1.4, pitch=2.0)
-    flat_roof(3.0, 3.0, 11.0, 11.0, 6.0, parapet=0.3)
-    box(5.0, 5.0, 6.0, 9.5, 9.5, 8.6, mat("#3c5068", rough=0.12, metal=0.35, tex="flat"))
-    box(4.8, 4.8, 8.6, 9.7, 9.7, 9.0, mat(WHITE, tex="panel"))
-    box(9.7, 4.8, 8.6, 9.74, 9.7, 8.8, mat(CC, tex="flat"))
-    box(7.2, 7.2, 9.0, 7.3, 7.3, 11.0, mat(STEEL_D))
+    """SKP, the small airfield's tower: a silicate brick house of one and two storeys, on it the eight-sided cab on a chequered
+    parapet, an outside stair to the roof terrace, a lattice aerial mast, the fire board and a bench by the door."""
+    from models.industry_detail import door as sdoor, window_row, downpipe, mushroom_vent, railing, m_dark
+    brick, trim = mat("#c6c0b0", tex="brick"), mat("#d6d2c6", tex="panel")
+    red, dk, rl = mat("#93503e", tex="brick"), m_dark(), mat("#c9c6bb", tex="flat")
+    base = mat(CONC_D, tex="panel")
+    # ground floor with the radio room, terrace on top
+    x0, y0, x1, y1, h = 2.4, 2.4, 12.2, 12.2, 3.5
+    box(x0 - 0.1, y0 - 0.1, 0, x1 + 0.1, y1 + 0.1, 0.45, base)
+    box(x0, y0, 0.45, x1, y1, h, brick)
+    for z in (0.95, 2.85):                                                   # courses of red brick under and over the windows
+        box(x1, y0, z, x1 + 0.03, y1, z + 0.18, red)
+        box(x0, y1, z, x1, y1 + 0.03, z + 0.18, red)
+    flat_roof(x0, y0, x1, y1, h, parapet=0.3, m_par=trim, roof="#6f6e68")
+    window_row("y", x1, y1, 1.2, x0 + 0.5, x1 - 0.6, 4, w=1.2, h=1.5)
+    window_row("x", x1, y1, 1.2, 7.6, y1 - 0.4, 2, w=1.2, h=1.5)
+    sdoor("x", x1, 6.4, z=0.4, w=1.1, h=2.2, colour="#4f6f8c")
+    box(x1, 5.5, 0, x1 + 1.1, 7.3, 0.35, mat(CONC, tex="panel"))
+    text("СКП", x1 + 0.04, 7.7, 3.05, 0.6, mat("#2f5da8", tex="flat"), face="x", depth=0.05)
+    box(x1 + 0.03, 3.1, 0.9, x1 + 0.1, 4.7, 2.2, mat("#a8382e", tex="flat"))                 # fire board: hook, bucket, axe
+    for y, z in ((3.45, 1.15), (3.9, 1.05), (4.3, 1.3)):
+        box(x1 + 0.1, y - 0.06, z, x1 + 0.16, y + 0.06, 2.05, mat("#d8d4c8", tex="flat"))
+    # first floor of the tower, set back
+    tx0, ty0, tx1, ty1, t = 2.9, 2.9, 8.9, 8.9, 6.6
+    box(tx0, ty0, h, tx1, ty1, t, brick)
+    for z in (h + 0.75, h + 2.5):
+        box(tx1, ty0, z, tx1 + 0.03, ty1, z + 0.18, red)
+        box(tx0, ty1, z, tx1, ty1 + 0.03, z + 0.18, red)
+    window_row("x", tx1, ty1, h + 1.0, ty0 + 0.4, ty1 - 0.3, 2, w=1.2, h=1.35)
+    window_row("y", tx1, ty1, h + 1.0, tx0 + 0.3, tx1 - 2.0, 2, w=1.2, h=1.35)
+    sdoor("y", ty1, tx1 - 1.0, z=h + 0.1, w=0.95, h=2.0, colour="#4f6f8c", canopy=False, lamp=False)
+    e = 0.45
+    box(tx0 - e, ty0 - e, t, tx1 + e, ty1 + e, t + 0.25, trim)
+    # chequered parapet of the gallery
+    for k in range(8):
+        for r in range(2):
+            m = mat("#a8483c" if (k + r) % 2 else "#dad6ca", tex="flat")
+            d = (tx1 - tx0 + 2 * e) / 8
+            box(tx1 + e - 0.1, ty0 - e + k * d, t + 0.25 + r * 0.45, tx1 + e, ty0 - e + (k + 1) * d, t + 0.7 + r * 0.45, m)
+            box(tx0 - e + k * d, ty1 + e - 0.1, t + 0.25 + r * 0.45, tx0 - e + (k + 1) * d, ty1 + e, t + 0.7 + r * 0.45,
+                mat("#a8483c" if (k + r + 1) % 2 else "#dad6ca", tex="flat"))
+    railing((tx0 - e, ty0 - e), (tx1 + e, ty0 - e), t + 0.25, h=0.95, m=rl)
+    railing((tx0 - e, ty0 - e), (tx0 - e, ty1 + e), t + 0.25, h=0.95, m=rl)
+    # the cab
+    cx, cy = (tx0 + tx1) / 2, (ty0 + ty1) / 2
+    _octa(cx, cy, 2.65, t + 0.25, 2.65, t + 1.35, trim)
+    _cab(cx, cy, 2.6, t + 1.35, 3.1, t + 3.35, panes=2, blinds=((0, 0, 0.4), (7, 1, 0.4)))
+    _octa(cx, cy, 3.1, t + 3.3, 3.65, t + 3.45, mat("#a8a59b", tex="flat"))
+    _octa(cx, cy, 3.65, t + 3.45, 3.65, t + 3.85, mat("#dedacf", tex="panel"))
+    _octa(cx, cy, 3.7, t + 3.42, 3.7, t + 3.82, mat(CC, tex="flat"), top=False)
+    _octa(cx, cy, 3.4, t + 3.85, 0.7, t + 4.5, mat("#5f6f62", tex="roof"))
+    _whip(cx - 1.6, cy + 1.6, t + 4.0, 2.6)
+    _whip(cx + 1.7, cy - 1.5, t + 4.0, 2.2)
+    for k in range(3):                                                       # short pole with the red lamp's bracket and a siren
+        cyl(cx, cy, t + 4.4 + k * 0.7, t + 5.1 + k * 0.7, 0.13, mat("#a8382e" if k % 2 == 0 else "#dcd8cc", tex="flat"), n=8)
+    # stair from the yard to the terrace, along the +Y wall
+    sy = y1 + 0.35
+    for yy in (sy, sy + 1.0):
+        beam((11.6, yy, 0.0), (6.4, yy, h + 0.2), 0.1, 0.25, dk)
+        rod(11.6, yy, 1.0, 6.4, yy, h + 1.2, 0.045, rl)
+        for k in range(5):
+            f = k / 4
+            rod(11.6 - 5.2 * f, yy, (h + 0.2) * f, 11.6 - 5.2 * f, yy, (h + 0.2) * f + 1.0, 0.04, rl)
+    for k in range(14):
+        f = (k + 0.5) / 14
+        box(11.6 - 5.2 * f - 0.14, sy, (h + 0.2) * f + 0.1, 11.6 - 5.2 * f + 0.14, sy + 1.0, (h + 0.2) * f + 0.16, mat("#8a8a84", tex="flat"))
+    box(4.9, y1, h + 0.1, 6.4, sy + 1.0, h + 0.25, mat("#8a8a84", tex="flat"))
+    for x in (5.0, 6.3):
+        rod(x, sy + 0.92, 0, x, sy + 0.92, h + 0.1, 0.08, dk)
+    rod(5.0, sy + 0.92, h - 1.2, 6.3, sy + 0.92, h, 0.05, dk)
+    rod(4.9, sy + 0.98, h + 0.15, 6.4, sy + 0.98, h + 0.15, 0.1, dk)
+    rod(4.9, sy + 1.0, h + 1.2, 6.4, sy + 1.0, h + 1.2, 0.045, rl)
+    rod(4.9, sy + 1.0, h + 0.2, 4.9, sy + 1.0, h + 1.2, 0.045, rl)
+    # terrace: railing, a ventilator, a bench with a view of the field
+    railing((x1 - 0.1, y0), (x1 - 0.1, y1 - 0.1), h + 0.3, h=0.8, m=rl)
+    railing((6.5, y1 - 0.1), (x1 - 0.1, y1 - 0.1), h + 0.3, h=0.8, m=rl)
+    mushroom_vent(10.9, 3.6, h + 0.1, r=0.35)
+    downpipe("y", y1, x0 + 0.3, 0.4, h)
+    box(13.0, 8.6, 0.4, 13.45, 11.0, 0.5, mat("#8c6a44", tex="wood"))
+    for y in (8.8, 10.7):
+        box(13.05, y, 0, 13.4, y + 0.15, 0.4, mat(CONC, tex="flat"))
 
 
 # ---------------------------------------------------------------- docks (river port)
@@ -996,6 +1294,7 @@ def jetway(n=1, part=None):
         _tube((-3.0, 9.5), (17.2, 9.5), z0=1.4, h=2.6, w=2.6)
         for xx in (2.0, 7.0, 12.0):
             box(xx - 0.25, 9.25, 0, xx + 0.25, 9.75, 1.4, cm)
+        apron_lorry(6.6, 13.5, 0, cab="zil130", body="box", col="#3f6a94", body_col="#cfccc2", sign="АЭРОФЛОТ")     # the galley van
         return
     (cx, cy), arms = JETWAYS[n]
     cyl(cx, cy, 0, 2.1, 0.45, cm, n=10)                                     # column
@@ -1021,6 +1320,12 @@ def jetway(n=1, part=None):
             for t in (0.5,):                                                 # a support column under the corridor
                 px, py = cx + ux * L * t + ux * 0.5, cy + uy * L * t + uy * 0.5
                 box(px - 0.2, py - 0.2, 0, px + 0.2, py + 0.2, 2.1, cm)
+
+
+    if n == 1:                                                               # on the side away from the aircraft (airport_movement.h)
+        cart_train(12.5, 10.4, 2)
+    elif n == 3:
+        air_stairs(9.2, 2.0)
 
 
 NOCLIP.add("jetway")
@@ -1263,8 +1568,7 @@ def dock_flat(axis="x"):
 @kind
 def dock_slope(slope="ne"):
     """The shore tile of the dock: a concrete ramp with retaining walls up the slope, the road with a rail
-    track set in it, a transit shed (corrugated, gable roof in company colour, loading doors and a
-    canopy) on the high end, containers and crates on the apron, a lighting mast, bollards at the water
+    track set in it, a transit shed (brick and sheet cladding, slate roof, loading platform with a canopy) on the high end, containers and crates on the apron, a lighting mast, bollards at the water
     end. slope: which corners are raised (ne, se, sw, nw). Origins (0, 4) or (4, 0)."""
     axis = "x" if slope in ("ne", "sw") else "y"
     F = _AB(axis)
@@ -1313,42 +1617,68 @@ def dock_slope(slope="ne"):
     for bb in (7.3, 8.7):
         F.mesh([(0.0, bb - 0.05, zr(0.0) + 0.02), (16.0, bb - 0.05, zr(16.0) + 0.02), (16.0, bb + 0.05, zr(16.0) + 0.02),
                 (0.0, bb + 0.05, zr(0.0) + 0.02)], [(0, 1, 2, 3)], mat("#9c9c98", metal=0.7, tex="flat"), "rail")
-    # transit shed on the high end
+    dkm = mat("#3c3e3c", tex="flat")
+    # transit shed on the high end: brick below, sheet cladding above, a band of windows, sliding doors behind a loading
+    # platform with its canopy; a slate roof with a ridge ventilator. Company colour: the foot of the doors only, whole doors looked like lit windows
+    from models import industry_detail as D, roofs
     s0, s1 = (0.4, 7.4) if hi0 else (8.6, 15.6)
-    zs = LEVEL
-    wall = mat("#a8a49c", rough=0.6, metal=0.3, tex="metal")
-    F.box(s0, b0 + 0.4, zs - 0.4, s1, b1 - 0.4, zs + 4.2, wall)
-    for k in range(13):                                              # corrugation on the visible long side
-        u = s0 + 0.3 + k * (s1 - s0 - 0.6) / 12
-        F.box(u - 0.04, b1 - 0.4, zs, u + 0.04, b1 - 0.38, zs + 4.2, mat("#8c887e", tex="flat"))
-    F.box(s0, b1 - 0.4, zs + 3.2, s1, b1 - 0.37, zs + 3.7, mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))  # clerestory
-    # roof: dark corrugated sheets with ribs down the slope and a ridge cap; company colour only on the
-    # fascia board along the visible eaves (a white company must not turn the whole roof white)
-    rf = mat("#55575a", rough=0.6, metal=0.35, tex="roof")
-    if axis == "x":
-        gable(s0, b0 + 0.4, s1, b1 - 0.4, zs + 4.2, 1.3, rf, along="x", over=0.25)
-    else:
-        gable(b0 + 0.4, s0, b1 - 0.4, s1, zs + 4.2, 1.3, rf, along="y", over=0.25)
-    bm_ = (b0 + b1) / 2
-    rb = mat("#3e4042", rough=0.6, metal=0.4, tex="flat")
-    k = s0 + 0.2
+    zs, w0, w1, eave = LEVEL, b0 + 0.4, b1 - 0.9, LEVEL + 4.3
+    brick, sheet = mat("#94604c", tex="brick"), mat("#a09c90", rough=0.6, metal=0.3, tex="metal")
+    seam, stone = mat("#7c786e", tex="flat"), mat("#8c887e", tex="panel")
+    side, end_ = ("y", "x") if axis == "x" else ("x", "y")                         # the faces with +b and +a in front
+    F.box(s0, w0, zs - 0.4, s1, w1, zs + 2.9, brick)
+    F.box(s0, w0, zs + 2.9, s1, w1, eave, sheet)
+    F.box(s0 - 0.04, w0, zs + 2.84, s1 + 0.04, w1 + 0.06, zs + 2.96, stone)
+    k = s0 + 0.35
     while k < s1:
-        for (bb0, zz0) in ((b1 - 0.15, zs + 4.2 - 0.02), ):
-            F.mesh([(k - 0.05, bb0, zz0 + 0.04), (k + 0.05, bb0, zz0 + 0.04), (k + 0.05, bm_, zs + 5.5 + 0.04),
-                    (k - 0.05, bm_, zs + 5.5 + 0.04)], [(0, 3, 2, 1)], rb, "rib")
-        k += 0.6
-    F.box(s0 - 0.25, bm_ - 0.15, zs + 5.45, s1 + 0.25, bm_ + 0.15, zs + 5.6, rb)          # ridge cap
-    F.box(s0 - 0.25, b1 - 0.4 + 0.25 - 0.06, zs + 3.95, s1 + 0.25, b1 - 0.4 + 0.25, zs + 4.25, mat(CC, tex="flat"))  # CC fascia
-    dm = mat("#5c6058", rough=0.6, metal=0.4, tex="metal")
-    for dc in (s0 + 1.9, s1 - 1.9):                                  # two roller doors on the b+ side
-        F.box(dc - 1.1, b1 - 0.4, zs, dc + 1.1, b1 - 0.34, zs + 2.8, dm)
-        for k in range(1, 6):
-            F.box(dc - 1.1, b1 - 0.34, zs + k * 0.5, dc + 1.1, b1 - 0.33, zs + k * 0.5 + 0.04, mat("#3c3c38", tex="flat"))
-    F.box(s0, b1 - 0.4, zs + 3.0, s1, b1 + 0.0, zs + 3.12, mat("#6c6c66", metal=0.3))   # canopy over the doors
-    end = s1 if hi0 else s0                                          # end wall towards the water: a door
-    F.box(end - (0.0 if hi0 else 0.03), 6.4, zs, end + (0.03 if hi0 else 0.0), 9.6, zs + 3.0, dm)
-    F.box(end - (0.0 if hi0 else 0.03), 6.9, zs + 3.3, end + (0.03 if hi0 else 0.0), 9.1, zs + 3.9,
-          mat("#3c4c5c", rough=0.12, metal=0.35, tex="flat"))
+        F.box(k - 0.035, w1, zs + 2.96, k + 0.035, w1 + 0.05, eave, seam)
+        k += 0.5
+    face = lambda f, plane, z, h, u0, u1, rows: D.glazing(f, 0.0, 0.0, plane, plane, z, h, u0, u1, pitch=0.85, rows=rows, frame="#c8c4b8", sill=False)
+    face(side, w1 + 0.03, zs + 3.2, 0.75, s0 + 0.5, s1 - 0.5, 1)
+    cd_ = mat("#a800a8", tex="flat")                                                  # dimmed: a bright company must not glow
+    steel = mat("#6a7670", rough=0.6, metal=0.3, tex="metal")
+    for dc in (s0 + 1.9, s1 - 1.9):
+        F.box(dc - 1.25, w1, zs + 0.45, dc + 1.25, w1 + 0.05, zs + 2.65, stone)
+        F.box(dc - 1.1, w1 + 0.05, zs + 1.15, dc + 1.1, w1 + 0.12, zs + 2.55, steel)
+        F.box(dc - 1.1, w1 + 0.05, zs + 0.45, dc + 1.1, w1 + 0.12, zs + 1.15, cd_)
+        for u in (-1.1, -0.04, 1.02):
+            F.box(dc + u, w1 + 0.12, zs + 0.45, dc + u + 0.08, w1 + 0.16, zs + 2.55, dkm)
+        for z in (0.45, 1.11, 2.47):
+            F.box(dc - 1.1, w1 + 0.12, zs + z, dc + 1.1, w1 + 0.15, zs + z + 0.08, dkm)
+    F.box(s0, w1, zs - 0.3, s1, b1 - 0.05, zs + 0.4, stone)                            # loading platform, rubber edge
+    F.box(s0, b1 - 0.05, zs + 0.2, s1, b1, zs + 0.4, mat("#1c1c1a", tex="flat"))
+    F.mesh([(s0 + 0.2, w1, zs + 2.95), (s1 - 0.2, w1, zs + 2.95), (s1 - 0.2, b1, zs + 2.7), (s0 + 0.2, b1, zs + 2.7),
+            (s0 + 0.2, w1, zs + 3.05), (s1 - 0.2, w1, zs + 3.05), (s1 - 0.2, b1, zs + 2.8), (s0 + 0.2, b1, zs + 2.8)],
+           [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat("#6a6c66", metal=0.3, tex="metal"), "canopy")
+    _crate(F, (s0 + s1) / 2 - 0.5, w1 + 0.12, zs + 0.4, w=1.0, d=0.65, h=0.7)
+    bm_ = (w0 + w1) / 2
+    r0 = (s0, w0, s1, w1) if axis == "x" else (w0, s0, w1, s1)
+    roofs.roof(*r0, eave, 1.7, cover="slate", along=axis, over=0.35, og=0.2, seed=2, gable_m=sheet, fascia="#5a4a3c")
+    zt = eave + 1.7
+    F.box(s0 + 1.4, bm_ - 0.55, zt - 0.5, s1 - 1.4, bm_ + 0.55, zt + 0.5, mat("#77756c", rough=0.6, metal=0.3, tex="metal"))
+    for k in range(3):                                               # louvres of the ridge ventilator
+        F.box(s0 + 1.6, bm_ + 0.55, zt + 0.02 + k * 0.15, s1 - 1.6, bm_ + 0.6, zt + 0.09 + k * 0.15, dkm)
+    F.box(s0 + 1.2, bm_ - 0.8, zt + 0.5, s1 - 1.2, bm_ + 0.8, zt + 0.62, mat("#64625c", tex="roof"))
+    if hi0:                                                          # the end that faces the water and the viewer
+        F.box(s1, bm_ - 1.6, zs, s1 + 0.05, bm_ + 1.6, zs + 2.75, stone)
+        F.box(s1 + 0.05, bm_ - 1.4, zs + 0.8, s1 + 0.12, bm_ + 1.4, zs + 2.6, steel)
+        F.box(s1 + 0.05, bm_ - 1.4, zs, s1 + 0.12, bm_ + 1.4, zs + 0.8, cd_)
+        for u in (-1.4, -0.05, 1.3):
+            F.box(s1 + 0.12, bm_ + u, zs, s1 + 0.16, bm_ + u + 0.1, zs + 2.6, dkm)
+        for z in (0.0, 0.75, 2.5):
+            F.box(s1 + 0.12, bm_ - 1.4, zs + z, s1 + 0.15, bm_ + 1.4, zs + z + 0.1, dkm)
+        face(end_, s1 + 0.03, zs + 3.2, 0.75, w0 + 0.5, w1 - 0.5, 1)
+        F.box(s1, bm_ - 1.9, eave + 0.05, s1 + 0.1, bm_ + 1.9, eave + 0.85, mat("#2c4454", tex="flat"))
+        white = mat(WHITE, tex="flat")
+        if axis == "x":
+            text("ПРИЧАЛ", s1 + 0.1, bm_ - 1.6, eave + 0.2, 0.6, white, face="x", depth=0.04, width=3.2)
+        else:
+            text("ПРИЧАЛ", bm_ + 1.6, s1 + 0.1, eave + 0.2, 0.6, white, face="y", depth=0.04, width=3.2)
+    else:
+        F.box(s1, bm_ - 0.5, zs, s1 + 0.05, bm_ + 0.5, zs + 2.2, mat("#4c5a54", tex="flat"))        # the landward end: a small door, windows
+        face(end_, s1 + 0.03, zs + 1.2, 1.2, w0 + 0.6, bm_ - 0.9, 2)
+        face(end_, s1 + 0.03, zs + 1.2, 1.2, bm_ + 0.9, w1 - 0.6, 2)
+        face(end_, s1 + 0.03, zs + 3.2, 0.75, w0 + 0.5, w1 - 0.5, 1)
     # apron cargo: two containers and crates between the shed and the water
     lo0, lo1 = (s1 + 0.5, 15.5) if hi0 else (0.5, s0 - 0.5)
     _container(F, lo0 + 0.3, b0 + 0.6, zr(lo0 + 1.6), col="#4c6c84")

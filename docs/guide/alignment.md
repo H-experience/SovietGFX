@@ -32,13 +32,13 @@ stations, airports, docks, depots): industries have no owner, so OpenTTD paints 
 - Build them driving towards +X, centred on the origin.
 - The jobs give `dir` 0–7 (N, NE, E, SE, S, SW, W, NW) and `scale`.
 - Trains are 8 m long and stretched by √2 on the diagonal views.
-- Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py, shipshift.py).
+- Per-direction shifts must match OpenGFX's, or wagons float above the rails (see jobs_rail.py).
 
 **Vehicles in the wrong lane.** A vehicle's lane comes from its game position, but where it appears comes
 from the sprite's offsets. Rotating a model around the origin is not enough. Measure every vehicle sprite
 against OpenGFX's per direction (horizontal centre and bottom edge): `tools/sgfx/roadshift.py --write` writes
-`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains and ships have the same
-correction (jobs_rail.py, shipshift.py). Re-measure after re-rendering: every direction should be within
+`veh_shift.json`, jobs pass it as `wshift`, and render.py applies it. Trains have the same
+correction (jobs_rail.py); ships follow the game's own box ([below](#ships)). Re-measure after re-rendering: every direction should be within
 0.5 px. The measure follows the outline, so a new hull shape can move it although the ship is centred: look before you write
 the result back with `--write`.
 
@@ -48,6 +48,16 @@ pixels and its company-colour mask stay the same. The sprite gets 1-2 px bigger,
 file, not `base`. 8bpp has no half-transparent pixels: there only the gap under the vehicle is filled, in one dark grey.
 A road vehicle has one sprite per direction, flat or on a slope, so the shadow can't tilt with the road.
 
+## Road and rail depots
+
+`models/depots.py`: garage, engine shed, monorail and maglev hall. With the gate towards the viewer (SE, SW) a depot is two sprites with the vehicle between
+them, with the gate behind (NE, NW) one sprite over the vehicle.
+- *back* owns all that a vehicle hides: floor, far wall, and the far jamb and leaf of the gate. *front* owns roof, lintel, near jamb and leaf, near wall. Each is
+  rendered with the other casting its shadow, so the inside is dark. The far jamb in *front* would lie over a train leaving the gate.
+- Everything stays inside the tile, also open gate leaves. A hall must be closed from u = 1.5 on (rail): a vehicle vanishes only when it is that deep inside.
+- A catenary mast stands at the gate, and the game can't sort it against *front*. The outermost screen columns therefore belong to *back* (`depots.after()`).
+- `garage_ai` is the test yard: every rail and road type, four directions, vehicles going in and out.
+
 ## Ship depot
 
 Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): *back* (box along the rear edge of the south tile), *north* and *front*
@@ -55,8 +65,16 @@ Two tiles, three sprites per axis (`ship_depot` in models/industry_airport.py): 
 - The north tile has no back sprite: whatever north shows covers the ship. So the hall there is cut open at its gateway, and its dark inside belongs to
   *back*, which reaches over into the north tile.
 - The game has no fixed order for *north* and *back* (one is behind along x, the other along y). No pixel may be in both, or it flickers when a ship
-  passes: each is rendered with the other as a holdout. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
-- Ships appear and vanish at the middle of the north tile, but their sprites lie half a tile further south and 4 units towards the front quay.
+  passes: each is rendered with the other as a holdout, and `bridge_joints.py` gives the soft edge pixels that are left in both to one of them. `depot_ai` is the test yard ([testing.md](testing.md#test-games-by-subject)).
+- Ships appear and vanish at the middle of the north tile. Their hulls lie on the middle of the basin (below).
+
+## Ships
+
+The origin of a vehicle's sprite is the corner of its bounding box, not its position: for ships 3 units back on both axes on the diagonal views and 16 units
+back along the axis on the axis views. `jobs_rail.ship_shift` undoes that and puts the middle of the hull on the same point in all eight views. Do not match
+OpenGFX's offsets view by view, as 1.4 did: they differ by up to 5 units, so a ship jumped when it turned, and the north-west view hung over the parapet of an
+aqueduct and under the front quay of the depot. A long ship at a dock still reaches some units into the dock's tile when it lies head on: it is longer than a tile.
+Test yard with all headings, docks on four sides, locks and aqueducts: `LAND=generated YEAR=1990 yard.sh BUNDLE OUT tools/sgfx/ship_ai`.
 
 ## Track, crossings, junctions
 
@@ -87,6 +105,10 @@ What remains visible: [engine-limits.md](engine-limits.md#track).
   recolours, and so do the bridge pictures in the build menu. finish.py keeps every other bridge pixel off the ramp (`OFF_PAINT`).
 - **Suspension bridge pieces.** Pylons stand where the engine puts the pillars: at the south end of A and D, the north end of B and C, both ends of E. The cable is at the deck
   between C and D, because lengths 7, 11, 15 ... put the plain concrete deck there.
+- **Piers stand at the joints of the tiles.** The engine draws one pier sprite per tile and, where the ground slopes, only its northern or southern half
+  (`half_pillar_sub_sprite`). So types 1, 2 and 9 have half a pier at each end of the tile, cantilever and tubular bridges (which get no pier in the first tile) a whole one at
+  the north end, the wooden bridge one bent in each half. A pier in mid-tile (up to 1.4) was cut in two on slopes. The segments repeat every level: no collars or caps.
+- **One front piece for rail and road.** 2549/2550, 2497/2498 ... are shared, so the deck's front edge must be at the same place for both (`W1` for the wooden deck).
 - **Bridge joints:** the engine can't sort a front girder against the southern ramp or the next far girder. The overlap that closes the
   seams flickered there, so `bridge_joints.py` gives every shared pixel to one sprite.
 

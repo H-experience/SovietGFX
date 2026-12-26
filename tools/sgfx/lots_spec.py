@@ -137,11 +137,12 @@ for sids, foot in (((1501, 1503), L_), ((1507, 1509), M_), ((1513, 1515), V_), (
         site(sid, foot, props=[("pad", *foot, 0.12), ("planks", 13.0, 1.4)][: 2 - k], side=k)
 site(1497, S_, props=[("pad", *S_, 0.15), ("bricks", 13.6, 2.0)])
 site(1498, S_, props=[("pad", *S_, 0.15), ("walls", *S_, 1.2), ("bricks", 14.0, 11.0)], side=1)
-Q = (2.0, 2.0, 13.2, 13.2)               # stalinka
+Q = (3.4, 1.0, 12.4, 15.0)               # the five-storey slab (models/cityblock.py, SLAB5)
 site(1519, Q, props=[("pad", *Q, 0.12), ("walls", *Q, 1.2), ("bricks", 4.0, 4.0)])
 site(1520, Q, props=[("pad", *Q, 0.12)])
-site(1524, Q, props=[("pad", *Q, 0.12), ("bricks", 13.9, 2.0)], side=1)
-site(1526, Q, props=[("pad", *Q, 0.12)], side=1)
+QS = (1.0, 3.6, 15.0, 14.0)              # the slab behind the Gastronom (SHOPSLAB and its shop hall)
+site(1524, QS, props=[("pad", *QS, 0.12)], side=1)
+site(1526, QS, props=[("pad", *QS, 0.12)], side=1)
 
 
 # ---------------------------------------------------------------- temperate blocks of flats and offices
@@ -158,20 +159,17 @@ lot(1424, GRASS, urban(A_, [(12.0, 4.0, 15.7, 10.0)], path((12.6, 11.0), (14.4, 
 B_ = (1.5, 1.5, 11.5, 14.5)
 lot(1429, GRASS, urban(B_, [(11.5, 5.1, 15.7, 10.9)], path((15.0, 11.0), (13.8, 13.0), (13.4, 17.0), a=0.65, w=1.1), worn(0.25)),
     [("flowers", 12.6, 11.6, 13.4, 12.4), ("bench", 12.6, 3.6, "y"), ("bench", 14.4, 3.2, "y")], B_, 9)
-C_ = (1.2, 1.0, 10.6, 11.0)
-lot(1433, GRASS, urban(C_, [(10.6, 5.2, 15.7, 6.8)], path((11.4, 6.8), (11.8, 11.4), (9.6, 13.6), (9.0, 17.0), w=1.1, a=0.75),
-                       patch(6.4, 14.2, 2.0, 1.1, a=0.6), patch(12.4, 8.2, 1.0, 1.2, a=0.55), worn(0.35)),
-    [("sandbox", 5.6, 13.5), ("bench", 7.8, 14.4, "x"), ("bench", 11.9, 7.7, "y"), ("laundry", 1.0, 13.0, 1.0, 15.4)], C_, 9)
+C_ = (0.0, 0.0, 16.0, 16.0)              # the low corner house (models/cityblock.py) fills its tile and hides the yard behind it: a plain plot, no props
+lot(1433, GRASS, F(rect(0.6, 0.6, 7.4, 7.4)), [], C_, 11)
 D_ = (1.5, 1.0, 13.5, 15.0)              # house of soviets: a paved front, lawns at the corners
 lot(1437, GRASS, urban(D_, [(13.5, 3.0, 15.7, 13.0)], strip=0.7), [("flowers", 14.4, 13.4, 15.2, 14.2)], D_, 12)
 E_ = (3.0, 2.5, 12.8, 13.0)
 lot(1447, GRASS, F(ring(E_, 0.7), path((13.4, 7.8), (17.0, 7.8), w=1.5), path((14.4, 8.0), (13.9, 12.4), (11.0, 14.8), (10.4, 17.0), a=0.7, w=1.1),
                    patch(14.4, 10.2, 1.0, 1.3, a=0.55), worn(0.3)),
     [("bench", 14.6, 9.4, "y"), ("wood", 2.6, 14.6, 1.8, "x"), ("carpet", 13.7, 0.8)], E_, 8)
-lot(1522, GRASS, urban(Q, [(13.2, 3.4, 15.7, 5.0), (13.2, 10.2, 15.7, 11.8)], path((14.6, 5.0), (14.2, 10.2), a=0.6, w=1.0),
-                       path((9.8, 13.9), (10.2, 17.0), a=0.65, w=1.1), worn(0.3)),
-    [("bench", 14.2, 5.6, "y"), ("flowers", 14.0, 8.4, 15.0, 9.6)], Q, 15)
-lot(1528, GRASS, urban(Q, [(13.2, 0.5, 15.7, 9.1), (0.5, 13.2, 15.7, 15.7)]), [("bench", 14.6, 5.6, "y")], Q, 13)
+lot(1522, GRASS, urban(Q, [(12.4, 3.2, 15.7, 5.0), (12.4, 10.2, 15.7, 12.4)], path((14.4, 5.0), (14.2, 10.2), a=0.6, w=1.0), worn(0.3)),
+    [("bench", 13.8, 5.8, "y"), ("flowers", 13.6, 8.4, 14.6, 9.6)], Q, 15)
+lot(1528, GRASS, urban(QS, [(0.5, 14.0, 15.7, 15.7)], worn(0.25)), [("bench", 13.0, 2.6, "x")], QS, 17)
 P_ = (3.0, 1.0, 13.0, 15.0)
 lot(1534, GRASS, urban(P_, [(13.0, 3.0, 15.7, 4.6), (13.0, 11.4, 15.7, 13.0)], path((14.8, 4.6), (15.0, 11.4), a=0.6, w=1.0),
                        patch(1.6, 13.0, 0.9, 1.4, a=0.5), worn(0.3)),
@@ -209,9 +207,6 @@ for ids, (x0, y0, x1, y1) in ((range(1479, 1483), (7.7, 8.0, 24.3, 24.0)), (rang
 
 # houses that every climate builds from one sprite, on concrete: a courtyard of trodden earth (bare land, the same everywhere)
 yardy = dict(m="bare", soft=0.5, rough=0.5, end=0.1, a=0.95)
-lot(1442, CONCRETE, F(rect(12.8, 0.7, 15.3, 6.4, **yardy), rect(12.8, 9.6, 15.3, 15.3, **yardy), rect(0.7, 14.6, 12.4, 15.3, **yardy)),
-    [("bench", 13.0, 9.8, "y")], **own)
-lot(1545, CONCRETE, F(patch(1.2, 15.0, 0.9, 0.9, m="bare", end=0.6), patch(15.0, 0.9, 0.9, 0.9, m="bare", end=0.6), patch(1.4, 5.5, 0.9, 4.0, m="bare")), **own)
 lot(1565, CONCRETE, F(rect(12.9, 0.7, 15.4, 6.6, **yardy), rect(12.9, 9.4, 15.4, 15.4, **yardy), rect(0.7, 13.6, 6.6, 15.4, **yardy), rect(9.4, 13.6, 12.6, 15.4, **yardy)),
     [("bench", 13.4, 9.6, "y")], **own)
 
@@ -269,7 +264,7 @@ for p, sid in (((0, 0), 4475), ((0, 1), 4476)):
         part=p, tiles=(1, 2), seed=475, **own)
 # ... and above it, where the game keeps the summer ground or the concrete under the snowy house
 ALL_ROUND = lambda f: F(ring(f, 0.7, a=0.5), path((f[2], (f[1] + f[3]) / 2), (17.0, (f[1] + f[3]) / 2), w=1.9), path((14.8, 8.0), (14.8, 14.8), (8.0, 15.0), a=0.5, w=0.9))
-for sid, foot, props in ((4569, (3.0, 1.5, 12.5, 14.5), []), (4574, (2.0, 2.0, 14.0, 14.0), []), (4575, N3, PIPES), (4576, (1.5, 1.5, 14.0, 14.5), []),
+for sid, foot, props in ((4574, (2.0, 2.0, 14.0, 14.0), []), (4575, N3, PIPES), (4576, (1.5, 1.5, 14.0, 14.5), []),
                          (4577, (1.5, 1.5, 14.0, 14.0), []), (4578, (2.0, 2.0, 13.5, 14.0), []), (4579, (2.0, 1.5, 12.0, 14.5), []), (4585, N6, PIPES),
                          (4582, (2.0, 2.0, 14.0, 14.0), [])):
     lot(sid, SNOW, ALL_ROUND(foot), props, **own)
@@ -292,10 +287,10 @@ def south(ids, foot=None, *more, a=0.9, built=None, pave=False):
 south((4588, 4589, 4590), None, path((14.0, 3.0), (17.0, 3.2)))
 south((4591, 4592, 4593), None, path((13.0, 8.0), (17.0, 8.0)))
 south((4594, 4595, 4596), None, path((12.6, 8.0), (17.0, 8.4)), rows(12.8, 2.0, 14.6, 5.4, axis="x"))
-south((4597,), None, path((12.6, 7.0), (17.0, 7.4)))
-south((4598,), None, path((13.0, 9.0), (17.0, 9.4)), rows(12.6, 1.4, 14.8, 5.2, axis="x"))
-south((4599,), None, path((12.6, 8.0), (14.4, 8.0)))
-south((4600,), None, path((9.0, 12.0), (9.4, 17.0)))
+south((4597,), None, path((8.8, 7.0), (8.8, 17.0)), patch(11.5, 10.0, 3.0, 2.6, a=0.6))
+south((4598,), None, patch(13.0, 11.0, 2.6, 3.4, a=0.7), path((13.0, 10.5), (17.0, 11.0)), path((8.0, 3.4), (12.0, 6.6), (13.2, 9.6), a=0.6, w=1.0))
+south((4599,), None, path((9.6, 3.4), (17.0, 3.8), w=1.8), path((8.4, 8.6), (11.6, 6.0), (12.4, 4.2), a=0.6, w=1.0))
+south((4600,), None, path((9.4, 7.0), (17.0, 7.0), w=1.6), path((9.2, 2.0), (9.4, 14.0), a=0.7, w=1.2))
 south((4601, 4602, 4603), (3.0, 2.5, 13.0, 14.0), slab(13.0, 6.6, 17.0, 8.4), built=True, pave=True)
 south((4605, 4606, 4607), None, path((13.0, 8.0), (17.0, 8.0)))
 south((4608, 4609, 4610), (2.5, 2.0, 13.5, 14.0), slab(13.5, 7.0, 17.0, 8.8), built=True, pave=True)
@@ -306,23 +301,29 @@ south((4623, 4624), built=True)
 # ---------------------------------------------------------------- industry grounds
 for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):
     earth = 0.88 if base != TUNDRA else 0.8
-    for k, sid in enumerate((2106, 2107)):                                                      # the kolkhoz office, two tiles along y
-        lot(off + sid, base, F(blind((3.5, 3.0, 12.5, 27.0), 0.7), slab(12.5, 11.8, 17.5, 18.2), path((14.4, 18.0), (14.0, 24.0), (14.8, 33.0), a=0.65, w=1.2),
-                               ruts((17.0, 8.8), (14.0, 7.6), (13.8, 4.0)), worn(0.35)),
-            [("flowers", 13.4, 9.0, 14.4, 11.2), ("flowers", 13.4, 18.8, 14.4, 21.0), ("bench", 14.9, 19.4, "y")], (3.5, 3.0, 12.5, 27.0), 7,
-            part=(0, k), tiles=(1, 2), seed=106)
-    for sid, x in ((2110, 1), (2112, 0), (2114, 2), (2116, 3)):                                  # cattle yard, machine yard, silage, grain dryer
+    if base == STEPPE:                                                                          # the cotton kolkhoz's office, two tiles along y
+        for k, sid in enumerate((2106, 2107)):                                                      # the kolkhoz office, two tiles along y
+            lot(off + sid, base, F(blind((3.5, 3.0, 12.5, 27.0), 0.7), slab(12.5, 11.8, 17.5, 18.2), path((14.4, 18.0), (14.0, 24.0), (14.8, 33.0), a=0.65, w=1.2),
+                                   ruts((17.0, 8.8), (14.0, 7.6), (13.8, 4.0)), worn(0.35)),
+                [("flowers", 13.4, 9.0, 14.4, 11.2), ("flowers", 13.4, 18.8, 14.4, 21.0), ("bench", 14.9, 19.4, "y")], (3.5, 3.0, 12.5, 27.0), 7,
+                part=(0, k), tiles=(1, 2), seed=106)
+    else:                                                                                       # the board, the grain point (models/industry_kolkhoz.py)
+        lot(off + 2106, base, F(blind((3.0, 2.6, 11.2, 14.0), 0.6), slab(13.4, 7.2, 17.0, 9.4), path((13.6, 8.3), (13.8, 12.0), (12.6, 15.0), (12.6, 17.0), a=0.65, w=1.1),
+                                patch(13.4, 12.2, 1.3, 1.9, a=0.5), worn(0.35)),
+            [("flowers", 12.0, 3.2, 12.8, 6.4), ("bench", 14.6, 9.9, "y")], (3.0, 2.6, 11.2, 14.0), 6, seed=106)
+        lot(off + 2107, base, F(rect(0.7, 0.7, 15.3, 15.3, a=earth, soft=2.0, rough=1.3, end=0.0), worn(0.5, 0.2, 2.4, "mud"),
+                                ruts((15.4, 17.0), (15.3, 8.0), (15.4, -1.0), gauge=1.5, w=0.45, end=0.7), worn(0.35, 0.3, 1.2, "dust")), [], None, seed=107)
+    for sid, x in ((2110, 1), (2112, 0), (2114, 2), (2116, 3)):                                  # cattle yard, machine shed, barn, hay yard; cotton farm
         lot(off + sid, base, F(rect(0.7, 0.7, 15.3, 15.3, a=earth, soft=2.0, rough=1.3, end=0.0), worn(0.5, 0.2, 2.4, "mud"),
                                ruts((17.0, 5.4), (8.0, 5.6), (-1.0, 5.2), gauge=1.9, end=0.7), ruts((17.0, 9.8), (8.0, 9.6), (-1.0, 10.0), gauge=1.9, end=0.7) if x != 2 else [],
                                puddle(13.0, 12.2) if x in (0, 3) else [], worn(0.6, 0.1, 1.2, "soil") if x == 1 else []), [], None, seed=sid % 100)
     lot(off + 2173, base, F(rect(1.0, 0.6, 16.4, 15.8, a=0.85, soft=1.6, rough=1.0, end=0.3), rect(2.6, 2.0, 14.6, 14.8, a=0.8, m="ash", soft=0.8, rough=0.5),
                             ruts((15.6, 17.0), (15.6, -1.0), gauge=1.4, w=0.4, end=0.8), worn(0.4, 0.3, 1.5, "mud")), [("oil",)], None, seed=173)
-# the forest floor: needle litter and bare spots, the logging road runs on from tile to tile
-lot(2077, GRASS, F(worn(0.55, 0.05, 2.2, "mud"), worn(0.5, 0.2, 0.9, "lush"), path((-1.0, 13.3), (17.0, 13.3), w=3.2, a=0.75, rough=0.35, end=1.0),
-                   ruts((-1.0, 13.3), (17.0, 13.3), a=0.8, gauge=2.0, w=0.55, end=1.0)), [])
-
-# the northern forest stands in snow: a ski track
-lot(102077, SNOW, F(path((-1.0, 4.2), (17.0, 4.2), w=0.35, a=0.6, end=1.0), path((-1.0, 4.9), (17.0, 4.9), w=0.35, a=0.6, end=1.0), worn(0.35, 0.3, 2.0)), [])
+# the forest floor: needle litter, moss and bare spots right up to the edges. No road: all tiles of a forest show this sprite, a road
+# through it ruled lines across the whole wood
+lot(2077, GRASS, F(rect(-2.0, -2.0, 18.0, 18.0, a=0.42, m="lush", soft=0.5, rough=0.2, end=0.7), worn(0.6, 0.0, 2.6, "mud"), worn(0.45, 0.25, 1.1, "lush"), worn(0.4, 0.35, 0.9, "earth")), [])
+# the northern forest stands in snow: one ski track winding from tile to tile
+lot(102077, SNOW, F(path((-1.0, 4.2), (3.0, 4.6), (8.0, 7.4), (13.0, 4.8), (17.0, 4.2), w=0.6, a=0.45, end=1.0), worn(0.35, 0.3, 2.0)), [])
 
 # ---------------------------------------------------------------- airfield lawns, with copies for the other climates, HQ
 def verge(*lines):
@@ -353,12 +354,15 @@ for sid, t in AIRFIELD.items():
         lot(off + sid, base, t, props, src=sid if off else None)
 HQ = {2603: (0, 0), 2604: (0, 1), 2605: (1, 0), 2606: (1, 1), 2607: (0, 0), 2608: (0, 1), 2609: (1, 0), 2610: (1, 1), 2613: (0, 1), 2615: (1, 0), 2617: (1, 1)}
 for sid, p in HQ.items():
-    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(worn(0.25))
+    t = F(worn(0.25), path((30.6, 6.0), (30.2, 12.6), a=0.45, w=0.9), path((24.8, 28.0), (25.4, 34.0), a=0.6, w=1.1)) if sid < 2611 else F(
+        worn(0.25), slab(15.5, 10.0, 16.5, 28.6), slab(10.0, 15.5, 28.6, 16.5))          # paving under the joints of the tiles: the lawn showed through as dashes
     for base, off in ((GRASS, 0), (TUNDRA, 100000), (STEPPE, 200000)):             # the larger HQs have no climate copies: planted beds there
         lot(off + sid, base, t, part=p, tiles=(2, 2), seed=603, src=sid if off else None)
 
 # ground sprites that a model of their own renders, with paving (the others have nothing flat in their render)
-SLABS_ON = set(range(2636, 2645))                                          # taxiways: the concrete goes on over the tile's edge
+PITCH = set(range(1479, 1483)) | set(range(1554, 1558))                     # the stadiums' ground: lots.pitch joins the four tiles
+# taxiways, courts of the large HQs: the paving goes on over the tile's edge
+SLABS_ON = set(range(2636, 2645)) | set(range(2611, 2632)) - {2617, 2624, 2631}      # (not the tile with the cars)
 PAVED = set(HQ) | {o + i for o in (100000, 200000) for i in HQ} | set(range(1479, 1483)) | set(range(1554, 1558)) | set(range(2636, 2676))
 
 

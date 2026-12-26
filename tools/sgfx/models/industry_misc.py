@@ -205,36 +205,7 @@ def plank_yard():
     put(lvov, 13.0, 10.1, 0.0, 0.0)
 
 
-# ---------------------------------------------------------------- forest
-
-def ragged_cone(x, y, z0, z1, r, m, n=12, seed=0, droop=0.35):
-    """A star-edged cone: alternate long and short rays give a branchy spruce tier; the tips droop."""
-    rnd = _rand(seed)
-    vs = []
-    for i in range(n):
-        a = 2 * math.pi * i / n + rnd() * 0.2
-        rr = r * (1.0 if i % 2 == 0 else 0.55) * (0.85 + rnd() * 0.3)
-        vs.append((x + rr * math.cos(a), y + rr * math.sin(a), z0 - (droop if i % 2 == 0 else 0.0)))
-    vs.append((x, y, z1))
-    faces = [(i, (i + 1) % n, n) for i in range(n)] + [tuple(range(n - 1, -1, -1))]
-    ob = mesh(vs, faces, m, "tier")
-    return ob
-
-
-def spruce(x, y, h, seed=0, m=None):
-    """The landscape's spruce (models/terrain_trees.py, through treeplace), h metres tall."""
-    from models.industry_vehicles import tree
-    tree(x, y, "spruce", h=h, seed=seed)
-
-
-def birch(x, y, h, seed=0):
-    """The landscape's birch, h metres tall."""
-    from models.industry_vehicles import tree
-    tree(x, y, "birch", h=h, seed=seed)
-
-
-TRACK_Y = (11.7, 14.9)          # the logging road through the forest: every tile has it, so tiles in a row join up
-
+# ---------------------------------------------------------------- forest: models/industry_forest.py
 
 def stump(x, y, r=0.24, h=0.4, seed=0):
     """A sawn stump: bark, root flare, the pale cut with a dark heart."""
@@ -243,55 +214,3 @@ def stump(x, y, r=0.24, h=0.4, seed=0):
     cyl(x, y, h * 0.4, h, r, bm, n=8)
     cyl(x, y, h, h + 0.02, r * 0.92, mat("#c0a478", tex="flat"), n=8)
     cyl(x, y, h + 0.02, h + 0.03, r * 0.35, mat("#8c6c44", tex="flat"), n=6)
-
-
-# (x, y, species, share of the full height, seed) - uneven heights, birches in loose groups. The front rows
-# (large x + y) are lower and leave the logging road free, so the depth of the wood can be seen.
-FOREST = ((2.6, 2.4, "spruce", 0.96, 1), (6.1, 1.9, "birch", 0.86, 2), (9.6, 2.7, "spruce", 0.84, 3), (13.2, 2.3, "spruce", 1.00, 4),
-          (4.4, 4.6, "spruce", 0.70, 5), (7.9, 4.9, "spruce", 0.98, 6), (11.6, 5.0, "birch", 0.92, 7), (14.0, 5.4, "birch", 0.68, 8),
-          (2.3, 6.4, "birch", 0.80, 9), (5.6, 7.3, "spruce", 0.88, 10), (9.4, 7.5, "spruce", 0.62, 11), (13.1, 8.2, "spruce", 0.80, 12),
-          (3.1, 9.4, "spruce", 0.76, 13), (7.2, 9.8, "birch", 0.74, 14), (10.6, 9.9, "spruce", 0.50, 15), (1.5, 11.0, "spruce", 0.40, 16),
-          (14.2, 10.6, "birch", 0.44, 17), (5.0, 10.9, "spruce", 0.34, 18))
-
-
-@kind
-def forest_trees(age=3, seed=1):
-    """Mixed taiga: spruce with every third tree a birch, uneven heights; age 0..3 grows it from planted
-    saplings to mature wood. In front a logging road with corduroy logs (its ruts are in the ground sprite),
-    stumps along it and, in the mature wood, a small stack of cut logs waiting."""
-    rnd = _rand(seed * 13 + 1)
-    hmax = (2.6, 6.2, 10.4, 14.2)[age]
-    for i, (x, y, sp, k, sd) in enumerate(FOREST):
-        k = 0.62 + 0.38 * k if age == 0 else k                      # planted saplings are all of a size
-        e = 0.25 + hmax * k * (0.2 if sp == "spruce" else 0.17)     # keep crowns inside the tile (they are cut there)
-        x, y = min(max(x, e), 16 - e), max(y, e)
-        (spruce if sp == "spruce" else birch)(x, y, hmax * k, seed=sd)
-    for (x, y, r) in ((3.4, 11.4, 0.26), (8.6, 11.3, 0.3), (12.2, 11.5, 0.24), (6.7, 15.3, 0.26), (14.6, 15.2, 0.22))[:5 if age else 2]:
-        stump(x, y, r * (0.8 + rnd() * 0.4), 0.35 + rnd() * 0.15)
-    lm = mat("#7c6248", tex="wood")
-    for k in range(5):                                              # corduroy over the wet place
-        xx = 9.4 + k * 0.62
-        limb((xx, TRACK_Y[0] + 0.1, 0.1), (xx + 0.08, TRACK_Y[1] - 0.1, 0.1), 0.14, 0.12, lm, n=6)
-    if age == 3:
-        log_stack(2.2, 14.95, 6.0, 15.8, 2, r=0.2, along="x", seed=9)
-    if age >= 2:                                                    # a windfallen trunk
-        limb((10.8, 15.4, 0.2), (13.6, 15.7, 0.25), 0.17, 0.1, mat("#9c9282", tex="wood"), n=7)
-
-
-@kind
-def forest_felled():
-    """A logging cut: stumps, slash, stacked logs ready for the lorries and a TDT-55 skidder."""
-    rnd = _rand(5)
-    for i in range(14):
-        x, y = 0.8 + rnd() * 14.4, 0.8 + rnd() * 14.4
-        if not TRACK_Y[0] - 0.4 < y < TRACK_Y[1] + 0.4:             # none on the logging road
-            stump(x, y, 0.22 + 0.06 * (i % 3) / 2, 0.4)
-    for i in range(10):          # slash: branches on the ground
-        x, y = 0.8 + rnd() * 14.4, 0.8 + rnd() * 14.4
-        a = rnd() * math.pi
-        rod(x, y, 0.1, x + 1.2 * math.cos(a), y + 1.2 * math.sin(a), 0.15, 0.06, mat("#4c4430", tex="flat"))
-    log_stack(3.0, 4.0, 7.0, 13.0, 4, r=0.28, seed=4)
-    log_stack(9.5, 8.0, 13.0, 14.0, 3, r=0.26, seed=6)
-    # TDT-55 skidder dragging a hitch of logs
-    from models.industry_vehicles import put, tdt55
-    put(tdt55, 12.6, 2.2, 0.0, 0.0)
