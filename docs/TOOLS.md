@@ -138,6 +138,7 @@ Python scripts run with `.venv/bin/python tools/sgfx/NAME`.
 | `track_layers.py` | Run inside Blender |
 | `trams_build.sh` `ID\|MODEL ...` | Old name of render.sh, kept for notes that mention it |
 | `trams_water.py` `RENDERDIR [ID ...]` | Give water to sprites rendered with a water key colour |
+| `under_yard.sh` `BUNDLE_DIR OUTDIR [AI_DIR]` | Every bridge type over tracks, roads and canals, built in seconds |
 | `veh_defringe.py` `ID[-ID] ...` | Remove the lavender fringe round company-colour paint on vehicle sprites |
 
 ## Painted sprites

@@ -65,7 +65,7 @@ kind side by side still join ([towns.md](guide/towns.md)).
 - Ground joints of 1 to 3 px between plot and pavement, and at the right tip of ground tiles, differ after a partial redraw at 4x.
 - An unserved temperate forest still repeats at 1x (the game draws one sprite on every tile).
 - One roadside tree per climate, so all trees in a street are the same.
-- Timber bridge: greyish in 8bpp; on slopes a few brace ends stick out where the engine cuts the pier.
+- Timber bridge: greyish in 8bpp.
 - The big department store (4406-4417) repeats in large towns.
 - Depots, airports and headquarters have no snow.
 - Never seen in the game: tram depots with a tram NewGRF, all stages of a served forest.
