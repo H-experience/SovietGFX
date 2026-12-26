@@ -600,13 +600,13 @@ def house_of_soviets(stage=3, ox=-1.0):
 IZBA_ROOF = {"a": ("tin", "rust", "hood", True), "b": ("tin", "mossy", "none", False), "c": ("slate", "", "pipe", True),
              "d": ("boards", "", "none", False), "e": ("slate", "", "slab", True)}
 # the timber: wall boards or logs, the shadow line between them, corner posts, carved window frames. Quiet paints that differ
-# at 1x (dark green, faded blue, ochre brown) next to bare grey wood; the roofs stay slate and tin
+# at 1x (dark green, faded blue, ochre, brown) next to bare grey wood; the roofs stay slate and tin
 TIMBER = {
-    "ochre": ("#b08a50", "#74562c", "#927040", "#ece4d0"), "green": ("#5f7f62", "#3a5040", "#4e6a52", "#e6e2d0"),
-    "blue": ("#7f9cb0", "#566e80", "#6a8698", "#ece8da"), "bare": ("#a39e92", "#6e6a62", "#8a857a", "#7894a8"),
-    "tan": ("#c0a67a", "#84704c", "#a08a62", "#5f7f6e"), "sage": ("#94a58a", "#64745e", "#7c8c74", "#ece8da"),
+    "ochre": ("#b87f34", "#70481c", "#8c5c28", "#ece4d0"), "green": ("#3f7048", "#24442c", "#345c3c", "#e6e2d0"),
+    "blue": ("#5487ac", "#345a78", "#42708f", "#ece8da"), "bare": ("#a39e92", "#6e6a62", "#8a857a", "#6688a4"),
+    "brown": ("#8c5a30", "#4c2c14", "#6c4424", "#ece4d0"),
 }
-IZBA = {"a": "ochre", "b": "blue", "c": "green", "d": "bare", "e": "tan"}
+IZBA = {"a": "ochre", "b": "blue", "c": "green", "d": "bare", "e": "brown"}
 
 
 def izba(v="a", x0=4.0, y0=4.0, x1=11.5, y1=12.0, wall_h=FH_VILLAGE, porch=True, fence=True, stage=3, green=False,
@@ -796,7 +796,7 @@ def village(k="long", stage=3):
                            gable_m=mat(TIMBER["ochre"][0], tex="wood"), barge="#f4ecd8", fascia="#5c4c3c")
             roofs.tv_mast(7.0, 8.0, r.z_at(7.0, 8.0), h=2.2, along="y", seed=7)
     elif kind == "veranda":       # izba with a glazed green veranda
-        izba("b", x0=4.0, y0=3.0, x1=11.0, y1=10.5, stage=stage, porch=False, fence=False, timber="green")
+        izba("b", x0=4.0, y0=3.0, x1=11.0, y1=10.5, stage=stage, porch=False, fence=False, timber="brown")
         if stage == 3:
             box(4.5, 10.5, 0.4, 10.5, 14.0, 0.7, mat("#7c542c"))
             box(4.5, 10.5, 0.7, 10.5, 14.0, 1.4, mat("#6c8058"))

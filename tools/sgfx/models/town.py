@@ -621,7 +621,7 @@ def townhouse(stage=3):
     bench, a woodshed at the back."""
     x0, y0, x1, y1 = 3.0, 2.5, 12.8, 13.0
     fh, z0 = FH, 0.6
-    wall, trim, roofc = "#8c9d82", "#ece8da", TIN_GREY
+    wall, trim, roofc = "#4a7a50", "#ece8da", TIN_GREY
     if stage == 1:
         top = block(x0, y0, x1, y1, 1, fh, wall, 1, tex="wood", plinth_h=z0)
         raw_top(x0, y0, x1, y1, top)
@@ -639,8 +639,8 @@ def townhouse(stage=3):
             gable(x0, c - 0.1, x1, c + 0.1, top, 2.6, mat("#b8a078"), along="y", over=0.3)
         return
     for k in range(9):                                      # plank courses
-        faces_box(x0, y0, x1, y1, z0 + 0.6 * k + 0.3, z0 + 0.6 * k + 0.33, mat("#64745e", tex="flat"), out=0.02)
-    faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.1, mat("#6f7f68", tex="wood"), out=0.1)
+        faces_box(x0, y0, x1, y1, z0 + 0.6 * k + 0.3, z0 + 0.6 * k + 0.33, mat("#2f5236", tex="flat"), out=0.02)
+    faces_box(x0, y0, x1, y1, z0 + fh - 0.1, z0 + fh + 0.1, mat("#3a6040", tex="wood"), out=0.1)
     for (cx, cy) in ((x1, y1), (x1, y0 + 0.15), (x0 + 0.15, y1)):                    # corner boards
         box(cx - 0.15, cy - 0.15, z0, cx + 0.08, cy + 0.08, top, mat(trim))
     box(x0 - 0.15, y0 - 0.15, top, x1 + 0.15, y1 + 0.15, top + 0.2, mat("#6c5434", tex="wood"))
