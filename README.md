@@ -17,6 +17,11 @@ to match.
 | ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with a stadium](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
 | ![Small town with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | ![Desert city by the sea, whole view](docs/screenshots/14-desert-city-1x.jpg) |
 
+**Houses that join up:** most houses in OpenTTD are one tile, and a base set can't change that. Three of the corner houses are drawn so that
+two of the same kind side by side look like one longer block. [How it works, and what the game doesn't allow](docs/guide/towns.md)
+
+![Corner houses joined into longer blocks, in a test town](docs/screenshots/15-joined-blocks.jpg)
+
 **At normal zoom**
 
 | | |
@@ -32,7 +37,7 @@ to match.
 | ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) |
 | ![Monorail station](docs/screenshots/13-monorail-station.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
 
-Screenshots taken in the game with SovietGFX 1.2.1 (32bpp). Click one to see it at full size.
+Screenshots taken in the game with SovietGFX 1.5 (32bpp). Click one to see it at full size.
 
 **How it is made:** the 3D models are Python scripts for Blender, written with an AI coding assistant (Claude Code).
 The sprites are rendered from those models or painted by scripts, not by an image generator. A person directs the

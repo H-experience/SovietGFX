@@ -55,7 +55,8 @@ Note for players: as a NewGRF it works in single player and on servers that load
 ## Dropped: town blocks that merge
 
 Tried for 1.5 and dropped by the owner on 2026-12-25: with two similar designs a town became a grey carpet, with five colours a row no
-longer read as one building. Some of the test houses stayed as normal corner houses, reworked as prefab.
+longer read as one building. Three corner houses stayed, reworked as prefab: two of the same
+kind side by side still join ([towns.md](guide/towns.md)).
 
 ## Open after 1.5
 
