@@ -35,6 +35,9 @@ TIN = {
     # red-brown (сурик): picked so the rendered 1x colour sits on the DOS palette's dull brick reds (124/125)
     # in 8bpp, with little tonal spread (a wider spread dithered into orange / olive speckle and stripes)
     "red": ((10, "#9c3830"), (4, "#9a3a31"), (3, "#96362e"), (1, "#a03c32"), (0.6, "#8a3c30")),
+    # the suburbs of the prefab city (1.5): grey-green paint gone dull, and one rusty roof among them
+    "mossy": ((10, "#5a6656"), (4, "#5e6a59"), (3, "#566252"), (1, "#667060"), (0.6, "#6a6250")),
+    "rust": ((10, "#745146"), (4, "#785548"), (3, "#6e4e44"), (1, "#80604f"), (0.6, "#666058")),
     "grey": ((10, "#6a6c6a"), (4, "#676967"), (3, "#6e706e"), (1, "#747674"), (0.6, "#6a5a4c")),
     "zinc": ((10, "#7a7e7e"), (4, "#767a7a"), (3, "#808484"), (1, "#6e706e"), (0.6, "#76645a")),
 }

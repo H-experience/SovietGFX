@@ -55,7 +55,7 @@ Note for players: as a NewGRF it works in single player and on servers that load
 ## Dropped: town blocks that merge
 
 Tried for 1.5 and dropped by the owner on 2026-12-25: with two similar designs a town became a grey carpet, with five colours a row no
-longer read as one building. Three of the test houses stayed as normal corner houses.
+longer read as one building. Some of the test houses stayed as normal corner houses, reworked as prefab.
 
 ## Open after 1.5
 
@@ -68,5 +68,7 @@ longer read as one building. Three of the test houses stayed as normal corner ho
 - The big department store (4406-4417) repeats in large towns.
 - Depots, airports and headquarters have no snow.
 - Never seen in the game: tram depots with a tram NewGRF, all stages of a served forest.
+- 8bpp: sand-coloured houses split into a yellow and a grey front (shared threshold in finish.py).
+- 1432 is one sprite for the most common house at the edge of a city, so rows of it stay recognisable.
 - 2275 renders with two beams the committed sprite does not have.
 

@@ -35,17 +35,17 @@ def add_town(house, add):
     # town houses (house 6, var 0): two-storey house with a Produkty shop
     house((1444, 1445, 1446), "townhouse")
     # office block 1957 (house 1, box 14 x 16): polyclinic
-    house((1426, 1427, 1428), "polyclinic")
+    house((1426, 1427, 1428), "clinic")
     # tall office block 1963 (house 0, box 14 x 14): administration block, var 1 research institute
     house((1421, 1422, 1423), "ministry", v="admin")
-    one(1425, "ministry", v="nii")
+    one(1425, "institute")
     # shops and offices 1930-1960 (houses 14-16, offset boxes)
     house((1461, 1462, 1463), "constructivist", v="grey", dx=1, dy=3)
-    house((1464, 1465, 1466), "merchant", dx=3, dy=1)
-    house((1467, 1468, 1469), "stalin_arch", dx=2, dy=0)
+    house((1464, 1465, 1466), "bakery", dx=3, dy=1)
+    house((1467, 1468, 1469), "bureau", dx=2, dy=0)
     # shops and offices up to 1955 (house 29): finished only, the ground is the paved lot
     ground(1536, style="paved")
-    one(1537, "gastronom_corner")
+    one(1537, "corner")
     one(1539, "constructivist", v="pink")
     # hotel 1959 (houses 7 + 8, 1 x 2 tiles)
     for part, ids in (((0, 0), (1448, 1449, 1450)), ((0, 1), (1451, 1452, 1453))):

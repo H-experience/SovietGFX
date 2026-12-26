@@ -42,8 +42,8 @@ house((1541, 1543, 1545), "shopblock", model="cityblock")  # shops and offices 1
 house((1547, 1549, 1551), "tile_tower")
 house((1470, 1471, 1472), "modern_office")
 house((1434, 1435, 1436), "house_of_soviets")  # the church slot: once per town, also in villages
-house((1500,), "stalin_house")
-house((1553,), "palace", flags="ANIM")
+house((1500,), "blockhouse", model="town")
+house((1553,), "culture", flags="ANIM", model="town")
 for sid, v in zip((1488, 1490, 1492, 1494, 1496), "abcde"):
     house((sid,), "izba", v=v, porch=v in "ace", fence=v in "abd", green=True)
 house((1502, 1504, 1506), "village", k="long")
