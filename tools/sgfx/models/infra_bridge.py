@@ -117,6 +117,7 @@ def t_func(axis, rev):
 
 
 WOOD, WOOD_D, WOOD_L = "#7d5f3e", "#4f3a27", "#9a7c54"       # boards, tarred beams, new or worn boards
+WOOD_ENDS = ((0.0, 0.42), (TILE - 0.42, TILE))     # the wooden bridge's half bents, at the joints of the tiles
 W0, W1 = 2.8, 13.2           # edges of the wooden deck (one front railing for rail and road, so one width)
 
 
@@ -574,8 +575,8 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
         if style != "girder":
             parapet(F, 0.9, wood=wood)
         if wood:
-            for t in (4.0, 12.0):
-                F.box(t - 0.32, W0 - 0.2, -1.5, t + 0.32, W1 + 0.2, -1.0, mat(WOOD_D, tex="wood"))      # cap beams on the bents
+            for a, b in WOOD_ENDS:
+                F.box(a, W0 - 0.2, -1.5, b, W1 + 0.2, -1.0, mat(WOOD_D, tex="wood"))      # half a cap beam on each half bent
         if style == "concrete":
             concrete_beam(F)
         elif style == "girder":
@@ -600,10 +601,9 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
             # the visible side of the trestle: edge stringer, cap ends and the struts from the bents to the deck
             mw, ml = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
             F.box(-OV, W1 - 0.45, -1.02, TILE + OV, W1 - 0.12, -0.6, ml)
-            for t in (4.0, 12.0):
-                F.box(t - 0.32, W1 - 0.4, -1.5, t + 0.32, W1 + 0.35, -1.0, mw)
-                for d in (-1, 1):
-                    limb((*F.pt(t + d * 0.2, W1 - 0.15), -2.95), (*F.pt(t + d * 2.9, W1 - 0.15), -1.0), 0.17, 0.17, ml, n=4, smooth=False)
+            for (a, b), t, d in zip(WOOD_ENDS, (0.3, TILE - 0.3), (1, -1)):
+                F.box(a, W1 - 0.4, -1.5, b, W1 + 0.35, -1.0, mw)
+                limb((*F.pt(t, W1 - 0.15), -3.3), (*F.pt(t + d * 4.0, W1 - 0.15), -1.0), 0.18, 0.18, ml, n=4, smooth=False)
         elif style == "concrete":
             haunch(F, 13.7, 14.6)
         elif style == "girder":
@@ -617,16 +617,16 @@ def bridge_mid(axis="x", road=False, style="concrete", part="rear", tile=None, p
         elif style == "tubular":
             tube(F, 15.4, True, piece)
     elif part == "pillar" and wood:
-        # one level of two timber bents (t = 4 and 12): two posts, a diagonal and a waler; the engine shows only one of
-        # them where the ground slopes, so each has to stand on its own half of the tile
+        # One level of a timber trestle, half a bent at each end of the tile; with the next tile's it makes a whole one. In mid-tile
+        # (t = 4 and 12, up to 1.5) the posts stood on a road that crosses below. Nothing may join the ends: on a slope one is left out.
         mw, ml = mat(WOOD_D, tex="wood"), mat(WOOD, tex="wood")
-        for t in (4.0, 12.0):
+        for a, b in WOOD_ENDS:
             for v in (-1.35, 1.0):
-                F.box(t - 0.25, v - 0.25, -LEVEL, t + 0.25, v + 0.25, 0.0, ml)
-            limb((*F.pt(t + 0.28, -1.3), -LEVEL + 0.35), (*F.pt(t + 0.28, 0.95), -0.45), 0.1, 0.1, mw, n=4, smooth=False)
-            F.box(t - 0.32, -1.7, -0.42, t + 0.32, 1.3, -0.05, mw)
-        for v in (1.18,):                                  # a rail from bent to bent keeps them upright
-            F.box(4.0, v - 0.07, -LEVEL * 0.62, 12.0, v + 0.07, -LEVEL * 0.62 + 0.22, mw)
+                F.box(a, v - 0.27, -LEVEL, b, v + 0.27, 0.0, ml)
+            t = (a + b) / 2
+            for v0, v1 in ((-1.3, 0.95), (0.95, -1.3)):
+                limb((*F.pt(t, v0), -LEVEL + 0.35), (*F.pt(t, v1), -0.45), 0.1, 0.1, mw, n=4, smooth=False)
+            F.box(a, -1.7, -0.42, b, 1.3, -0.05, mw)
     elif part == "pillar":
         # one level of a pier: a column under each deck edge line (drawn at v = 12 and v = 3)
         mc = mat(CONCRETE2, tex="panel")
