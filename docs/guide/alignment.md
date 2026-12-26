@@ -107,7 +107,9 @@ What remains visible: [engine-limits.md](engine-limits.md#track).
   between C and D, because lengths 7, 11, 15 ... put the plain concrete deck there.
 - **Piers stand at the joints of the tiles.** The engine draws one pier sprite per tile and, where the ground slopes, only its northern or southern half
   (`half_pillar_sub_sprite`). So types 1, 2 and 9 have half a pier at each end of the tile, cantilever and tubular bridges (which get no pier in the first tile) a whole one at
-  the north end, the wooden bridge one bent in each half. A pier in mid-tile (up to 1.4) was cut in two on slopes. The segments repeat every level: no collars or caps.
+  the north end, the wooden bridge half a trestle bent at each end; the aqueduct uses the concrete bridge's piers (93406, 93407: re-render them with 2505, 2506). A track or road
+  that crosses below runs through the middle of its tile, so a pier in mid-tile stands on it, and on slopes it was cut in two. Nothing may reach past the tile's edge or join
+  the two ends. The segments repeat every level: no collars or caps. Test with `under_yard.sh` ([testing.md](testing.md#bridges)).
 - **One front piece for rail and road.** 2549/2550, 2497/2498 ... are shared, so the deck's front edge must be at the same place for both (`W1` for the wooden deck).
 - **Bridge joints:** the engine can't sort a front girder against the southern ramp or the next far girder. The overlap that closes the
   seams flickered there, so `bridge_joints.py` gives every shared pixel to one sprite.

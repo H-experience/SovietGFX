@@ -1,3 +1,7 @@
+SovietGFX 1.5.1 (not released yet)
+----------------------------------
+- Wooden bridge and aqueduct: supports stand between the tiles, no longer on the road or track below
+
 SovietGFX 1.5 (26 Dec 2026)
 ---------------------------
 - Towns: prefab cities. Panel blocks, towers and public buildings in pale concrete with flat roofs replace the plaster and

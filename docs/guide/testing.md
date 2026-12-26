@@ -50,6 +50,9 @@ It prints what it could not build and then returns 1. For a new test copy `ends_
 
 ## Bridges
 
+`tools/sgfx/under_yard.sh BUNDLE qa/under` builds every bridge type over tracks, roads and canals in about ten seconds; then
+`tools/sgfx/yard.sh BUNDLE qa/under qa/under/yard.sav rx1 ry2 oy1` photographs it. Look for piers on a track or road and posts that end in the air on slopes.
+
 `bridge_view.py OUT.png --types 0,9 --lengths 4,5 --height 3 --kind road` puts whole bridges together from the sprites in a second, in the game's colours. In the game: `bridge_ai` builds
 all 13 types on both axes for rail, road, monorail and maglev, with 3 to 9 tiles, over a dip and a deep valley, a vehicle on each. The AI needs a quarter of an hour, so keep the `yard.sav`.
 
