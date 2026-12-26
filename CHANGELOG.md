@@ -7,6 +7,14 @@ This page is updated with every version, newest first.
 [releases page](https://github.com/H-experience/SovietGFX/releases).
 **Something looks wrong?** [Open an issue](https://github.com/H-experience/SovietGFX/issues), a screenshot helps most.
 
+## 1.5.1 (26 Dec 2026)
+
+- Wooden bridge and aqueduct: supports stand between the tiles, no longer on the road or track below
+
+**Wooden bridge and aqueduct: old on the left, new on the right**
+
+![Wooden bridge and aqueduct: old on the left, new on the right](docs/changelog/1.5.1-01-bridges.jpg)
+
 ## 1.5 (26 Dec 2026)
 
 - Towns: prefab cities. Panel blocks, towers and public buildings in pale concrete with flat roofs replace the plaster and
