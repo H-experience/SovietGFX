@@ -14,7 +14,7 @@ to match.
 
 | Temperate | Sub-arctic | Sub-tropical |
 |---|---|---|
-| ![Temperate city centre up close, with houses of culture and a cinema](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with a stadium](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
+| ![Temperate city centre up close, with houses of culture and a cinema](docs/screenshots/02-temperate-centre.jpg) | ![Northern city between forest and snow line](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
 | ![Small town with wooden houses](docs/screenshots/06-village.jpg) | ![Northern town in the snow, by a river](docs/screenshots/05-arctic-city.jpg) | ![Desert city by the sea](docs/screenshots/14-desert-city-1x.jpg) |
 
 ![City with the company headquarters, a railway station and the steel mill behind it](docs/screenshots/16-headquarters.jpg)
@@ -36,8 +36,8 @@ two of the same kind side by side look like one longer block. [How it works, and
 
 | | |
 |---|---|
-| ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) |
-| ![Monorail station](docs/screenshots/13-monorail-station.jpg) | ![Maglev station by a lake, with a tanker and an oil refinery](docs/screenshots/11-maglev-station.jpg) |
+| ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![International airport with supersonic airliners, a bus station and the city behind it](docs/screenshots/10-airport.jpg) |
+| ![Monorail trains running under a road bridge in the city](docs/screenshots/13-monorail.jpg) | ![Maglev station by a lake, with a tanker and an oil refinery](docs/screenshots/11-maglev-station.jpg) |
 
 Screenshots taken in the game with SovietGFX 1.5 (32bpp). Click one to see it at full size.
 
