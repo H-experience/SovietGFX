@@ -8,14 +8,16 @@ versions, for the temperate, sub-arctic and sub-tropical climates. It is a fork 
 [OpenGFX](https://github.com/OpenTTD/OpenGFX): every sprite not redrawn is OpenGFX's, colour-graded
 to match.
 
-![Sub-tropical town with yurts and clay houses at full zoom](docs/screenshots/01-tropic-coast.jpg)
+![Port city with ships, docks and a lighthouse](docs/screenshots/01-port.jpg)
 
 **Towns in every climate**
 
 | Temperate | Sub-arctic | Sub-tropical |
 |---|---|---|
-| ![Temperate city centre](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with a stadium](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
-| ![Small town with wooden houses](docs/screenshots/06-village.jpg) | ![Northern panel blocks](docs/screenshots/05-arctic-city.jpg) | ![Desert city by the sea, whole view](docs/screenshots/14-desert-city-1x.jpg) |
+| ![Temperate city centre up close, with houses of culture and a cinema](docs/screenshots/02-temperate-centre.jpg) | ![Northern city with a stadium](docs/screenshots/03-arctic-stadium.jpg) | ![Central Asian city](docs/screenshots/04-tropic-city.jpg) |
+| ![Small town with wooden houses](docs/screenshots/06-village.jpg) | ![Northern town in the snow, by a river](docs/screenshots/05-arctic-city.jpg) | ![Desert city by the sea](docs/screenshots/14-desert-city-1x.jpg) |
+
+![City with the company headquarters, a railway station and the steel mill behind it](docs/screenshots/16-headquarters.jpg)
 
 **Houses that join up:** most houses in OpenTTD are one tile, and a base set can't change that. Three of the corner houses are drawn so that
 two of the same kind side by side look like one longer block. [How it works, and what the game doesn't allow](docs/guide/towns.md)
@@ -35,7 +37,7 @@ two of the same kind side by side look like one longer block. [How it works, and
 | | |
 |---|---|
 | ![Coal mine and sawmill](docs/screenshots/09-coal-mine-sawmill.jpg) | ![Airport](docs/screenshots/10-airport.jpg) |
-| ![Monorail station](docs/screenshots/13-monorail-station.jpg) | ![Maglev station](docs/screenshots/11-maglev-station.jpg) |
+| ![Monorail station](docs/screenshots/13-monorail-station.jpg) | ![Maglev station by a lake, with a tanker and an oil refinery](docs/screenshots/11-maglev-station.jpg) |
 
 Screenshots taken in the game with SovietGFX 1.5 (32bpp). Click one to see it at full size.
 
